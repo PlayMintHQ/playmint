@@ -1,5 +1,6 @@
-import { createElement, useLayoutEffect, useRef } from 'react';
+import { createElement, useEffect, useLayoutEffect, useRef } from 'react';
 import { useAuth } from '../auth/authContext';
+import { getAccountLabel } from '../auth/accountName';
 import { navigate } from '../router';
 import { IconCompass, IconFlask, IconGamepad, IconHome, IconMenu, IconPlus, IconProfile } from './Icons';
 
@@ -10,6 +11,28 @@ const destinations = [
   { route: 'my-games', href: '/my-games', label: 'My Games', Icon: IconGamepad },
   { route: 'profile', href: '/profile', label: 'Profile', Icon: IconProfile },
 ];
+
+const accountDestinations = [
+  { href: '/profile', label: 'My Profile' },
+  { href: '/my-games', label: 'My Games' },
+];
+
+function closeDisclosure(menu, restoreFocus = false) {
+  if (!menu?.open) return;
+  menu.open = false;
+  if (restoreFocus) menu.querySelector('summary')?.focus();
+}
+
+function dismissOnEscape(event) {
+  if (event.key === 'Escape' && event.currentTarget.open) {
+    event.preventDefault();
+    closeDisclosure(event.currentTarget, true);
+  }
+}
+
+function closeFromItem(event) {
+  closeDisclosure(event.currentTarget.closest('details'), true);
+}
 
 export function BetaLink({ to, onClick, ...props }) {
   return <a href={to} {...props} onClick={(event) => {
@@ -35,23 +58,40 @@ export function BetaHero({ title, subtitle, symbols = false }) {
 }
 
 export default function BetaShell({ route, children }) {
-  const { status, openSignIn, signOut } = useAuth();
+  const { status, user, profile, openSignIn, signOut } = useAuth();
   const scrollRef = useRef(null);
   const menuRef = useRef(null);
+  const accountRef = useRef(null);
   const signedIn = status === 'authed';
+  const accountLabel = signedIn ? getAccountLabel(user, profile) : 'Sign In';
   const signInTitle = status === 'disabled' ? 'Accounts are unavailable on this deployment' : undefined;
 
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo(0, 0);
-    if (menuRef.current) menuRef.current.open = false;
+    closeDisclosure(menuRef.current);
+    closeDisclosure(accountRef.current);
   }, [route.name, route.params.id]);
 
-  const closeMenu = (restoreFocus = false) => {
-    const menu = menuRef.current;
-    if (!menu?.open) return;
-    menu.open = false;
-    if (restoreFocus) menu.querySelector('summary')?.focus();
-  };
+  useEffect(() => {
+    const onPointerDown = (event) => {
+      const hamburger = menuRef.current;
+      const account = accountRef.current;
+      if (!hamburger?.contains(event.target)) closeDisclosure(hamburger);
+      if (!account?.contains(event.target)) closeDisclosure(account);
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    return () => window.removeEventListener('pointerdown', onPointerDown, true);
+  }, []);
+
+  const accountLinks = accountDestinations.map(({ href, label }) => (
+    <BetaLink key={href} to={href} onClick={closeFromItem}>{label}</BetaLink>
+  ));
+
+  const signOutItem = (
+    <button type="button" className="pm-beta-menu-signout" onClick={(event) => { closeFromItem(event); signOut(); }}>
+      Sign Out
+    </button>
+  );
 
   const navLinks = (icons = false) => destinations.map(({ route: name, href, label, Icon }) => (
     <BetaLink key={name} to={href} aria-current={route.name === name ? 'page' : undefined}
@@ -71,34 +111,36 @@ export default function BetaShell({ route, children }) {
             <div className="pm-beta-header-actions">
               <span className="pm-beta-badge"><IconFlask /> Public Beta</span>
               {signedIn ? (
-                <BetaLink to="/profile" className="pm-btn pm-btn-muted pm-beta-header-account" onClick={() => closeMenu()}>
-                  Account
-                </BetaLink>
+                <details ref={accountRef} className="pm-beta-menu pm-beta-account-menu" onKeyDown={dismissOnEscape}
+                  onToggle={(event) => { if (event.currentTarget.open) closeDisclosure(menuRef.current); }}>
+                  <summary className="pm-btn pm-btn-muted pm-beta-header-account" title={accountLabel}>
+                    <span>{accountLabel}</span>
+                  </summary>
+                  <div className="pm-beta-menu-links">
+                    {accountLinks}
+                    {signOutItem}
+                  </div>
+                </details>
               ) : (
                 <button type="button" className="pm-btn pm-btn-muted pm-beta-header-account"
                   aria-haspopup="dialog" title={signInTitle} disabled={status !== 'guest'}
-                  onClick={() => { closeMenu(); openSignIn(); }}>
+                  onClick={() => { closeDisclosure(menuRef.current); openSignIn(); }}>
                   Sign In
                 </button>
               )}
-              <details className="pm-beta-menu" ref={menuRef} onKeyDown={(event) => {
-                if (event.key === 'Escape') closeMenu(true);
-              }}>
+              <details className="pm-beta-menu" ref={menuRef} onKeyDown={dismissOnEscape}
+                onToggle={(event) => { if (event.currentTarget.open) closeDisclosure(accountRef.current); }}>
                 <summary aria-label="Menu"><IconMenu /></summary>
                 <div className="pm-beta-menu-links">
-                  {signedIn ? (
-                    <BetaLink to="/profile" onClick={() => closeMenu(true)}>Profile</BetaLink>
-                  ) : (
+                  {signedIn ? accountLinks : (
                     <button type="button" aria-haspopup="dialog" title={signInTitle} disabled={status !== 'guest'}
-                      onClick={() => { closeMenu(true); openSignIn(); }}>
+                      onClick={(event) => { closeFromItem(event); openSignIn(); }}>
                       Sign In
                     </button>
                   )}
-                  <BetaLink to="/about" onClick={() => closeMenu()}>About PlayMint</BetaLink>
-                  <BetaLink to="/pricing" onClick={() => closeMenu()}>Pricing</BetaLink>
-                  {signedIn && (
-                    <button type="button" onClick={() => { closeMenu(true); signOut(); }}>Sign out</button>
-                  )}
+                  <BetaLink to="/about" onClick={closeFromItem}>About PlayMint</BetaLink>
+                  <BetaLink to="/pricing" onClick={closeFromItem}>Pricing</BetaLink>
+                  {signedIn && signOutItem}
                 </div>
               </details>
             </div>

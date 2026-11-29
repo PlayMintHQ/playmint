@@ -129,14 +129,14 @@
 }
 
 .pm-beta-desktop-nav { display: flex; align-items: center; gap: .28rem; margin-inline: auto; }
-.pm-beta-desktop-nav a { padding: .65rem .9rem; border-radius: 10px; font-size: .875rem; font-weight: 600; color: var(--pm-text-secondary); }
+.pm-beta-desktop-nav a { padding: .65rem .9rem; border-radius: 10px; font-size: .875rem; font-weight: 600; color: var(--pm-text-secondary); white-space: nowrap; }
 .pm-beta-desktop-nav a:hover { background: #211931; color: var(--pm-text-primary); }
 .pm-beta-desktop-nav a[aria-current="page"] { color: var(--pm-beta-mint); background: #16322e70; }
 .pm-beta-desktop-nav .pm-beta-nav-create { border: 1px solid #3f5f57; }
 
 .pm-beta-header-actions {
   display: flex;
-  flex: none;
+  min-width: 0;
   align-items: center;
   gap: .65rem;
   margin-inline-start: auto;
@@ -169,6 +169,25 @@
   place-items: center;
 }
 .pm-beta-menu summary::-webkit-details-marker { display: none; }
+.pm-beta-account-menu { flex: 0 1 auto; min-width: 0; }
+.pm-beta-account-menu .pm-beta-header-account {
+  display: flex;
+  width: auto;
+  max-width: 8.5rem;
+  align-items: center;
+  gap: .5rem;
+  border-radius: 12px;
+}
+.pm-beta-header-account span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pm-beta-account-menu .pm-beta-header-account::after {
+  content: '';
+  flex: none;
+  width: .36rem;
+  height: .36rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-.08rem) rotate(45deg);
+}
 .pm-beta-menu-links {
   position: absolute;
   top: calc(100% + 12px);
@@ -193,6 +212,7 @@
   text-align: start;
 }
 .pm-beta-menu-links > :first-child { color: var(--pm-beta-mint); font-weight: 700; }
+.pm-beta-menu-links .pm-beta-menu-signout { margin-top: .2rem; color: #ffb8c9; font-weight: 700; }
 .pm-beta-menu-links button:not(:disabled) { cursor: pointer; }
 .pm-beta-menu-links :is(a, button):hover:not(:disabled) { background: #292039; }
 .pm-beta-mobile-nav { display: none; }
@@ -753,6 +773,7 @@
 }
 @media (max-width: 375px) {
   .pm-beta-badge svg { display: none; }
+  .pm-beta-header-actions:has(.pm-beta-account-menu) .pm-beta-badge { display: none; }
 }
 @media (max-width: 348px) {
   .pm-beta-badge { display: none; }
