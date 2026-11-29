@@ -12,7 +12,6 @@ import { IconCheck, IconGamepad, IconLock, IconRemix } from './Icons';
 import { BetaHero, PlayMintLogo } from './BetaShell';
 import { HomeSections } from './BetaPages';
 import QuickStartPicker from './QuickStartPicker';
-import CreateInspiration from './CreateInspiration';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
@@ -60,8 +59,6 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const [modeChoice, setModeChoice] = useState(undefined);
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
   const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
-  const inspirationMode = AVAILABLE_MODES.find(({ key }) => key === modeChoice);
-  const [inspirationModeRequired, setInspirationModeRequired] = useState(false);
   const [terminalLogs, setTerminalLogs] = useState([]);
   const [progress, setProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState('');
@@ -200,25 +197,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setTimeout(() => setToastMessage(''), 3000);
   };
 
-  const submitPrompt = (text, options) => {
+  const handleGenerate = (e) => {
+    e.preventDefault();
     if (isGenerating) return;
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
-    processPrompt(text, options).catch(console.error);
-  };
-
-  const handleGenerate = (e) => {
-    e.preventDefault();
-    submitPrompt(prompt);
-  };
-
-  const createFromInspiration = (text) => {
-    if (!inspirationMode) {
-      setInspirationModeRequired(true);
-      return;
-    }
-    setPrompt(text);
-    submitPrompt(text, { mode: inspirationMode.key });
+    processPrompt(prompt).catch(console.error);
   };
 
   // Terminal pipeline failure never dead-ends the flow: boot the game on built-in
@@ -488,7 +472,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     requestAnimationFrame(() => setTimeout(resolve, 0));
   });
 
-  const processPrompt = async (input, options = modeOptions) => {
+  const processPrompt = async (input) => {
     const text = input.trim();
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
@@ -541,7 +525,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         const result = await generateGameConfig(text, (logText, progressVal) => {
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
-        }, options);
+        }, modeOptions);
         overlayConfig = result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
@@ -570,7 +554,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         if (overlayConfig) {
           failToStatic(
             err, overlayConfig,
-            () => processPrompt(text, options),
+            () => processPrompt(text),
             (cfg) => { setTransitionPhase('done'); onGenerate('custom', cfg); }
           );
         } else {
@@ -587,12 +571,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       return;
     }
 
-    await generateFromPrompt(text, options);
+    await generateFromPrompt(text);
   };
 
   // The first-run (non-overlay) prompt generation: config → assets → boot, with
   // the built-in-world fallback. Also the remix's fallback path.
-  const generateFromPrompt = async (text, options = modeOptions) => {
+  const generateFromPrompt = async (text) => {
     console.log('[ScreenZero] Starting processPrompt compilation with prompt:', text);
     const token = beginRun();
     metrics.beginRun('generate', { via: 'prompt', promptChars: text.length });
@@ -612,7 +596,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         console.log(`[ScreenZero Progress Callback] Log: "${logText}", Progress: ${progressVal}%`);
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
-      }, options);
+      }, modeOptions);
       generatedConfig = result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
@@ -649,7 +633,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         // phaser-load-complete → 100% → fade; a custom world asks first.
         failToStatic(
           err, generatedConfig,
-          () => generateFromPrompt(text, options),
+          () => generateFromPrompt(text),
           (cfg) => onStartTransition({
             ...cfg,
             remixParentId: currentConfig?.remixParentId || null,
@@ -853,7 +837,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 <div className="pm-beta-mode-grid">
                   {AVAILABLE_MODES.map(({ key, label, desc, art }) => (
                     <button key={key} type="button" className="pm-beta-mode-card" aria-pressed={selectedMode === key}
-                      onClick={() => { setModeChoice(key); setInspirationModeRequired(false); }}>
+                      onClick={() => setModeChoice(key)}>
                       <img src={art} alt="" width="704" height="440" />
                       {selectedMode === key && <span className="pm-beta-mode-check"><IconCheck /></span>}
                       <span className="pm-beta-mode-copy"><strong>{label}</strong><span>{desc}</span></span>
@@ -890,13 +874,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </div>
                 </>
               ) : (
-                <>
-                  <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
-                  {!isOverlay && !currentConfig?.remixParentTitle && (
-                    <CreateInspiration modeLabel={inspirationMode?.label} modeRequired={inspirationModeRequired}
-                      onCreate={createFromInspiration} disabled={isGenerating} />
-                  )}
-                </>
+                <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
               )}
             </section>
             {DEV_TOOLS && (
