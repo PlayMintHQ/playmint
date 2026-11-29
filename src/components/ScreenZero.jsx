@@ -3,7 +3,7 @@ import { GAME_PRESETS } from '../gameConfig';
 import { applyCreationSettings, applyDifficultyPreset, buildActionQuestLayout } from '../game/gameplaySettings';
 import { generateGameConfig } from '../game/geminiService';
 import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
-import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, THEME_LABELS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
+import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, buildPromptFallback, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
 import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld, recordQuickStartPick, readRecent, quickStartTitle } from '../game/quickStart';
 import * as metrics from '../game/metrics';
 import AccountButton from '../auth/AccountButton';
@@ -227,14 +227,13 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   });
 
   // A failed run. Built-in world prompt → boot that world WITH a notice saying why.
-  // Custom world → ask: Retry / Play a built-in world / Back. A random world under
-  // the player's own title ("Japan" shown as space) was the reported bug.
+  // Custom world → offer a retry or a playable level with built-in artwork.
   const failToStatic = (err, config, retry, boot) => {
     const reason = err?.fallbackReason || describeFailure(err);
     if (THEME_KEYS.includes(config?.themeKey)) {
-      const notice = `${reason} Playing the built-in ${THEME_LABELS[config.themeKey]} world instead.`;
-      setTerminalLogs(prev => [...prev, `[ASSETS] ${notice}`]);
-      boot(buildStaticBoot(config, config.themeKey, notice).config);
+      const { config: fallback } = buildPromptFallback(config, config.themeKey, reason);
+      setTerminalLogs(prev => [...prev, `[ASSETS] ${fallback.staticNotice}`]);
+      boot(fallback);
       return;
     }
     setTerminalLogs(prev => [...prev, `[ASSETS] ${reason}`]);
@@ -759,7 +758,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
               <div data-testid="fallback-choice">
                 <p role="alert">
                   {(isGuestLimit(fallbackChoice.reason) || fallbackChoice.guestLimit) && <strong>Free guest limit reached<br /></strong>}
-                  {fallbackChoice.reason} No AI art was made for this world.
+                  {fallbackChoice.reason}
                 </p>
                 <div className="pm-route__actions">
                   {fallbackChoice.guestLimit && canSignIn && (
@@ -771,10 +770,9 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   }}>Try again</button>
                   <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
                     const { reason, themeKey, config, boot } = fallbackChoice;
-                    const notice = `${reason} Playing the built-in ${THEME_LABELS[themeKey]} world instead.`;
                     setFallbackChoice(null);
-                    boot(buildStaticBoot(config, themeKey, notice).config);
-                  }}>Play a built-in {THEME_LABELS[fallbackChoice.themeKey]} world</button>
+                    boot(buildPromptFallback(config, themeKey, reason).config);
+                  }}>Play with built-in artwork</button>
                   <button type="button" className="pm-btn pm-btn-muted" onClick={resetToPrompt}>Back</button>
                 </div>
               </div>

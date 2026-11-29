@@ -1459,7 +1459,7 @@ function App() {
       // The Creator Panel/Quick Edit must never swap a running game for a built-in
       // world after a failed redraw — keep the game and say why.
       if (gen.staticBoot) {
-        const why = (gen.config?.staticNotice || 'AI art could not be generated.').replace(/\s*Playing the built-in.*$/, '');
+        const why = gen.fallbackReason || 'AI art could not be generated.';
         throw new Error(`${why} Your current game was kept.`);
       }
 
