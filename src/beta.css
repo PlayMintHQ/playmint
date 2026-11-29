@@ -666,6 +666,8 @@
   font-size: .875rem;
 }
 .pm-beta-slider-label { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; font-size: .9375rem; }
+.pm-beta-slider-value { display: flex; align-items: baseline; gap: .5rem; flex: none; }
+.pm-beta-slider-value .pm-beta-auto { min-height: 44px; }
 .pm-beta-slider-label output { color: var(--pm-beta-mint); font-variant-numeric: tabular-nums; }
 .pm-beta-setting-help { display: block; margin: .25rem 0 .45rem; color: var(--pm-text-secondary); font-size: .8125rem; line-height: 1.45; }
 .pm-beta-slider-field .pm-slider { margin: .75rem 0 .5rem; }

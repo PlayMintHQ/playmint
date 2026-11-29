@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
-import { normalizeRunnerPacing, generateProceduralLayout } from '../game/promptUtils';
+import { applyCreationSettings, applyDifficultyPreset, buildActionQuestLayout } from '../game/gameplaySettings';
 import { generateGameConfig } from '../game/geminiService';
 import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
 import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, THEME_LABELS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
@@ -12,6 +12,7 @@ import { IconCheck, IconGamepad, IconLock, IconRemix } from './Icons';
 import { BetaHero, PlayMintLogo } from './BetaShell';
 import { HomeSections } from './BetaPages';
 import QuickStartPicker from './QuickStartPicker';
+import { CreateGameSettings } from './GameplayControls';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
@@ -59,6 +60,11 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const [modeChoice, setModeChoice] = useState(undefined);
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
   const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
+  const [settingsByMode, setSettingsByMode] = useState({});
+  const showCreationSettings = page === 'create' && !isOverlay && !currentConfig?.remixParentTitle;
+  // Gameplay overrides are applied at boot, after cached or generated artwork
+  // has been resolved. They do not affect cache keys or requested art slots.
+  const creationOverrides = showCreationSettings && modeChoice ? settingsByMode[modeChoice] : undefined;
   const [terminalLogs, setTerminalLogs] = useState([]);
   const [progress, setProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState('');
@@ -396,7 +402,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
-        ...bootConfigFor(newConfig, gen, qs),
+        ...applyCreationSettings(bootConfigFor(newConfig, gen, qs), creationOverrides),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null,
         preloadedImages: gen.preloadedImages,
@@ -410,7 +416,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       console.error('[Compilation Error] Preset asset generation failed, using static theme:', err);
       setTerminalLogs(prev => [...prev, `[ASSETS] ${describeFailure(err)} Launching with the built-in artwork.`]);
       onStartTransition({
-        ...toStaticThemeConfig(newConfig),
+        ...applyCreationSettings(toStaticThemeConfig(newConfig), creationOverrides),
         ...(isGuestLimit(err) ? { staticNotice: `${describeFailure(err)} Playing the built-in artwork instead.` } : {}),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null
@@ -618,7 +624,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
-        ...gen.config,
+        ...applyCreationSettings(gen.config, creationOverrides),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null,
         preloadedImages: gen.preloadedImages,
@@ -635,7 +641,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           err, generatedConfig,
           () => generateFromPrompt(text),
           (cfg) => onStartTransition({
-            ...cfg,
+            ...applyCreationSettings(cfg, creationOverrides),
             remixParentId: currentConfig?.remixParentId || null,
             remixParentTitle: currentConfig?.remixParentTitle || null
           })
@@ -656,15 +662,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // physics, and a random layout seed (shooter cover/hazards) stored in the config
   // so a saved or shared game keeps its arena.
   const buildQuickStartConfig = async (mode, world) => {
-    const { config } = await generateGameConfig(world.prompt, () => {}, { mode });
-    config.difficulty = getRandomDifficulty();
-    applyDifficulty(config, mode);
+    const result = await generateGameConfig(world.prompt, () => {}, { mode });
+    const config = applyDifficultyPreset(result.config, getRandomDifficulty());
     if (config.gameType === 'platformer') {
-      config.layoutArray = generateProceduralLayout(world.prompt, 'action_quest', config.worldWidth || 4000, config.difficulty, {
-        walkSpeed: config.actionWalkSpeed,
-        jumpHeight: config.actionJumpHeight,
-        gravity: config.actionGravity
-      });
+      config.layoutArray = buildActionQuestLayout(config);
     }
     // Built-in world for any fallback (never the custom-world choice dialog).
     config.themeKey = THEME_KEYS.includes(config.themeKey) ? config.themeKey : world.theme;
@@ -696,8 +697,9 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       if (token.cancelled) return;
       console.error('[QuickStart] failed before compiling:', err);
       const mode = getRandomMode(selectedMode);
-      const config = { ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, difficulty: getRandomDifficulty(), themeKey: pickRandomTheme() };
-      applyDifficulty(config, mode);
+      const config = applyDifficultyPreset({
+        ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, themeKey: pickRandomTheme(),
+      }, getRandomDifficulty());
       startCompilationSequence(config, 'Quick Start', null, { mode, view: viewForMode(mode), pick: null, known: new Map(), cachedIds: new Set() });
     } finally {
       quickStartBusyRef.current = false;
@@ -717,38 +719,15 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     const pick = choice ? { world: choice, generate: false } : pickQuickStartWorld(view, { cachedIds, canSpend });
     if (!pick) {
       // No pool art usable at all: the resolver boots a built-in world.
-      const config = { ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, difficulty: getRandomDifficulty(), themeKey: pickRandomTheme() };
-      applyDifficulty(config, mode);
+      const config = applyDifficultyPreset({
+        ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, themeKey: pickRandomTheme(),
+      }, getRandomDifficulty());
       startCompilationSequence(config, 'Quick Start', null, { mode, view, pick: null, known, cachedIds });
       return;
     }
     const config = await buildQuickStartConfig(mode, pick.world);
     if (token.cancelled) return;
     startCompilationSequence(config, `Quick Start · ${pick.world.label}`, null, { mode, view, pick, known, cachedIds });
-  };
-
-  const applyDifficulty = (config, mode) => {
-    const diff = config.difficulty; // 1 to 10
-    if (mode === 'standard') {
-      config.runSpeed = 200 + (diff * 40); // 240 to 600
-      // The dial's floor is the shortest interval this jump can clear, not a
-      // fixed 800ms: below one airtime the next obstacle lands while the player
-      // is still airborne, which is unwinnable rather than hard. Difficulty past
-      // that point is expressed by runSpeed, which the same dial already raises.
-      const playableFloor = normalizeRunnerPacing({
-        obstacleDelay: 2000 - (diff * 120),
-        jumpForce: config.jumpForce,
-        gravity: config.gravity
-      }).obstacleDelay;
-      config.obstacleDelay = playableFloor;
-    } else if (mode === 'action_quest') {
-      config.actionEnemyCount = Math.floor(diff * 1.5); // 1 to 15
-      config.actionJumpHeight = 400 + (diff * 30);
-    } else if (mode === 'shooter_arena') {
-      config.shooterEnemiesPerWave = 2 + Math.round(diff * 0.6); // 3 to 8
-      config.shooterEnemySpeed = 70 + diff * 12; // 82 to 190
-      config.shooterFireRate = Math.max(200, 700 - diff * 40); // 660 to 300
-    }
   };
 
   const isHome = page === 'home' && !isOverlay;
@@ -874,7 +853,17 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </div>
                 </>
               ) : (
-                <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
+                <>
+                  <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
+                  {showCreationSettings && (
+                    <CreateGameSettings gameType={GAME_PRESETS[modeChoice]?.gameType} overrides={creationOverrides || {}}
+                      onSetValue={(name, value) => setSettingsByMode(previous => ({
+                        ...previous,
+                        [modeChoice]: { ...previous[modeChoice], [name]: value },
+                      }))}
+                      onReset={() => setSettingsByMode(previous => ({ ...previous, [modeChoice]: {} }))} />
+                  )}
+                </>
               )}
             </section>
             {DEV_TOOLS && (

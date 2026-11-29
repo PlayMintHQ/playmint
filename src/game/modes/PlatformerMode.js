@@ -14,7 +14,7 @@ export default class PlatformerMode extends BaseMode {
     this.gravity = this.scene.gameConfig.actionGravity || theme.gravity || 1500;
     
     // Feature hooks for future combat implementation
-    this.enemyCount = this.scene.gameConfig.actionEnemyCount || 5;
+    this.enemyCount = this.scene.gameConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = this.scene.gameConfig.actionProjectileEnabled || false;
     
     // World width. The CONFIG owns it, not the theme: the level is generated
@@ -510,7 +510,7 @@ export default class PlatformerMode extends BaseMode {
 
   onConfigUpdate(newConfig, oldConfig) {
     this.jumpForce = newConfig.actionJumpHeight || 600;
-    this.enemyCount = newConfig.actionEnemyCount || 5;
+    this.enemyCount = newConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = !!newConfig.actionProjectileEnabled;
     this.moveSpeed = newConfig.actionWalkSpeed || ACTION_WALK_SPEED_DEFAULT;
     

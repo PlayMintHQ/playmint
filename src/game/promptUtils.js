@@ -3,7 +3,7 @@
  * Prompt Parsing and Parameter Generation Utilities
  */
 
-import { ACTION_PLATFORM_TILE_W, actionJumpReach, actionJumpRise, runnerMinJumpForce, runnerMinObstacleInterval } from '../gameConfig.js';
+import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, actionJumpReach, actionJumpRise, runnerMinJumpForce, runnerMinObstacleInterval } from '../gameConfig.js';
 
 // Automated mechanics tuning table mapping keywords to gameplay variables
 //
@@ -146,7 +146,7 @@ export function createAssetGenerationRequest(promptText, themeKey) {
  * @param {string} mode
  * @param {number} worldWidth  Total world width; the chain spans EDGE_MARGIN in from both ends.
  * @param {number} difficulty
- * @param {{walkSpeed?: number, jumpHeight?: number, gravity?: number}} [physics]
+ * @param {{walkSpeed?: number, jumpHeight?: number, gravity?: number, fitToPhysics?: boolean}} [physics]
  */
 export function generateProceduralLayout(promptText, mode, worldWidth = 4000, difficulty = 5, physics = {}) {
   const lower = promptText.toLowerCase();
@@ -180,8 +180,15 @@ export function generateProceduralLayout(promptText, mode, worldWidth = 4000, di
   // gap is a fraction of `reach` (never a fixed pixel count) and every vertical
   // step a fraction of `rise`, so the chain stays completable when a prompt
   // keyword rewrites walk speed, jump or gravity.
-  const reach = Math.max(140, actionJumpReach(physics));
-  const rise = Math.max(40, actionJumpRise(physics));
+  const jumpReach = actionJumpReach(physics);
+  const jumpRise = actionJumpRise(physics);
+  const reach = physics.fitToPhysics ? jumpReach : Math.max(140, jumpReach);
+  const rise = physics.fitToPhysics ? jumpRise : Math.max(40, jumpRise);
+  // The settings allow jumps below the usual platform height. Scale the platform
+  // surfaces toward the ground for those jumps, including the first landing.
+  const elevationScale = physics.fitToPhysics ? Math.min(1, rise / 260) : 1;
+  const groundLevelCenter = floorY + ACTION_PLATFORM_TILE_H / 2;
+  const layoutY = (y) => Math.round(groundLevelCenter - (groundLevelCenter - y) * elevationScale);
 
   // Density keywords only pick a window INSIDE the reach budget.
   const densityGap = {
@@ -238,7 +245,7 @@ export function generateProceduralLayout(promptText, mode, worldWidth = 4000, di
 
     platforms.push({
       x: Math.round(left + width / 2),
-      y: Math.round(targetY),
+      y: layoutY(targetY),
       scaleX: parseFloat(scaleX.toFixed(2)),
       hasEnemy: hasEnemy
     });
@@ -257,7 +264,7 @@ export function generateProceduralLayout(promptText, mode, worldWidth = 4000, di
   const padLeft = Math.max(Math.min(prevRight + gapWindow(gapMin, gapMax), padLeftMax), prevRight);
   platforms.push({
     x: Math.round(padLeft + finishWidth / 2),
-    y: padY,
+    y: layoutY(padY),
     scaleX: finishScaleX,
     hasEnemy: false
   });

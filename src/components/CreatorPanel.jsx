@@ -1,11 +1,12 @@
 import React, { memo, useCallback, useState } from 'react';
-import { GAME_PRESETS, ACTION_WALK_SPEED_DEFAULT } from '../gameConfig';
+import { GAME_PRESETS } from '../gameConfig';
 import { IconShare, IconExport, IconImport, IconReset, IconHome } from './Icons';
 import { downloadCostReport } from '../game/assetPipeline/costReport';
 import { downloadMetricsReport } from '../game/metricsReport';
 import { getRecords as getTimingRecords } from '../game/metrics';
 import { ensureUploaded } from '../game/assetCache';
-import { normalizeRunnerPacing } from '../game/promptUtils';
+import { applyDifficultyPreset, DIFFICULTY_CONTROL, MODE_CONTROLS, MOVEMENT_CONTROLS } from '../game/gameplaySettings';
+import { ArenaRuleControls, ModeSliders, SettingsGroup } from './GameplayControls';
 import { resolveArenaRules } from '../game/modes/arenaHazards';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
 import ConfirmDialog from './ConfirmDialog';
@@ -51,109 +52,6 @@ const GameNameInput = memo(({ value, onCommit }) => {
   );
 });
 GameNameInput.displayName = 'GameNameInput';
-
-const movementControls = {
-  runner: [
-    { name: 'runSpeed', label: 'Speed', min: 100, max: 1000, step: 10, fallback: 350 },
-    { name: 'jumpForce', label: 'Jump force', min: 200, max: 1500, step: 10, fallback: 750, help: 'Higher values make the Runner jump higher.' },
-    { name: 'gravity', label: 'Gravity', min: 500, max: 3500, step: 50, fallback: 1800, help: 'Higher gravity pulls the player down faster and shortens airtime.' },
-  ],
-  platformer: [
-    { name: 'actionWalkSpeed', label: 'Move speed', min: 200, max: 600, step: 10, fallback: ACTION_WALK_SPEED_DEFAULT },
-    { name: 'actionJumpHeight', label: 'Jump height', min: 200, max: 1500, step: 10, fallback: 600 },
-    { name: 'actionGravity', label: 'Gravity', min: 500, max: 3500, step: 50, fallback: 1500, help: 'Higher gravity makes the player fall faster.' },
-  ],
-  shooter: [
-    { name: 'shooterMoveSpeed', label: 'Move speed', min: 100, max: 500, step: 10, fallback: 260 },
-  ],
-};
-
-const modeControls = {
-  runner: [
-    { name: 'obstacleDelay', label: 'Spawn delay (ms)', min: 400, max: 2500, step: 100, fallback: 1200, help: 'Time between obstacles. Lower values make obstacles arrive more often.' },
-  ],
-  platformer: [
-    { name: 'actionEnemyCount', label: 'Enemy count', min: 0, max: 20, step: 1, fallback: 5 },
-  ],
-  shooter: [
-    { name: 'shooterFireRate', label: 'Fire rate (ms)', min: 150, max: 1500, step: 25, fallback: 500, help: 'Time between shots. Lower values let the player fire faster.' },
-    { name: 'shooterProjectileSpeed', label: 'Projectile speed', min: 200, max: 900, step: 10, fallback: 500 },
-    { name: 'shooterFireRange', label: 'Fire range', min: 150, max: 800, step: 10, fallback: 400 },
-    { name: 'shooterEnemySpeed', label: 'Enemy speed', min: 40, max: 400, step: 10, fallback: 100 },
-    { name: 'shooterWaveCount', label: 'Wave count', min: 1, max: 20, step: 1, fallback: 5 },
-    { name: 'shooterEnemiesPerWave', label: 'Enemies per wave', min: 1, max: 20, step: 1, fallback: 4 },
-  ],
-};
-
-function SettingSlider({ name, label, value, help, onChange, ...range }) {
-  const id = `pm-settings-${name}`;
-  return (
-    <div className="pm-beta-slider-field">
-      <div className="pm-beta-slider-label">
-        <label htmlFor={id}>{label}</label>
-        <output htmlFor={id}>{Math.round(value)}</output>
-      </div>
-      {help && <p id={`${id}-help`} className="pm-beta-setting-help">{help}</p>}
-      <input type="range" className="pm-slider" id={id} name={name} value={value} onChange={onChange}
-        aria-describedby={help ? `${id}-help` : undefined} {...range} />
-    </div>
-  );
-}
-
-function ModeSliders({ controls, liveParams, onSliderChange }) {
-  return controls?.map(({ fallback, ...control }) => (
-    <SettingSlider key={control.name} {...control} value={liveParams[control.name] || fallback} onChange={onSliderChange} />
-  ));
-}
-
-const ArenaRuleControls = ({ liveParams, onSliderChange }) => {
-  const rules = resolveArenaRules(liveParams);
-  return (
-    <>
-      <div>
-        <label className="pm-label" htmlFor="pm-arena-edge">Arena edge</label>
-        <select id="pm-arena-edge" name="shooterEdge" value={rules.edge} onChange={onSliderChange}>
-          <option value="wall">Solid walls</option>
-          <option value="void">Deadly drop (rooftop / cliff)</option>
-          <option value="water">Deep water (island)</option>
-        </select>
-      </div>
-      <div>
-        <label className="pm-label" htmlFor="pm-arena-hazard">Hazard pools</label>
-        <p id="pm-arena-hazard-help" className="pm-beta-setting-help">Hazards occupy parts of the arena. Shallow water slows movement, burns deal damage, and pits cause falls.</p>
-        <select id="pm-arena-hazard" aria-describedby="pm-arena-hazard-help" name="shooterHazard" value={rules.hazard} onChange={onSliderChange}>
-          <option value="none">None</option>
-          <option value="lava">Lava (burns)</option>
-          <option value="fire">Fire (burns)</option>
-          <option value="acid">Acid (burns)</option>
-          <option value="water">Shallow water (slows)</option>
-          <option value="pit">Pits (fall)</option>
-        </select>
-      </div>
-      {rules.hazard !== 'none' && (
-        <SettingSlider name="shooterHazardCount" label="Hazard pool count" min="1" max="4" step="1"
-          value={rules.count} onChange={onSliderChange} />
-      )}
-    </>
-  );
-};
-
-function SettingsGroup({ title, collapsible = false, children }) {
-  if (collapsible) {
-    return (
-      <details className="pm-beta-settings-group">
-        <summary>{title}</summary>
-        <div className="pm-beta-settings-fields">{children}</div>
-      </details>
-    );
-  }
-  return (
-    <section className="pm-beta-settings-group">
-      <h3>{title}</h3>
-      <div className="pm-beta-settings-fields">{children}</div>
-    </section>
-  );
-}
 
 const ConfigActions = ({ liveParams, setLiveParams, setPresetKey, onHomeClick }) => {
   const [exportStatus, setExportStatus] = useState('idle');
@@ -409,31 +307,8 @@ const CreatorPanel = ({
   };
 
   const handleDifficultyChange = (e) => {
-    const diff = parseInt(e.target.value, 10);
-    const mode = liveParams.gameType;
-    
-    setLiveParams(prev => {
-      const config = { ...prev, difficulty: diff };
-      if (mode === 'runner') {
-        config.runSpeed = 200 + (diff * 40);
-        // Floored at the shortest interval this jump can clear (see
-        // ScreenZero.applyDifficulty) — the dial expresses harder runs through
-        // runSpeed rather than through an unwinnable obstacle interval.
-        config.obstacleDelay = normalizeRunnerPacing({
-          obstacleDelay: 2000 - (diff * 120),
-          jumpForce: config.jumpForce,
-          gravity: config.gravity
-        }).obstacleDelay;
-      } else if (mode === 'platformer') {
-        config.actionEnemyCount = Math.floor(diff * 1.5);
-        config.actionJumpHeight = 400 + (diff * 30);
-      } else if (mode === 'shooter') {
-        config.shooterEnemiesPerWave = 2 + Math.round(diff * 0.6);
-        config.shooterEnemySpeed = 70 + diff * 12;
-        config.shooterFireRate = Math.max(200, 700 - diff * 40);
-      }
-      return config;
-    });
+    const difficulty = Number(e.target.value);
+    setLiveParams(previous => applyDifficultyPreset(previous, difficulty));
   };
 
   return (
@@ -480,9 +355,7 @@ const CreatorPanel = ({
 
         <SettingsGroup title="Gameplay & difficulty">
           {isCustom ? (
-            <SettingSlider name="difficulty" label="Difficulty" min="1" max="10" step="1"
-              value={liveParams.difficulty || 5} onChange={handleDifficultyChange}
-              help="Adjusts several settings at once, such as Runner speed or the number of enemies." />
+            <ModeSliders controls={[DIFFICULTY_CONTROL]} liveParams={liveParams} onSliderChange={handleDifficultyChange} />
           ) : (
             <button type="button" className="pm-btn pm-btn-outline" onClick={() => setPresetKey('custom')}>Custom tuning</button>
           )}
@@ -491,10 +364,10 @@ const CreatorPanel = ({
         {isCustom && (
           <>
             <SettingsGroup title="Physics & movement" collapsible>
-              <ModeSliders controls={movementControls[liveParams.gameType]} liveParams={liveParams} onSliderChange={onSliderChange} />
+              <ModeSliders controls={MOVEMENT_CONTROLS[liveParams.gameType]} liveParams={liveParams} onSliderChange={onSliderChange} />
             </SettingsGroup>
             <SettingsGroup title="Mode-specific settings" collapsible>
-              <ModeSliders controls={modeControls[liveParams.gameType]} liveParams={liveParams} onSliderChange={onSliderChange} />
+              <ModeSliders controls={MODE_CONTROLS[liveParams.gameType]} liveParams={liveParams} onSliderChange={onSliderChange} />
               {liveParams.gameType === 'platformer' && (
                 <label className="pm-beta-setting-toggle">
                   <input type="checkbox" checked={!!liveParams.actionProjectileEnabled}
@@ -502,7 +375,7 @@ const CreatorPanel = ({
                   Enable projectiles
                 </label>
               )}
-              {liveParams.gameType === 'shooter' && <ArenaRuleControls liveParams={liveParams} onSliderChange={onSliderChange} />}
+              {liveParams.gameType === 'shooter' && <ArenaRuleControls rules={resolveArenaRules(liveParams)} onSliderChange={onSliderChange} />}
             </SettingsGroup>
           </>
         )}
