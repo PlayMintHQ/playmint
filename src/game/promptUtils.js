@@ -299,10 +299,7 @@ export function parsePromptKeywords(text) {
   let keywordsMatched = 0;
 
   // 1. Parse Mode Intent
-  // "modeExplicit" means the request NAMED a mode. It outranks a sticky UI
-  // selection: opening the prompt overlay on a runner and typing "action quest
-  // with skeletons" must not silently stay a runner. Generic words ("fight",
-  // "run") still lose to the user's explicit mode buttons.
+  // A named mode outranks an inherited mode hint in the config generator.
   let modeExplicit = false;
   if (lower.match(/(shooter arena|arena shooter|top[- ]?down shooter|twin[- ]?stick|bullet hell)/)) {
     mode = 'shooter_arena';

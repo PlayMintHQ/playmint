@@ -1,19 +1,12 @@
-// /my-games (protected view) and the reserved /g/:id + not-found stubs.
-//
-// 2026-09-27, contract §2B: the shell becomes the real library — a responsive
-// card grid (thumbnail, title, mode, date, Play) with rename and delete-with-
-// confirmation. All data access lives in src/game/savedGames/index.js; this
-// component is presentation + intent only.
-//
 // PLAY opens the game's own record: /g/<rowId>?play=1 (2026-11-05, client: "a
 // Community game should load from its exact public game ID / public game
 // record"). The public page fetches that row by id and boots it — one path for
 // My Games, Community and shared links, always the row that was clicked.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/authContext';
-import AccountButton from '../auth/AccountButton';
 import ConfirmDialog from './ConfirmDialog';
-import { IconPlay, IconGlobe, IconLock, IconShare, IconRemix } from './Icons';
+import { IconPlay, IconGlobe, IconLock, IconShare, IconRemix, IconGamepad, IconSearch } from './Icons';
+import { BetaHero, BetaLink } from './BetaShell';
 import { navigate } from '../router';
 import { listMyGames, listPublicGames, renameGame, deleteGame, setGameVisibility, setGameRemix } from '../game/savedGames';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
@@ -48,23 +41,6 @@ const loadLibrary = async (userId) => {
     schemaMissing: !!res.schemaMissing,
   };
 };
-
-function RouteShell({ title, children }) {
-  return (
-    <div className="pm-route">
-      <header className="pm-route__bar">
-        <button type="button" className="pm-route__home" onClick={() => navigate('/')} aria-label="PlayMint home">
-          <img src="/assets/Logo_PlayMint_(transparent).png" alt="PlayMint" />
-        </button>
-        <AccountButton />
-      </header>
-      <main className="pm-route__main">
-        <h1 className="pm-heading pm-route__title">{title}</h1>
-        {children}
-      </main>
-    </div>
-  );
-}
 
 /**
  * Play a saved game: a fresh document on the game's own record. Cross-document on
@@ -193,7 +169,7 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
   const handleCopy = () => startShare('copy');
 
   return (
-    <article className="pm-library__card">
+    <article className={`pm-library__card${isCommunity ? ' pm-library__card--community' : ''}`}>
       <button
         type="button"
         className="pm-library__art"
@@ -227,6 +203,7 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
             aria-hidden="true"
           />
         )}
+        {isCommunity && <span className="pm-beta-mode-tag">{modeLabel(game.mode)}</span>}
         <span className="pm-library__playBadge" aria-hidden="true"><IconPlay /></span>
         {game.art_missing && !isCommunity && (
           <span
@@ -265,19 +242,21 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
           </div>
         ) : (
           <>
-            <h2 className="pm-library__title" title={game.title}>{game.title}</h2>
+            <h2 className="pm-library__title" title={game.title}>
+              {isCommunity ? <BetaLink to={`/g/${game.id}`}>{game.title}</BetaLink> : game.title}
+            </h2>
             <p className="pm-library__meta">
-              <span className="pm-library__mode">{modeLabel(game.mode)}</span>
+              {!isCommunity && <span className="pm-library__mode">{modeLabel(game.mode)}</span>}
               {isCommunity && game.creator_name && (
-                <span className="pm-library__mode" style={{ opacity: 0.9 }}>by {game.creator_name}</span>
+                <span className="pm-library__date">by {game.creator_name}</span>
               )}
               {game.remix_parent_id && (
                 <span className="pm-library__mode" style={{ color: 'var(--pm-accent-amber, #f59e0b)', borderColor: 'rgba(245, 158, 11, 0.4)' }} title="Remixed from an existing game">
                   <IconRemix /> Remixed
                 </span>
               )}
-              {formatDate(game.updated_at || game.created_at) && (
-                <span className="pm-library__date">{formatDate(game.updated_at || game.created_at)}</span>
+              {formatDate((isCommunity && game.published_at) || game.updated_at || game.created_at) && (
+                <span className="pm-library__date">{formatDate((isCommunity && game.published_at) || game.updated_at || game.created_at)}</span>
               )}
               {!isCommunity && (
                 <button 
@@ -354,7 +333,6 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
               onClick={() => {
                 navigate(`/g/${game.id}`);
               }}
-              style={{ color: 'var(--pm-accent-amber, #f59e0b)', borderColor: 'rgba(245, 158, 11, 0.4)' }}
               title="View public details and remix"
             >
               <IconRemix /> Remix
@@ -405,9 +383,6 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
 
 export function MyGamesPage() {
   const { status, user, displayName, openSignIn } = useAuth();
-  const [activeTab, setActiveTab] = useState('mine');
-  const [publicData, setPublicData] = useState(null);
-  const [loadingPublic, setLoadingPublic] = useState(false);
 
   // The loaded library is stored WITH the user id it belongs to, and rendered
   // only while that id still matches. Two reasons, one mechanism:
@@ -426,42 +401,27 @@ export function MyGamesPage() {
   const error = mine?.error || '';
   const schemaMissing = !!mine?.schemaMissing;
 
-  // Protected view for My Games: a guest landing here gets the sign-in dialog
-  useEffect(() => {
-    if (activeTab === 'mine' && status === 'guest') openSignIn('my-games');
-  }, [activeTab, status, openSignIn]);
-
   const refreshKey = status === 'authed' ? (user?.id || null) : null;
-
-  useEffect(() => {
-    if (refreshKey === null) return;
-    loadLibrary(refreshKey).then(setLoaded);
-  }, [refreshKey]);
-
-  // Load public community games when switching to public tab
-  useEffect(() => {
-    if (activeTab === 'public' && !publicData && !loadingPublic) {
-      setLoadingPublic(true);
-      listPublicGames().then((res) => {
-        setPublicData(res);
-        setLoadingPublic(false);
-      });
-    }
-  }, [activeTab, publicData, loadingPublic]);
 
   // A save fired while a game is running dispatches this, so the grid is current
   // the moment the user walks in rather than showing a pre-save snapshot.
   useEffect(() => {
     if (refreshKey === null) return undefined;
-    const onChanged = () => {
-      loadLibrary(refreshKey).then(setLoaded);
-      if (activeTab === 'public') {
-        listPublicGames().then(setPublicData);
-      }
+    let current = true;
+    let request = 0;
+    const refresh = () => {
+      const next = ++request;
+      loadLibrary(refreshKey).then((result) => {
+        if (current && next === request) setLoaded(result);
+      });
     };
-    window.addEventListener('pm-games-changed', onChanged);
-    return () => window.removeEventListener('pm-games-changed', onChanged);
-  }, [refreshKey, activeTab]);
+    refresh();
+    window.addEventListener('pm-games-changed', refresh);
+    return () => {
+      current = false;
+      window.removeEventListener('pm-games-changed', refresh);
+    };
+  }, [refreshKey]);
 
   const handleRenamed = (id, title, visibility, allowRemix) => {
     setLoaded((prev) => (prev ? { ...prev, games: prev.games.map((g) => (g.id === id ? { ...g, title, ...(visibility ? { visibility } : {}), ...(allowRemix !== undefined ? { allow_remix: allowRemix } : {}) } : g)) } : prev));
@@ -482,163 +442,167 @@ export function MyGamesPage() {
   };
 
   return (
-    <RouteShell title={activeTab === 'mine' ? 'My Games' : 'Community Games'}>
-      {/* Tab Switcher: My Games | Community Games */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '1.25rem', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className={`pm-btn ${activeTab === 'mine' ? 'pm-btn-primary' : 'pm-btn-outline'}`}
-          onClick={() => setActiveTab('mine')}
-        >
-          My Games {mine?.games?.length ? `(${mine.games.length})` : ''}
-        </button>
-        <button
-          type="button"
-          className={`pm-btn ${activeTab === 'public' ? 'pm-btn-primary' : 'pm-btn-outline'}`}
-          onClick={() => setActiveTab('public')}
-        >
-          <IconGlobe /> Community Games {publicData?.games?.length ? `(${publicData.games.length})` : ''}
-        </button>
-      </div>
+    <main className="pm-beta-account-page">
+      <section className="pm-beta-account-card pm-beta-library">
+        <header>
+          <h1>My Games</h1>
+          <p>Your worlds, all in one place.</p>
+          {status === 'authed' && <BetaLink to="/create" className="pm-btn pm-btn-primary">Create a game</BetaLink>}
+        </header>
+        {status === 'loading' && <p className="pm-route__text">Loading your account…</p>}
 
-      {activeTab === 'public' && (
-        <>
-          <p className="pm-route__text">
-            Explore and play public games created and shared by the PlayMint community.
-          </p>
+        {status === 'disabled' && (
+          <p className="pm-route__text">Accounts are not enabled on this deployment.</p>
+        )}
 
-          {loadingPublic && <p className="pm-route__text">Loading community games…</p>}
-
-          {!loadingPublic && publicData?.error && (
-            <p className="pm-library__error" role="alert">{publicData.error}</p>
-          )}
-
-          {!loadingPublic && (!publicData?.games || publicData.games.length === 0) && !publicData?.error && (
-            <div className="pm-card pm-route__card">
-              <p className="pm-route__text">No public community games published yet. Make a game and click the Public toggle to share it with everyone!</p>
-              <div className="pm-route__actions">
-                <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/')}>Make a game</button>
-              </div>
+        {status === 'guest' && (
+          <div className="pm-beta-library-guest">
+            <IconGamepad />
+            <h2>Your adventures belong here.</h2>
+            <p>Sign in to save, manage, and publish your games.</p>
+            <div className="pm-route__actions">
+              <button type="button" className="pm-btn pm-btn-primary" onClick={() => openSignIn('my-games')}>Sign in</button>
+              <BetaLink to="/explore" className="pm-btn pm-btn-muted">Explore community games</BetaLink>
             </div>
-          )}
+          </div>
+        )}
 
-          {!loadingPublic && publicData?.games && publicData.games.length > 0 && (
-            <>
+        {status === 'authed' && (
+          <>
+            <p className="pm-route__text">
+              Signed in as <strong>{displayName}</strong>. Games you generate are saved here automatically.
+            </p>
+
+            {error && !schemaMissing && (
+              <p className="pm-library__error" role="alert">{error}</p>
+            )}
+            {schemaMissing && (
+              <p className="pm-library__error" role="alert">
+                Your game library is unavailable on this deployment.
+              </p>
+            )}
+
+            {loading && <p className="pm-route__text">Loading your games…</p>}
+
+            {!loading && !schemaMissing && games.length === 0 && !error && (
+              <div className="pm-card pm-route__card">
+                <p className="pm-route__text">Nothing saved yet. Make a game and it lands here on its own.</p>
+              </div>
+            )}
+
+            {!loading && games.length > 0 && (
               <div className="pm-library__grid">
-                {publicData.games.map((game) => (
+                {games.map((game) => (
                   <GameCard
                     key={game.id}
                     game={game}
-                    isCommunity={true}
+                    onRename={handleRenamed}
+                    onVisibility={(id, visibility) => handleRenamed(id, game.title, visibility)}
+                    onDelete={(g) => { setDeleteError(''); setPendingDelete(g); }}
                   />
                 ))}
               </div>
-              <div className="pm-route__actions pm-library__footer">
-                <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/')}>Make a game</button>
-              </div>
-            </>
-          )}
-        </>
-      )}
+            )}
+          </>
+        )}
 
-      {activeTab === 'mine' && (
-        <>
-          {status === 'loading' && <p className="pm-route__text">Loading your account…</p>}
-
-          {status === 'disabled' && (
-            <p className="pm-route__text">Accounts are not enabled on this deployment.</p>
-          )}
-
-          {status === 'guest' && (
-            <div className="pm-card pm-route__card">
-              <p className="pm-route__text">Sign in to see the games you have saved. Playing never needs an account.</p>
-              <div className="pm-route__actions">
-                <button type="button" className="pm-btn pm-btn-primary" onClick={() => openSignIn('my-games')}>Sign in</button>
-                <button type="button" className="pm-btn pm-btn-muted" onClick={() => setActiveTab('public')}>Explore Community Games</button>
-              </div>
-            </div>
-          )}
-
-          {status === 'authed' && (
-            <>
-              <p className="pm-route__text">
-                Signed in as <strong>{displayName}</strong>. Games you generate are saved here automatically.
-              </p>
-
-              {error && !schemaMissing && (
-                <p className="pm-library__error" role="alert">{error}</p>
-              )}
-              {schemaMissing && (
-                <p className="pm-library__error" role="alert">
-                  The games table has not been created in this Supabase project yet — the September migration still needs to be
-                  applied. PlayMint itself keeps working; only the library is unavailable.
-                </p>
-              )}
-
-              {loading && <p className="pm-route__text">Loading your games…</p>}
-
-              {!loading && !schemaMissing && games.length === 0 && !error && (
-                <div className="pm-card pm-route__card">
-                  <p className="pm-route__text">Nothing saved yet. Make a game and it lands here on its own.</p>
-                  <div className="pm-route__actions">
-                    <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/')}>Make a game</button>
-                  </div>
-                </div>
-              )}
-
-              {!loading && games.length > 0 && (
-                <>
-                  <div className="pm-library__grid">
-                    {games.map((game) => (
-                      <GameCard
-                        key={game.id}
-                        game={game}
-                        onRename={handleRenamed}
-                        onVisibility={(id, visibility) => handleRenamed(id, game.title, visibility)}
-                        onDelete={(g) => { setDeleteError(''); setPendingDelete(g); }}
-                      />
-                    ))}
-                  </div>
-                  <div className="pm-route__actions pm-library__footer">
-                    <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/')}>Make a game</button>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </>
-      )}
-
-      <ConfirmDialog
-        open={!!pendingDelete}
-        title="Delete this game?"
-        message={pendingDelete
-          ? `“${pendingDelete.title}” will be removed from My Games. You can always share the link again to keep it.`
-          : ''}
-        error={deleteError}
-        confirmLabel="Delete"
-        busy={deleting}
-        onCancel={() => { if (!deleting) { setPendingDelete(null); setDeleteError(''); } }}
-        onConfirm={confirmDelete}
-      />
-    </RouteShell>
+        <ConfirmDialog
+          open={!!pendingDelete}
+          title="Delete this game?"
+          message={pendingDelete
+            ? `“${pendingDelete.title}” will be removed from My Games. You can always share the link again to keep it.`
+            : ''}
+          error={deleteError}
+          confirmLabel="Delete"
+          busy={deleting}
+          onCancel={() => { if (!deleting) { setPendingDelete(null); setDeleteError(''); } }}
+          onConfirm={confirmDelete}
+        />
+      </section>
+    </main>
   );
 }
 
-export function RouteStubPage({ kind }) {
-  const isGame = kind === 'game';
+export function RouteStubPage() {
   return (
-    <RouteShell title={isGame ? 'Public game pages are coming' : 'Page not found'}>
-      <div className="pm-card pm-route__card">
-        <p className="pm-route__text">
-          {isGame
-            ? 'Shareable public game pages are on the way. For now, games are shared with the Share button inside a game.'
-            : 'There is nothing at this address.'}
-        </p>
-        <div className="pm-route__actions">
-          <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/')}>Back to PlayMint</button>
-        </div>
+    <main>
+      <BetaHero title="Page not found" />
+      <div className="pm-beta-width pm-beta-section">
+        <BetaLink to="/" className="pm-btn pm-btn-primary">Back to PlayMint</BetaLink>
       </div>
-    </RouteShell>
+    </main>
+  );
+}
+
+export function ExplorePage() {
+  return (
+    <main>
+      <BetaHero title="Explore Community Games" subtitle="Play, discover, and remix worlds made by creators like you." />
+      <section className="pm-beta-width pm-beta-catalogue">
+        <CommunityCatalogue />
+      </section>
+    </main>
+  );
+}
+
+export function CommunityCatalogue({ compact = false }) {
+  const [sort, setSort] = useState('updated');
+  const [search, setSearch] = useState('');
+  const [catalogue, setCatalogue] = useState(null);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    let request = 0;
+    const load = () => {
+      const next = ++request;
+      listPublicGames({ sort, limit: compact ? 12 : 60 }).then((result) => {
+        if (current && next === request) setCatalogue({ sort, retry, result });
+      });
+    };
+    load();
+    window.addEventListener('pm-games-changed', load);
+    return () => {
+      current = false;
+      window.removeEventListener('pm-games-changed', load);
+    };
+  }, [compact, retry, sort]);
+
+  const result = catalogue?.sort === sort && catalogue.retry === retry ? catalogue.result : null;
+  const term = search.trim().toLocaleLowerCase();
+  const games = (result?.games || []).filter((game) =>
+    [game.title, game.creator_name, modeLabel(game.mode)].some((value) => value?.toLocaleLowerCase().includes(term))
+  );
+
+  return (
+    <>
+      {!compact && (
+        <label className="pm-beta-search">
+          <IconSearch /><span className="pm-srOnly">Search worlds</span>
+          <input type="search" placeholder="Search worlds" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
+      )}
+      <div className="pm-beta-sorts" role="group" aria-label="Game order">
+        {[['updated', 'Recently updated'], ['new', 'New']].map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={sort === value} onClick={() => setSort(value)}>{label}</button>
+        ))}
+      </div>
+      {!result && <p className="pm-beta-catalogue-status" role="status">Loading community games…</p>}
+      {result && !result.ok && (
+        <div className="pm-beta-catalogue-status" role="status">
+          <p>Community games are unavailable{result.configured === false ? ' on this deployment' : ' right now'}.</p>
+          {result.configured !== false && <button className="pm-btn pm-btn-muted" type="button" onClick={() => setRetry((value) => value + 1)}>Try again</button>}
+        </div>
+      )}
+      {result?.ok && (
+        games.length ? (
+          <div className="pm-library__grid">{(compact ? games.slice(0, 3) : games).map((game) => (
+            <GameCard key={game.id} game={game} isCommunity />
+          ))}</div>
+        ) : <p className="pm-beta-catalogue-status" role="status">
+          {term ? 'No worlds match your search.' : 'No community games have been published yet.'}
+        </p>
+      )}
+    </>
   );
 }

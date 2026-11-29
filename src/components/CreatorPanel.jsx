@@ -433,7 +433,7 @@ const CreatorPanel = ({
   const isCustom = presetKey === 'custom';
   // Read only while the drawer is open — a localStorage hit per closed-panel
   // render would be pure waste, and the count only needs to be right on open.
-  const timingRuns = isOpen ? getTimingRecords().length : 0;
+  const timingRuns = import.meta.env.DEV && isOpen ? getTimingRecords().length : 0;
   const [promptText, setPromptText] = useState('');
   const [promptBusy, setPromptBusy] = useState(false);
   const [promptResult, setPromptResult] = useState(null);
@@ -496,10 +496,11 @@ const CreatorPanel = ({
     <div 
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
-      className="pm-glass-panel"
+      className="pm-glass-panel pm-beta-creator-panel"
+      inert={!isOpen}
       style={{
         position: 'fixed', top: 0, right: 0, height: '100dvh',
-        width: '100vw', maxWidth: '380px',
+        width: '100%', maxWidth: '430px',
         transform: isOpen ? 'translateX(0)' : 'translateX(100%)',
         transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)', zIndex: 1000,
         display: 'flex', flexDirection: 'column',
@@ -508,70 +509,11 @@ const CreatorPanel = ({
         pointerEvents: 'auto'
       }}
     >
-      {/* Atmospheric forge/world-creation backdrop */}
-      <div style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden' }}>
-        {/* Deep cosmic gradient */}
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: `
-            radial-gradient(ellipse at 20% 30%, rgba(0,229,153,0.10) 0%, transparent 60%),
-            radial-gradient(ellipse at 80% 70%, rgba(138,43,226,0.08) 0%, transparent 50%),
-            radial-gradient(ellipse at 50% 0%, rgba(255,140,0,0.05) 0%, transparent 40%),
-            linear-gradient(160deg, rgba(7,10,16,0.95) 0%, rgba(15,22,37,0.9) 100%)
-          `
-        }} />
-        {/* Subtle grid overlay */}
-        <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.04 }}>
-          <defs>
-            <pattern id="forge-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-              <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00E599" strokeWidth="0.3"/>
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#forge-grid)" />
-        </svg>
-        {/* Floating creation sparks */}
-        <div style={{
-          position: 'absolute', width: '4px', height: '4px', borderRadius: '50%',
-          background: 'var(--pm-accent-teal)', opacity: 0.3,
-          top: '15%', right: '20%',
-          animation: 'forgeDrift 6s infinite alternate', zIndex: 0
-        }} />
-        <div style={{
-          position: 'absolute', width: '3px', height: '3px', borderRadius: '50%',
-          background: 'var(--pm-accent-orange)', opacity: 0.25,
-          top: '45%', right: '60%',
-          animation: 'forgeDrift 8s infinite alternate-reverse', zIndex: 0
-        }} />
-        <div style={{
-          position: 'absolute', width: '5px', height: '5px', borderRadius: '50%',
-          background: 'var(--pm-accent-purple)', opacity: 0.2,
-          top: '70%', right: '25%',
-          animation: 'forgeDrift 7s infinite alternate', zIndex: 0
-        }} />
-        <div style={{
-          position: 'absolute', width: '2px', height: '2px', borderRadius: '50%',
-          background: '#fff', opacity: 0.4,
-          top: '30%', right: '75%',
-          animation: 'forgeDrift 9s infinite alternate-reverse', zIndex: 0
-        }} />
-        {/* Faint glow at panel edge */}
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: '2px',
-          background: 'linear-gradient(90deg, transparent, var(--pm-accent-teal), transparent)',
-          opacity: 0.4
-        }} />
-      </div>
-
-      {/* Content layer on top of backdrop */}
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-        <div style={{ padding: '24px', borderBottom: '1px solid var(--pm-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backdropFilter: 'blur(4px)' }}>
-          <div>
-            <h2 className="pm-heading" style={{ fontSize: '20px', margin: 0 }}>Creator Panel</h2>
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--pm-text-secondary)', fontSize: '24px', cursor: 'pointer' }}>✕</button>
-        </div>
-
-      <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto', overflowX: 'hidden', flex: 1 }}>
+      <header className="pm-beta-settings-heading">
+        <h2 className="pm-heading">Game settings</h2>
+        <button type="button" className="pm-btn pm-btn-muted" onClick={onClose}>Close</button>
+      </header>
+      <div className="pm-beta-settings-body">
 
         {/* 0. API Key Config (Development Only) */}
         {!import.meta.env.PROD && (
@@ -701,7 +643,7 @@ const CreatorPanel = ({
         </div>
 
         {isCustom && (
-          <div className="pm-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="pm-card pm-beta-settings-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <h3 className="pm-heading" style={{ fontSize: '16px', margin: 0, borderBottom: '1px solid var(--pm-border)', paddingBottom: '10px' }}>Difficulty & Tuning</h3>
             
             <div>
@@ -755,7 +697,7 @@ const CreatorPanel = ({
           {/* Downloadable spend report — every AI/cache game carries run telemetry
               now, INCLUDING $0 cache hits (the label shows the CURRENT run's cost;
               the report separates run cost from the art's original cost). */}
-          {!!liveParams?.assetMeta && (
+          {import.meta.env.DEV && !!liveParams?.assetMeta && (
             <button
               className="pm-btn pm-btn-outline"
               onClick={() => downloadCostReport(liveParams)}
@@ -781,7 +723,6 @@ const CreatorPanel = ({
           <ConfigActions liveParams={liveParams} setLiveParams={setLiveParams} setPresetKey={setPresetKey} onHomeClick={onHomeClick} />
         </div>
       </div>
-    </div>
     </div>
   );
 };

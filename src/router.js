@@ -1,14 +1,5 @@
-// Minimal path router (added 2026-09-19 with accounts). No library: the app has
-// three paths and owns its own URL hash (`#config=` share payloads), so a
-// 40-line store is simpler and safer than adopting a router.
-//
-//   /            → home (ScreenZero, or the running game)
-//   /my-games    → the signed-in user's library (protected view)
-//   /g/:id       → RESERVED for October's public game page
-//
-// Deep links work on Vercel through the SPA rewrite in vercel.json (which
-// excludes /api/). Phaser asset loads are absolute (`load.setPath('/')` in
-// GameManagerScene.preload) so nested paths can't break them.
+// The SPA owns its path routes and the existing #config= share hash.
+// Vercel rewrites deep links, with /g/:id retaining its preview endpoint.
 import { useSyncExternalStore } from 'react';
 
 const ROUTE_EVENT = 'pm-route-change';
@@ -16,7 +7,10 @@ const ROUTE_EVENT = 'pm-route-change';
 export const parseRoute = (pathname) => {
   const path = (pathname || '/').replace(/\/+$/, '') || '/';
   if (path === '/') return { name: 'home', params: {} };
-  if (path === '/my-games') return { name: 'my-games', params: {} };
+  const page = path.slice(1);
+  if (['explore', 'create', 'my-games', 'profile', 'pricing', 'about'].includes(page)) {
+    return { name: page, params: {} };
+  }
   const game = path.match(/^\/g\/([A-Za-z0-9-]{6,64})$/);
   if (game) return { name: 'game', params: { id: game[1] } };
   return { name: 'not-found', params: {} };

@@ -354,10 +354,10 @@ export const listMyGames = async () => {
 };
 
 /**
- * List all public community games across all players, newest first.
+ * List public community games across all players, ordered by update or publication.
  * Readable by anyone (anon and authed) thanks to RLS public read policy.
  */
-export const listPublicGames = async ({ limit = 60 } = {}) => {
+export const listPublicGames = async ({ limit = 60, sort = 'updated' } = {}) => {
   const supabase = await client();
   if (!supabase) return { ok: false, games: [], configured: false, error: 'Accounts are not enabled on this deployment.' };
   try {
@@ -365,7 +365,8 @@ export const listPublicGames = async ({ limit = 60 } = {}) => {
       .from('games')
       .select(COLUMNS)
       .eq('visibility', 'public')
-      .order('updated_at', { ascending: false })
+      .order(sort === 'new' ? 'published_at' : 'updated_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
       .limit(limit);
     if (error) {
       if (isSchemaMissing(error)) return { ok: false, games: [], configured: true, schemaMissing: true, error: error.message };
