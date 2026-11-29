@@ -9,7 +9,7 @@
  *   4. POST start     → background job; POST poll every 3s
  *   5. decode the returned frames to 128×128 canvases
  * Throws a PixelLabError whose `kind` tells the caller whether to stop trying
- * ('unconfigured' | 'quota' | 'busy' | 'upstream' | 'timeout' | 'bad-output' | 'cancelled').
+ * ('unconfigured' | 'quota' | 'busy' | 'billing' | 'paused' | 'upstream' | 'timeout' | 'bad-output' | 'cancelled').
  */
 import { buildRunSkeletons } from '../runCycle.js';
 import { recordExternalCall } from './geminiImage.js';

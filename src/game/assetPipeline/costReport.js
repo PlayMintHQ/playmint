@@ -7,7 +7,7 @@
  * assetMeta.cost is ALWAYS the CURRENT run's spend (an exact cache hit reports $0.00
  * with an empty call log); the matched art's original generation cost survives as
  * assetMeta.originalCost. All dollar figures are ESTIMATES (Gemini usageMetadata × a
- * static price table); Google's billing console is the authoritative number.
+ * static price table plus an approximate PixelLab rate).
  */
 
 import { getSessionSpend } from './providers/geminiImage';
@@ -55,14 +55,17 @@ export function buildCostReport(liveParams) {
   }
 
   // ── This run's spend ───────────────────────────────────────────────────────
-  const failedCalls = (cost?.imageFailures || 0) + (cost?.visionFailures || 0);
-  if (!cost || (!cost.imageCalls && !cost.visionCalls)) {
-    lines.push('No successful Gemini image or vision usage was recorded for this run.');
+  const calls = cost?.calls || [];
+  const unknownCalls = calls.filter((call) => call.failed && call.costUnknown !== false).length;
+  const pausedCalls = calls.filter((call) => call.failed && call.failureKind === 'paused' && call.costUnknown === false).length;
+  const animations = calls.filter((call) => call.kind === 'animation' && !call.failed).length;
+  if (!cost || (!cost.imageCalls && !cost.visionCalls && !animations)) {
+    lines.push('No successful provider calls were recorded for this run.');
     lines.push('');
   } else {
     lines.push(`THIS RUN — ESTIMATED TOTAL: ${usd(cost.estUsd)}`);
     lines.push(`Calls:  ${cost.imageCalls} image (${cost.imageFailures || 0} failed), ` +
-      `${cost.visionCalls} vision (${cost.visionFailures || 0} failed)`);
+      `${cost.visionCalls} vision (${cost.visionFailures || 0} failed), ${animations} completed PixelLab animation(s)`);
     lines.push(`Tokens: ${cost.promptTokens} input, ${cost.outputTokens} output, ${cost.thoughtsTokens} thinking`);
     if (cost.thoughtsTokens > 0) {
       lines.push('NOTE: thinking tokens are billed — a large number here means the');
@@ -88,11 +91,12 @@ export function buildCostReport(liveParams) {
       const failure = c.failed && c.failureKind ? ` (${c.failureKind}${c.status ? `, HTTP ${c.status}` : ''})` : '';
       lines.push(pad(i + 1, 4) + pad(c.at, 26) + pad((c.failed ? '✗ ' : '') + (c.label || c.kind), 20) + pad(c.model, 28) +
         pad(size, 20) + pad(c.promptTokens, 7) + pad(c.outputTokens, 7) + pad(c.thoughtsTokens, 7) +
-        pad(c.elapsedMs ?? '?', 8) + (c.failed ? `unknown${failure}` : `$${(c.estUsd ?? 0).toFixed(4)}`));
+        pad(c.elapsedMs ?? '?', 8) + (c.failed && c.costUnknown !== false ? `unknown${failure}` : `$${(c.estUsd ?? 0).toFixed(4)}${failure}`));
     });
     lines.push('');
   }
-  if (failedCalls) lines.push(`${failedCalls} failed call(s) have unknown charges and are excluded from estimated dollar totals.`, '');
+  if (unknownCalls) lines.push(`${unknownCalls} failed call(s) have unknown charges and are excluded from estimated dollar totals.`, '');
+  if (pausedCalls) lines.push(`${pausedCalls} request(s) were blocked before provider dispatch.`, '');
 
   // ── Per-asset cost rollup (group this run's calls by label) ────────────────
   const byLabel = {};
@@ -157,7 +161,7 @@ export function buildCostReport(liveParams) {
   const session = getSessionSpend();
   if (session) {
     lines.push(`All games in this browser since ${String(session.since).slice(0, 10)}: ` +
-      `≈ $${session.estUsd.toFixed(2)} (${session.imageCalls} image / ${session.visionCalls} vision calls).`);
+      `≈ $${session.estUsd.toFixed(2)} (${session.imageCalls} image / ${session.visionCalls} vision / ${session.otherCalls || 0} completed PixelLab animations).`);
     lines.push("Reset the running total with: localStorage.removeItem('PM_SPEND_TOTAL')");
     lines.push('');
   }
@@ -170,7 +174,6 @@ export function buildCostReport(liveParams) {
     const hitRate = total ? hits / total : 0;
     const avgFresh = stats.fresh ? stats.freshUsd / stats.fresh : null;
     const avgPartial = stats.reusePartial ? stats.partialUsd / stats.reusePartial : null;
-    const spendAll = (stats.freshUsd || 0) + (stats.partialUsd || 0) + (stats.matcherUsd || 0);
     lines.push('CACHE PERFORMANCE (this browser, since ' + String(stats.since).slice(0, 10) + ')');
     lines.push(`  Generations: ${total} — ${stats.exact || 0} exact hit(s), ${stats.reuse || 0} matched reuse, ` +
       `${stats.reusePartial || 0} partial, ${stats.fresh || 0} fresh` +
@@ -178,7 +181,10 @@ export function buildCostReport(liveParams) {
     lines.push(`  Measured cache hit rate: ${(hitRate * 100).toFixed(0)}%`);
     if (avgFresh != null) lines.push(`  Measured avg fresh generation: ${usd(avgFresh)}`);
     if (avgPartial != null) lines.push(`  Measured avg partial reuse:    ${usd(avgPartial)}`);
-    if (total) lines.push(`  Measured blended avg per generation: ${usd(spendAll / total)}`);
+    const sample = stats.successfulGenerationSpend;
+    if (sample?.runs) {
+      lines.push(`  Estimated cost per successful generation or cache reuse: ${usd(sample.estUsd / sample.runs)} (${sample.runs} runs, unknown charges excluded)`);
+    }
     lines.push('');
     const fullAvg = avgFresh ?? 0.33;
     lines.push('PRICING PROJECTION — average cost per user generation vs cache hit rate');
@@ -192,8 +198,9 @@ export function buildCostReport(liveParams) {
     lines.push('');
   }
 
-  lines.push('All dollar figures are estimates from Gemini usage metadata and a');
-  lines.push('static price table; the authoritative spend is the Google billing console.');
+  lines.push('Dollar figures estimate Gemini cost from returned tokens or fallback token assumptions,');
+  lines.push('and PixelLab cost from generation units and an unverified conversion.');
+  lines.push('Use provider billing for authoritative spend. See the server log report for UTC totals across users.');
   lines.push('(Per-call ms includes retries and the local image-decode probe.)');
   lines.push('');
   lines.push('Raw data (JSON):');

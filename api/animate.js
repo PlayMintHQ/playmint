@@ -14,6 +14,10 @@
 //   start    -> POST /animate-with-skeleton-v3     (hero + skeletons)       -> { jobId }
 //   poll     -> GET  /background-jobs/{id}                                  -> { status, images? }
 
+import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { recordProviderAttempt } from '../server/aiUsageLog.js';
+import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
+
 const API = 'https://api.pixellab.ai/v2';
 
 const envInt = (name, fallback) => {
@@ -92,20 +96,33 @@ function cleanSkeleton(frame) {
   return out;
 }
 
-async function pl(method, path, body) {
+async function pl(method, path, body, paidOperation = null) {
   const key = (process.env.PIXELLAB_API_KEY || '').trim();
-  const res = await fetch(`${API}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined
-  });
+  const meta = { provider: 'pixellab', operation: paidOperation };
+  let res;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (err) {
+    if (paidOperation) recordProviderAttempt({ ...meta, outcome: 'failed', failureKind: 'network' });
+    throw err;
+  }
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON error body */ }
+  if (paidOperation) {
+    recordProviderAttempt({
+      ...meta, outcome: res.ok ? 'succeeded' : 'failed', status: res.status, usage: data?.usage,
+      failureKind: res.ok ? undefined : classifyGenerationError({ status: res.status }),
+    });
+  }
   return { status: res.status, data };
 }
 
 function upstreamError(res, status, data) {
-  if (status === 402) return res.status(503).json({ error: 'Animation provider has no credit left.', kind: 'unconfigured' });
+  if (status === 402) return res.status(503).json({ error: 'Animation is temporarily unavailable.', kind: 'billing' });
   if (status === 401) return res.status(503).json({ error: 'Animation provider key rejected.', kind: 'unconfigured' });
   if (status === 429) return res.status(429).json({ error: 'Animation provider is busy, try again shortly.', kind: 'busy' });
   const detail = typeof data?.detail === 'string' ? data.detail : Array.isArray(data?.detail) ? JSON.stringify(data.detail).slice(0, 300) : '';
@@ -117,15 +134,17 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  const { action } = req.body || {};
+  if ((action === 'estimate' || action === 'start') && paidAiIsPaused()) return respondPaidAiPaused(res);
+
   if (!(process.env.PIXELLAB_API_KEY || '').trim()) {
     return res.status(503).json({ error: 'PIXELLAB_API_KEY is not configured on the server.', kind: 'unconfigured' });
   }
-  const { action } = req.body || {};
   try {
     if (action === 'estimate') {
       const { image } = req.body;
       if (!isB64(image)) return res.status(400).json({ error: 'image must be a small base64 PNG.' });
-      const r = await pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } });
+      const r = await pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action);
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       return res.status(200).json({ keypoints: r.data.keypoints, usage: r.data.usage || null });
     }
@@ -166,7 +185,7 @@ export default async function handler(req, res) {
         keypoints: frames,
         no_background: true,
         seed: Number.isInteger(seed) && seed >= 0 ? seed : 0
-      });
+      }, action);
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       return res.status(200).json({ jobId: r.data.background_job_id, status: r.data.status || 'processing' });
     }

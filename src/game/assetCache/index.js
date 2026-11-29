@@ -251,6 +251,12 @@ const bumpStats = (field, usd = 0, matcherUsd = 0) => {
     if (field === 'fresh') s.freshUsd = round4((s.freshUsd || 0) + usd);
     if (field === 'reusePartial') s.partialUsd = round4((s.partialUsd || 0) + usd);
     s.matcherUsd = round4((s.matcherUsd || 0) + matcherUsd);
+    if (['exact', 'reuse', 'reusePartial', 'fresh'].includes(field)) {
+      const sample = s.successfulGenerationSpend || { runs: 0, estUsd: 0 };
+      sample.runs++;
+      sample.estUsd = round4(sample.estUsd + (field === 'reuse' ? matcherUsd : usd));
+      s.successfulGenerationSpend = sample;
+    }
     localStorage.setItem(STATS_KEY, JSON.stringify(s));
   } catch { /* stats are best-effort */ }
 };
@@ -343,7 +349,7 @@ export async function auditRestoredArt(preloadedImages, assetMeta) {
 // Redraw some slots of a cached set and persist the result as a NEW entry (the
 // base entry is never modified). Shared by the matcher's partial reuse and by
 // exact/preset hits whose characters predate ART_REV.
-async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0, matcherCost = null, label, reason = '', tier = 'reuse-partial', awaitServer = false, bailOnFail = false }) {
+async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0, matcherCost = null, label, reason = '', tier = 'reuse-partial', awaitServer = false, bailOnFail = false, requiredReplacements = [] }) {
   const regenSlots = [...new Set(slots.map((s) => (s === 'player' && config?.gameType !== 'shooter' ? 'player_sheet' : s)))];
   let regen = null;
   try {
@@ -357,7 +363,15 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
     });
   } catch (err) {
     if (err?.cancelled) throw err;
+    if (requiredReplacements.length && isPaidAiUnavailable(err)) throw err;
     onProgress?.('[CACHE] Redraw failed — reusing the cached art as-is.', null);
+  }
+  const restriction = regen?.cost?.calls?.find((call) => isPaidAiUnavailable({ kind: call.failureKind }));
+  if (restriction && requiredReplacements.some((slot) => {
+    const key = slot === 'player_sheet' ? 'player' : slot;
+    return !regen.preloadedImages[key] || regen.meta[key]?.dropped;
+  })) {
+    throw Object.assign(new Error(generationFailureMessage(restriction.failureKind)), { kind: restriction.failureKind });
   }
   // Quick Start pool: a failed redraw must NEVER be stored under the pool key (it would
   // read as "warm" and pin the old art for everyone). The caller serves the base as-is.
@@ -457,7 +471,9 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     resetUsageTally();
     try {
       verdict = await matchCachedGame({ userPrompt, candidates, view });
-    } catch {
+    } catch (err) {
+      if (cancelToken?.cancelled) throw cancelledError();
+      if (isPaidAiUnavailable(err)) throw err;
       verdict = null; // matcher failure → deterministic fallback below
       llmFailed = true;
     }
@@ -597,7 +613,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   onProgress?.(`[CACHE] Matched cached game "${label}"${reason} — reusing base art, redrawing: ${slots.join(', ')}`, 78);
   const redrawn = await redrawOverEntry({
     entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0,
-    matcherCost, label, reason: verdict.reason || ''
+    matcherCost, label, reason: verdict.reason || '', requiredReplacements: verdict.replaceSlots || []
   });
   return {
     config: { ...config, gameId: redrawn.gameId, sourcePrompt: userPrompt, dynamicAssetUrls: true },
@@ -627,6 +643,7 @@ export const pickRandomTheme = () => THEME_KEYS[Math.floor(Math.random() * THEME
 // The pipeline wraps provider errors in longer messages, so match on the text.
 export const GUEST_LIMIT_RE = /Guest generation limit reached|free guest session is over/i;
 export const isGuestLimit = (errOrText) => GUEST_LIMIT_RE.test(String(errOrText?.message ?? errOrText ?? ''));
+const isPaidAiUnavailable = (err) => ['paused', 'billing'].includes(classifyGenerationError(generationFailureCause(err)));
 
 // A short, user-facing reason for a failed generation. The server's own wording
 // for the guest/daily limit is kept verbatim (it tells the user what to DO);
@@ -679,7 +696,7 @@ export function buildPromptFallback(config, themeKey, reason) {
 //    a RANDOM world under the player's title silently showed "Japan" as a space level,
 //    so this rejects with a choice to retry or play with built-in artwork.
 //    Cancellations always propagate before this is reached.
-const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false }) => {
+const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false, failureKind = null }) => {
   const why = reason || describeFailure(null);
   bumpStats('staticMiss');
   if (THEME_KEYS.includes(config?.themeKey)) {
@@ -687,7 +704,7 @@ const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = 
     timeAnnotate({ staticWorld: themeKey, staticWorldMatched: true });
     const fallback = buildPromptFallback(config, themeKey, why);
     onProgress?.(`[CACHE] ${fallback.config.staticNotice}`, null);
-    return fallback;
+    return { ...fallback, failureKind };
   }
   timeAnnotate({ staticWorld: null, staticWorldMatched: false, fallbackChoice: true });
   const err = new Error(cacheOnlyMiss
@@ -713,7 +730,9 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
   } catch (err) {
     if (err?.cancelled) throw err;
     console.warn('[AssetCache] Fresh generation failed — using built-in theme art:', err?.message || err);
-    return buildFallbackBoot({ config, onProgress, reason: describeFailure(err) });
+    return buildFallbackBoot({
+      config, onProgress, reason: describeFailure(err), failureKind: classifyGenerationError(generationFailureCause(err))
+    });
   }
 };
 
@@ -796,8 +815,13 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   // below still owns that spend in its report.
   const box = {};
   if (String(userPrompt || '').trim()) {
-    const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box });
-    if (reused) return reused;
+    try {
+      const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box });
+      if (reused) return reused;
+    } catch (err) {
+      if (!isPaidAiUnavailable(err)) throw err;
+      return buildFallbackBoot({ config, onProgress, reason: describeFailure(err) });
+    }
   }
 
   // Tier 3 — cache-only miss: never dead-end. Built-in theme art, the prompt's
@@ -929,8 +953,10 @@ export async function restoreQuickStartWorld({ world, view, config, knownEntries
   if (generate && canSpend) {
     onProgress?.(`[CACHE] New Quick Start world "${world.label}" — generating it once; every later Quick Start reuses it for free.`, 76);
     const gen = await generateWithFallback({ config: { ...config, gameType: artType }, userPrompt: world.prompt, promptKey: key, onProgress, cancelToken, t0 });
-    if (gen.staticBoot) return null;
-    return { ...gen, config: { ...config, gameId: gen.config.gameId, sourcePrompt: world.prompt, dynamicAssetUrls: true }, quickStart: { worldId: world.id, generated: true } };
+    if (!gen.staticBoot) {
+      return { ...gen, config: { ...config, gameId: gen.config.gameId, sourcePrompt: world.prompt, dynamicAssetUrls: true }, quickStart: { worldId: world.id, generated: true } };
+    }
+    return isPaidAiUnavailable({ kind: gen.failureKind }) ? gen : null;
   }
   return null;
 }

@@ -1350,7 +1350,9 @@ export async function generateAssets({
             });
           } catch (err) {
             if (err?.kind === 'cancelled') throw cancelledError();
+            if (err?.kind === 'paused') throw err;
             console.warn(`[AssetPipeline] PixelLab animation failed (${err?.kind || 'error'}): ${err?.message}`);
+            if (err?.kind === 'billing') return null;
             if (['unconfigured', 'quota', 'busy', 'timeout'].includes(err?.kind)) {
               if (err.kind !== 'quota') pixellabUnavailable = true;
               return null;
@@ -1374,6 +1376,11 @@ export async function generateAssets({
           }
         } catch (err) {
           if (err?.cancelled) throw err;
+          if (err?.kind === 'paused') {
+            runState.skipGemini = true;
+            runState.skipError = err;
+            throw err;
+          }
           console.warn('[AssetPipeline] PixelLab rung crashed:', err);
           report('[ASSETS] PixelLab animation unavailable — using the standard sheet pipeline.');
         }

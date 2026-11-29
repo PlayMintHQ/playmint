@@ -8,9 +8,10 @@
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../generationErrors.js';
+import { estimateGeminiUsd } from '../usagePricing.js';
 
 export class ProviderError extends Error {
-  /** @param {'no-key'|'auth'|'invalid-request'|'quota'|'billing'|'model-unavailable'|'safety'|'no-image'|'bad-output'|'network'|'timeout'} kind */
+  /** @param {'no-key'|'auth'|'invalid-request'|'quota'|'billing'|'paused'|'model-unavailable'|'safety'|'no-image'|'bad-output'|'network'|'timeout'} kind */
   constructor(message, kind = 'network', retryDelayMs = null) {
     super(message);
     this.name = 'ProviderError';
@@ -153,16 +154,6 @@ const isFieldRejectionError = (err, field) => {
 // side is a rough $0.50/1M for images, real rates for text). The authoritative
 // number is always Google's billing console — this exists so a run can report
 // where its money went and so thinking-token inflation is visible.
-const MODEL_PRICES = {
-  'gemini-3.1-flash-lite-image': 30,
-  'gemini-3.1-flash-image': 60,
-  'gemini-3-pro-image': 120,
-  'gemini-nano-banana-2.1': 60,
-  'gemini-2.5-flash-image': 30
-};
-const DEFAULT_IMAGE_PRICE = 60;
-const TEXT_IN_PRICE = 0.30, TEXT_OUT_PRICE = 2.50;
-
 let usageTally = null;
 export function resetUsageTally() {
   usageTally = {
@@ -236,7 +227,7 @@ function recordFailure(kind, extra = {}) {
     ...(extra.reason ? { reason: extra.reason } : {}),
     ...(extra.failureKind ? { failureKind: extra.failureKind } : {}),
     ...(extra.status ? { status: extra.status } : {}),
-    costUnknown: true,
+    costUnknown: extra.failureKind !== 'paused',
     promptTokens: 0,
     outputTokens: 0,
     thoughtsTokens: 0,
@@ -250,9 +241,7 @@ function recordUsage(kind, model, usage, extra = {}) {
   // A missing usage payload on an image call still cost ~one image of tokens.
   const out = usage?.candidatesTokenCount || (kind === 'image' ? 1200 : 0);
   const thoughts = usage?.thoughtsTokenCount || 0;
-  const estUsd = kind === 'image'
-    ? (((out + thoughts) * (MODEL_PRICES[model] ?? DEFAULT_IMAGE_PRICE)) + prompt * 0.5) / 1e6
-    : ((prompt * TEXT_IN_PRICE) + (out + thoughts) * TEXT_OUT_PRICE) / 1e6;
+  const estUsd = estimateGeminiUsd(kind === 'image', model, prompt, out, thoughts);
   console.debug(`[GeminiCost] ${kind} ${model}${extra.label ? ` (${extra.label})` : ''}: in=${prompt} out=${out} thoughts=${thoughts} ≈$${estUsd.toFixed(4)}`);
   addToSessionSpend(kind, estUsd);
   if (!usageTally) return;

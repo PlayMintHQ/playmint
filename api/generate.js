@@ -8,6 +8,8 @@
 
 import { GoogleGenAI } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
+import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { recordProviderAttempt } from '../server/aiUsageLog.js';
 
 // Rate limiting in-memory store (sliding window, 24 hours)
 // Map<identifier, { count: number, resetAt: number }>
@@ -134,9 +136,20 @@ function getServerClient() {
 // Models differ in which optional fields they accept (imageSize on lite models,
 // thinkingConfig on some tiers). A 400 INVALID_ARGUMENT is retried ONCE with the
 // optional fields stripped instead of failing the slot.
-async function generateWithOptionalFallback(ai, params, stripPaths) {
+async function generateWithOptionalFallback(ai, params, stripPaths, operation) {
+  const dispatch = async (request, retry = false) => {
+    const meta = { provider: 'gemini', operation, model: request.model, retry };
+    try {
+      const result = await ai.models.generateContent(request);
+      recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
+      return result;
+    } catch (err) {
+      recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
+      throw err;
+    }
+  };
   try {
-    return await ai.models.generateContent(params);
+    return await dispatch(params);
   } catch (err) {
     if (classifyGenerationError(err) !== 'invalid-request' || generationErrorStatus(err) === 422) throw err;
     const config = { ...params.config };
@@ -147,7 +160,7 @@ async function generateWithOptionalFallback(ai, params, stripPaths) {
         delete config.imageConfig.imageSize;
       }
     }
-    return ai.models.generateContent({ ...params, config });
+    return dispatch({ ...params, config }, true);
   }
 }
 
@@ -161,6 +174,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  if (paidAiIsPaused()) return respondPaidAiPaused(res);
 
   // 1. Resolve Identity for Rate Limiting
   const authHeader = req.headers['authorization'] || '';
@@ -265,7 +280,7 @@ export default async function handler(req, res) {
         model: activeModel,
         contents,
         config
-      }, ['imageSize', 'thinkingConfig']);
+      }, ['imageSize', 'thinkingConfig'], action);
 
       const candidate = result?.candidates?.[0];
       const imagePart = candidate?.content?.parts?.find(p => p.inlineData?.data);
@@ -309,7 +324,7 @@ export default async function handler(req, res) {
           ...(responseSchema ? { responseSchema } : {}),
           thinkingConfig: { thinkingBudget: 0 }
         }
-      }, ['thinkingConfig']);
+      }, ['thinkingConfig'], action);
 
       let parsed = null;
       try {

@@ -1,5 +1,6 @@
 const MESSAGES = {
-  billing: 'New AI artwork is temporarily unavailable. Please try again later.',
+  paused: 'New AI artwork is paused right now. You can play existing games or use built-in artwork.',
+  billing: 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork while you wait.',
   quota: 'The AI art service is at its usage limit right now. Please try again later.',
   auth: 'The AI art service is temporarily unavailable. Please try again later.',
   'no-key': 'The AI art service is temporarily unavailable. Please try again later.',
@@ -49,4 +50,4 @@ export function generationFailureCause(error) {
   return error;
 }
 
-export const stopsImageRun = (error) => ['auth', 'no-key', 'billing'].includes(error?.kind);
+export const stopsImageRun = (error) => ['auth', 'no-key', 'billing', 'paused'].includes(error?.kind);
