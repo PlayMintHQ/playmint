@@ -270,6 +270,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     const tried = new Set();
     let pick = qs.pick;
     let config = firstConfig;
+    let fallback = null;
     for (let i = 0; i < 3 && pick; i++) {
       tried.add(pick.world.id);
       if (i > 0) config = await buildQuickStartConfig(qs.mode, pick.world);
@@ -278,13 +279,17 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         generate: pick.generate, onProgress: assetProgressHandler, cancelToken: token
       });
       if (res) {
-        if (!res.staticBoot) recordQuickStartPick(qs.view, pick.world.id);
-        return res;
+        if (!res.staticBoot) {
+          recordQuickStartPick(qs.view, pick.world.id);
+          return res;
+        }
+        fallback ??= res;
       }
       setTerminalLogs(prev => [...prev, `[CACHE] "${pick.world.label}" could not be loaded — picking another world.`]);
       pick = pickQuickStartWorld(qs.view, { cachedIds: qs.cachedIds, canSpend: false, recent: [...readRecent(qs.view), ...tried] });
       if (pick && tried.has(pick.world.id)) pick = null;
     }
+    if (fallback) return fallback;
     const themeKey = THEME_KEYS.includes(config.themeKey) ? config.themeKey : pickRandomTheme();
     return buildStaticBoot({ ...config, gameName: config.gameName }, themeKey, null);
   };

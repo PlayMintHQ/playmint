@@ -1,0 +1,53 @@
+const MESSAGES = {
+  paused: 'New AI artwork is paused right now. You can play existing games or use built-in artwork.',
+  billing: 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork while you wait.',
+  quota: 'The AI art service is at its usage limit right now. Please try again later.',
+  auth: 'The AI art service is temporarily unavailable. Please try again later.',
+  'no-key': 'The AI art service is temporarily unavailable. Please try again later.',
+  'model-unavailable': 'The artwork model is temporarily unavailable. Please try again later.',
+  'invalid-request': 'This artwork request could not be processed. Try adjusting your prompt.',
+  network: 'AI art could not be generated right now. Please try again later.',
+  timeout: 'Artwork generation took too long. Please try again later.',
+  safety: 'Artwork could not be generated for this prompt. Try describing your game a different way.',
+  'no-image': 'The AI art service did not return a usable image. Please try again.',
+  'bad-output': 'The AI art service returned an incomplete result. Please try again.',
+};
+
+export const generationFailureMessage = (kind) => MESSAGES[kind] || MESSAGES.network;
+
+export function generationErrorStatus(error) {
+  for (const value of [error?.status, error?.statusCode, error?.code]) {
+    const status = Number(value);
+    if (Number.isInteger(status) && status >= 400 && status <= 599) return status;
+  }
+  return null;
+}
+
+export function classifyGenerationError(error) {
+  const status = generationErrorStatus(error);
+  const message = String(error?.message || '');
+  const details = `${message} ${error?.status || ''} ${error?.code || ''} ${error?.name || ''}`;
+  if (status === 402 || /\bcredits? (?:are |is |have been )?(?:depleted|exhausted)\b|\b(?:insufficient|depleted|exhausted) (?:(?:prepaid|prepayment|billing) )?credits\b/i.test(message)) {
+    return 'billing';
+  }
+  if (error?.kind !== 'network' && Object.hasOwn(MESSAGES, error?.kind)) return error.kind;
+  if (status === 429 || /resource[_ ]exhausted|rate limit|quota exceeded/i.test(details)) return 'quota';
+  if (status === 401 || status === 403 || /api[_\s-]?key.*(?:invalid|not configured)|permission[_\s-]?denied|unauthoriz|invalid authentication/i.test(details)) {
+    return 'auth';
+  }
+  if (status === 404 || /\bmodels?\b.{0,100}\b(?:not found|not supported|not available|does not exist)\b/i.test(details)) {
+    return 'model-unavailable';
+  }
+  if (status === 400 || status === 422 || /invalid[_ ]argument/i.test(details)) return 'invalid-request';
+  if (status === 408 || status === 504 || /deadline[_ ]exceeded|timed out|timeout/i.test(details)) return 'timeout';
+  return 'network';
+}
+
+export function generationFailureCause(error) {
+  for (let current = error, depth = 0; current && depth < 6; current = current.cause, depth++) {
+    if (Object.hasOwn(MESSAGES, current.kind)) return current;
+  }
+  return error;
+}
+
+export const stopsImageRun = (error) => ['auth', 'no-key', 'billing', 'paused'].includes(error?.kind);

@@ -7,9 +7,11 @@
  */
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
+import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../generationErrors.js';
+import { estimateGeminiUsd } from '../usagePricing.js';
 
 export class ProviderError extends Error {
-  /** @param {'no-key'|'auth'|'invalid-request'|'quota'|'safety'|'no-image'|'network'|'timeout'} kind */
+  /** @param {'no-key'|'auth'|'invalid-request'|'quota'|'billing'|'paused'|'model-unavailable'|'safety'|'no-image'|'bad-output'|'network'|'timeout'} kind */
   constructor(message, kind = 'network', retryDelayMs = null) {
     super(message);
     this.name = 'ProviderError';
@@ -83,28 +85,27 @@ function getClient() {
 
 function toProviderError(err) {
   if (err instanceof ProviderError) return err;
-  const status = err?.status ?? err?.code;
-  const message = err?.message || String(err);
-  if (status === 429 || status === 402 || /credits are depleted|resource_exhausted/i.test(message)) {
-    const delayMatch = message.match(/retry.{0,10}?(\d+(?:\.\d+)?)\s*s/i);
-    const retryDelayMs = delayMatch ? Math.ceil(parseFloat(delayMatch[1]) * 1000) : null;
-    return new ProviderError(`Gemini quota/billing exhausted: ${message}`, 'quota', retryDelayMs);
+  const kind = classifyGenerationError(err);
+  const message = err?.message || generationFailureMessage(kind);
+  const delay = kind === 'quota' && message.match(/retry.{0,10}?(\d+(?:\.\d+)?)\s*s/i);
+  const failure = new ProviderError(message, kind, delay ? Math.ceil(Number(delay[1]) * 1000) : null);
+  failure.status = generationErrorStatus(err);
+  return failure;
+}
+
+async function readGatewayJson(response) {
+  const data = await response.json().catch(() => null);
+  if (response.ok) {
+    if (data == null) throw new ProviderError(generationFailureMessage('bad-output'), 'bad-output');
+    return data;
   }
-  if (status === 401 || status === 403) {
-    return new ProviderError(`Gemini rejected the request: ${message}`, 'auth');
+  // Missing Vite proxy and a provider's JSON 404 are separate outcomes.
+  if (response.status === 404 && !data?.kind) {
+    if (isProduction()) throw new ProviderError('Server generation endpoint /api/generate was not found.', 'network');
+    serverGenerateAvailable = false;
+    return null;
   }
-  if (status === 400) {
-    // Most 400s are per-call INVALID_ARGUMENT rejections (a param/prompt this
-    // specific request can't use) — retrying or continuing the run is fine, only
-    // THIS call is doomed. A truly bad/unauthorized key carries Google's own
-    // API_KEY_INVALID / PERMISSION_DENIED wording; that's the only 400 that should
-    // disable the rest of the run the way a real 401/403 does.
-    if (/api[_\s]?key|permission[_\s]?denied|unauthorized|invalid authentication/i.test(message)) {
-      return new ProviderError(`Gemini rejected the request: ${message}`, 'auth');
-    }
-    return new ProviderError(`Gemini rejected the request: ${message}`, 'invalid-request');
-  }
-  return new ProviderError(`Gemini request failed: ${message}`, 'network');
+  throw toProviderError({ status: response.status, kind: data?.kind, message: typeof data?.error === 'string' ? data.error : undefined });
 }
 
 function withTimeout(promise, timeoutMs, label) {
@@ -153,16 +154,6 @@ const isFieldRejectionError = (err, field) => {
 // side is a rough $0.50/1M for images, real rates for text). The authoritative
 // number is always Google's billing console — this exists so a run can report
 // where its money went and so thinking-token inflation is visible.
-const MODEL_PRICES = {
-  'gemini-3.1-flash-lite-image': 30,
-  'gemini-3.1-flash-image': 60,
-  'gemini-3-pro-image': 120,
-  'gemini-nano-banana-2.1': 60,
-  'gemini-2.5-flash-image': 30
-};
-const DEFAULT_IMAGE_PRICE = 60;
-const TEXT_IN_PRICE = 0.30, TEXT_OUT_PRICE = 2.50;
-
 let usageTally = null;
 export function resetUsageTally() {
   usageTally = {
@@ -222,9 +213,8 @@ export function recordExternalCall({ kind = 'animation', label, model, estUsd = 
 // It also has to show up in the TIME columns. A failed call burns real wall clock
 // (a 45s image timeout is the single slowest thing that can happen in a run), and
 // until 2026-08-20 it pushed no calls[] entry at all — so every timeout silently
-// contributed 0ms and made slow runs look inexplicably slow. Failures now log a
-// zero-cost, elapsed-bearing entry flagged `failed`: include it in duration math,
-// never in cost math.
+// contributed 0ms and made slow runs look inexplicably slow. Include failures in
+// runtime counts. A failed request without usage data has an unknown charge.
 function recordFailure(kind, extra = {}) {
   if (!usageTally) return;
   if (kind === 'image') usageTally.imageFailures++; else usageTally.visionFailures++;
@@ -235,6 +225,9 @@ function recordFailure(kind, extra = {}) {
     ...(extra.label ? { label: extra.label } : {}),
     ...(extra.model ? { model: extra.model } : {}),
     ...(extra.reason ? { reason: extra.reason } : {}),
+    ...(extra.failureKind ? { failureKind: extra.failureKind } : {}),
+    ...(extra.status ? { status: extra.status } : {}),
+    costUnknown: extra.failureKind !== 'paused',
     promptTokens: 0,
     outputTokens: 0,
     thoughtsTokens: 0,
@@ -248,9 +241,7 @@ function recordUsage(kind, model, usage, extra = {}) {
   // A missing usage payload on an image call still cost ~one image of tokens.
   const out = usage?.candidatesTokenCount || (kind === 'image' ? 1200 : 0);
   const thoughts = usage?.thoughtsTokenCount || 0;
-  const estUsd = kind === 'image'
-    ? (((out + thoughts) * (MODEL_PRICES[model] ?? DEFAULT_IMAGE_PRICE)) + prompt * 0.5) / 1e6
-    : ((prompt * TEXT_IN_PRICE) + (out + thoughts) * TEXT_OUT_PRICE) / 1e6;
+  const estUsd = estimateGeminiUsd(kind === 'image', model, prompt, out, thoughts);
   console.debug(`[GeminiCost] ${kind} ${model}${extra.label ? ` (${extra.label})` : ''}: in=${prompt} out=${out} thoughts=${thoughts} ≈$${estUsd.toFixed(4)}`);
   addToSessionSpend(kind, estUsd);
   if (!usageTally) return;
@@ -345,26 +336,13 @@ export async function generateImage({
           label
         })
       });
-      if (serverRes.status === 404) {
-        if (isProduction()) {
-          throw new ProviderError('Server generation endpoint /api/generate was not found.', 'network');
-        }
-        serverGenerateAvailable = false; // Plain Vite dev server without /api
-      } else if (!serverRes.ok) {
-        const errJson = await serverRes.json().catch(() => ({}));
-        if (serverRes.status === 429) {
-          throw new ProviderError(errJson.error || 'Generation rate limit reached', 'quota');
-        }
-        if (serverRes.status === 402) {
-          throw new ProviderError(errJson.error || 'Gemini billing credits depleted', 'quota');
-        }
-        const serverErr = new Error(errJson.error || `Server error ${serverRes.status}`);
-        serverErr.status = serverRes.status;
-        throw toProviderError(serverErr);
-      } else {
-        serverGenerateAvailable = true;
-        const resData = await serverRes.json();
+      const resData = await readGatewayJson(serverRes);
+      if (resData) {
         const dataUrl = resData.dataUrl;
+        if (typeof dataUrl !== 'string' || !/^data:image\/[^;,]+;base64,[A-Za-z0-9+/]/i.test(dataUrl)) {
+          throw new ProviderError(generationFailureMessage('no-image'), 'no-image');
+        }
+        serverGenerateAvailable = true;
         let served = null;
         try { served = await imageDims(dataUrl); } catch { /* dimension probe is optional */ }
         recordUsage('image', resData.model || activeModel, resData.usage, {
@@ -377,8 +355,11 @@ export async function generateImage({
       }
     } catch (err) {
       if (isProduction()) {
-        recordFailure('image', { label, model: activeModel, reason: err?.message?.slice(0, 120), elapsedMs: Math.round(performance.now() - t0) });
-        throw toProviderError(err);
+        const failure = toProviderError(err);
+        recordFailure('image', {
+          label, model: activeModel, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
+        });
+        throw failure;
       }
       if (err instanceof ProviderError) throw err;
       if (!getGeminiKey()) throw toProviderError(err);
@@ -509,32 +490,20 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
           label
         })
       });
-      if (serverRes.status === 404) {
-        if (isProduction()) {
-          throw new ProviderError('Server generation endpoint /api/generate was not found.', 'network');
-        }
-        serverGenerateAvailable = false;
-      } else if (!serverRes.ok) {
-        const errJson = await serverRes.json().catch(() => ({}));
-        if (serverRes.status === 429) {
-          throw new ProviderError(errJson.error || 'Generation rate limit reached', 'quota');
-        }
-        if (serverRes.status === 402) {
-          throw new ProviderError(errJson.error || 'Gemini billing credits depleted', 'quota');
-        }
-        const serverErr = new Error(errJson.error || `Server error ${serverRes.status}`);
-        serverErr.status = serverRes.status;
-        throw toProviderError(serverErr);
-      } else {
+      const resData = await readGatewayJson(serverRes);
+      if (resData) {
+        if (resData.data == null) throw new ProviderError(generationFailureMessage('bad-output'), 'bad-output');
         serverGenerateAvailable = true;
-        const resData = await serverRes.json();
         recordUsage('vision', resData.model || GEMINI_TEXT_MODEL, resData.usage, { label, elapsedMs: Math.round(performance.now() - t0) });
         return resData.data;
       }
     } catch (err) {
       if (isProduction()) {
-        recordFailure('vision', { label, model: GEMINI_TEXT_MODEL, reason: err?.message?.slice(0, 120), elapsedMs: Math.round(performance.now() - t0) });
-        throw toProviderError(err);
+        const failure = toProviderError(err);
+        recordFailure('vision', {
+          label, model: GEMINI_TEXT_MODEL, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
+        });
+        throw failure;
       }
       if (err instanceof ProviderError) throw err;
       if (!getGeminiKey()) throw toProviderError(err);

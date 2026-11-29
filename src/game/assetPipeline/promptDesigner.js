@@ -8,6 +8,7 @@
  */
 import { SLOT_SPECS, BASELINE_SLOTS, BG_CLAUSE, GAPS_CLAUSE, PROPS_GRID_SPEC } from './slotSpecs.js';
 import { isGeminiConfigured, generateJson } from './providers/geminiImage.js';
+import { stopsImageRun } from './generationErrors.js';
 import { normalizeArenaSpec } from '../modes/arenaHazards.js';
 
 /**
@@ -554,6 +555,7 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, asset
       arena: gameType === 'shooter' ? normalizeArenaSpec(result?.arena, userPrompt) : null
     };
   } catch (err) {
+    if (stopsImageRun(err)) throw err;
     console.warn('[PromptDesigner] Gemini design failed, using local templates:', err.message);
     return fallback();
   }

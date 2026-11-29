@@ -7,6 +7,9 @@
 // 4. Proxies requests to Google Gemini via @google/genai and returns image data or structured JSON.
 
 import { GoogleGenAI } from '@google/genai';
+import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
+import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { recordProviderAttempt } from '../server/aiUsageLog.js';
 
 // Rate limiting in-memory store (sliding window, 24 hours)
 // Map<identifier, { count: number, resetAt: number }>
@@ -133,14 +136,22 @@ function getServerClient() {
 // Models differ in which optional fields they accept (imageSize on lite models,
 // thinkingConfig on some tiers). A 400 INVALID_ARGUMENT is retried ONCE with the
 // optional fields stripped instead of failing the slot.
-const isInvalidArgument = (err) =>
-  (err?.status ?? err?.code) === 400 || /invalid[_ ]argument/i.test(err?.message || '');
-
-async function generateWithOptionalFallback(ai, params, stripPaths) {
+async function generateWithOptionalFallback(ai, params, stripPaths, operation) {
+  const dispatch = async (request, retry = false) => {
+    const meta = { provider: 'gemini', operation, model: request.model, retry };
+    try {
+      const result = await ai.models.generateContent(request);
+      recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
+      return result;
+    } catch (err) {
+      recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
+      throw err;
+    }
+  };
   try {
-    return await ai.models.generateContent(params);
+    return await dispatch(params);
   } catch (err) {
-    if (!isInvalidArgument(err)) throw err;
+    if (classifyGenerationError(err) !== 'invalid-request' || generationErrorStatus(err) === 422) throw err;
     const config = { ...params.config };
     for (const path of stripPaths) {
       if (path === 'thinkingConfig') delete config.thinkingConfig;
@@ -149,8 +160,13 @@ async function generateWithOptionalFallback(ai, params, stripPaths) {
         delete config.imageConfig.imageSize;
       }
     }
-    return ai.models.generateContent({ ...params, config });
+    return dispatch({ ...params, config }, true);
   }
+}
+
+function artworkFailure(res, { status, kind, action, model, finishReason }) {
+  console.warn('[AI generation] Provider request failed', { status, kind, action, model, ...(finishReason ? { finishReason } : {}) });
+  return res.status(status).json({ error: generationFailureMessage(kind), kind });
 }
 
 export default async function handler(req, res) {
@@ -158,6 +174,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  if (paidAiIsPaused()) return respondPaidAiPaused(res);
 
   // 1. Resolve Identity for Rate Limiting
   const authHeader = req.headers['authorization'] || '';
@@ -191,7 +209,7 @@ export default async function handler(req, res) {
   }
 
   // 2. Validate Request Body
-  const { action, prompt, model, aspectRatio, imageSize, referenceImageDataUrls, responseSchema, imageDataUrl, label } = req.body || {};
+  const { action, prompt, model, aspectRatio, imageSize, referenceImageDataUrls, responseSchema, imageDataUrl } = req.body || {};
 
   if (!action || (action !== 'image' && action !== 'json')) {
     return res.status(400).json({ error: 'Invalid action. Must be "image" or "json".' });
@@ -231,12 +249,13 @@ export default async function handler(req, res) {
   }
 
   // 3. Process Action
+  const activeModel = isImage
+    ? (ALLOWED_IMAGE_MODELS.has(model) ? model : 'gemini-3.1-flash-image')
+    : (ALLOWED_TEXT_MODELS.has(model) ? model : 'gemini-flash-latest');
   try {
     const ai = getServerClient();
 
     if (action === 'image') {
-      const activeModel = model && ALLOWED_IMAGE_MODELS.has(model) ? model : 'gemini-3.1-flash-image';
-      
       const refs = Array.isArray(referenceImageDataUrls) ? referenceImageDataUrls : [];
       let contents = prompt;
       const refParts = [];
@@ -261,15 +280,15 @@ export default async function handler(req, res) {
         model: activeModel,
         contents,
         config
-      }, ['imageSize', 'thinkingConfig']);
+      }, ['imageSize', 'thinkingConfig'], action);
 
       const candidate = result?.candidates?.[0];
       const imagePart = candidate?.content?.parts?.find(p => p.inlineData?.data);
 
       if (!imagePart) {
-        const finishReason = candidate?.finishReason || 'unknown';
-        const kind = /safety/i.test(finishReason) ? 'safety' : 'no-image';
-        return res.status(500).json({ error: `Gemini returned no image (finishReason: ${finishReason})`, kind });
+        const finishReason = candidate?.finishReason || result?.promptFeedback?.blockReason || 'UNKNOWN';
+        const kind = /safety|prohibited|blocklist/i.test(finishReason) ? 'safety' : 'no-image';
+        return artworkFailure(res, { status: 500, kind, action, model: activeModel, finishReason: /^[A-Z_]{1,40}$/.test(finishReason) ? finishReason : 'UNKNOWN' });
       }
 
       const mimeType = imagePart.inlineData.mimeType || 'image/png';
@@ -284,8 +303,6 @@ export default async function handler(req, res) {
     }
 
     if (action === 'json') {
-      const activeModel = model && ALLOWED_TEXT_MODELS.has(model) ? model : 'gemini-flash-latest';
-
       let contents = prompt;
       if (imageDataUrl) {
         const match = imageDataUrl.match(/^data:([^;]+);base64,(.*)$/s);
@@ -307,14 +324,15 @@ export default async function handler(req, res) {
           ...(responseSchema ? { responseSchema } : {}),
           thinkingConfig: { thinkingBudget: 0 }
         }
-      }, ['thinkingConfig']);
+      }, ['thinkingConfig'], action);
 
       let parsed = null;
       try {
-        parsed = JSON.parse(result.text || '{}');
+        parsed = JSON.parse(result.text || 'null');
       } catch {
-        return res.status(500).json({ error: 'Model response was not valid JSON', kind: 'no-image' });
+        // Report missing and invalid text output in the same way below.
       }
+      if (parsed == null) return artworkFailure(res, { status: 500, kind: 'bad-output', action, model: activeModel });
 
       return res.status(200).json({
         ok: true,
@@ -324,14 +342,9 @@ export default async function handler(req, res) {
       });
     }
   } catch (err) {
-    const status = err?.status ?? err?.code ?? 500;
-    const message = err?.message || String(err);
-    const isQuota = status === 429 || status === 402 || /credits are depleted|resource_exhausted/i.test(message);
-    const kind = isQuota ? 'quota' : (status === 401 || status === 403 ? 'auth' : 'network');
-
-    return res.status(status >= 400 && status < 600 ? status : 500).json({
-      error: message,
-      kind
+    return artworkFailure(res, {
+      status: generationErrorStatus(err) || 500,
+      kind: classifyGenerationError(err), action, model: activeModel,
     });
   }
 }
