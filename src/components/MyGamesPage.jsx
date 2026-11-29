@@ -9,6 +9,8 @@ import { IconPlay, IconGlobe, IconLock, IconShare, IconRemix, IconGamepad, IconS
 import { BetaHero, BetaLink } from './BetaShell';
 import { navigate } from '../router';
 import { listMyGames, listPublicGames, renameGame, deleteGame, setGameVisibility, setGameRemix } from '../game/savedGames';
+import { FEATURED_GAME_IDS, REJECTED_THUMBNAILS } from '../game/savedGames/featuredGames';
+import { inspectCommunityThumbnail } from '../game/savedGames/thumbnailQuality';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
 import { THEME_ART_URLS } from '../game/themes';
 
@@ -52,7 +54,7 @@ const playSavedGame = (game) => {
   window.location.replace(`/g/${encodeURIComponent(game.id)}?play=1`);
 };
 
-function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false }) {
+function GameCard({ game, onRename, onDelete, onVisibility, onThumbnailError, isCommunity = false }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(game.title || '');
   const [busy, setBusy] = useState(false);
@@ -177,7 +179,9 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
         title={`Play ${game.title}`}
         aria-label={`Play ${game.title}`}
       >
-        {showImage ? (
+        {isCommunity ? (
+          <img src={game.thumbnail_url} alt="" onError={() => onThumbnailError(game)} />
+        ) : showImage ? (
           <img
             src={game.thumbnail_url}
             alt=""
@@ -550,29 +554,75 @@ export function CommunityCatalogue({ compact = false }) {
   const [search, setSearch] = useState('');
   const [catalogue, setCatalogue] = useState(null);
   const [retry, setRetry] = useState(0);
+  const thumbnailChecks = useRef(new Map());
+  const hasSelection = !compact || FEATURED_GAME_IDS.length > 0;
 
   useEffect(() => {
-    let current = true;
-    let request = 0;
-    const load = () => {
-      const next = ++request;
-      listPublicGames({ sort, limit: compact ? 12 : 60 }).then((result) => {
-        if (current && next === request) setCatalogue({ sort, retry, result });
+    if (!hasSelection) return undefined;
+    const checks = thumbnailChecks.current;
+    let controller;
+    const load = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      const result = await listPublicGames({
+        sort,
+        ...(compact ? { ids: FEATURED_GAME_IDS, limit: FEATURED_GAME_IDS.length } : {})
       });
+      if (signal.aborted) return;
+
+      setCatalogue({ sort, retry, result, ratings: {} });
+      const games = result.games || [];
+      let index = 0;
+      const checkNext = async () => {
+        while (!signal.aborted && index < games.length) {
+          const game = games[index++];
+          let rating;
+          if (!game.thumbnail_path || REJECTED_THUMBNAILS.has(game.thumbnail_path)) {
+            rating = 'missing';
+          } else if (!game.thumbnail_url) {
+            rating = 'review';
+          } else {
+            rating = checks.get(game.thumbnail_url) || await inspectCommunityThumbnail(game.thumbnail_url, signal);
+            if (signal.aborted) return;
+            if (rating !== 'review') checks.set(game.thumbnail_url, rating);
+          }
+          setCatalogue((previous) => ({
+            ...previous,
+            ratings: { ...previous.ratings, [game.id]: rating },
+          }));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, games.length) }, checkNext));
     };
     load();
     window.addEventListener('pm-games-changed', load);
     return () => {
-      current = false;
+      controller?.abort();
       window.removeEventListener('pm-games-changed', load);
     };
-  }, [compact, retry, sort]);
+  }, [compact, hasSelection, retry, sort]);
 
-  const result = catalogue?.sort === sort && catalogue.retry === retry ? catalogue.result : null;
+  if (!hasSelection) {
+    return <p className="pm-beta-catalogue-status">The featured selection is being reviewed. Explore the community catalogue to find PlayMint games.</p>;
+  }
+
+  const ready = catalogue?.sort === sort && catalogue.retry === retry ? catalogue : null;
+  const result = ready?.result;
   const term = search.trim().toLocaleLowerCase();
   const games = (result?.games || []).filter((game) =>
     [game.title, game.creator_name, modeLabel(game.mode)].some((value) => value?.toLocaleLowerCase().includes(term))
   );
+  const visible = games.filter((game) => ready.ratings[game.id] === 'valid');
+  const needsReview = games.filter((game) => ready.ratings[game.id] === 'review');
+  const pending = games.some((game) => !ready.ratings[game.id]);
+
+  const markForReview = (game) => {
+    thumbnailChecks.current.delete(game.thumbnail_url);
+    setCatalogue((previous) => previous?.result === result
+      ? { ...previous, ratings: { ...previous.ratings, [game.id]: 'review' } }
+      : previous);
+  };
 
   return (
     <>
@@ -587,21 +637,36 @@ export function CommunityCatalogue({ compact = false }) {
           <button key={value} type="button" aria-pressed={sort === value} onClick={() => setSort(value)}>{label}</button>
         ))}
       </div>
-      {!result && <p className="pm-beta-catalogue-status" role="status">Loading community games…</p>}
+      {(!result || pending) && !visible.length && <p className="pm-beta-catalogue-status" role="status">Loading community previews…</p>}
       {result && !result.ok && (
         <div className="pm-beta-catalogue-status" role="status">
           <p>Community games are unavailable{result.configured === false ? ' on this deployment' : ' right now'}.</p>
           {result.configured !== false && <button className="pm-btn pm-btn-muted" type="button" onClick={() => setRetry((value) => value + 1)}>Try again</button>}
         </div>
       )}
-      {result?.ok && (
-        games.length ? (
-          <div className="pm-library__grid">{(compact ? games.slice(0, 3) : games).map((game) => (
-            <GameCard key={game.id} game={game} isCommunity />
-          ))}</div>
-        ) : <p className="pm-beta-catalogue-status" role="status">
-          {term ? 'No worlds match your search.' : 'No community games have been published yet.'}
+      {visible.length > 0 && (
+        <div className="pm-library__grid">{(compact ? visible.slice(0, 3) : visible).map((game) => (
+          <GameCard key={game.id} game={game} isCommunity onThumbnailError={markForReview} />
+        ))}</div>
+      )}
+      {result?.ok && !pending && !visible.length && (
+        <p className="pm-beta-catalogue-status" role="status">
+          {term && !games.length ? 'No worlds match your search.' : 'No games with verified previews to show yet.'}
         </p>
+      )}
+      {!compact && needsReview.length > 0 && (
+        <details className="pm-beta-preview-review">
+          <summary>More community games ({needsReview.length})</summary>
+          <p>These games are playable from their public pages. Their thumbnails are awaiting review.</p>
+          <ul>
+            {needsReview.map((game) => (
+              <li key={game.id}>
+                <BetaLink to={`/g/${game.id}`}>{game.title}</BetaLink>
+                <span>{modeLabel(game.mode)}{game.creator_name && ` · ${game.creator_name}`}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </>
   );

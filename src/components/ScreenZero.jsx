@@ -8,9 +8,10 @@ import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld
 import * as metrics from '../game/metrics';
 import AccountButton from '../auth/AccountButton';
 import { useAuth } from '../auth/authContext';
-import { IconCheck, IconGamepad, IconLock, IconPlay, IconRemix } from './Icons';
+import { IconCheck, IconGamepad, IconLock, IconRemix } from './Icons';
 import { BetaHero, PlayMintLogo } from './BetaShell';
 import { HomeSections } from './BetaPages';
+import QuickStartPicker from './QuickStartPicker';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
@@ -28,6 +29,12 @@ const COMING_SOON_MODES = [
   { label: 'Racing Rush', art: '/assets/beta/runner.webp' },
   { label: 'Survival Mode', art: '/assets/themes/forest/bg_mid.png' },
   { label: 'Simulator World', art: '/assets/themes/space/bg_nebula.png' },
+];
+
+const PROMPT_EXAMPLES = [
+  { label: 'Tokyo samurai', prompt: 'A samurai adventure in futuristic Tokyo.' },
+  { label: 'African city rooftops', prompt: 'A Runner across the rooftops of an African futuristic city.' },
+  { label: 'Space station', prompt: 'A Shooter Arena in an abandoned space station.' },
 ];
 
 const MODE_FOR_TYPE = { runner: 'standard', platformer: 'action_quest', shooter: 'shooter_arena' };
@@ -671,7 +678,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // Quick Start (2026-11-07): a random world from the shared pool — never the
   // last few seen — instead of one ice art set per mode. See src/game/quickStart.js.
   const quickStartBusyRef = useRef(false);
-  const generateRandom = async () => {
+  const generateRandom = async (worldId) => {
     // The pool lookup runs before the compile screen appears — ignore repeat clicks.
     if (quickStartBusyRef.current) return;
     quickStartBusyRef.current = true;
@@ -684,7 +691,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setTerminalLogs(['[SYSTEM] Booting PlayMint Generative Engine v2.0...', '[PROMPT] Input -> Quick Start Preset']);
     setProgress(5);
     try {
-      await runQuickStart(token);
+      await runQuickStart(token, worldId);
     } catch (err) {
       if (token.cancelled) return;
       console.error('[QuickStart] failed before compiling:', err);
@@ -696,7 +703,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       quickStartBusyRef.current = false;
     }
   };
-  const runQuickStart = async (token) => {
+  const runQuickStart = async (token, worldId) => {
     const mode = getRandomMode(selectedMode);
     const view = viewForMode(mode);
     let known = new Map();
@@ -706,7 +713,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       .filter((w) => known.has(makeQuickStartKey(view, w.id)))
       .map((w) => w.id));
     const canSpend = isGeminiConfigured() && !readCacheOnlyFlag();
-    const pick = pickQuickStartWorld(view, { cachedIds, canSpend });
+    const choice = worldId && QUICK_START_WORLDS[view]?.find((world) => world.id === worldId && world.baseArtId);
+    const pick = choice ? { world: choice, generate: false } : pickQuickStartWorld(view, { cachedIds, canSpend });
     if (!pick) {
       // No pool art usable at all: the resolver boots a built-in world.
       const config = { ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, difficulty: getRandomDifficulty(), themeKey: pickRandomTheme() };
@@ -745,7 +753,6 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
 
   const isHome = page === 'home' && !isOverlay;
   const compiling = transitionPhase !== 'idle';
-  const preview = AVAILABLE_MODES.find(({ key }) => key === selectedMode) || AVAILABLE_MODES[0];
 
   return (
     <main className={[
@@ -794,7 +801,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
               </div>
             ) : (
               <>
-                <p>{progress < 75 ? 'Preparing the game' : progress < 95 ? 'Preparing artwork' : 'Getting ready to play'}</p>
+                <p role="status">{progress < 75 ? 'Preparing the game' : progress < 95 ? 'Preparing artwork' : 'Getting ready to play'}</p>
                 <progress aria-label="Generation progress" value={progress} max="100" />
               </>
             )}
@@ -811,6 +818,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
                 <textarea id="pm-beta-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)}
                   placeholder={remixBase ? 'What should change? Try “add dragon enemies”.' : 'A samurai running through a futuristic Tokyo…'} />
+                {!isHome && !remixBase && (
+                  <div className="pm-beta-prompt-examples" role="group" aria-label="Example prompts">
+                    {PROMPT_EXAMPLES.map(({ label, prompt: example }) => (
+                      <button key={label} type="button" className="pm-beta-auto" title={example}
+                        onClick={() => setPrompt(example)}>{label}</button>
+                    ))}
+                  </div>
+                )}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
@@ -829,6 +844,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     </button>
                   ))}
                 </div>
+                <details className="pm-beta-mode-guide">
+                  <summary>How each mode plays</summary>
+                  <ul>
+                    <li><strong>Runner.</strong> Keep moving, avoid obstacles, and collect coins.</li>
+                    <li><strong>Action Quest.</strong> Explore a side-scrolling world with platforms, melee attacks, and projectile combat.</li>
+                    <li><strong>Shooter Arena.</strong> Move in a top-down arena and survive waves of enemies. Aim assist targets the nearest enemy.</li>
+                  </ul>
+                </details>
               </section>
               {isHome ? (
                 <>
@@ -851,14 +874,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </div>
                 </>
               ) : (
-                <section className="pm-beta-preview" aria-labelledby="pm-beta-preview">
-                  <div className="pm-beta-preview-art"><img src={preview.art} alt="" width="480" height="272" /></div>
-                  <div className="pm-beta-preview-copy">
-                    <h2 id="pm-beta-preview"><IconPlay /> Quick Start</h2>
-                    <p>Try a world from the Quick Start collection. Game settings, saving, and publishing are available from the in-game creator panel.</p>
-                    <button className="pm-btn pm-btn-primary" type="button" onClick={() => generateRandom()}><IconPlay /> Play a Quick Start world</button>
-                  </div>
-                </section>
+                <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
               )}
             </section>
             {DEV_TOOLS && (
