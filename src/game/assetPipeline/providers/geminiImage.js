@@ -7,7 +7,7 @@
  */
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
-import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../generationErrors.js';
+import { classifyGenerationError, generationErrorStatus, generationFailureMessage, isSpendRestriction } from '../generationErrors.js';
 import { estimateGeminiUsd } from '../usagePricing.js';
 
 export class ProviderError extends Error {
@@ -90,6 +90,7 @@ function toProviderError(err) {
   const delay = kind === 'quota' && message.match(/retry.{0,10}?(\d+(?:\.\d+)?)\s*s/i);
   const failure = new ProviderError(message, kind, delay ? Math.ceil(Number(delay[1]) * 1000) : null);
   failure.status = generationErrorStatus(err);
+  failure.priorProviderAttempt = err?.priorProviderAttempt === true;
   return failure;
 }
 
@@ -105,7 +106,10 @@ async function readGatewayJson(response) {
     serverGenerateAvailable = false;
     return null;
   }
-  throw toProviderError({ status: response.status, kind: data?.kind, message: typeof data?.error === 'string' ? data.error : undefined });
+  throw toProviderError({
+    status: response.status, kind: data?.kind, message: typeof data?.error === 'string' ? data.error : undefined,
+    priorProviderAttempt: data?.priorProviderAttempt === true,
+  });
 }
 
 function withTimeout(promise, timeoutMs, label) {
@@ -227,7 +231,7 @@ function recordFailure(kind, extra = {}) {
     ...(extra.reason ? { reason: extra.reason } : {}),
     ...(extra.failureKind ? { failureKind: extra.failureKind } : {}),
     ...(extra.status ? { status: extra.status } : {}),
-    costUnknown: extra.failureKind !== 'paused',
+    costUnknown: extra.priorProviderAttempt || !isSpendRestriction(extra.failureKind),
     promptTokens: 0,
     outputTokens: 0,
     thoughtsTokens: 0,
@@ -358,6 +362,7 @@ export async function generateImage({
         const failure = toProviderError(err);
         recordFailure('image', {
           label, model: activeModel, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
+          priorProviderAttempt: failure.priorProviderAttempt,
         });
         throw failure;
       }
@@ -502,6 +507,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
         const failure = toProviderError(err);
         recordFailure('vision', {
           label, model: GEMINI_TEXT_MODEL, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
+          priorProviderAttempt: failure.priorProviderAttempt,
         });
         throw failure;
       }

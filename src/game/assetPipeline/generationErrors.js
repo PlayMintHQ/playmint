@@ -1,5 +1,9 @@
 const MESSAGES = {
   paused: 'New AI artwork is paused right now. You can play existing games or use built-in artwork.',
+  'provider-paused': 'This AI service is paused right now. You can play existing games or use built-in artwork.',
+  'budget-limit': 'PlayMint’s AI artwork budget can’t cover this request right now. You can play existing games or use built-in artwork while you wait.',
+  'budget-unavailable': 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork.',
+  'budget-unpriced': 'This AI artwork option is temporarily unavailable. You can play existing games or use built-in artwork.',
   billing: 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork while you wait.',
   quota: 'The AI art service is at its usage limit right now. Please try again later.',
   auth: 'The AI art service is temporarily unavailable. Please try again later.',
@@ -50,4 +54,6 @@ export function generationFailureCause(error) {
   return error;
 }
 
-export const stopsImageRun = (error) => ['auth', 'no-key', 'billing', 'paused'].includes(error?.kind);
+export const isSharedSpendRestriction = (kind) => ['paused', 'budget-limit', 'budget-unavailable'].includes(kind);
+export const isSpendRestriction = (kind) => isSharedSpendRestriction(kind) || ['provider-paused', 'budget-unpriced'].includes(kind);
+export const stopsImageRun = (error) => isSpendRestriction(error?.kind) || ['auth', 'no-key', 'billing'].includes(error?.kind);

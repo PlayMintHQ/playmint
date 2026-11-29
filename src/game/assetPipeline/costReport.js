@@ -57,7 +57,7 @@ export function buildCostReport(liveParams) {
   // ── This run's spend ───────────────────────────────────────────────────────
   const calls = cost?.calls || [];
   const unknownCalls = calls.filter((call) => call.failed && call.costUnknown !== false).length;
-  const pausedCalls = calls.filter((call) => call.failed && call.failureKind === 'paused' && call.costUnknown === false).length;
+  const blockedCalls = calls.filter((call) => call.failed && call.costUnknown === false).length;
   const animations = calls.filter((call) => call.kind === 'animation' && !call.failed).length;
   if (!cost || (!cost.imageCalls && !cost.visionCalls && !animations)) {
     lines.push('No successful provider calls were recorded for this run.');
@@ -96,7 +96,7 @@ export function buildCostReport(liveParams) {
     lines.push('');
   }
   if (unknownCalls) lines.push(`${unknownCalls} failed call(s) have unknown charges and are excluded from estimated dollar totals.`, '');
-  if (pausedCalls) lines.push(`${pausedCalls} request(s) were blocked before provider dispatch.`, '');
+  if (blockedCalls) lines.push(`${blockedCalls} request(s) were blocked before provider dispatch.`, '');
 
   // ── Per-asset cost rollup (group this run's calls by label) ────────────────
   const byLabel = {};
