@@ -1,4 +1,5 @@
 import { createElement, useLayoutEffect, useRef } from 'react';
+import { useAuth } from '../auth/authContext';
 import { navigate } from '../router';
 import { IconCompass, IconFlask, IconGamepad, IconHome, IconMenu, IconPlus, IconProfile } from './Icons';
 
@@ -34,13 +35,23 @@ export function BetaHero({ title, subtitle, symbols = false }) {
 }
 
 export default function BetaShell({ route, children }) {
+  const { status, openSignIn, signOut } = useAuth();
   const scrollRef = useRef(null);
   const menuRef = useRef(null);
+  const signedIn = status === 'authed';
+  const signInTitle = status === 'disabled' ? 'Accounts are unavailable on this deployment' : undefined;
 
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo(0, 0);
     if (menuRef.current) menuRef.current.open = false;
   }, [route.name, route.params.id]);
+
+  const closeMenu = (restoreFocus = false) => {
+    const menu = menuRef.current;
+    if (!menu?.open) return;
+    menu.open = false;
+    if (restoreFocus) menu.querySelector('summary')?.focus();
+  };
 
   const navLinks = (icons = false) => destinations.map(({ route: name, href, label, Icon }) => (
     <BetaLink key={name} to={href} aria-current={route.name === name ? 'page' : undefined}
@@ -57,19 +68,40 @@ export default function BetaShell({ route, children }) {
           <div className="pm-beta-header-inner">
             <BetaLink to="/" className="pm-beta-brand"><PlayMintLogo /></BetaLink>
             <nav className="pm-beta-desktop-nav" aria-label="Main navigation">{navLinks()}</nav>
-            <span className="pm-beta-badge"><IconFlask /> Public Beta</span>
-            <details className="pm-beta-menu" ref={menuRef} onKeyDown={(event) => {
-              if (event.key === 'Escape' && event.currentTarget.open) {
-                event.currentTarget.open = false;
-                event.currentTarget.querySelector('summary')?.focus();
-              }
-            }}>
-              <summary aria-label="Menu"><IconMenu /></summary>
-              <div className="pm-beta-menu-links">
-                <BetaLink to="/about" onClick={() => { menuRef.current.open = false; }}>About PlayMint</BetaLink>
-                <BetaLink to="/pricing" onClick={() => { menuRef.current.open = false; }}>Pricing</BetaLink>
-              </div>
-            </details>
+            <div className="pm-beta-header-actions">
+              <span className="pm-beta-badge"><IconFlask /> Public Beta</span>
+              {signedIn ? (
+                <BetaLink to="/profile" className="pm-btn pm-btn-muted pm-beta-header-account" onClick={() => closeMenu()}>
+                  Account
+                </BetaLink>
+              ) : (
+                <button type="button" className="pm-btn pm-btn-muted pm-beta-header-account"
+                  aria-haspopup="dialog" title={signInTitle} disabled={status !== 'guest'}
+                  onClick={() => { closeMenu(); openSignIn(); }}>
+                  Sign In
+                </button>
+              )}
+              <details className="pm-beta-menu" ref={menuRef} onKeyDown={(event) => {
+                if (event.key === 'Escape') closeMenu(true);
+              }}>
+                <summary aria-label="Menu"><IconMenu /></summary>
+                <div className="pm-beta-menu-links">
+                  {signedIn ? (
+                    <BetaLink to="/profile" onClick={() => closeMenu(true)}>Profile</BetaLink>
+                  ) : (
+                    <button type="button" aria-haspopup="dialog" title={signInTitle} disabled={status !== 'guest'}
+                      onClick={() => { closeMenu(true); openSignIn(); }}>
+                      Sign In
+                    </button>
+                  )}
+                  <BetaLink to="/about" onClick={() => closeMenu()}>About PlayMint</BetaLink>
+                  <BetaLink to="/pricing" onClick={() => closeMenu()}>Pricing</BetaLink>
+                  {signedIn && (
+                    <button type="button" onClick={() => { closeMenu(true); signOut(); }}>Sign out</button>
+                  )}
+                </div>
+              </details>
+            </div>
           </div>
         </header>
         {children}

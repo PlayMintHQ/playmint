@@ -304,7 +304,11 @@ function AuthDialogBody({ dialog }) {
 
         {view === 'sign-in' && (
           <>
-            <p className="pm-auth__sub">Playing never needs an account. Sign in to keep your games.</p>
+            <p className="pm-auth__sub">
+              {dialog.reason === 'save'
+                ? 'An account lets you keep this game in My Games.'
+                : 'Play as a guest or sign in to keep your games.'}
+            </p>
             {googleBlock}
             <form onSubmit={handleSignIn}>
               {emailField}
@@ -318,10 +322,9 @@ function AuthDialogBody({ dialog }) {
               <button type="button" className="pm-auth__link" onClick={() => switchView('forgot')}>Forgot password?</button>
               <button type="button" className="pm-auth__link" onClick={handleResend} disabled={busy}>Resend confirmation</button>
             </div>
-            <p className="pm-auth__switch">
-              New here?{' '}
-              <button type="button" className="pm-auth__link" onClick={() => switchView('sign-up')}>Create an account</button>
-            </p>
+            <button type="button" className="pm-btn pm-btn-outline pm-auth__signup" onClick={() => switchView('sign-up')}>
+              Create an account
+            </button>
           </>
         )}
 
