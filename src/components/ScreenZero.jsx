@@ -60,7 +60,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const [modeChoice, setModeChoice] = useState(undefined);
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
   const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
-  const inspirationMode = AVAILABLE_MODES.find(({ key }) => key === (selectedMode ?? 'standard'));
+  const inspirationMode = AVAILABLE_MODES.find(({ key }) => key === modeChoice);
+  const [inspirationModeRequired, setInspirationModeRequired] = useState(false);
   const [terminalLogs, setTerminalLogs] = useState([]);
   const [progress, setProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState('');
@@ -212,6 +213,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
 
   const createFromInspiration = (text) => {
+    if (!inspirationMode) {
+      setInspirationModeRequired(true);
+      return;
+    }
     setPrompt(text);
     submitPrompt(text, { mode: inspirationMode.key });
   };
@@ -848,7 +853,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 <div className="pm-beta-mode-grid">
                   {AVAILABLE_MODES.map(({ key, label, desc, art }) => (
                     <button key={key} type="button" className="pm-beta-mode-card" aria-pressed={selectedMode === key}
-                      onClick={() => setModeChoice(key)}>
+                      onClick={() => { setModeChoice(key); setInspirationModeRequired(false); }}>
                       <img src={art} alt="" width="704" height="440" />
                       {selectedMode === key && <span className="pm-beta-mode-check"><IconCheck /></span>}
                       <span className="pm-beta-mode-copy"><strong>{label}</strong><span>{desc}</span></span>
@@ -888,7 +893,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 <>
                   <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
                   {!isOverlay && !currentConfig?.remixParentTitle && (
-                    <CreateInspiration modeLabel={inspirationMode.label} onCreate={createFromInspiration} disabled={isGenerating} />
+                    <CreateInspiration modeLabel={inspirationMode?.label} modeRequired={inspirationModeRequired}
+                      onCreate={createFromInspiration} disabled={isGenerating} />
                   )}
                 </>
               )}

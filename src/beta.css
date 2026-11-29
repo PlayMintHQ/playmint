@@ -455,6 +455,7 @@
   margin-top: .85rem;
 }
 .pm-beta-inspiration-create p { margin: 0; color: var(--pm-text-secondary); font-size: .875rem; }
+.pm-beta-inspiration-create .pm-beta-inspiration-mode-required { color: #ffd981; font-weight: 700; }
 .pm-beta-inspiration-create .pm-btn { min-height: 44px; }
 
 .pm-beta-progress {

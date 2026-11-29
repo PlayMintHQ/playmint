@@ -29,8 +29,11 @@ const concepts = [
   },
 ];
 
-export default function CreateInspiration({ modeLabel, onCreate, disabled }) {
+export default function CreateInspiration({ modeLabel, modeRequired, onCreate, disabled }) {
   const [selected, setSelected] = useState(concepts[0]);
+  const modeMessage = modeRequired
+    ? 'Choose Runner, Action Quest, or Shooter Arena above, then select Create this world again.'
+    : modeLabel ? `Game mode · ${modeLabel}` : 'Select a game mode above to create this world.';
 
   return (
     <details className="pm-beta-inspiration">
@@ -53,7 +56,9 @@ export default function CreateInspiration({ modeLabel, onCreate, disabled }) {
           <figcaption>{selected.name} · Concept artwork</figcaption>
         </figure>
         <div className="pm-beta-inspiration-create">
-          <p id="pm-beta-inspiration-mode">Game mode · {modeLabel}</p>
+          <p id="pm-beta-inspiration-mode" role="status" className={modeRequired ? 'pm-beta-inspiration-mode-required' : undefined}>
+            {modeMessage}
+          </p>
           <button type="button" className="pm-btn pm-btn-primary" disabled={disabled}
             aria-describedby="pm-beta-inspiration-mode" onClick={() => onCreate(selected.prompt)}>
             <IconRemix /> Create this world
