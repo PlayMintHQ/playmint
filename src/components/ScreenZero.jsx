@@ -60,6 +60,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const [modeChoice, setModeChoice] = useState(undefined);
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
   const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
+  const inspirationMode = AVAILABLE_MODES.find(({ key }) => key === (selectedMode ?? 'standard'));
   const [terminalLogs, setTerminalLogs] = useState([]);
   const [progress, setProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState('');
@@ -198,12 +199,21 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setTimeout(() => setToastMessage(''), 3000);
   };
 
-  const handleGenerate = (e) => {
-    e.preventDefault();
+  const submitPrompt = (text, options) => {
     if (isGenerating) return;
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
-    processPrompt(prompt).catch(console.error);
+    processPrompt(text, options).catch(console.error);
+  };
+
+  const handleGenerate = (e) => {
+    e.preventDefault();
+    submitPrompt(prompt);
+  };
+
+  const createFromInspiration = (text) => {
+    setPrompt(text);
+    submitPrompt(text, { mode: inspirationMode.key });
   };
 
   // Terminal pipeline failure never dead-ends the flow: boot the game on built-in
@@ -473,7 +483,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     requestAnimationFrame(() => setTimeout(resolve, 0));
   });
 
-  const processPrompt = async (input) => {
+  const processPrompt = async (input, options = modeOptions) => {
     const text = input.trim();
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
@@ -526,7 +536,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         const result = await generateGameConfig(text, (logText, progressVal) => {
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
-        }, modeOptions);
+        }, options);
         overlayConfig = result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
@@ -555,7 +565,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         if (overlayConfig) {
           failToStatic(
             err, overlayConfig,
-            () => processPrompt(text),
+            () => processPrompt(text, options),
             (cfg) => { setTransitionPhase('done'); onGenerate('custom', cfg); }
           );
         } else {
@@ -572,12 +582,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       return;
     }
 
-    await generateFromPrompt(text);
+    await generateFromPrompt(text, options);
   };
 
   // The first-run (non-overlay) prompt generation: config → assets → boot, with
   // the built-in-world fallback. Also the remix's fallback path.
-  const generateFromPrompt = async (text) => {
+  const generateFromPrompt = async (text, options = modeOptions) => {
     console.log('[ScreenZero] Starting processPrompt compilation with prompt:', text);
     const token = beginRun();
     metrics.beginRun('generate', { via: 'prompt', promptChars: text.length });
@@ -597,7 +607,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         console.log(`[ScreenZero Progress Callback] Log: "${logText}", Progress: ${progressVal}%`);
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
-      }, modeOptions);
+      }, options);
       generatedConfig = result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
@@ -634,7 +644,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         // phaser-load-complete → 100% → fade; a custom world asks first.
         failToStatic(
           err, generatedConfig,
-          () => generateFromPrompt(text),
+          () => generateFromPrompt(text, options),
           (cfg) => onStartTransition({
             ...cfg,
             remixParentId: currentConfig?.remixParentId || null,
@@ -877,7 +887,9 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
               ) : (
                 <>
                   <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
-                  {!isOverlay && <CreateInspiration />}
+                  {!isOverlay && !currentConfig?.remixParentTitle && (
+                    <CreateInspiration modeLabel={inspirationMode.label} onCreate={createFromInspiration} disabled={isGenerating} />
+                  )}
                 </>
               )}
             </section>

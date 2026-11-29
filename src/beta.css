@@ -446,6 +446,16 @@
   color: var(--pm-text-secondary);
   font-size: .875rem;
 }
+.pm-beta-inspiration-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  margin-top: .85rem;
+}
+.pm-beta-inspiration-create p { margin: 0; color: var(--pm-text-secondary); font-size: .875rem; }
+.pm-beta-inspiration-create .pm-btn { min-height: 44px; }
 
 .pm-beta-progress {
   padding: clamp(1.1rem, 3vw, 2rem);
@@ -782,6 +792,7 @@
   .pm-beta-hero p::before, .pm-beta-hero p::after { display: none; }
   .pm-beta-mode-card > img { aspect-ratio: 1.48; }
   .pm-beta-pricing-grid { grid-template-columns: 1fr; }
+  .pm-beta-inspiration-create .pm-btn { width: 100%; }
   .pm-beta-footer nav { margin-inline-start: 0; width: 100%; }
   .pm-beta-composer-width { margin-top: -.65rem; }
   .pm-beta-home .pm-beta-composer-width { margin-top: -2.75rem; }
