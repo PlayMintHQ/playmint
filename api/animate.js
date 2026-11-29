@@ -17,6 +17,7 @@
 import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
+import { AiBudgetError, runBudgetedAttempt } from '../server/aiBudget.js';
 
 const API = 'https://api.pixellab.ai/v2';
 
@@ -144,7 +145,10 @@ export default async function handler(req, res) {
     if (action === 'estimate') {
       const { image } = req.body;
       if (!isB64(image)) return res.status(400).json({ error: 'image must be a small base64 PNG.' });
-      const r = await pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action);
+      const r = await runBudgetedAttempt({
+        provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: null,
+        invoke: () => pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action),
+      });
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       return res.status(200).json({ keypoints: r.data.keypoints, usage: r.data.usage || null });
     }
@@ -165,27 +169,33 @@ export default async function handler(req, res) {
 
       const id = await resolveIdentity(req);
       const limit = id.isAuth ? AUTH_DAILY_ANIM_LIMIT : GUEST_DAILY_ANIM_LIMIT;
-      const rl = await checkRateLimit(`anim:${id.isAuth ? `user:${id.userId}` : `ip:${id.ip}`}`, limit);
-      res.setHeader('X-RateLimit-Limit', rl.limit);
-      res.setHeader('X-RateLimit-Remaining', rl.remaining);
-      if (rl.exceeded) {
+      const authorize = async () => {
+        const rl = await checkRateLimit(`anim:${id.isAuth ? `user:${id.userId}` : `ip:${id.ip}`}`, limit);
+        res.setHeader('X-RateLimit-Limit', rl.limit);
+        res.setHeader('X-RateLimit-Remaining', rl.remaining);
+        return !rl.exceeded;
+      };
+      const r = await runBudgetedAttempt({
+        provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: null, authorize,
+        invoke: () => pl('POST', '/animate-with-skeleton-v3', {
+          description: description.trim(),
+          action: 'run',
+          direction: 'east',
+          view: 'side',
+          first_frame: { type: 'base64', base64: firstFrame, format: 'png' },
+          first_frame_keypoints: first,
+          keypoints: frames,
+          no_background: true,
+          seed: Number.isInteger(seed) && seed >= 0 ? seed : 0,
+        }, action),
+      });
+      if (r === null) {
         return res.status(429).json({
           error: id.isAuth ? 'Daily animation quota exceeded.' : 'Guest animation limit reached. Sign in to create more games.',
           kind: 'quota', isAuth: id.isAuth
         });
       }
 
-      const r = await pl('POST', '/animate-with-skeleton-v3', {
-        description: description.trim(),
-        action: 'run',
-        direction: 'east',
-        view: 'side',
-        first_frame: { type: 'base64', base64: firstFrame, format: 'png' },
-        first_frame_keypoints: first,
-        keypoints: frames,
-        no_background: true,
-        seed: Number.isInteger(seed) && seed >= 0 ? seed : 0
-      }, action);
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       return res.status(200).json({ jobId: r.data.background_job_id, status: r.data.status || 'processing' });
     }
@@ -211,6 +221,10 @@ export default async function handler(req, res) {
 
     return res.status(400).json({ error: 'Invalid action. Use "estimate", "start" or "poll".' });
   } catch (err) {
+    if (err instanceof AiBudgetError) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(err.status).json({ kind: err.kind, error: err.message });
+    }
     return res.status(502).json({ error: `Animation proxy failed: ${err?.message || err}`, kind: 'upstream' });
   }
 }

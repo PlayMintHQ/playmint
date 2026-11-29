@@ -14,7 +14,7 @@
 import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
-import { classifyGenerationError, generationFailureCause, generationFailureMessage } from '../assetPipeline/generationErrors.js';
+import { classifyGenerationError, generationFailureCause, generationFailureMessage, isSpendRestriction } from '../assetPipeline/generationErrors.js';
 import * as backend from './idbBackend.js';
 import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
@@ -643,7 +643,10 @@ export const pickRandomTheme = () => THEME_KEYS[Math.floor(Math.random() * THEME
 // The pipeline wraps provider errors in longer messages, so match on the text.
 export const GUEST_LIMIT_RE = /Guest generation limit reached|free guest session is over/i;
 export const isGuestLimit = (errOrText) => GUEST_LIMIT_RE.test(String(errOrText?.message ?? errOrText ?? ''));
-const isPaidAiUnavailable = (err) => ['paused', 'billing'].includes(classifyGenerationError(generationFailureCause(err)));
+const isPaidAiUnavailable = (err) => {
+  const kind = classifyGenerationError(generationFailureCause(err));
+  return isSpendRestriction(kind) || kind === 'billing';
+};
 
 // A short, user-facing reason for a failed generation. The server's own wording
 // for the guest/daily limit is kept verbatim (it tells the user what to DO);

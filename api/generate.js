@@ -6,10 +6,12 @@
 // 3. Validates prompt lengths, model whitelists, and schemas.
 // 4. Proxies requests to Google Gemini via @google/genai and returns image data or structured JSON.
 
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
 import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
+import { AiBudgetError, budgetEnabled, runBudgetedAttempt } from '../server/aiBudget.js';
+import { geminiBudgetProfile, geminiBudgetSettlement, PRICED_TEXT_MODEL } from '../server/geminiBudgetPricing.js';
 
 // Rate limiting in-memory store (sliding window, 24 hours)
 // Map<identifier, { count: number, resetAt: number }>
@@ -115,6 +117,8 @@ const ALLOWED_IMAGE_MODELS = new Set([
 const ALLOWED_TEXT_MODELS = new Set([
   'gemini-flash-latest'
 ]);
+const BUDGET_IMAGE_SIZES = new Set(['0.5K', '1K', '2K', '4K']);
+const BUDGET_INPUT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 // Server-side only. Deliberately NOT falling back to a VITE_ variable: those are
 // compiled into the public client bundle.
@@ -136,17 +140,29 @@ function getServerClient() {
 // Models differ in which optional fields they accept (imageSize on lite models,
 // thinkingConfig on some tiers). A 400 INVALID_ARGUMENT is retried ONCE with the
 // optional fields stripped instead of failing the slot.
-async function generateWithOptionalFallback(ai, params, stripPaths, operation) {
+async function generateWithOptionalFallback(ai, params, stripPaths, operation, authorize) {
+  const profile = budgetEnabled() ? geminiBudgetProfile(params.model) : null;
   const dispatch = async (request, retry = false) => {
     const meta = { provider: 'gemini', operation, model: request.model, retry };
-    try {
-      const result = await ai.models.generateContent(request);
-      recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
-      return result;
-    } catch (err) {
-      recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
-      throw err;
-    }
+    const config = profile ? {
+      ...request.config, maxOutputTokens: profile.maxOutputTokens, serviceTier: ServiceTier.STANDARD,
+      ...(operation === 'json' ? { candidateCount: 1 } : {}),
+      httpOptions: { retryOptions: { attempts: 1 } },
+    } : request.config;
+    return runBudgetedAttempt({
+      ...meta, ceiling: profile?.ceiling ?? null, authorize: retry ? null : authorize,
+      settlement: (result) => geminiBudgetSettlement(result, request.model, operation === 'image'),
+      invoke: async () => {
+        try {
+          const result = await ai.models.generateContent({ ...request, config });
+          recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
+          return result;
+        } catch (err) {
+          recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
+          throw err;
+        }
+      },
+    });
   };
   try {
     return await dispatch(params);
@@ -160,7 +176,12 @@ async function generateWithOptionalFallback(ai, params, stripPaths, operation) {
         delete config.imageConfig.imageSize;
       }
     }
-    return dispatch({ ...params, config }, true);
+    try {
+      return await dispatch({ ...params, config }, true);
+    } catch (retryError) {
+      if (retryError instanceof AiBudgetError) retryError.priorProviderAttempt = true;
+      throw retryError;
+    }
   }
 }
 
@@ -232,36 +253,46 @@ export default async function handler(req, res) {
     ? (isAuth ? AUTH_DAILY_LIMIT : GUEST_DAILY_LIMIT)
     : (isAuth ? AUTH_DAILY_TEXT_LIMIT : GUEST_DAILY_TEXT_LIMIT);
 
-  const rateStatus = await checkRateLimit(bucketKey, bucketLimit);
-  res.setHeader('X-RateLimit-Limit', rateStatus.limit);
-  res.setHeader('X-RateLimit-Remaining', rateStatus.remaining);
-  res.setHeader('X-RateLimit-Reset', Math.ceil(rateStatus.resetAt / 1000));
+  const authorize = async () => {
+    const rateStatus = await checkRateLimit(bucketKey, bucketLimit);
+    res.setHeader('X-RateLimit-Limit', rateStatus.limit);
+    res.setHeader('X-RateLimit-Remaining', rateStatus.remaining);
+    res.setHeader('X-RateLimit-Reset', Math.ceil(rateStatus.resetAt / 1000));
+    return !rateStatus.exceeded;
+  };
+  const sendQuotaExceeded = () => res.status(429).json({
+    error: isAuth
+      ? 'Daily generation quota exceeded. Please return tomorrow.'
+      : 'Guest generation limit reached. Sign in to create more games.',
+    kind: 'quota',
+    isAuth,
+    remaining: 0
+  });
 
-  if (rateStatus.exceeded) {
-    return res.status(429).json({
-      error: isAuth
-        ? 'Daily generation quota exceeded. Please return tomorrow.'
-        : 'Guest generation limit reached. Sign in to create more games.',
-      kind: 'quota',
-      isAuth,
-      remaining: 0
-    });
-  }
+  const enforcingBudget = budgetEnabled();
+  if (!enforcingBudget && !(await authorize())) return sendQuotaExceeded();
+  const authorizeBudgetedRequest = enforcingBudget ? authorize : null;
 
   // 3. Process Action
   const activeModel = isImage
     ? (ALLOWED_IMAGE_MODELS.has(model) ? model : 'gemini-3.1-flash-image')
-    : (ALLOWED_TEXT_MODELS.has(model) ? model : 'gemini-flash-latest');
+    : (enforcingBudget ? PRICED_TEXT_MODEL : (ALLOWED_TEXT_MODELS.has(model) ? model : 'gemini-flash-latest'));
   try {
     const ai = getServerClient();
 
     if (action === 'image') {
+      if (enforcingBudget && imageSize != null && !BUDGET_IMAGE_SIZES.has(imageSize)) {
+        return res.status(400).json({ kind: 'invalid-request', error: 'The requested image size is unavailable.' });
+      }
       const refs = Array.isArray(referenceImageDataUrls) ? referenceImageDataUrls : [];
       let contents = prompt;
       const refParts = [];
       for (const ref of refs) {
-        const match = ref?.match(/^data:([^;]+);base64,(.*)$/s);
+        const match = typeof ref === 'string' && ref.match(/^data:([^;]+);base64,(.*)$/s);
         if (match) refParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+      }
+      if (enforcingBudget && refParts.some((part) => !BUDGET_INPUT_IMAGE_TYPES.has(part.inlineData.mimeType))) {
+        return res.status(400).json({ kind: 'invalid-request', error: 'Reference images must be PNG, JPEG or WebP.' });
       }
       if (refParts.length) {
         contents = [{ parts: [{ text: prompt }, ...refParts] }];
@@ -280,7 +311,8 @@ export default async function handler(req, res) {
         model: activeModel,
         contents,
         config
-      }, ['imageSize', 'thinkingConfig'], action);
+      }, ['imageSize', 'thinkingConfig'], action, authorizeBudgetedRequest);
+      if (result === null) return sendQuotaExceeded();
 
       const candidate = result?.candidates?.[0];
       const imagePart = candidate?.content?.parts?.find(p => p.inlineData?.data);
@@ -305,7 +337,10 @@ export default async function handler(req, res) {
     if (action === 'json') {
       let contents = prompt;
       if (imageDataUrl) {
-        const match = imageDataUrl.match(/^data:([^;]+);base64,(.*)$/s);
+        const match = typeof imageDataUrl === 'string' && imageDataUrl.match(/^data:([^;]+);base64,(.*)$/s);
+        if (enforcingBudget && match && !BUDGET_INPUT_IMAGE_TYPES.has(match[1])) {
+          return res.status(400).json({ kind: 'invalid-request', error: 'Reference images must be PNG, JPEG or WebP.' });
+        }
         if (match) {
           contents = [{
             parts: [
@@ -324,7 +359,8 @@ export default async function handler(req, res) {
           ...(responseSchema ? { responseSchema } : {}),
           thinkingConfig: { thinkingBudget: 0 }
         }
-      }, ['thinkingConfig'], action);
+      }, ['thinkingConfig'], action, authorizeBudgetedRequest);
+      if (result === null) return sendQuotaExceeded();
 
       let parsed = null;
       try {
@@ -342,6 +378,12 @@ export default async function handler(req, res) {
       });
     }
   } catch (err) {
+    if (err instanceof AiBudgetError) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(err.status).json({
+        kind: err.kind, error: err.message, ...(err.priorProviderAttempt && { priorProviderAttempt: true }),
+      });
+    }
     return artworkFailure(res, {
       status: generationErrorStatus(err) || 500,
       kind: classifyGenerationError(err), action, model: activeModel,

@@ -17,7 +17,7 @@ import { reviewSprite, reviewGround } from './qa';
 import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
 import * as gemini from './providers/geminiImage';
-import { stopsImageRun } from './generationErrors';
+import { isSharedSpendRestriction, isSpendRestriction, stopsImageRun } from './generationErrors';
 import { designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt } from './promptDesigner';
 import { parsePromptKeywords } from '../promptUtils';
 import { resolveArenaRules, arenaSurfaceKind, HAZARD_SUBJECTS, arenaKitPlan, isStarryWorld, designedArenaSpec } from '../modes/arenaHazards';
@@ -1350,9 +1350,9 @@ export async function generateAssets({
             });
           } catch (err) {
             if (err?.kind === 'cancelled') throw cancelledError();
-            if (err?.kind === 'paused') throw err;
+            if (isSharedSpendRestriction(err?.kind)) throw err;
             console.warn(`[AssetPipeline] PixelLab animation failed (${err?.kind || 'error'}): ${err?.message}`);
-            if (err?.kind === 'billing') return null;
+            if (isSpendRestriction(err?.kind) || err?.kind === 'billing') return null;
             if (['unconfigured', 'quota', 'busy', 'timeout'].includes(err?.kind)) {
               if (err.kind !== 'quota') pixellabUnavailable = true;
               return null;
@@ -1376,7 +1376,7 @@ export async function generateAssets({
           }
         } catch (err) {
           if (err?.cancelled) throw err;
-          if (err?.kind === 'paused') {
+          if (isSharedSpendRestriction(err?.kind)) {
             runState.skipGemini = true;
             runState.skipError = err;
             throw err;
