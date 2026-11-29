@@ -5,9 +5,9 @@ import { IconCompass, IconGamepad, IconGlobe, IconLock, IconProfile, IconRemix }
 import { CommunityCatalogue } from './MyGamesPage';
 
 const features = [
-  { title: 'Create & play', description: 'Describe a world, choose a game mode, and play what you create.', to: '/create', art: 'quest', Icon: IconGamepad },
-  { title: 'Improve & remix', description: 'Fine-tune your own games or add your twist to community games with Remix enabled.', to: '/explore', art: 'runner', Icon: IconRemix },
-  { title: 'Publish & share', description: 'Sign in to publish your games and share a link to your world.', to: '/my-games', art: 'twilight', Icon: IconGlobe },
+  { title: 'Create & play', description: 'Describe a world, choose a game mode, and play what you create.', to: '/create', art: 'game-forest-echoes', Icon: IconGamepad },
+  { title: 'Improve & remix', description: 'Fine-tune your own games or add your twist to community games with Remix enabled.', to: '/explore', art: 'game-neon-tokyo', Icon: IconRemix },
+  { title: 'Publish & share', description: 'Sign in to publish your games and share a link to your world.', to: '/my-games', art: 'hero-world', Icon: IconGlobe },
 ];
 
 export function HomeSections() {
@@ -18,7 +18,7 @@ export function HomeSections() {
         <div className="pm-beta-features">
           {features.map(({ title, description, to, art, Icon }) => (
             <BetaLink key={title} to={to} className="pm-beta-feature">
-              <img src={`/assets/beta/${art}.webp`} alt="" loading="lazy" width="480" height="272" />
+              <img src={`/assets/beta/${art}.webp`} alt="" loading="lazy" />
               <div>{createElement(Icon)}<h3>{title}</h3><p>{description}</p></div>
             </BetaLink>
           ))}

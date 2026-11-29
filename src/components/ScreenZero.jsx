@@ -12,23 +12,24 @@ import { IconCheck, IconGamepad, IconLock, IconRemix } from './Icons';
 import { BetaHero, PlayMintLogo } from './BetaShell';
 import { HomeSections } from './BetaPages';
 import QuickStartPicker from './QuickStartPicker';
+import CreateInspiration from './CreateInspiration';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
 
 const AVAILABLE_MODES = [
-  { key: 'standard', label: 'Runner', desc: 'Dodge obstacles and keep moving.', art: '/assets/beta/runner.webp' },
-  { key: 'action_quest', label: 'Action Quest', desc: 'Explore platforms and fight enemies.', art: '/assets/beta/quest.webp' },
-  { key: 'shooter_arena', label: 'Shooter Arena', desc: 'Survive waves in a top-down arena.', art: '/assets/beta/shooter.webp' },
+  { key: 'standard', label: 'Runner', desc: 'Dodge obstacles and keep moving.', art: '/assets/beta/mode-art-runner.webp' },
+  { key: 'action_quest', label: 'Action Quest', desc: 'Explore platforms and fight enemies.', art: '/assets/beta/mode-art-action-quest.webp' },
+  { key: 'shooter_arena', label: 'Shooter Arena', desc: 'Survive waves in a top-down arena.', art: '/assets/beta/mode-art-shooter-arena.webp' },
 ];
 
 const COMING_SOON_MODES = [
-  { label: 'RPG Adventure', art: '/assets/beta/twilight.webp' },
-  { label: 'Empire Builder', art: '/fixtures/ground/review/sky_ruins_plate_accepted.jpg' },
-  { label: 'Fighting Arena', art: '/fixtures/ground/review/lava_plate_accepted.jpg' },
-  { label: 'Racing Rush', art: '/assets/beta/runner.webp' },
-  { label: 'Survival Mode', art: '/assets/themes/forest/bg_mid.png' },
-  { label: 'Simulator World', art: '/assets/themes/space/bg_nebula.png' },
+  { label: 'RPG Adventure', art: '/assets/beta/soon-rpg.webp' },
+  { label: 'Empire Builder', art: '/assets/beta/soon-empire.webp' },
+  { label: 'Fighting Arena', art: '/assets/beta/soon-fighting.webp' },
+  { label: 'Racing Rush', art: '/assets/beta/soon-racing.webp' },
+  { label: 'Survival Mode', art: '/assets/beta/soon-survival.webp' },
+  { label: 'Simulator World', art: '/assets/beta/soon-simulator.webp' },
 ];
 
 const PROMPT_EXAMPLES = [
@@ -838,7 +839,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   {AVAILABLE_MODES.map(({ key, label, desc, art }) => (
                     <button key={key} type="button" className="pm-beta-mode-card" aria-pressed={selectedMode === key}
                       onClick={() => setModeChoice(key)}>
-                      <img src={art} alt="" width="480" height="272" />
+                      <img src={art} alt="" width="704" height="440" />
                       {selectedMode === key && <span className="pm-beta-mode-check"><IconCheck /></span>}
                       <span className="pm-beta-mode-copy"><strong>{label}</strong><span>{desc}</span></span>
                     </button>
@@ -862,7 +863,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     <ul className="pm-beta-coming-grid">
                       {COMING_SOON_MODES.map(({ label, art }) => (
                         <li key={label} className="pm-beta-coming-card">
-                          <div><img src={art} alt="" loading="lazy" /><IconLock /></div>
+                          <div><img src={art} alt="" loading="lazy" width="496" height="336" /><IconLock /></div>
                           <span>{label}</span>
                         </li>
                       ))}
@@ -874,7 +875,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </div>
                 </>
               ) : (
-                <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
+                <>
+                  <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
+                  {!isOverlay && <CreateInspiration />}
+                </>
               )}
             </section>
             {DEV_TOOLS && (

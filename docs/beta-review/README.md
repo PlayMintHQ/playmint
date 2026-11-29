@@ -6,6 +6,6 @@ The paired screenshots show the desktop and mobile layouts at 1440px and 393px. 
 | --- | --- |
 | Home | [Desktop and mobile](home.webp) · [Mobile feature cards](home-features.webp) |
 | Explore | [Desktop and mobile](explore.webp) |
-| Create | [Desktop and mobile](create.webp) · [Mobile Quick Start selection](create-worlds.webp) |
+| Create | [Desktop and mobile](create.webp) · [Mobile Quick Start selection](create-worlds.webp) · [World inspiration](create-inspiration.webp) |
 
-The current illustrations remain in these captures while the approved Lovable exports are pending.
+Home and Create use the original artwork from the Lovable repository. The production branch stores resized WebP versions of the source JPEGs. [PlayMint Arcade artwork at commit b9b27ec](https://github.com/PlayMintHQ/playmint-arcade/tree/b9b27ec8b4f135c580bc304c03aa0690dacd834c/src/assets)
