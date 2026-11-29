@@ -14,6 +14,7 @@
 import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
+import { classifyGenerationError, generationFailureCause, generationFailureMessage } from '../assetPipeline/generationErrors.js';
 import * as backend from './idbBackend.js';
 import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
@@ -631,13 +632,11 @@ export const isGuestLimit = (errOrText) => GUEST_LIMIT_RE.test(String(errOrText?
 // for the guest/daily limit is kept verbatim (it tells the user what to DO);
 // everything else is generic — raw provider errors are not for players.
 export const describeFailure = (err) => {
-  const msg = String(err?.message || err || '');
+  const cause = generationFailureCause(err);
+  const msg = String(cause?.message || cause || '');
   const limit = msg.match(/Guest generation limit reached\.(?: Sign in to create more games\.)?|Daily generation quota exceeded\.(?: Please return tomorrow\.)?/i);
   if (limit) return isGuestLimit(limit[0]) ? 'Your free guest session is over — you have used all of your free AI generations. Sign in (it\'s free) to keep creating games.' : limit[0];
-  if (err?.kind === 'quota' || /quota|rate limit|exhausted|credits/i.test(msg)) {
-    return 'The AI art service is at its usage limit right now.';
-  }
-  return 'AI art could not be generated right now.';
+  return generationFailureMessage(classifyGenerationError(cause));
 };
 
 // The built-in-world boot shape (config + static art routing).

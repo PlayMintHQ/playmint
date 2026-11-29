@@ -55,17 +55,9 @@ export function buildCostReport(liveParams) {
   }
 
   // ── This run's spend ───────────────────────────────────────────────────────
+  const failedCalls = (cost?.imageFailures || 0) + (cost?.visionFailures || 0);
   if (!cost || (!cost.imageCalls && !cost.visionCalls)) {
-    if (meta.restoredFromCache) {
-      lines.push('THIS RUN COST $0.00 — artwork restored from cache, no Gemini calls.');
-    } else {
-      lines.push('No Gemini usage was recorded for this game (built-in theme art,');
-      lines.push('preset, or share-link import) — this game cost $0.');
-    }
-    if (cost && (cost.imageFailures || cost.visionFailures)) {
-      lines.push(`WARNING: ${cost.imageFailures || 0} image and ${cost.visionFailures || 0} vision ` +
-        'call(s) FAILED — Gemini was attempted but never succeeded.');
-    }
+    lines.push('No successful Gemini image or vision usage was recorded for this run.');
     lines.push('');
   } else {
     lines.push(`THIS RUN — ESTIMATED TOTAL: ${usd(cost.estUsd)}`);
@@ -81,27 +73,26 @@ export function buildCostReport(liveParams) {
       lines.push('silently degraded this run; check the DevTools console for details.');
     }
     lines.push('');
-    if (cost.calls?.length) {
-      // "size" = requested imageSize → actually served pixels; a mismatch is proof
-      // the API ignored the size request (billed tokens alone can't show that).
-      lines.push('Per-call log:');
-      lines.push(pad('#', 4) + pad('time (UTC)', 26) + pad('what', 20) + pad('model', 28) +
-        pad('size (req→served)', 20) + pad('in', 7) + pad('out', 7) + pad('think', 7) +
-        pad('ms', 8) + 'est $');
-      cost.calls.forEach((c, i) => {
-        const size = c.kind === 'image'
-          ? `${c.requestedSize || 'default'}→${c.servedW ? `${c.servedW}×${c.servedH}` : '?'}`
-          : '';
-        // Failed calls are logged too (since 2026-08-20): they cost $0 but burn
-        // real seconds, and a run that reads as slow-for-no-reason is usually a
-        // timeout that used to be invisible here.
-        lines.push(pad(i + 1, 4) + pad(c.at, 26) + pad((c.failed ? '✗ ' : '') + (c.label || c.kind), 20) + pad(c.model, 28) +
-          pad(size, 20) + pad(c.promptTokens, 7) + pad(c.outputTokens, 7) + pad(c.thoughtsTokens, 7) +
-          pad(c.elapsedMs ?? '?', 8) + `$${(c.estUsd ?? 0).toFixed(4)}`);
-      });
-      lines.push('');
-    }
   }
+  if (cost?.calls?.length) {
+    // "size" = requested imageSize → actually served pixels; a mismatch is proof
+    // the API ignored the size request (billed tokens alone can't show that).
+    lines.push('Per-call log:');
+    lines.push(pad('#', 4) + pad('time (UTC)', 26) + pad('what', 20) + pad('model', 28) +
+      pad('size (req→served)', 20) + pad('in', 7) + pad('out', 7) + pad('think', 7) +
+      pad('ms', 8) + 'est $');
+    cost.calls.forEach((c, i) => {
+      const size = c.kind === 'image'
+        ? `${c.requestedSize || 'default'}→${c.servedW ? `${c.servedW}×${c.servedH}` : '?'}`
+        : '';
+      const failure = c.failed && c.failureKind ? ` (${c.failureKind}${c.status ? `, HTTP ${c.status}` : ''})` : '';
+      lines.push(pad(i + 1, 4) + pad(c.at, 26) + pad((c.failed ? '✗ ' : '') + (c.label || c.kind), 20) + pad(c.model, 28) +
+        pad(size, 20) + pad(c.promptTokens, 7) + pad(c.outputTokens, 7) + pad(c.thoughtsTokens, 7) +
+        pad(c.elapsedMs ?? '?', 8) + (c.failed ? `unknown${failure}` : `$${(c.estUsd ?? 0).toFixed(4)}`));
+    });
+    lines.push('');
+  }
+  if (failedCalls) lines.push(`${failedCalls} failed call(s) have unknown charges and are excluded from estimated dollar totals.`, '');
 
   // ── Per-asset cost rollup (group this run's calls by label) ────────────────
   const byLabel = {};

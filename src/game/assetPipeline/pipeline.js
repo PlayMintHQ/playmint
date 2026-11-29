@@ -17,6 +17,7 @@ import { reviewSprite, reviewGround } from './qa';
 import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
 import * as gemini from './providers/geminiImage';
+import { stopsImageRun } from './generationErrors';
 import { designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt } from './promptDesigner';
 import { parsePromptKeywords } from '../promptUtils';
 import { resolveArenaRules, arenaSurfaceKind, HAZARD_SUBJECTS, arenaKitPlan, isStarryWorld, designedArenaSpec } from '../modes/arenaHazards';
@@ -117,7 +118,7 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
     throw new Error(`No Gemini API key configured — cannot generate "${slot}".`);
   }
   if (runState.skipGemini) {
-    throw new Error(`Gemini is unavailable for this run — skipping "${slot}".${runState.skipReason ? ` Cause: ${runState.skipReason}` : ''}`);
+    throw new Error(`Gemini is unavailable for this run — skipping "${slot}".`, { cause: runState.skipError });
   }
   const budgetLeft = () => runState.imageCalls < (runState.maxImageCalls ?? Infinity);
   for (let attempt = 1; attempt <= maxAttemptsPerProvider; attempt++) {
@@ -142,20 +143,21 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
     } catch (err) {
       lastError = err;
       console.warn(`[AssetPipeline] Gemini failed for "${slot}" (attempt ${attempt}): ${err.message}`);
-      // Bad key or safety block won't improve on retry
-      if (err.kind === 'auth' || err.kind === 'safety' || err.kind === 'no-key') {
-        if (err.kind !== 'safety') { runState.skipGemini = true; runState.skipReason = err.message; }
+      // A billing or credentials failure affects every slot in this run.
+      if (stopsImageRun(err)) {
+        runState.skipGemini = true;
+        runState.skipError = err;
         break;
       }
       // A rejected param/prompt won't succeed on retry either, but it's scoped to
       // THIS slot's request — unlike auth/quota, it says nothing about whether
       // Gemini can serve the REST of the run, so skipGemini must stay untouched.
-      if (err.kind === 'invalid-request') break;
+      if (['invalid-request', 'model-unavailable', 'safety'].includes(err.kind)) break;
       if (err.kind === 'quota') {
         // A long/absent retry window means daily or zero quota — dead for this run
         if (!err.retryDelayMs || err.retryDelayMs > 10000) {
           runState.skipGemini = true;
-          runState.skipReason = err.message;
+          runState.skipError = err;
           break;
         }
         if (attempt < maxAttemptsPerProvider) await sleep(err.retryDelayMs);
@@ -165,7 +167,7 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
     }
   }
 
-  throw new Error(`Image generation failed for asset "${slot}". Last error: ${lastError?.message || 'call budget exhausted'}`);
+  throw new Error(`Image generation failed for asset "${slot}". Last error: ${lastError?.message || 'call budget exhausted'}`, { cause: lastError });
 }
 
 // ---- Sheet frame scoring ---------------------------------------------------
@@ -1202,9 +1204,10 @@ export async function generateAssets({
             report(null);
           } catch (err) {
             console.warn(`[AssetPipeline] Frame repair failed (pose ${idx + 1}): ${err.message}`);
-            if (err.kind === 'auth' || err.kind === 'no-key' ||
+            if (stopsImageRun(err) ||
                 (err.kind === 'quota' && (!err.retryDelayMs || err.retryDelayMs > 10000))) {
               runState.skipGemini = true;
+              runState.skipError = err;
             }
             return null;
           }
@@ -1245,9 +1248,19 @@ export async function generateAssets({
               report(null);
             } catch (err) {
               console.warn(`[AssetPipeline] Per-frame pose ${idx + 1} failed: ${err.message}`);
-              if (err.kind === 'auth' || err.kind === 'no-key') { runState.skipGemini = true; aborted = true; return; }
+              if (stopsImageRun(err)) {
+                runState.skipGemini = true;
+                runState.skipError = err;
+                aborted = true;
+                return;
+              }
               if (err.kind === 'quota') {
-                if (!err.retryDelayMs || err.retryDelayMs > 10000) { runState.skipGemini = true; aborted = true; return; }
+                if (!err.retryDelayMs || err.retryDelayMs > 10000) {
+                  runState.skipGemini = true;
+                  runState.skipError = err;
+                  aborted = true;
+                  return;
+                }
                 await sleep(err.retryDelayMs);
               }
             }
@@ -1391,7 +1404,12 @@ export async function generateAssets({
             });
           } catch (err) {
             console.warn(`[AssetPipeline] Rig parts call failed: ${err.message}`);
-            if (err.kind === 'auth' || err.kind === 'no-key' || err.kind === 'quota') { if (err.kind !== 'quota') runState.skipGemini = true; return null; }
+            if (stopsImageRun(err)) {
+              runState.skipGemini = true;
+              runState.skipError = err;
+              return null;
+            }
+            if (err.kind === 'quota') return null;
             continue;
           }
           const img = await loadImage(raw.dataUrl);
@@ -1968,7 +1986,7 @@ export async function generateAssets({
       const message = `[Asset Pipeline Error] Failed to generate "${slot}".\n• Prompt: "${prompt}"\n• Reason: ${err.message}`;
       console.error(message);
       fatal = true;
-      throw new Error(message);
+      throw new Error(message, { cause: err });
     }
   };
 
