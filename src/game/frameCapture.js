@@ -17,6 +17,7 @@
 // by construction (Phaser defers the read until after the current frame is done).
 
 import { THUMB_W, THUMB_H } from './savedGames/thumbnail';
+import { classifyThumbnailImage } from './savedGames/thumbnailQuality';
 
 /**
  * Grabs the running game's canvas and returns it as a PNG Blob, cropped into
@@ -29,9 +30,8 @@ import { THUMB_W, THUMB_H } from './savedGames/thumbnail';
  *
  * @returns {Promise<Blob|null>}
  */
-export const captureGameFrame = () =>
+export const captureGameFrame = (game) =>
   new Promise((resolve) => {
-    const game = typeof window !== 'undefined' ? window.__PHASER_GAME : null;
     const renderer = game && game.renderer;
     if (!renderer || typeof renderer.snapshot !== 'function') {
       resolve(null);
@@ -110,7 +110,7 @@ const toCardBlob = (image, game) => {
   sy = Math.max(0, Math.min(sy, srcH - sh));
 
   ctx.drawImage(image, sx, sy, sw, sh, 0, 0, THUMB_W, THUMB_H);
-  return canvasToBlob(canvas);
+  return classifyThumbnailImage(canvas) === 'blank' ? null : canvasToBlob(canvas);
 };
 
 const canvasToBlob = (canvas) =>
@@ -122,97 +122,39 @@ const canvasToBlob = (canvas) =>
     canvas.toBlob((blob) => resolve(blob || null), 'image/png');
   });
 
-/**
- * Captures a frame once the game scene is ACTUALLY PLAYING — not just when
- * assets finish loading. The key insight: `phaser-load-complete` fires when
- * the Phaser preloader finishes, but create() (which spawns the player,
- * platforms, enemies, coins) runs AFTER that. We need to wait for objects to
- * be visible on screen.
- *
- * Strategy:
- *   1. Wait for `phaser-load-complete` (assets loaded, create() about to run).
- *   2. Then wait a generous delay (3 seconds) for create() to place all game
- *      objects, physics to settle, and at least several frames to render.
- *   3. Capture THREE frames at staggered intervals (3s, 5s, 7s). The first
- *      successful non-empty capture wins. This handles games where AI assets
- *      take longer to register, or where the scene starts with a fade-in.
- *   4. If a later capture produces a better frame (more pixels that aren't
- *      just the background colour), it replaces the first one.
- *
- * Returns null instead of throwing. Never blocks the save path.
- */
+/** Capture the first non-blank game frame from the same Phaser instance. */
 export const captureGameFrameWhenReady = () =>
   new Promise((resolve) => {
-    if (typeof window === 'undefined' || !window.__PHASER_GAME) {
-      resolve(null);
-      return;
-    }
+    const game = typeof window !== 'undefined' ? window.__PHASER_GAME : null;
+    if (!game) { resolve(null); return; }
 
-    let resolved = false;
-    const bestCapture = { blob: null };
-
-    const tryCapture = async () => {
-      const blob = await captureGameFrame();
-      if (!blob || resolved) return;
-      // Accept ANY non-null blob; later attempts can improve it.
-      if (!bestCapture.blob) {
-        bestCapture.blob = blob;
-      } else if (blob.size > bestCapture.blob.size) {
-        // A larger PNG means more visual detail (not just solid background).
-        bestCapture.blob = blob;
-      }
-    };
-
-    const finishWithBest = () => {
-      if (resolved) return;
-      resolved = true;
-      resolve(bestCapture.blob);
-    };
-
-    // Schedule three capture attempts at staggered intervals after the
-    // scene has had time to fully render.
-    const scheduleCaptures = () => {
-      // First capture: 100ms after create (giving one frame to render)
-      setTimeout(async () => {
-        await tryCapture();
-        if (bestCapture.blob && !resolved) {
-          resolved = true;
-          resolve(bestCapture.blob);
-        }
-      }, 100);
-
-      // Second capture: 1.5 seconds
-      setTimeout(async () => {
-        await tryCapture();
-        if (bestCapture.blob && !resolved) {
-          resolved = true;
-          resolve(bestCapture.blob);
-        }
-      }, 1500);
-
-      // Final backstop: 3 seconds — resolve with whatever we have.
-      setTimeout(() => {
-        tryCapture().finally(finishWithBest);
-      }, 3000);
-    };
-
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
+    let settled = false;
+    let attemptTimer;
+    let readyTimer;
+    const finish = (blob) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(attemptTimer);
+      clearTimeout(readyTimer);
+      clearTimeout(deadline);
       window.removeEventListener('scene-ready-for-capture', start);
-      scheduleCaptures();
+      resolve(blob);
+    };
+    const tryCapture = async (attempt) => {
+      if (settled || window.__PHASER_GAME !== game) { finish(null); return; }
+      const blob = await captureGameFrame(game);
+      if (settled || window.__PHASER_GAME !== game) { finish(null); return; }
+      if (blob || attempt === 3) { finish(blob); return; }
+      attemptTimer = setTimeout(() => tryCapture(attempt + 1), 1000);
+    };
+    const start = () => {
+      clearTimeout(readyTimer);
+      window.removeEventListener('scene-ready-for-capture', start);
+      attemptTimer = setTimeout(() => tryCapture(1), 100);
     };
 
+    const deadline = setTimeout(() => finish(null), 12000);
     window.addEventListener('scene-ready-for-capture', start);
-    // Fallback: if the event already fired, start immediately.
-    setTimeout(start, 500);
-
-    // Absolute backstop: never leave the promise hanging.
-    setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        resolve(bestCapture.blob);
-      }
-    }, 12000);
+    // The scene-ready event can precede this effect on a fast load.
+    readyTimer = setTimeout(start, 500);
   });

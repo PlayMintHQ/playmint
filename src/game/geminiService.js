@@ -18,6 +18,7 @@ import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig';
  * @param {string} [options.mode] - Explicitly selected mode ('standard' | 'action_quest' | 'shooter_arena').
  *   When provided it ALWAYS wins over any mode the prompt text implies (client
  *   direction: the selected mode bubble is binding; the prompt defines the world).
+ * @param {string} [options.suggestedMode] - Inherited mode when the prompt names no mode.
  * @returns {Object} Game configuration object
  */
 export async function generateGameConfig(promptText, onProgress = () => {}, options = {}) {
@@ -28,12 +29,9 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     const parsed = parsePromptKeywords(promptText);
     onProgress('[SYSTEM] Analyzing prompt keywords and modifiers...', 20);
 
-    // Determine game mode. A prompt that NAMES its mode wins over a sticky UI
-    // selection (the overlay initialises that selection from the running game);
-    // otherwise the explicit UI choice overrides the prompt's generic verbs.
-    const resolvedMode = (parsed.modeExplicit && parsed.mode)
-      ? parsed.mode
-      : (options.mode || parsed.mode);
+    // A selected mode is authoritative. An inherited mode is only a hint
+    // when the player has not picked a mode for this generation.
+    const resolvedMode = options.mode || (parsed.modeExplicit ? parsed.mode : options.suggestedMode || parsed.mode);
     const gameType = resolvedMode === 'action_quest' ? 'platformer'
       : resolvedMode === 'shooter_arena' ? 'shooter'
       : 'runner';

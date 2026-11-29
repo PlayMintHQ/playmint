@@ -115,7 +115,7 @@ const HudHeader = ({
             </button>
           )}
 
-          <button className="pm-btn pm-btn-primary hud-header__icon-btn" onClick={onMenuOpen}>
+          <button className="pm-btn pm-btn-primary hud-header__icon-btn" onClick={onMenuOpen} aria-label="Game settings">
             <IconMenu />
           </button>
         </div>

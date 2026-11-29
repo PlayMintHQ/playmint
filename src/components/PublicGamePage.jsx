@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getPublicGame, setGameVisibility } from '../game/savedGames';
 import ConfirmDialog from './ConfirmDialog';
 import { THEME_ART_URLS } from '../game/themes';
-import AccountButton from '../auth/AccountButton';
 import { IconPlay, IconShare, IconRemix, IconGlobe } from './Icons';
 import { navigate } from '../router';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
@@ -109,15 +108,7 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
   const showImage = !!game?.thumbnail_url && !thumbFailed;
 
   return (
-    <div className="pm-route">
-      <header className="pm-route__bar">
-        <button type="button" className="pm-route__home" onClick={() => navigate('/')} aria-label="PlayMint home">
-          <img src="/assets/Logo_PlayMint_(transparent).png" alt="PlayMint" />
-        </button>
-        <AccountButton />
-      </header>
-
-      <main className="pm-route__main">
+    <main className="pm-beta-width pm-beta-public-game">
         <ConfirmDialog
           open={!!sharePrompt}
           title="Make this game public?"
@@ -141,7 +132,7 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
               {error}
             </p>
             <div className="pm-route__actions" style={{ justifyContent: 'center' }}>
-              <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/')}>
+              <button type="button" className="pm-btn pm-btn-primary" onClick={() => navigate('/create')}>
                 Create Your Own Game
               </button>
               <button type="button" className="pm-btn pm-btn-muted" onClick={() => navigate('/my-games')}>
@@ -293,7 +284,6 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
             </div>
           </div>
         )}
-      </main>
-    </div>
+    </main>
   );
 }

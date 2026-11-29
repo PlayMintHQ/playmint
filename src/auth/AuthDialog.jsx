@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from './authContext';
 import { getSupabase } from './supabaseClient';
-import { rememberReturnPath } from './authBoot';
+import { getAuthRedirectUrl, rememberReturnPath } from './authBoot';
 
 const MIN_PASSWORD = 8;
 
@@ -16,8 +16,6 @@ const REASON_TITLES = {
   'my-games': 'Sign in to see your games',
   save: 'Sign in to save this game',
 };
-
-const redirectUrl = () => window.location.origin + window.location.pathname;
 
 const friendlyError = (err) => {
   const code = err?.code || '';
@@ -155,7 +153,7 @@ function AuthDialogBody({ dialog }) {
       const { data, error: err } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { emailRedirectTo: redirectUrl() },
+        options: { emailRedirectTo: getAuthRedirectUrl() },
       });
       if (err) throw err;
       if (data?.session) return; // confirmation disabled → already signed in
@@ -179,7 +177,7 @@ function AuthDialogBody({ dialog }) {
       const { error: err } = await supabase.auth.resend({
         type: 'signup',
         email: email.trim(),
-        options: { emailRedirectTo: redirectUrl() },
+        options: { emailRedirectTo: getAuthRedirectUrl() },
       });
       if (err) throw err;
       setInfo('Sent. Check your inbox (and the spam folder).');
@@ -190,7 +188,7 @@ function AuthDialogBody({ dialog }) {
     e.preventDefault();
     run(async (supabase) => {
       const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: redirectUrl(),
+        redirectTo: getAuthRedirectUrl(),
       });
       if (err) throw err;
       setInfo('If that email has an account, a reset link is on its way.');
@@ -220,7 +218,7 @@ function AuthDialogBody({ dialog }) {
       rememberReturnPath();
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: redirectUrl() },
+        options: { redirectTo: getAuthRedirectUrl() },
       });
       if (err) throw err;
     });
@@ -304,7 +302,11 @@ function AuthDialogBody({ dialog }) {
 
         {view === 'sign-in' && (
           <>
-            <p className="pm-auth__sub">Playing never needs an account. Sign in to keep your games.</p>
+            <p className="pm-auth__sub">
+              {dialog.reason === 'save'
+                ? 'An account lets you keep this game in My Games.'
+                : 'Play as a guest or sign in to keep your games.'}
+            </p>
             {googleBlock}
             <form onSubmit={handleSignIn}>
               {emailField}
@@ -318,10 +320,9 @@ function AuthDialogBody({ dialog }) {
               <button type="button" className="pm-auth__link" onClick={() => switchView('forgot')}>Forgot password?</button>
               <button type="button" className="pm-auth__link" onClick={handleResend} disabled={busy}>Resend confirmation</button>
             </div>
-            <p className="pm-auth__switch">
-              New here?{' '}
-              <button type="button" className="pm-auth__link" onClick={() => switchView('sign-up')}>Create an account</button>
-            </p>
+            <button type="button" className="pm-btn pm-btn-outline pm-auth__signup" onClick={() => switchView('sign-up')}>
+              Create an account
+            </button>
           </>
         )}
 

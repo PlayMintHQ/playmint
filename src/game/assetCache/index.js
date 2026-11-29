@@ -640,9 +640,7 @@ export const describeFailure = (err) => {
   return 'AI art could not be generated right now.';
 };
 
-// The built-in-world boot shape (config + static art routing). Used directly for
-// prompts that name a built-in world, and by the UI's "Play a built-in world"
-// choice for custom worlds.
+// The built-in-world boot shape (config + static art routing).
 export const buildStaticBoot = (config, themeKey, notice = null) => ({
   config: {
     ...config,
@@ -658,22 +656,39 @@ export const buildStaticBoot = (config, themeKey, notice = null) => ({
   staticBoot: true
 });
 
+const BUILT_IN_GAME_NAMES = {
+  runner: 'Built-in Runner',
+  platformer: 'Built-in Action Quest',
+  shooter: 'Built-in Shooter Arena',
+};
+
+export function buildPromptFallback(config, themeKey, reason) {
+  const fallback = buildStaticBoot({
+    ...config,
+    gameName: BUILT_IN_GAME_NAMES[config.gameType] || 'Built-in game',
+    gameId: null,
+    secondaryThemeKey: null,
+    assetMetaLite: null,
+  }, themeKey, `${reason} Playing with built-in artwork instead.`);
+  return { ...fallback, fallbackReason: reason };
+}
+
 // Gemini is unavailable (no key / quota / fatal slot) or Cache only missed.
 //  - The prompt names a built-in world (lava, forest…): boot that world's curated
 //    art WITH a visible notice saying why.
 //  - A custom world ("Japan", "clockwork castle") has no built-in equivalent. Booting
 //    a RANDOM world under the player's title silently showed "Japan" as a space level,
-//    so this REJECTS with a choice error the UI turns into Retry / Play a built-in
-//    world / Back. Cancellations always propagate before this is reached.
+//    so this rejects with a choice to retry or play with built-in artwork.
+//    Cancellations always propagate before this is reached.
 const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false }) => {
   const why = reason || describeFailure(null);
   bumpStats('staticMiss');
   if (THEME_KEYS.includes(config?.themeKey)) {
     const themeKey = config.themeKey;
     timeAnnotate({ staticWorld: themeKey, staticWorldMatched: true });
-    const notice = `${why} Playing the built-in ${THEME_LABELS[themeKey]} world instead.`;
-    onProgress?.(`[CACHE] ${notice} (no image spend)`, null);
-    return buildStaticBoot(config, themeKey, notice);
+    const fallback = buildPromptFallback(config, themeKey, why);
+    onProgress?.(`[CACHE] ${fallback.config.staticNotice}`, null);
+    return fallback;
   }
   timeAnnotate({ staticWorld: null, staticWorldMatched: false, fallbackChoice: true });
   const err = new Error(cacheOnlyMiss

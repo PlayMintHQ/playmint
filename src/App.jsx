@@ -20,8 +20,10 @@ import * as metrics from './game/metrics';
 import AuthDialog from './auth/AuthDialog';
 import { useAuth } from './auth/authContext';
 import { useRoute, navigate } from './router';
-import { MyGamesPage, RouteStubPage } from './components/MyGamesPage';
+import { ExplorePage, MyGamesPage, RouteStubPage } from './components/MyGamesPage';
 import { PublicGamePage } from './components/PublicGamePage';
+import BetaShell from './components/BetaShell';
+import { AboutPage, PricingPage, ProfilePage } from './components/BetaPages';
 import { saveGame, attachThumbnail, findMyRowByArtId, getRowVisibility, setGameVisibility } from './game/savedGames';
 import { captureGameFrameWhenReady } from './game/frameCapture';
 import { mergeRedrawnArt, mergeDesign } from './game/editMerge';
@@ -196,10 +198,24 @@ function App() {
   const [dismissedNotice, setDismissedNotice] = useState(null);
   const [captureMode, setCaptureMode] = useState(readCaptureMode);
 
-  // Accounts + routes (2026-09-19). `route` only matters while no game is
-  // running: /my-games and the reserved /g/:id replace ScreenZero. The sign-in
-  // dialog pauses the game exactly like the Creator Panel does.
+  // Site routes render while no game is running. The sign-in dialog pauses gameplay.
   const route = useRoute();
+  useEffect(() => {
+    if (!isTransitioning) return;
+    const onRouteChange = () => {
+      const path = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (path !== '/' && path !== '/create') {
+        setIsTransitioning(false);
+        window.__GAME_IS_TRANSITIONING = false;
+      }
+    };
+    window.addEventListener('pm-route-change', onRouteChange);
+    window.addEventListener('popstate', onRouteChange);
+    return () => {
+      window.removeEventListener('pm-route-change', onRouteChange);
+      window.removeEventListener('popstate', onRouteChange);
+    };
+  }, [isTransitioning]);
   // /g/<rowId>?play=1 — a My Games / Community "Play" (see MyGamesPage). Read
   // once and stripped from the URL: the router carries the query string along on
   // every navigate(), so a leftover play=1 would autoplay the next page opened.
@@ -342,8 +358,7 @@ function App() {
     return () => window.removeEventListener('pm-flush-share-hash', flush);
   }, [hasStarted]);
 
-  // Back/forward. Only the move between '/' and '/my-games' stays in-SPA (the
-  // router re-renders on popstate by itself). Anything involving a game — one
+  // Back/forward between site pages stays in the SPA. Anything involving a game — one
   // is running, or the URL we landed on carries a share payload — reloads, which
   // reuses the well-tested getInitialState share-link import path.
   useEffect(() => {
@@ -818,7 +833,7 @@ function App() {
         title: parentTitle
       },
     }));
-    navigate('/');
+    navigate('/create');
   };
 
   // ── Saved games (contract §2B, 2026-09-27) ─────────────────────────────────
@@ -1444,7 +1459,7 @@ function App() {
       // The Creator Panel/Quick Edit must never swap a running game for a built-in
       // world after a failed redraw — keep the game and say why.
       if (gen.staticBoot) {
-        const why = (gen.config?.staticNotice || 'AI art could not be generated.').replace(/\s*Playing the built-in.*$/, '');
+        const why = gen.fallbackReason || 'AI art could not be generated.';
         throw new Error(`${why} Your current game was kept.`);
       }
 
@@ -1662,43 +1677,41 @@ function App() {
         }}
       />
 
-      {/* Routes. The ROUTE is authoritative — it is never gated on the
-          transition flag. `isTransitioning` only ever meant "ScreenZero is
-          booting a game", and gating the route pages on it made a stranded
-          flag render neither the grid nor a way out. `!hasStarted` is the real
-          "a game owns the screen" condition and both branches already use it. */}
-      {!hasStarted && route.name === 'my-games' && <MyGamesPage />}
-      {!hasStarted && route.name === 'game' && (
-        <PublicGamePage
-          key={route.params.id}
-          gameId={route.params.id}
-          autoplay={autoplayRowId === route.params.id}
-          onPlay={handlePlayPublicGame}
-          onRemix={handleRemix}
-        />
-      )}
-      {!hasStarted && route.name === 'not-found' && (
-        <RouteStubPage kind="not-found" />
-      )}
-
-      {/* ScreenZero rendered if NOT started and NOT on another route */}
-      {!hasStarted && route.name === 'home' && (
-        <ScreenZero
-          onMyGames={handleGoMyGames}
-          currentConfig={liveParams}
-          onStartTransition={(config) => {
-            setGameKey(k => k + 1);
-            setIsTransitioning(true);
-            setLiveParams(withNewGame(config));
-          }}
-          onCompleteTransition={() => {
-            setHasStarted(true);
-            setIsTransitioning(false);
-            window.__GAME_IS_TRANSITIONING = false;
-            window.dispatchEvent(new CustomEvent('transition-complete'));
-          }}
-          isTransitioning={isTransitioning}
-        />
+      {!hasStarted && (
+        <BetaShell route={route}>
+          {route.name === 'explore' && <ExplorePage />}
+          {route.name === 'my-games' && <MyGamesPage />}
+          {route.name === 'profile' && <ProfilePage />}
+          {route.name === 'pricing' && <PricingPage />}
+          {route.name === 'about' && <AboutPage />}
+          {route.name === 'game' && (
+            <PublicGamePage
+              key={route.params.id}
+              gameId={route.params.id}
+              autoplay={autoplayRowId === route.params.id}
+              onPlay={handlePlayPublicGame}
+              onRemix={handleRemix}
+            />
+          )}
+          {route.name === 'not-found' && <RouteStubPage />}
+          {(route.name === 'home' || route.name === 'create') && (
+            <ScreenZero
+              page={route.name}
+              currentConfig={liveParams}
+              onStartTransition={(config) => {
+                setGameKey(k => k + 1);
+                setIsTransitioning(true);
+                setLiveParams(withNewGame(config));
+              }}
+              onCompleteTransition={() => {
+                setHasStarted(true);
+                setIsTransitioning(false);
+                window.__GAME_IS_TRANSITIONING = false;
+                window.dispatchEvent(new CustomEvent('transition-complete'));
+              }}
+            />
+          )}
+        </BetaShell>
       )}
 
       {isPromptOpen && (

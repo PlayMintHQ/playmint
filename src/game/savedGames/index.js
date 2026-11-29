@@ -250,10 +250,7 @@ export const attachThumbnail = async (rowId, blob) => {
   const supabase = await client();
   if (!supabase) return null;
   try {
-    // Look up the row's art_id so we upload to the SAME path that saveGame used.
-    // saveGame uses artId (= liveParams.gameId) for `putThumbnail`, which builds
-    // the blob path as `games/${id}/thumbnail.png`. If we pass rowId instead,
-    // the frame lands at a different path and the card never finds it.
+    // A thumbnail is scoped to the saved row, even when games share an art set.
     const path = await server.putThumbnail(rowId, blob);
     if (!path) {
       warnOnce('no card art was uploaded (no reachable image store — set BLOB_READ_WRITE_TOKEN)');
@@ -354,18 +351,19 @@ export const listMyGames = async () => {
 };
 
 /**
- * List all public community games across all players, newest first.
+ * List public community games across all players, ordered by update or publication.
  * Readable by anyone (anon and authed) thanks to RLS public read policy.
  */
-export const listPublicGames = async ({ limit = 60 } = {}) => {
+export const listPublicGames = async ({ limit = 60, sort = 'updated', ids } = {}) => {
   const supabase = await client();
   if (!supabase) return { ok: false, games: [], configured: false, error: 'Accounts are not enabled on this deployment.' };
   try {
-    const { data, error } = await supabase
-      .from('games')
-      .select(COLUMNS)
-      .eq('visibility', 'public')
-      .order('updated_at', { ascending: false })
+    if (ids?.length === 0) return { ok: true, games: [], configured: true };
+    let query = supabase.from('games').select(COLUMNS).eq('visibility', 'public');
+    if (ids) query = query.in('id', ids);
+    const { data, error } = await query
+      .order(sort === 'new' ? 'published_at' : 'updated_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
       .limit(limit);
     if (error) {
       if (isSchemaMissing(error)) return { ok: false, games: [], configured: true, schemaMissing: true, error: error.message };
@@ -393,7 +391,7 @@ export const listPublicGames = async ({ limit = 60 } = {}) => {
     // only a definite 404 hides a row — a slow or offline store hides nothing.
     const artState = new Map();
     await Promise.all(games.map(async (g) => {
-      g.creator_name = profileMap.get(g.owner_id) || 'Community Creator';
+      g.creator_name = profileMap.get(g.owner_id) || null;
       const probe = g.art_id ? server.probeGame(g.art_id, { timeoutMs: 2500 }) : Promise.resolve('none');
       const url = g.thumbnail_path ? server.publicUrl(g.thumbnail_path) : Promise.resolve('');
       const [state, thumb] = await Promise.all([probe, url]);
