@@ -226,7 +226,8 @@ def mobile_shooter(page, files):
     assert count(page, "arenaShot") == 0
     shoot = page.get_by_role("button", name="Fire")
     input_device = page.context.new_cdp_session(page)
-    for wave in [1, 2]:
+    for shots in [1, 2, 3]:
+        # Shooter's next wave adds another enemy to the base count.
         page.evaluate("""() => {
           const s = playMintScene();
           const m = s.gameModeManager.activeMode;
@@ -237,15 +238,16 @@ def mobile_shooter(page, files):
         rect = shoot.bounding_box()
         center = {"x": rect["x"] + rect["width"] / 2, "y": rect["y"] + rect["height"] / 2}
         input_device.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [center]})
-        hear(page, "arenaShot", wave)
+        hear(page, "arenaShot", shots)
         input_device.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-        hear(page, "projectileImpact", wave)
-        hear(page, "enemyDefeat", wave)
-        if wave == 1:
+        hear(page, "projectileImpact", shots)
+        hear(page, "enemyDefeat", shots)
+        if shots == 1:
             hear(page, "waveComplete")
+        if shots < 3:
             wait(page, "playMintScene().gameModeManager.activeMode.fireCooldown <= 0")
     hear(page, "victory")
-    assert loops(page) == 0 and count(page, "arenaShot") == 2
+    assert loops(page) == 0 and count(page, "arenaShot") == 3
     print("PASS mobile Shooter Arena, native touch unlock, manual fire, impacts, wave and victory sounds")
 
 
