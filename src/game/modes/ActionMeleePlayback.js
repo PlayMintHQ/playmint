@@ -4,9 +4,9 @@ import { getMeleeClipPose, MELEE_CLIP_SLOT, resolveMeleeClip } from '../meleeCli
 export default class ActionMeleePlayback {
   static create(scene) {
     if (!scene.useDynPlayer) return null;
-    const { assetMeta, preloadedImages } = scene.gameConfig;
+    const { assetMeta, preloadedImages, sourcePrompt } = scene.gameConfig;
     const image = preloadedImages?.[MELEE_CLIP_SLOT];
-    const clip = resolveMeleeClip(assetMeta?.slots, image, scene.player.frame.realHeight);
+    const clip = resolveMeleeClip(assetMeta?.slots, image, scene.player.frame.realHeight, sourcePrompt);
     if (!clip) return null;
 
     const { frameWidth, frameHeight } = clip.frames;

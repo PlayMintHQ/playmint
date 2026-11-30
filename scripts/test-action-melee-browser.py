@@ -9,6 +9,9 @@ from playwright.sync_api import sync_playwright
 
 ORIGIN = os.environ.get("PLAYMINT_MELEE_TEST_URL", "http://127.0.0.1:4184").rstrip("/")
 SCENE = "() => window.__PHASER_GAME?.scene.getScenes(true)[0]"
+VISIBLE_SLASH = """!mode.meleePlayback && s.player.visible
+  && mode.meleeAttacks.getChildren().some((a) => a.active && a.visible && a.body.enable
+    && a.anims.currentAnim?.key === 'slash_anim')"""
 
 
 def new_page(browser, *, mobile=False):
@@ -53,7 +56,7 @@ def wait(page, condition):
 
 def fixture(page):
     assert page.goto(ORIGIN + "/melee-preview").ok
-    wait(page, "mode.meleePlayback && s.player.body.blocked.down")
+    wait(page, "s.gameConfig.name === 'Verified unarmed boxer' && mode.meleePlayback && s.player.body.blocked.down")
 
 
 def exercise_desktop(page):
@@ -136,6 +139,19 @@ def exercise_mobile(page):
     print("PASS mobile touch melee, independent Shoot and locomotion recovery")
 
 
+def compare_contexts(page):
+    fixture(page)
+    picker = page.get_by_role("combobox", name="Test character")
+    for label in ["Samurai with a katana", "Knight with a sword", "Unverified equipment", "Legacy game metadata"]:
+        picker.select_option(label=label)
+        wait(page, f"s.gameConfig.name === '{label}' && s.player.body.blocked.down")
+        page.keyboard.press("KeyE")
+        wait(page, VISIBLE_SLASH)
+        page.keyboard.press("KeyF")
+        wait(page, "mode.projectiles.getChildren().some((p) => p.active)")
+        print(f"PASS {label} keeps the original slash and independent Shoot")
+
+
 def restore_saved_games(page):
     assert page.goto(ORIGIN + "/").ok
     hashes = page.evaluate("""async () => {
@@ -157,18 +173,21 @@ def restore_saved_games(page):
       const tx = db.transaction('games', 'readwrite');
       const { player_melee: _unused, ...legacyImages } = images;
       const { player_melee: _clip, ...legacySlots } = assetMeta.slots;
+      const { heroRef: _hero, meleeEquipment: _gear, meleeCombat: _style, ...legacyPlayer } = legacySlots.player;
       const rows = [
-        ['legacy', legacyImages, { ...assetMeta, slots: legacySlots }],
+        ['legacy', legacyImages, { ...assetMeta, slots: { ...legacySlots, player: legacyPlayer } }],
         ['corrupt', { ...images, player_melee: new Blob(['bad image']) }, assetMeta],
+        ['changed-prompt', images, assetMeta, 'A fighter carrying a sword in a forest.'],
         ['new', images, assetMeta],
       ];
       const hashes = {};
-      for (const [kind, art, meta] of rows) {
+      for (const [kind, art, meta, sourcePrompt = config.sourcePrompt] of rows) {
         const id = 'melee-fixture-' + kind;
+        const savedConfig = { ...config, sourcePrompt };
         tx.objectStore('games').put({
-          id, schemaVersion: 2, config, assetMeta: meta, images: art, lastAccess: Date.now(),
+          id, schemaVersion: 2, config: savedConfig, assetMeta: meta, images: art, lastAccess: Date.now(),
         });
-        hashes[kind] = encodeShareConfig({ ...config, gameId: id });
+        hashes[kind] = encodeShareConfig({ ...savedConfig, gameId: id });
       }
       await new Promise((resolve, reject) => {
         tx.oncomplete = resolve;
@@ -187,14 +206,14 @@ def restore_saved_games(page):
             wait(page, "mode.meleePlayback?.sprite.visible")
         else:
             page.keyboard.press("KeyE")
-            wait(page, "!mode.meleePlayback && mode.meleeAttacks.getChildren().some((a) => a.active && a.visible && a.body.enable)")
-    print("PASS legacy, corrupt optional clip and matching clip through real saved-art restore")
+            wait(page, VISIBLE_SLASH)
+    print("PASS legacy, corrupt clip, changed prompt and approved boxer through saved-art restore")
 
 
 with sync_playwright() as playwright:
     chromium = os.environ.get("CHROMIUM_PATH") or shutil.which("chromium")
     browser = playwright.chromium.launch(executable_path=chromium, args=["--no-sandbox"])
-    for test, mobile in [(exercise_desktop, False), (exercise_mobile, True), (restore_saved_games, False)]:
+    for test, mobile in [(exercise_desktop, False), (exercise_mobile, True), (compare_contexts, False), (restore_saved_games, False)]:
         context, page, posts, errors = new_page(browser, mobile=mobile)
         try:
             test(page)

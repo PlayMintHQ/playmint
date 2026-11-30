@@ -1,16 +1,24 @@
 export const MELEE_CLIP_SLOT = 'player_melee';
 
+const normalizePrompt = (value) => typeof value === 'string'
+  ? value.trim().replace(/\s+/g, ' ').toLowerCase()
+  : '';
+
 // Keep v1 clips within the existing ~333 ms slash lifetime. Contact metadata
 // marks the pose in the artwork. Combat still starts when the attack is accepted.
-export function resolveMeleeClip(slots, image, playerFrameHeight) {
+export function resolveMeleeClip(slots, image, playerFrameHeight, sourcePrompt) {
   const hero = slots?.player;
   const clip = slots?.[MELEE_CLIP_SLOT];
+  const prompt = normalizePrompt(sourcePrompt);
   const { frames } = clip || {};
+  // A reviewer confirms the hero's equipment and approves punching for this
+  // prompt. A different use of the cached art needs its own approval.
   if (
     clip?.version !== 1 || !hero?.heroRef || typeof hero.heroRef !== 'string' ||
     clip.heroRef !== hero.heroRef || hero.facingVerified !== true ||
-    hero.meleeEquipment?.verified !== true || !hero.meleeEquipment.kind ||
-    typeof clip.weaponKind !== 'string' || clip.weaponKind !== hero.meleeEquipment.kind ||
+    hero.meleeEquipment?.verified !== true || hero.meleeEquipment.kind !== 'unarmed' ||
+    hero.meleeCombat?.style !== 'punch' || !prompt || normalizePrompt(hero.meleeCombat.reviewedPrompt) !== prompt ||
+    clip.weaponKind !== 'unarmed' || clip.action !== 'punch' ||
     !['left', 'right'].includes(clip.facing) || typeof clip.mirrorSafe !== 'boolean'
   ) return null;
 

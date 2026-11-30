@@ -1,10 +1,10 @@
 # Action Quest melee clip handoff
 
-The review fixture uses the shipped purple hero from `public/assets/dude.png` and six hand-authored punch frames. Open `/melee-preview` in Vite dev or a Vercel preview. It runs the normal Phaser scene and touch controls with local art. The review route and its fixture are stripped from production builds.
+The original flash and slash are the default for Action Quest. An approved unarmed fighter with a matching punch clip can use the punch instead. The review fixture uses the shipped purple hero from `public/assets/dude.png` and six hand-authored punch frames. Open `/melee-preview` in Vite dev or a Vercel preview to try the verified boxer, katana wielder, sword wielder, unverified equipment, and legacy metadata. It runs the normal Phaser scene and touch controls with local art. The review route and its fixture are stripped from production builds.
 
 ## Asset package for Bogdan
 
-Deliver the approved hero's locomotion sheet (or its exact existing art reference), an RGBA PNG melee sheet for that same hero and equipment, and the manifest fields below. Start with an unarmed punch and an approved sword or katana hero. Axe chop and spear thrust can follow using the same format.
+Deliver the approved unarmed fighter's locomotion sheet (or its exact existing art reference), an RGBA PNG punch sheet for that same hero, and the manifest fields below. Sword, katana, axe and spear fighters currently use the original slash. The weapon poses below are references for a later integration.
 
 | Deliverable | Poses in order |
 | --- | --- |
@@ -28,12 +28,17 @@ Use `preloadedImages.player_melee` for the decoded PNG and the existing `assetMe
   "player": {
     "heroRef": "approved-hero-and-equipment-art-v1",
     "facingVerified": true,
-    "meleeEquipment": { "kind": "unarmed", "verified": true }
+    "meleeEquipment": { "kind": "unarmed", "verified": true },
+    "meleeCombat": {
+      "style": "punch",
+      "reviewedPrompt": "An unarmed boxer who fights with their fists in a forest."
+    }
   },
   "player_melee": {
     "version": 1,
     "heroRef": "approved-hero-and-equipment-art-v1",
     "weaponKind": "unarmed",
+    "action": "punch",
     "facing": "right",
     "mirrorSafe": true,
     "frames": { "cols": 6, "rows": 1, "frameWidth": 64, "frameHeight": 48 },
@@ -43,13 +48,15 @@ Use `preloadedImages.player_melee` for the decoded PNG and the existing `assetMe
 }
 ```
 
-Merge the example `player` fields into the existing locomotion metadata. Set `heroRef` to the reviewed, immutable appearance revision. Use a new reference whenever the hero or equipment artwork changes. Verify what the character is holding from the approved sprite and use a stable kind such as `katana`, `axe`, `spear` or `unarmed`. A prompt mentioning a weapon supplies no equipment verification.
+Merge the example `player` fields into the existing locomotion metadata. Set `heroRef` to the reviewed, immutable appearance revision. Use a new reference whenever the hero or equipment artwork changes. Verify the actual hero's equipment from the final artwork. For a verified unarmed hero whose combat style is a punch, record the original user prompt in `meleeCombat.reviewedPrompt` after checking that the hero and requested role support that style. The review concerns the playable hero. A boxer or sword mentioned in an enemy, prop or background description provides no evidence about the hero.
 
-The renderer checks the matching hero reference, weapon kind, facing, dimensions and timing before using the clip. A one-row clip with `mirrorSafe: false` plays only in its native direction. Other cases use the existing flash and slash when the clip or matching direction is missing. A damaged optional file leaves the rest of the game art available. The actual locomotion sprite continues driving movement and projectile facing.
+Playback requires verified `unarmed` equipment, an approved `punch` style for the game's current `sourcePrompt`, and a punch clip that matches the hero revision, facing, dimensions, and timing. The prompt match ignores differences in case and whitespace. A different prompt that reuses approved art falls back to the original slash until reviewed for that context. A one-row clip with `mirrorSafe: false` plays only in its native direction. A damaged or missing optional clip leaves the rest of the game art available. The actual locomotion sprite continues driving movement and projectile facing.
 
-Future PixelLab ingestion can attach a reviewed sheet here and reuse it under the exact hero appearance, equipment, clip revision and direction layout. New hero art needs a new matching clip. Existing saved games continue to work with their original assets. Provider requests and Runner animation are outside this clip contract.
+## Asset-pipeline dependency
+
+The generation pipeline currently stores the art prompt, QA results, facing and frame data. It does not verify hero equipment or combat style. Curated clips can be attached after manual review using this contract. Automatically approving generated heroes requires a reliable way to check the *final* hero frames for equipment, interpret the requested combat style for the playable hero, and associate those results with an approved clip and an immutable art revision. Keep unclear results unapproved. Future PixelLab ingestion can reuse a reviewed sheet for the exact hero appearance, equipment, clip revision and direction layout. Changes to the hero art or reviewed prompt require a new approval. This stage makes no new provider requests.
 
 ## Local checks
 
-- `node scripts/test-action-melee.mjs` checks metadata, invalid pairing, mirror behavior, and native left/right frame selection.
+- `node scripts/test-action-melee.mjs` checks prompt-bound approval, armed and unknown equipment, invalid pairing, and left/right frame selection.
 - `npm run dev -- --host 127.0.0.1 --port 4184` and `python scripts/test-action-melee-browser.py` run the Chromium checks. The browser test requires Python Playwright and Chromium. It blocks external requests and uses only local game art and a local IndexedDB fixture.

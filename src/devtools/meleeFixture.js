@@ -1,7 +1,15 @@
 import { GAME_PRESETS } from '../gameConfig';
 import { MELEE_CLIP_SLOT } from '../game/meleeClip';
 
-const HERO_REF = 'fixture:dude-unarmed:v1';
+const BOXER_PROMPT = 'An unarmed boxer who fights with their fists in a forest.';
+
+export const MELEE_FIXTURE_SCENARIOS = {
+  boxer: { label: 'Verified unarmed boxer', sourcePrompt: BOXER_PROMPT, equipment: 'unarmed' },
+  samurai: { label: 'Samurai with a katana', sourcePrompt: 'A samurai carrying a katana in a forest.', equipment: 'katana' },
+  knight: { label: 'Knight with a sword', sourcePrompt: 'A knight carrying a sword in a forest.', equipment: 'sword' },
+  unspecified: { label: 'Unverified equipment', sourcePrompt: BOXER_PROMPT },
+  legacy: { label: 'Legacy game metadata', sourcePrompt: 'An adventurer in a forest.' },
+};
 
 async function loadImage(src) {
   const image = new Image();
@@ -10,7 +18,9 @@ async function loadImage(src) {
   return image;
 }
 
-export async function buildMeleeFixture() {
+export async function buildMeleeFixture(scenario = 'boxer') {
+  const { label, sourcePrompt, equipment } = MELEE_FIXTURE_SCENARIOS[scenario];
+  const heroRef = `fixture:dude-${scenario}:v2`;
   const [dude, background, ground] = await Promise.all([
     loadImage('/assets/dude.png'),
     loadImage('/assets/themes/forest/bg_far.png'),
@@ -21,7 +31,26 @@ export async function buildMeleeFixture() {
   playerSheet.width = runFrames.length * 32;
   playerSheet.height = 48;
   const player = playerSheet.getContext('2d');
-  runFrames.forEach((source, i) => player.drawImage(dude, source * 32, 0, 32, 48, i * 32, 0, 32, 48));
+  runFrames.forEach((source, i) => {
+    const x = i * 32;
+    player.drawImage(dude, source * 32, 0, 32, 48, x, 0, 32, 48);
+    if (equipment === 'katana' || equipment === 'sword') {
+      // Local comparison sprites hold a pixel blade so the armed examples
+      // are visually distinguishable from the boxer.
+      const isKatana = equipment === 'katana';
+      player.strokeStyle = '#cee9f4';
+      player.lineWidth = isKatana ? 1 : 3;
+      player.beginPath();
+      player.moveTo(x + 21.5, 37.5);
+      player.lineTo(x + 28.5, 23.5);
+      player.lineTo(x + (isKatana ? 31.5 : 29.5), 20.5);
+      player.stroke();
+      player.fillStyle = '#ffbb3d';
+      player.fillRect(x + 19, 35, isKatana ? 4 : 6, 2);
+      player.fillStyle = '#4f1223';
+      player.fillRect(x + 20, 37, 2, 3);
+    }
+  });
 
   // Hand-authored positions for a punch on the shipped unarmed hero. The arm
   // stays attached to the torso and each frame shares the locomotion foot anchor.
@@ -60,12 +89,13 @@ export async function buildMeleeFixture() {
 
   return {
     ...GAME_PRESETS.action_quest,
-    name: 'Action Quest melee fixture',
+    name: label,
+    sourcePrompt,
     themeKey: 'forest',
     dynamicAssetUrls: true,
     preloadedImages: {
       player: await loadImage(playerSheet.toDataURL()),
-      [MELEE_CLIP_SLOT]: await loadImage(attackSheet.toDataURL()),
+      ...(scenario === 'legacy' ? {} : { [MELEE_CLIP_SLOT]: await loadImage(attackSheet.toDataURL()) }),
       background_far: background,
       floor: ground,
       platform: ground,
@@ -74,21 +104,23 @@ export async function buildMeleeFixture() {
       view: 'side',
       slots: {
         player: {
-          heroRef: HERO_REF,
-          meleeEquipment: { kind: 'unarmed', verified: true },
+          ...(scenario === 'legacy' ? {} : { heroRef }),
+          ...(equipment ? { meleeEquipment: { kind: equipment, verified: true } } : {}),
+          ...(scenario === 'boxer' ? { meleeCombat: { style: 'punch', reviewedPrompt: sourcePrompt } } : {}),
           facingVerified: true,
           frames: { cols: runFrames.length, rows: 1, frameWidth: 32, frameHeight: 48, runFrameCount: 4, idleFrameIndex: 4, jumpFrameIndex: 5 },
         },
-        [MELEE_CLIP_SLOT]: {
+        ...(scenario === 'legacy' ? {} : { [MELEE_CLIP_SLOT]: {
           version: 1,
-          heroRef: HERO_REF,
+          heroRef,
           weaponKind: 'unarmed',
+          action: 'punch',
           facing: 'right',
           mirrorSafe: true,
           contactFrame: 1,
           durationMs: 324,
           frames: { cols: poses.length, rows: 1, frameWidth: 64, frameHeight: 48 },
-        },
+        } }),
       },
     },
   };
