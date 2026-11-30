@@ -12,6 +12,7 @@
 
 import { upload } from '@vercel/blob/client';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
+import { MELEE_CLIP_SLOT } from '../meleeClip.js';
 
 const UPLOAD_ENDPOINT = '/api/games/upload';
 
@@ -61,10 +62,15 @@ export const getGame = async (id) => {
     timeMark('server-meta');
     const images = {};
     await Promise.all(slots.map(async (slot) => {
-      const res = await fetch(slotUrl(base, id, slot));
-      if (!res.ok) throw new Error(`missing slot ${slot}`);
-      images[slot] = await res.blob();
+      try {
+        const res = await fetch(slotUrl(base, id, slot));
+        if (!res.ok) throw new Error(`missing slot ${slot}`);
+        images[slot] = await res.blob();
+      } catch (err) {
+        if (slot !== MELEE_CLIP_SLOT) throw err;
+      }
     }));
+    if (Object.keys(images).length === 0) return null;
     timeMark('server-images');
     timeAnnotate({ bytes: Object.values(images).reduce((sum, b) => sum + (b?.size || 0), 0) });
     return {

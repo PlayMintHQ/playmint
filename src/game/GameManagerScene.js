@@ -4,6 +4,7 @@ let sceneBootCount = 0;
 import { DEFAULT_CONFIG } from '../gameConfig';
 import { getTheme } from './themes';
 import GameModeManager from './GameModeManager';
+import { MELEE_CLIP_SLOT } from './meleeClip';
 import MultiCameraManager from './MultiCameraManager';
 import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
@@ -146,6 +147,8 @@ export default class GameManagerScene extends Phaser.Scene {
       };
 
       Object.entries(preloaded).forEach(([key, img]) => {
+        // Action Quest validates its optional hero-matched clip before installing it.
+        if (key === MELEE_CLIP_SLOT) return;
         const textureKey = textureMap[key] || key;
         if (this.textures.exists(textureKey)) {
           this.textures.remove(textureKey);

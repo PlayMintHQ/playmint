@@ -12,6 +12,11 @@ import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 // auth client lazily. The race + catch guarantee the app ALWAYS renders, even
 // if the auth chunk or the network hangs.
 async function boot() {
+  if ((import.meta.env.DEV || import.meta.env.PLAYMINT_MELEE_PREVIEW) && window.location.pathname === '/melee-preview') {
+    const { default: MeleePreview } = await import('./devtools/MeleePreview.jsx')
+    createRoot(document.getElementById('root')).render(<MeleePreview />)
+    return
+  }
   // Developer tool: /?calibrate=ground runs the real ground-gate review on labelled fixtures.
   // It is a separate root (no app, no auth) and spends vision calls only when its button is pressed.
   if (new URLSearchParams(window.location.search).get('calibrate') === 'ground-gen') {
