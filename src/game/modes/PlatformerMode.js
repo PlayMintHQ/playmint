@@ -10,6 +10,7 @@ import { bossProfile } from '../progression';
 import { placeEnemy } from './platformerPlacement';
 import { createLevelMarker } from './levelMarker';
 import EnemyCombat from './EnemyCombat';
+import QuestPursuit from './QuestPursuit';
 import { installEncounterArtwork } from './enemyArt';
 import { planEncounter, resolveEncounterRoster } from './enemyRoster';
 
@@ -102,18 +103,29 @@ export default class PlatformerMode extends BaseMode {
     });
 
     this.buildLevel1();
-    this.solidBodies = [this.scene.floor.body, ...this.platforms.getChildren().map((block) => block.body)];
+    this.floorBodies = [this.scene.floor.body];
+    this.solidBodies = [...this.floorBodies, ...this.platforms.getChildren().map((block) => block.body)];
 
     this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig);
-    if (this.encounterRoster) {
-      installEncounterArtwork(this.scene.textures, this.encounterRoster);
+    if (this.encounterRoster) installEncounterArtwork(this.scene.textures, this.encounterRoster);
+    this.requireDefeats = this.scene.gameConfig.questEncounters?.version === 1 && this.scene.progress.levels > 0;
+    if (this.encounterRoster || this.requireDefeats) {
       this.enemyCombat = new EnemyCombat(this.scene, {
-        roster: this.encounterRoster, solids: () => this.solidBodies,
+        roster: this.encounterRoster || { artworkId: 'quest-base', perspective: 'side-view' },
+        solids: () => this.solidBodies,
         collisionTargets: [this.platforms, this.scene.floor],
         playerSpeed: () => this.moveSpeed,
       });
     }
-    this.spawnEnemiesForPlatforms();
+    if (this.requireDefeats) {
+      this.requiredEnemies = new Set();
+      this.setupQuestPursuit(spawnX);
+      this.spawnQuestEnemies();
+      this.checkRequiredEnemies();
+    } else {
+      this.scene.progress.enemiesRemaining = null;
+      this.spawnEnemiesForPlatforms();
+    }
     
     // Enable collision
     this.scene.physics.add.collider(this.scene.player, this.platforms);
@@ -377,11 +389,20 @@ export default class PlatformerMode extends BaseMode {
     // Tick down melee cooldown
     if (this.meleeCooldown > 0) this.meleeCooldown -= delta;
 
+    if (this.requiredEnemies && time >= (this.nextEnemyCheck ?? 0)) {
+      this.nextEnemyCheck = time + 230;
+      this.checkRequiredEnemies();
+    }
     // Enemy Patrol Logic
     this.enemyCombat?.beginFrame(this.enemies.getChildren());
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active) return;
       
+      if (enemy.pursuit) {
+        const grounded = enemy.body.blocked.down || enemy.body.touching.down;
+        this.questPursuit.move(enemy, delta, this.enemyCombat.update(enemy, delta, grounded && !enemy.pursuit.flight));
+        return;
+      }
       if (enemy.encounter) {
         this.updateEncounterEnemy(enemy, delta, dt);
         return;
@@ -541,6 +562,7 @@ export default class PlatformerMode extends BaseMode {
       this.scene.fx?.enemyKilled(enemy, 100);
       this.scene.fx?.hitstop(60);
       if (enemy.scene) enemy.destroy();
+      this.checkRequiredEnemies();
 
       this.awardScore(100);
       if (boss) this.scene.winGame();
@@ -565,6 +587,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   reachExit() {
+    this.checkRequiredEnemies();
+    if (this.requiredEnemies?.size) return;
     const { progress } = this.scene;
     if (!this.boss) this.enemyCombat?.clear();
     if (!progress.bossEnabled || progress.stage < progress.levels) {
@@ -674,7 +698,72 @@ export default class PlatformerMode extends BaseMode {
     for (const enemy of this.enemies.getChildren().slice()) {
       if (enemy !== this.boss) enemy.destroy();
     }
-    this.spawnEnemiesForPlatforms();
+    if (this.requireDefeats) {
+      this.requiredEnemies.clear();
+      if (!this.boss) this.spawnQuestEnemies();
+      this.checkRequiredEnemies();
+    } else {
+      this.spawnEnemiesForPlatforms();
+    }
+  }
+
+  setupQuestPursuit(spawnX) {
+    const surfaces = [...this.floorBodies, ...this.platforms.getChildren()
+      .filter((block) => !block.campaignExit).map((block) => block.body)];
+    this.questPursuit = new QuestPursuit(this, surfaces, this.solidBodies, spawnX);
+  }
+
+  spawnQuestEnemies() {
+    const count = Math.max(0, Math.min(20, Math.trunc(this.enemyCount || 0)));
+    const stage = this.scene.progress.stage;
+    const roster = planEncounter(count, stage, this.encounterRoster);
+    const start = this.scene.activeTheme?.spawnX || 150;
+    const end = this.winZone.x - (stage === this.scene.progress.levels ? 270 : 110);
+    const used = [];
+    const lanes = this.questPursuit.reachableLanes;
+    for (let i = 0; i < count; i++) {
+      const role = roster[i] || 'chaser';
+      const floorFirst = role === 'heavy' || (role === 'chaser' && i % 2 === 0);
+      const target = start + (end - start) * (i + 1) / (count + 1);
+      const candidates = lanes.flatMap((lane) => {
+        const left = Math.max(lane.left, start + 210);
+        const right = Math.min(lane.right, end);
+        if (right < left) return [];
+        const x = Math.max(left, Math.min(right, target));
+        const ground = this.floorBodies.includes(lane.support);
+        return [{ lane, x, score: Math.abs(x - target) + (ground === floorFirst ? 0 : 320) }];
+      }).sort((a, b) => a.score - b.score);
+      if (!candidates.length) continue;
+      const enemy = this.makeEnemy(false, roster[i]);
+      const location = candidates.find(({ lane, x }) =>
+        (!used.some((p) => Math.abs(p.x - x) < 70 && Math.abs(p.y - lane.y) < 54)) &&
+        (enemy.patrolLane = placeEnemy(enemy, lane.support, this.solidBodies, x)) && enemy.x >= start + 175 && enemy.x <= end &&
+        !used.some((p) => Math.abs(p.x - enemy.x) < 66 && Math.abs(p.y - lane.y) < 54));
+      if (!location) { enemy.destroy(); continue; }
+      used.push({ x: enemy.x, y: location.lane.y });
+      enemy.patrolSpeed = 46 + stage * 8;
+      this.enemyCombat.arm(enemy, role, i);
+      this.questPursuit.arm(enemy, i);
+      this.requiredEnemies.add(enemy);
+    }
+  }
+
+  checkRequiredEnemies() {
+    if (!this.requiredEnemies) return;
+    const { scene } = this;
+    for (const enemy of this.requiredEnemies) {
+      if (!enemy.active || !enemy.body?.enable || enemy._dying) this.requiredEnemies.delete(enemy);
+    }
+    const previous = scene.progress.enemiesRemaining;
+    const remaining = this.requiredEnemies.size;
+    if (previous === remaining && this.gateOpen !== undefined) return;
+    this.gateOpen = remaining === 0;
+    this.exitMarker?.setAlpha(this.gateOpen ? 1 : 0.30);
+    scene.progress.enemiesRemaining = remaining;
+    if (previous > 0 && this.gateOpen) {
+      scene.fx?.burst(this.exitMarker.x, this.exitMarker.y - 42, { color: 0x7dffd0, count: 14, speed: 110 });
+    }
+    scene.publishProgress();
   }
 
   enemyTexture() {

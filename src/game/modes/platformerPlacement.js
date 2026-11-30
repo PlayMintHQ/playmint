@@ -53,7 +53,7 @@ export function enemyFootprint(enemy) {
 
 // Calculate the walkable portion of the support. A side wall or low ceiling
 // cuts out the part where the body or either facing of the sprite would overlap.
-export function findSurfaceLane(support, solids, footprint, desiredX) {
+export function surfaceLanes(support, solids, footprint) {
   const { top: y } = support;
   let lanes = [[support.left - footprint.left + 2, support.right - footprint.right - 2]];
   for (const solid of solids) {
@@ -65,11 +65,14 @@ export function findSurfaceLane(support, solids, footprint, desiredX) {
       return [[left, Math.min(right, blockedLeft)], [Math.max(left, blockedRight), right]];
     });
   }
+  return lanes.filter(([left, right]) => right - left >= 8).map(([left, right]) => ({ left, right, y }));
+}
+
+export function findSurfaceLane(support, solids, footprint, desiredX) {
   let closest = null;
-  for (const [left, right] of lanes) {
-    if (right - left < 8) continue;
-    const x = Math.max(left, Math.min(desiredX, right));
-    if (!closest || Math.abs(x - desiredX) < Math.abs(closest.x - desiredX)) closest = { left, right, x, y };
+  for (const lane of surfaceLanes(support, solids, footprint)) {
+    const x = Math.max(lane.left, Math.min(desiredX, lane.right));
+    if (!closest || Math.abs(x - desiredX) < Math.abs(closest.x - desiredX)) closest = { ...lane, x };
   }
   return closest;
 }

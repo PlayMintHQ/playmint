@@ -33,7 +33,7 @@ export default class EnemyCombat {
   arm(enemy, role, index) {
     const profile = enemyRoles[role];
     enemy.health = profile.health;
-    enemy.encounter = { role, wait: 650 + index % 4 * 210, aim: null, identity: this.roster.actors[role].verifiedIdentity };
+    enemy.encounter = { role, wait: 650 + index % 4 * 210, aim: null, identity: this.roster.actors?.[role]?.verifiedIdentity };
   }
 
   impact(bolt, hitPlayer = false) {
@@ -60,7 +60,7 @@ export default class EnemyCombat {
     return segmentClear(a.x, a.y, b.x, b.y, this.solids(), pad);
   }
 
-  update(enemy, delta) {
+  update(enemy, delta, canPrepare = true) {
     const state = enemy.encounter;
     const from = enemy.body.center;
     const to = this.scene.player.body.center;
@@ -68,6 +68,7 @@ export default class EnemyCombat {
     const { role } = state;
     const ranged = role === 'ranged';
     const { reach } = enemyRoles[role];
+    state.justAttacked = false;
     state.wait -= Math.min(delta, 50);
     if (state.swing) {
       state.swing.time -= delta;
@@ -82,6 +83,8 @@ export default class EnemyCombat {
       if (state.wait <= 0) {
         const aim = state.aim;
         state.aim = null;
+        state.justAttacked = true;
+        state.recovering = true;
         this.windingUp--;
         state.wait = this.pressure.cooldown + (role === 'heavy' ? 260 : 0);
         if (ranged) this.fire(enemy, aim);
@@ -92,8 +95,9 @@ export default class EnemyCombat {
         }
         return false;
       }
-    } else if (state.wait <= 0 && distance <= reach && (!ranged || distance >= MIN_SHOT_DISTANCE) &&
+    } else if (canPrepare && state.wait <= 0 && distance <= reach && (!ranged || distance >= MIN_SHOT_DISTANCE) &&
         this.windingUp < this.pressure.simultaneous && this.clearLine(from, to)) {
+      state.recovering = false;
       state.aim = { x: to.x, y: to.y };
       state.wait = this.pressure.windup + (role === 'heavy' ? 150 : 0);
       this.windingUp++;
