@@ -1,6 +1,7 @@
 import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig.js';
 import { ARENA_EDGES, ARENA_HAZARDS } from './modes/arenaHazards.js';
 import { generateProceduralLayout, normalizeRunnerPacing } from './promptUtils.js';
+import { creationProgression, NORMAL_DIFFICULTY, stageRandom } from './progression.js';
 
 export const DIFFICULTY_CONTROL = {
   name: 'difficulty', label: 'Difficulty', min: 1, max: 10, step: 1, fallback: 5,
@@ -67,13 +68,28 @@ export function applyDifficultyPreset(config, difficulty) {
   return next;
 }
 
-export function buildActionQuestLayout(config, fitToPhysics = false) {
+export function buildActionQuestLayout(config, fitToPhysics = false, random) {
   return generateProceduralLayout(config.sourcePrompt || '', 'action_quest', config.worldWidth || 4000, config.difficulty, {
     walkSpeed: config.actionWalkSpeed,
     jumpHeight: config.actionJumpHeight,
     gravity: config.actionGravity,
     fitToPhysics,
+    random,
   });
+}
+
+export function applyNewGameSettings(config, overrides) {
+  const progression = creationProgression(config.gameType, overrides);
+  const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };
+  const final = { ...applyCreationSettings(initial, overrides), progression };
+  if (final.gameType === 'platformer') final.layoutArray = buildCampaignLayout(final, 1);
+  return final;
+}
+
+export function buildCampaignLayout(config, stage) {
+  const difficulty = Math.min(10, (config.difficulty || NORMAL_DIFFICULTY) + stage - 1);
+  const random = stageRandom(config.layoutSeed || config.sourcePrompt || config.gameName || 'quest', stage);
+  return buildActionQuestLayout({ ...config, difficulty }, true, random);
 }
 
 export function applyCreationSettings(config, overrides) {

@@ -193,6 +193,7 @@ function App({ storedReview = null }) {
   const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [score, setScore] = useState(0);
+  const [runProgress, setRunProgress] = useState(null);
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
@@ -483,8 +484,13 @@ function App({ storedReview = null }) {
   // Score listener from Phaser
   useEffect(() => {
     const handleScoreUpdate = (e) => setScore(e.detail);
+    const handleProgressUpdate = (e) => setRunProgress(e.detail);
     window.addEventListener('update-score', handleScoreUpdate);
-    return () => window.removeEventListener('update-score', handleScoreUpdate);
+    window.addEventListener('update-progress', handleProgressUpdate);
+    return () => {
+      window.removeEventListener('update-score', handleScoreUpdate);
+      window.removeEventListener('update-progress', handleProgressUpdate);
+    };
   }, []);
 
   // Pause game when the CreatorPanel menu OR the sign-in dialog is open. ONE
@@ -1549,6 +1555,7 @@ function App({ storedReview = null }) {
             <HudHeader
               liveParams={liveParams}
               score={score}
+              runProgress={runProgress?.gameType === liveParams.gameType ? runProgress : null}
               isFullscreen={isFullscreen}
               isFullscreenSupported={isFullscreenSupported}
               onFullscreen={handleFullscreen}

@@ -46,6 +46,8 @@ export default class RunnerMode extends BaseMode {
     // scene.restart(), so a retry gets to report its own config.
     this.timingWarned = false;
     this._spawnedAny = false;
+    this.distance = 0;
+    this.finishDistance = this.scene.progress.levels ? 4200 + (this.scene.progress.stage - 1) * 1200 : null;
   }
 
   create() {
@@ -153,7 +155,8 @@ export default class RunnerMode extends BaseMode {
     const gapMs = this.scene.gameConfig.obstacleDelay || RUNNER_OBSTACLE_DELAY_MS;
     const speed = Math.max(this.runSpeed || 1, 1);
     const speedFactor = Phaser.Math.Clamp(speed / (this.baseSpeed || speed), 0.5, 2.5);
-    const curveMs = Phaser.Math.Clamp(gapMs * (1 - (speedFactor - 1) * 0.12), 320, 2600);
+    const stageFactor = 1 - (this.scene.progress.stage - 1) * 0.08;
+    const curveMs = Phaser.Math.Clamp(gapMs * stageFactor * (1 - (speedFactor - 1) * 0.12), 320, 2600);
     const minMs = runnerMinObstacleInterval(this.runnerPhysics());
     if (minMs > curveMs) {
       this.logTimingClamp(
@@ -231,6 +234,7 @@ export default class RunnerMode extends BaseMode {
 
   /** (Re)arms the single pending obstacle-spawn timer. */
   armObstacleTimer(customDelay = null) {
+    if (this.finishMarker) return;
     // Re-arming (a live slider tweak) must not un-pause a timer the pause path froze.
     const wasPaused = !!this.obstacleTimer?.paused;
     if (this.obstacleTimer) this.obstacleTimer.remove();
@@ -366,10 +370,29 @@ export default class RunnerMode extends BaseMode {
 
     // Progressive speed
     this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
+    if (this.finishDistance && this._collisionsEnabled) this.updateFinish(delta);
+  }
+
+  updateFinish(delta) {
+    const { scene } = this;
+    this.distance += this.runSpeed * delta / 1000;
+    const remaining = this.finishDistance - this.distance;
+    const x = scene.player.x + Math.max(0, remaining);
+    if (!this.finishMarker && x <= this.nextSpawnX()) {
+      this.obstacleTimer?.remove();
+      this.obstacleTimer = null;
+      const post = scene.add.rectangle(0, 0, 5, 110, 0x7cffb2).setOrigin(0.5, 1);
+      const banner = scene.add.text(0, -117, 'FINISH', {
+        fontSize: '16px', color: '#142022', backgroundColor: '#7cffb2', padding: { x: 8, y: 4 },
+      }).setOrigin(0.5, 1);
+      this.finishMarker = scene.add.container(x, scene.LOGICAL_FLOOR_Y, [post, banner]);
+    }
+    if (this.finishMarker) this.finishMarker.x = x;
+    if (remaining <= 0) scene.completeStage();
   }
 
   jump() {
-    if (this.scene.isGameOver) return;
+    if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete) return;
     
     if (this.scene.player.body.touching.down || this.scene.player.body.blocked.down) {
       this.scene.player.body.setVelocityY(-(this.scene.gameConfig.jumpForce || RUNNER_JUMP_FORCE));

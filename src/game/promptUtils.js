@@ -150,6 +150,7 @@ export function createAssetGenerationRequest(promptText, themeKey) {
  */
 export function generateProceduralLayout(promptText, mode, worldWidth = 4000, difficulty = 5, physics = {}) {
   const lower = promptText.toLowerCase();
+  const random = physics.random || Math.random;
   const floorY = 1000; // Match LOGICAL_FLOOR_Y
 
   // Setup layout variables based on prompt modifiers
@@ -197,7 +198,7 @@ export function generateProceduralLayout(promptText, mode, worldWidth = 4000, di
     sparse: [0.62, 0.82]
   };
   const [gapMin, gapMax] = densityGap[platformDensity];
-  const gapWindow = (lo = gapMin, hi = gapMax) => reach * (lo + Math.random() * (hi - lo));
+  const gapWindow = (lo = gapMin, hi = gapMax) => reach * (lo + random() * (hi - lo));
 
   // Platform width per density. Width comes from the platformer grid
   // (ACTION_PLATFORM_TILE_W), never from the runner theme's tile size.
@@ -218,7 +219,7 @@ export function generateProceduralLayout(promptText, mode, worldWidth = 4000, di
   let index = 0;
 
   for (;;) {
-    let scaleX = defaultWidthScale + (Math.random() * 0.8 - 0.4);
+    let scaleX = defaultWidthScale + (random() * 0.8 - 0.4);
     if (scaleX < 0.8) scaleX = 0.8;
     const width = scaleX * ACTION_PLATFORM_TILE_W;
     const left = prevRight === null ? startX : prevRight + gapWindow();
@@ -231,17 +232,17 @@ export function generateProceduralLayout(promptText, mode, worldWidth = 4000, di
     if (verticality === 'vertical') {
       // Steeper steps, still a fraction of the apex so a rising hop can be
       // landed on instead of clipping into the next pad's side.
-      const yOffset = Math.round((Math.random() * 2 - 1) * rise * 0.5);
+      const yOffset = Math.round((random() * 2 - 1) * rise * 0.5);
       targetY = Math.max(floorY - 260, Math.min(lastY + yOffset, floorY - 40));
     } else if (verticality === 'flat') {
       targetY = floorY - 50; // flat levels have lower uniform platforms
     } else {
-      const yOffset = Math.round((Math.random() * 2 - 1) * rise * 0.4);
+      const yOffset = Math.round((random() * 2 - 1) * rise * 0.4);
       targetY = Math.max(floorY - 180, Math.min(lastY + yOffset, floorY - 50));
     }
 
     // Determine enemy spawns based on difficulty
-    const hasEnemy = (index % 2 === 1) && (difficulty > 2) && (Math.random() * 10 < difficulty);
+    const hasEnemy = (index % 2 === 1) && (difficulty > 2) && (random() * 10 < difficulty);
 
     platforms.push({
       x: Math.round(left + width / 2),

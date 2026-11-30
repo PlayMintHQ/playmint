@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { DIFFICULTY_CONTROL, HAZARD_COUNT_CONTROL, MODE_CONTROLS, MOVEMENT_CONTROLS } from '../game/gameplaySettings';
+import { healthPreset, MAX_LEVELS } from '../game/progression';
 
 export function SettingSlider({ name, label, value, help, onChange, automatic, onToggleAutomatic, ...range }) {
   const id = useId();
@@ -85,6 +86,10 @@ export function SettingsGroup({ title, collapsible = false, children }) {
 
 export function CreateGameSettings({ gameType, overrides, onSetValue, onReset }) {
   const projectilesId = useId();
+  const progressionId = useId();
+  const isRunner = gameType === 'runner';
+  const finite = !isRunner || overrides.runnerFormat === 'finite';
+  const health = healthPreset(overrides.difficulty);
   const handleChange = ({ target }) => {
     const { name, value } = target;
     onSetValue(name, value === '' ? undefined : target.type === 'range' ? Number(value) : value);
@@ -96,6 +101,24 @@ export function CreateGameSettings({ gameType, overrides, onSetValue, onReset })
         <>
           <p className="pm-beta-setting-help">Applies to Quick Start and prompt generation. Auto uses the world or prompt defaults. Manual settings take priority over difficulty presets.</p>
           <ModeSliders controls={[DIFFICULTY_CONTROL]} {...sliderProps} />
+          {!isRunner && <p className="pm-beta-setting-help">{health.label} starts with {health.hearts} {health.hearts === 1 ? 'heart' : 'hearts'}. Auto uses Normal.</p>}
+          {isRunner && <div>
+            <label className="pm-label" htmlFor={`${progressionId}-format`}>Runner format</label>
+            <select id={`${progressionId}-format`} value={overrides.runnerFormat ?? 'endless'}
+              onChange={({ target }) => onSetValue('runnerFormat', target.value)}>
+              <option value="endless">Endless</option>
+              <option value="finite">Finite</option>
+            </select>
+          </div>}
+          {finite && <div>
+            <label className="pm-label" htmlFor={`${progressionId}-levels`}>{gameType === 'shooter' ? 'Arena stages' : 'Levels'}</label>
+            <select id={`${progressionId}-levels`} value={overrides.levelCount ?? MAX_LEVELS}
+              onChange={({ target }) => onSetValue('levelCount', Number(target.value))}>
+              {[1, 2, 3].map((count) => <option key={count} value={count}>{count}</option>)}
+            </select>
+            {gameType === 'shooter' && <p className="pm-beta-setting-help">Stages split the existing wave count. Each stage needs at least one wave.</p>}
+            {!isRunner && <p className="pm-beta-setting-help">The final {gameType === 'shooter' ? 'stage' : 'level'} ends with a boss encounter.</p>}
+          </div>}
           <SettingsGroup title="Physics & movement" collapsible>
             <ModeSliders controls={MOVEMENT_CONTROLS[gameType]} {...sliderProps} />
           </SettingsGroup>

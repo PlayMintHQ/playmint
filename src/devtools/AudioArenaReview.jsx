@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import App from '../App';
 import { getGameById } from '../game/assetCache';
+import { creationProgression, NORMAL_DIFFICULTY } from '../game/progression';
 
 // A completed, public Quick Start art set from the shared top-down pool.
 const ART_ID = '943fcc96-6478-4941-b417-793551910dff';
@@ -22,7 +23,12 @@ export default function AudioArenaReview() {
     return () => { active = false; };
   }, []);
 
-  if (game) return <App storedReview={game} />;
+  if (game) {
+    const campaign = new URLSearchParams(window.location.search).get('campaign') === '1';
+    return <App storedReview={campaign
+      ? { ...game, difficulty: NORMAL_DIFFICULTY, progression: creationProgression('shooter') }
+      : game} />;
+  }
 
   return (
     <main style={{ maxWidth: 560, margin: '40px auto', padding: 16 }}>

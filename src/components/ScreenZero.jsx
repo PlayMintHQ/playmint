@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
-import { applyCreationSettings, applyDifficultyPreset, buildActionQuestLayout } from '../game/gameplaySettings';
+import { applyNewGameSettings, applyDifficultyPreset } from '../game/gameplaySettings';
+import { NORMAL_DIFFICULTY } from '../game/progression';
 import { generateGameConfig } from '../game/geminiService';
 import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
 import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, buildPromptFallback, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
@@ -407,7 +408,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
-        ...applyCreationSettings(bootConfigFor(newConfig, gen, qs), creationOverrides),
+        ...applyNewGameSettings(bootConfigFor(newConfig, gen, qs), creationOverrides),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null,
         preloadedImages: gen.preloadedImages,
@@ -421,7 +422,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       console.error('[Compilation Error] Preset asset generation failed, using static theme:', err);
       setTerminalLogs(prev => [...prev, `[ASSETS] ${describeFailure(err)} Launching with the built-in artwork.`]);
       onStartTransition({
-        ...applyCreationSettings(toStaticThemeConfig(newConfig), creationOverrides),
+        ...applyNewGameSettings(toStaticThemeConfig(newConfig), creationOverrides),
         ...(isGuestLimit(err) ? { staticNotice: `${describeFailure(err)} Playing the built-in artwork instead.` } : {}),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null
@@ -629,7 +630,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
-        ...applyCreationSettings(gen.config, creationOverrides),
+        ...applyNewGameSettings(gen.config, creationOverrides),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null,
         preloadedImages: gen.preloadedImages,
@@ -646,7 +647,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           err, generatedConfig,
           () => generateFromPrompt(text),
           (cfg) => onStartTransition({
-            ...applyCreationSettings(cfg, creationOverrides),
+            ...applyNewGameSettings(cfg, creationOverrides),
             remixParentId: currentConfig?.remixParentId || null,
             remixParentTitle: currentConfig?.remixParentTitle || null
           })
@@ -663,15 +664,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
 
   // A Quick Start world's config: the world prompt through the normal local
   // config generator (title words, physics keywords, arena rules), a random
-  // difficulty on the existing dial, an Action Quest level laid out for the FINAL
-  // physics, and a random layout seed (shooter cover/hazards) stored in the config
+  // difficulty for Runner or Normal for combat, and a random layout seed stored in the config
   // so a saved or shared game keeps its arena.
   const buildQuickStartConfig = async (mode, world) => {
     const result = await generateGameConfig(world.prompt, () => {}, { mode });
-    const config = applyDifficultyPreset(result.config, getRandomDifficulty());
-    if (config.gameType === 'platformer') {
-      config.layoutArray = buildActionQuestLayout(config);
-    }
+    const config = applyDifficultyPreset(result.config,
+      result.config.gameType === 'runner' ? getRandomDifficulty() : NORMAL_DIFFICULTY);
     // Built-in world for any fallback (never the custom-world choice dialog).
     config.themeKey = THEME_KEYS.includes(config.themeKey) ? config.themeKey : world.theme;
     config.gameName = quickStartTitle(world, mode);

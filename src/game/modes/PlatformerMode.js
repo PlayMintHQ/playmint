@@ -5,6 +5,8 @@ import MeleeAttack from '../objects/MeleeAttack';
 import ActionMeleePlayback from './ActionMeleePlayback';
 import { getCornerMargins } from '../uiZones';
 import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../../gameConfig';
+import { buildCampaignLayout } from '../gameplaySettings';
+import { bossProfile } from '../progression';
 
 export default class PlatformerMode extends BaseMode {
   init() {
@@ -118,7 +120,6 @@ export default class PlatformerMode extends BaseMode {
       collectible.destroy();
     });
     
-    // Player hits enemy -> Game Over (if not attacking)
     this.scene.physics.add.overlap(this.scene.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
 
     // Projectile hits enemy -> Kill Enemy
@@ -136,11 +137,8 @@ export default class PlatformerMode extends BaseMode {
       }
     });
 
-    // Player reaches Win Zone
     if (this.winZone) {
-      this.scene.physics.add.overlap(this.scene.player, this.winZone, () => {
-        if (this.scene.winGame) this.scene.winGame();
-      });
+      this.scene.physics.add.overlap(this.scene.player, this.winZone, this.reachExit, null, this);
     }
 
     this.gameInputListener = (e) => {
@@ -214,7 +212,9 @@ export default class PlatformerMode extends BaseMode {
     // grid (ACTION_PLATFORM_TILE_W) with every edge-to-edge gap inside the
     // default jump reach (336px at walk 420 / jump 600 / gravity 1500) and every
     // step well under the 120px apex, so the preset is finishable too.
-    const layout = this.scene.gameConfig.layoutArray || (isSmallWorld ? [
+    const { progress, gameConfig } = this.scene;
+    const levelLayout = progress.levels ? buildCampaignLayout(gameConfig, progress.stage) : gameConfig.layoutArray;
+    const layout = levelLayout || (isSmallWorld ? [
       { x: 180, y: floorY - 20, scaleX: 2.5, hasEnemy: false },
       { x: 480, y: floorY - 40, scaleX: 2.5, hasEnemy: true },
       { x: 780, y: floorY - 20, scaleX: 2.5, hasEnemy: false },
@@ -295,17 +295,23 @@ export default class PlatformerMode extends BaseMode {
         collectible.body.setAllowGravity(false);
       }
 
-      // Add win zone on the last block
+      // Add the exit trigger and label on the last block.
       if (index === layout.length - 1) {
         this.winZone = this.scene.physics.add.sprite(p.x, p.y - 100, 'crate').setVisible(false);
         this.winZone.body.setAllowGravity(false);
         this.winZone.body.setSize(100, 200);
+        if (progress.levels) {
+          this.exitLabel = this.scene.add.text(p.x, Math.min(p.y, floorY) - 112,
+            progress.stage === progress.levels ? 'BOSS GATE' : 'EXIT', {
+              fontSize: '16px', color: '#142022', backgroundColor: '#7cffb2', padding: { x: 8, y: 4 },
+            }).setOrigin(0.5, 1).setDepth(2);
+        }
       }
     });
   }
 
   jump() {
-    if (this.scene.isGameOver) return;
+    if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete) return;
 
     const touchingDown = this.scene.player.body.touching.down || this.scene.player.body.blocked.down;
     if (touchingDown) {
@@ -320,6 +326,7 @@ export default class PlatformerMode extends BaseMode {
     if (this.scene.isGameOver || this.scene.isGamePaused) return;
 
     const { player } = this.scene;
+    this.updateBoss(time);
     let isMoving = false;
 
     // Movement Logic with organic acceleration and friction deceleration
@@ -378,9 +385,9 @@ export default class PlatformerMode extends BaseMode {
         const p = enemy.patrolPlatform;
         const eX = enemy.x;
         if (enemy.body.velocity.x > 0 && eX > p.rightEdge - 10) {
-          enemy.setVelocityX(-50);
+          enemy.setVelocityX(-enemy.patrolSpeed);
         } else if (enemy.body.velocity.x < 0 && eX < p.leftEdge + 10) {
-          enemy.setVelocityX(50);
+          enemy.setVelocityX(enemy.patrolSpeed);
         }
       }
     });
@@ -424,7 +431,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   melee() {
-    if (this.scene.isGameOver) return;
+    if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete) return;
     if (this.meleeCooldown > 0) return;   // Respect cooldown
 
     this.meleeCooldown = this.MELEE_COOLDOWN_MS;
@@ -455,7 +462,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   shoot() {
-    if (this.scene.isGameOver || !this.projectilesEnabled) return;
+    if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete || !this.projectilesEnabled) return;
     
     // Retrieve an inactive projectile from the pool
     const projectile = this.projectiles.get();
@@ -484,6 +491,8 @@ export default class PlatformerMode extends BaseMode {
     if (!enemy || !enemy.active || enemy._dying) return;
     
     enemy.health -= 1;
+    const boss = enemy === this.boss;
+    if (boss) this.scene.setBossHealth('Guardian', enemy.health, this.bossTuning.health);
     this.awardScore(10);
     
     if (enemy.health <= 0) {
@@ -500,6 +509,7 @@ export default class PlatformerMode extends BaseMode {
       if (enemy.scene) enemy.destroy();
 
       this.awardScore(100);
+      if (boss) this.scene.winGame();
     } else {
       // Damage flash. The tween this replaces listed no tweened property at all
       // (targets/duration/yoyo only), so it animated nothing and merely served
@@ -508,14 +518,73 @@ export default class PlatformerMode extends BaseMode {
       enemy.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => {
         // Red is the persistent "damaged" marker, not part of the flash.
-        if (enemy.active) enemy.setTint(0xff0000);
+        if (enemy.active) enemy.setTint(boss ? 0xe38cff : 0xff0000);
       });
     }
   }
 
-  handlePlayerEnemyCollision(player, enemy) {
+  handlePlayerEnemyCollision(_player, enemy) {
     if (enemy._dying) return;
-    this.scene.hitObstacle(player, enemy);
+    this.scene.damagePlayer();
+  }
+
+  reachExit() {
+    const { progress } = this.scene;
+    if (!progress.bossEnabled || progress.stage < progress.levels) {
+      this.scene.completeStage();
+      return;
+    }
+    if (this.boss) return;
+    this.exitLabel?.destroy();
+
+    const { scene } = this;
+    this.bossTuning = bossProfile('platformer', scene.gameConfig.difficulty);
+    const toward = scene.player.x < this.worldWidth - 270 ? 1 : -1;
+    const x = Phaser.Math.Clamp(scene.player.x + 215 * toward, 72, this.worldWidth - 72);
+    const texture = this.enemyTexture();
+    const boss = this.enemies.create(x, scene.LOGICAL_FLOOR_Y - 76, texture);
+    const frame = scene.textures.get(texture).get(0);
+    if (texture === 'dude') boss.setFrame(5);
+    boss.setScale(73 / frame.height).setTint(0xe38cff).setDepth(3).setCollideWorldBounds(true);
+    boss.body.setGravityY(this.gravity);
+    boss.health = this.bossTuning.health;
+    this.boss = boss;
+    this.bossPhase = 'approach';
+    this.bossAt = scene.time.now + 750;
+    scene.setBossHealth('Guardian', boss.health, boss.health);
+    scene.audio?.play('waveComplete');
+    scene.fx?.burst(x, boss.y, { color: 0xe38cff, count: 12, speed: 150 });
+  }
+
+  updateBoss(time) {
+    const boss = this.boss;
+    if (!boss?.active) return;
+    const { scene } = this;
+    const difference = scene.player.x - boss.x;
+    const facing = Math.sign(difference) || 1;
+    if (this.bossPhase === 'approach') {
+      boss.setFlipX(facing < 0);
+      boss.setVelocityX(Math.abs(difference) > 148 ? facing * Math.min(135, this.moveSpeed * 0.55) : 0);
+      if (time < this.bossAt || Math.abs(difference) > 164) return;
+      this.bossDirection = facing;
+      this.bossPhase = 'windup';
+      this.bossAt = time + this.bossTuning.windup;
+      boss.setVelocityX(0).setTintFill(0xffce69);
+      scene.fx?.popText(boss.x, boss.y - 48, 'Charge!', '#ffdd99');
+    } else if (time >= this.bossAt) {
+      if (this.bossPhase === 'windup') {
+        this.bossPhase = 'charge';
+        this.bossAt = time + 400;
+        boss.setTint(0xe38cff).setVelocityX(this.bossDirection * Phaser.Math.Clamp(this.moveSpeed * 1.3, 320, 380));
+        scene.audio?.play('melee');
+      } else if (this.bossPhase === 'charge') {
+        this.bossPhase = 'recover';
+        this.bossAt = time + this.bossTuning.cooldown;
+        boss.setVelocityX(0);
+      } else {
+        this.bossPhase = 'approach';
+      }
+    }
   }
 
   onConfigUpdate(newConfig, oldConfig) {
@@ -562,8 +631,15 @@ export default class PlatformerMode extends BaseMode {
 
   refreshEnemies() {
     if (!this.enemies) return;
-    this.enemies.clear(true, true);
+    for (const enemy of this.enemies.getChildren().slice()) {
+      if (enemy !== this.boss) enemy.destroy();
+    }
     this.spawnEnemiesForPlatforms();
+  }
+
+  enemyTexture() {
+    return this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_enemy')
+      ? 'dyn_enemy' : (this.scene.activeTheme?.enemyTexture || 'dude');
   }
 
   spawnEnemiesForPlatforms() {
@@ -571,8 +647,7 @@ export default class PlatformerMode extends BaseMode {
     let enemiesCreated = 0;
     const maxEnemies = this.enemyCount;
     const theme = this.scene.activeTheme;
-    const useDynEnemy = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_enemy');
-    const enemyTexture = useDynEnemy ? 'dyn_enemy' : (theme?.enemyTexture || 'dude');
+    const enemyTexture = this.enemyTexture();
 
     const enemySpots = [];
     const fallbackSpots = [];
@@ -632,7 +707,8 @@ export default class PlatformerMode extends BaseMode {
         enemy.body.setOffset(6, 6);
       }
       
-      enemy.setVelocityX(50);
+      enemy.patrolSpeed = 50 + (this.scene.progress.stage - 1) * 10;
+      enemy.setVelocityX(enemy.patrolSpeed);
       enemy.setBounceX(1);
       enemy.setCollideWorldBounds(true);
       enemy.patrolPlatform = block;
