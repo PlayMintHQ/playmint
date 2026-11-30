@@ -19,3 +19,9 @@ Saved games and links carry the level count in the existing game config. An old 
 Stages reuse the scene’s loaded artwork and Audio Lite cues. The Arena stays on the same combat loop through stage transitions, with a bounded 16-bolt boss pool. Side-view stages reuse loaded textures, and layout generation is local. There are no new provider calls, data fields outside the existing game config, or media downloads. Boss-specific sprites, hit poses and animation assets can be developed with Bogdan after prototype balancing on devices.
 
 Preview builds can open `/audio-arena-review?campaign=1` with the archived Ancient Ruins Assault asset set. This uses the existing completed art entry and disables generation and artwork repair on that review path.
+
+## Enemy placement and gates
+
+Action Quest measures collision surfaces from the Arcade bodies. Enemy body sizes and visible sprite bounds determine where an enemy can stand and patrol. Trimmed atlas frames and transparent padding contribute to the foot line so the visible feet rest on the same surface as the collider. The Guardian uses the same placement on the clear ground beyond the final gate. A platform without enough open space is skipped and the configured enemy count remains the maximum.
+
+Finish and exit gates are drawn with Phaser graphics. Their shapes and colors use the current artwork's environment or the neutral style when metadata is ambiguous. The final Quest gate shows **Boss Arena**. Gates are visual and retain the original overlap or crossing rules. Final victory and Game Over use separate Kenney cues. Level completion retains the short wave-clear cue.

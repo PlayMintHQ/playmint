@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
+import { createLevelMarker } from './levelMarker';
 import { normalizeRunnerPacing } from '../../game/promptUtils';
 import {
   RUNNER_GRAVITY,
@@ -381,11 +382,7 @@ export default class RunnerMode extends BaseMode {
     if (!this.finishMarker && x <= this.nextSpawnX()) {
       this.obstacleTimer?.remove();
       this.obstacleTimer = null;
-      const post = scene.add.rectangle(0, 0, 5, 110, 0x7cffb2).setOrigin(0.5, 1);
-      const banner = scene.add.text(0, -117, 'FINISH', {
-        fontSize: '16px', color: '#142022', backgroundColor: '#7cffb2', padding: { x: 8, y: 4 },
-      }).setOrigin(0.5, 1);
-      this.finishMarker = scene.add.container(x, scene.LOGICAL_FLOOR_Y, [post, banner]);
+      this.finishMarker = createLevelMarker(scene, x, scene.floor.body.top, 'finish');
     }
     if (this.finishMarker) this.finishMarker.x = x;
     if (remaining <= 0) scene.completeStage();

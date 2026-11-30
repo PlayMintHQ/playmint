@@ -7,6 +7,8 @@ import { getCornerMargins } from '../uiZones';
 import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../../gameConfig';
 import { buildCampaignLayout } from '../gameplaySettings';
 import { bossProfile } from '../progression';
+import { placeEnemy } from './platformerPlacement';
+import { createLevelMarker } from './levelMarker';
 
 export default class PlatformerMode extends BaseMode {
   init() {
@@ -56,9 +58,6 @@ export default class PlatformerMode extends BaseMode {
   }
 
   create() {
-    const width = this.scene.scale.width;
-    const height = this.scene.scale.height;
-    
     // Set explicit bounds to prevent walking into the void
     this.scene.physics.world.setBounds(0, 0, this.worldWidth, this.scene.LOGICAL_FLOOR_Y + 100);
     
@@ -99,7 +98,8 @@ export default class PlatformerMode extends BaseMode {
       runChildUpdate: false
     });
 
-    this.buildLevel1(height);
+    this.buildLevel1();
+    this.solidBodies = [this.scene.floor.body, ...this.platforms.getChildren().map((block) => block.body)];
 
     this.spawnEnemiesForPlatforms();
     
@@ -202,7 +202,7 @@ export default class PlatformerMode extends BaseMode {
     }
   }
 
-  buildLevel1(sceneHeight) {
+  buildLevel1() {
     const floorY = this.scene.LOGICAL_FLOOR_Y;
     
     // Very simple hand-placed static map
@@ -269,10 +269,6 @@ export default class PlatformerMode extends BaseMode {
       this.scene.physics.add.existing(block, true);
       this.platforms.add(block);
 
-      // Store edges for patrol logic
-      block.leftEdge = p.x - (platWidth / 2);
-      block.rightEdge = p.x + (platWidth / 2);
-      
       if (p.hasEnemy && maxEnemies > 0) {
         block.hasEnemySpot = true;
       }
@@ -301,12 +297,8 @@ export default class PlatformerMode extends BaseMode {
         this.winZone = this.scene.physics.add.sprite(p.x, p.y - 100, 'crate').setVisible(false);
         this.winZone.body.setAllowGravity(false);
         this.winZone.body.setSize(100, 200);
-        if (progress.levels) {
-          this.exitLabel = this.scene.add.text(p.x, Math.min(p.y, floorY) - 112,
-            progress.stage === progress.levels ? 'BOSS GATE' : 'EXIT', {
-              fontSize: '16px', color: '#142022', backgroundColor: '#7cffb2', padding: { x: 8, y: 4 },
-            }).setOrigin(0.5, 1).setDepth(2);
-        }
+        const kind = progress.bossEnabled && progress.stage === progress.levels ? 'boss' : 'exit';
+        this.exitMarker = createLevelMarker(this.scene, p.x, Math.min(block.body.top, this.scene.floor.body.top), kind);
       }
     });
   }
@@ -382,12 +374,13 @@ export default class PlatformerMode extends BaseMode {
       else if (enemy.body.velocity.x < 0) enemy.setFlipX(true);
       
       // Edge detection
-      if (enemy.patrolPlatform) {
-        const p = enemy.patrolPlatform;
-        const eX = enemy.x;
-        if (enemy.body.velocity.x > 0 && eX > p.rightEdge - 10) {
+      if (enemy.patrolLane) {
+        const { left, right } = enemy.patrolLane;
+        const vx = enemy.body.velocity.x;
+        const nextX = enemy.x + vx * dt;
+        if (vx >= 0 && nextX >= right) {
           enemy.setVelocityX(-enemy.patrolSpeed);
-        } else if (enemy.body.velocity.x < 0 && eX < p.leftEdge + 10) {
+        } else if (vx <= 0 && nextX <= left) {
           enemy.setVelocityX(enemy.patrolSpeed);
         }
       }
@@ -536,24 +529,22 @@ export default class PlatformerMode extends BaseMode {
       return;
     }
     if (this.boss) return;
-    this.exitLabel?.destroy();
-
     const { scene } = this;
     this.bossTuning = bossProfile('platformer', scene.gameConfig.difficulty);
     const x = Math.min(this.winZone.x + 195, this.worldWidth - 72);
-    const texture = this.enemyTexture();
-    const boss = this.enemies.create(x, scene.LOGICAL_FLOOR_Y - 76, texture);
-    const frame = scene.textures.get(texture).get(0);
-    if (texture === 'dude') boss.setFrame(5);
-    boss.setScale(73 / frame.height).setTint(0xe38cff).setDepth(3).setCollideWorldBounds(true);
-    boss.body.setGravityY(this.gravity);
-    boss.health = this.bossTuning.health;
+    const boss = this.makeEnemy(true);
+    this.bossLane = placeEnemy(boss, scene.floor.body, this.solidBodies, x);
+    if (!this.bossLane) {
+      boss.destroy();
+      return;
+    }
+    this.exitMarker.destroy();
     this.boss = boss;
     this.bossPhase = 'approach';
     this.bossAt = scene.time.now + 750;
     scene.setBossHealth('Guardian', boss.health, boss.health);
     scene.audio?.play('waveComplete');
-    scene.fx?.burst(x, boss.y, { color: 0xe38cff, count: 12, speed: 150 });
+    scene.fx?.burst(boss.x, boss.y, { color: 0xe38cff, count: 12, speed: 150 });
   }
 
   updateBoss(time) {
@@ -562,9 +553,14 @@ export default class PlatformerMode extends BaseMode {
     const { scene } = this;
     const difference = scene.player.x - boss.x;
     const facing = Math.sign(difference) || 1;
+    const { left, right } = this.bossLane;
+    if ((boss.x <= left && boss.body.velocity.x < 0) || (boss.x >= right && boss.body.velocity.x > 0)) {
+      boss.setVelocityX(0);
+    }
     if (this.bossPhase === 'approach') {
       boss.setFlipX(facing < 0);
-      boss.setVelocityX(Math.abs(difference) > 148 ? facing * Math.min(135, this.moveSpeed * 0.55) : 0);
+      const canApproach = facing < 0 ? boss.x > left : boss.x < right;
+      boss.setVelocityX(canApproach && Math.abs(difference) > 148 ? facing * Math.min(135, this.moveSpeed * 0.55) : 0);
       if (time < this.bossAt || Math.abs(difference) > 164) return;
       this.bossDirection = facing;
       this.bossPhase = 'windup';
@@ -642,18 +638,46 @@ export default class PlatformerMode extends BaseMode {
       ? 'dyn_enemy' : (this.scene.activeTheme?.enemyTexture || 'dude');
   }
 
+  makeEnemy(boss = false) {
+    const texture = this.enemyTexture();
+    const enemy = this.enemies.create(0, 0, texture);
+    enemy.health = boss ? this.bossTuning.health : 3;
+    enemy.setGravityY(this.gravity).setCollideWorldBounds(true);
+    if (texture === 'fox') {
+      const animation = this.scene.activeTheme?.enemyAnim || 'slug_walk';
+      enemy.play(animation, true);
+      if (boss) enemy.anims.stop();
+      enemy.setScale(1.5);
+      if (animation === 'yeti_walk') {
+        enemy.body.setSize(26, 28).setOffset(4, 5);
+      } else {
+        enemy.body.setSize(24, 25).setOffset(14, 18);
+      }
+    } else if (texture === 'dyn_enemy') {
+      enemy.setScale(Math.min(50 / enemy.height, 76 / enemy.width));
+      enemy.body.setSize(enemy.width, enemy.height).setOffset(0, 0);
+    } else {
+      enemy.setFrame(5).setTint(0xff0000);
+      enemy.body.setSize(20, 42).setOffset(6, 6);
+    }
+    if (boss) {
+      enemy.setScale(Math.min(73 / enemy.height, 100 / enemy.width)).setTint(0xe38cff).setDepth(3);
+      enemy.body.setSize(enemy.width, enemy.height).setOffset(0, 0);
+    }
+    return enemy;
+  }
+
   spawnEnemiesForPlatforms() {
-    if (!this.platforms) return;
+    if (!this.platforms || this.enemyCount === 0) return;
     let enemiesCreated = 0;
     const maxEnemies = this.enemyCount;
     const theme = this.scene.activeTheme;
-    const enemyTexture = this.enemyTexture();
 
     const enemySpots = [];
     const fallbackSpots = [];
 
     this.platforms.children.iterate((block) => {
-      if (!block || block.campaignExit || !block.leftEdge || !block.rightEdge) return;
+      if (!block?.body || block.campaignExit) return;
       if (block.hasEnemySpot) enemySpots.push(block);
       else fallbackSpots.push(block);
     });
@@ -673,45 +697,21 @@ export default class PlatformerMode extends BaseMode {
       const spawnX = theme?.spawnX || 150;
       if (block.x < spawnX + 120) return;
       // Under the left cluster on the level's first screen…
-      if (corner.left && block.rightEdge < corner.left) return;
+      if (corner.left && block.body.right < corner.left) return;
       // …or under the right cluster on its last.
-      if (corner.right && block.leftEdge > this.worldWidth - corner.right) return;
+      if (corner.right && block.body.left > this.worldWidth - corner.right) return;
 
-      const enemy = this.enemies.create(block.x, block.y - 40, enemyTexture);
-      enemy.health = 3;
-      enemy.setGravityY(this.gravity);
-      
-      if (this.scene.gameConfig.dynamicAssetUrls) {
-        const textureObj = this.scene.textures.get(enemyTexture);
-        const frame = textureObj?.get(0);
-        const h = frame ? frame.height : 128;
-        // Target a standardized height of 50px
-        enemy.setScale(50 / h);
-        enemy.body.setSize(enemy.width, enemy.height);
-        enemy.body.setOffset(0, 0);
-      } else if (enemyTexture === 'fox') {
-        enemy.setScale(1.5);
-        const enemyAnim = theme?.enemyAnim || 'slug_walk';
-        if (enemyAnim === 'yeti_walk') {
-          enemy.body.setSize(26, 28);
-          enemy.body.setOffset(4, 5);
-        } else {
-          enemy.body.setSize(24, 25);
-          enemy.body.setOffset(14, 18);
-        }
-        enemy.play(enemyAnim, true);
-      } else {
-        enemy.setFrame(5);
-        enemy.setTint(0xff0000);
-        enemy.body.setSize(20, 42);
-        enemy.body.setOffset(6, 6);
+      const enemy = this.makeEnemy();
+      const { top, left, right } = block.body;
+      const support = { top: Math.min(top, this.scene.floor.body.top), left, right };
+      enemy.patrolLane = placeEnemy(enemy, support, this.solidBodies, block.x);
+      if (!enemy.patrolLane) {
+        enemy.destroy();
+        return;
       }
-      
       enemy.patrolSpeed = 50 + (this.scene.progress.stage - 1) * 10;
       enemy.setVelocityX(enemy.patrolSpeed);
       enemy.setBounceX(1);
-      enemy.setCollideWorldBounds(true);
-      enemy.patrolPlatform = block;
       enemiesCreated++;
     };
 
