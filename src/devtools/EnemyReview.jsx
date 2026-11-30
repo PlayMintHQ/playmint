@@ -25,7 +25,7 @@ export default function EnemyReview() {
   const quest = mode === 'quest';
   const game = quest ? {
     gameType: 'platformer', gameName: 'Medieval Action Quest', themeKey: 'forest',
-    worldWidth: 2200, actionEnemyCount: 3, actionProjectileEnabled: true,
+    worldWidth: 2600, questEncounters: { version: 1 }, actionEnemyCount: 3, actionProjectileEnabled: true,
     actionWalkSpeed: 420, actionJumpHeight: 600, actionGravity: 1500,
   } : {
     gameType: 'shooter', gameName: 'Cyberpunk Shooter Arena', themeKey: 'city',

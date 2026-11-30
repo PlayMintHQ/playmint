@@ -82,7 +82,10 @@ export function applyNewGameSettings(config, overrides) {
   const progression = creationProgression(config.gameType, overrides);
   const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };
   const final = { ...applyCreationSettings(initial, overrides), progression };
-  if (final.gameType === 'platformer') final.layoutArray = buildCampaignLayout(final, 1);
+  if (final.gameType === 'platformer') {
+    final.questEncounters = { version: 1 };
+    final.layoutArray = buildCampaignLayout(final, 1);
+  }
   return final;
 }
 

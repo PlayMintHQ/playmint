@@ -153,6 +153,11 @@ const HudHeader = ({
               {liveParams.gameType === 'shooter' ? 'Stage' : 'Level'} {runProgress.stage}{runProgress.completed ? ' complete' : ` / ${runProgress.levels}`}
             </span>
           )}
+          {Number.isInteger(runProgress.enemiesRemaining) && !runProgress.boss && !runProgress.completed && (
+            <span className="hud-progress__stage" aria-live="polite">
+              {runProgress.enemiesRemaining > 0 ? `${runProgress.enemiesRemaining} enemies left` : 'Exit open'}
+            </span>
+          )}
         </div>
       )}
       {runProgress?.boss && (
