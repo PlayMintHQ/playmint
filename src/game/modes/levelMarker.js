@@ -17,17 +17,17 @@ const tagTheme = new Map(Object.entries({
   lava: 'lava', volcanic: 'lava', volcano: 'lava',
 }));
 
-const quickStartThemes = { 'desert-giants': 'desert', 'desert-outpost': 'desert', 'sky-castle': 'fantasy', 'sky-ruins': 'fantasy' };
-const builtInThemes = { forest: 'forest', ice: 'ice', lava: 'lava', city: 'future', space: 'future' };
+const quickStartThemes = new Map(Object.entries({ 'desert-giants': 'desert', 'desert-outpost': 'desert', 'sky-castle': 'fantasy', 'sky-ruins': 'fantasy' }));
+const builtInThemes = new Map(Object.entries({ forest: 'forest', ice: 'ice', lava: 'lava', city: 'future', space: 'future' }));
 
 export function markerTheme(config, hasGeneratedArt) {
-  if (!hasGeneratedArt) return builtInThemes[config.themeKey] || 'neutral';
+  if (!hasGeneratedArt) return builtInThemes.get(config.themeKey) || 'neutral';
   const tags = Array.isArray(config.assetMeta?.tags) ? config.assetMeta.tags : [];
   const matches = new Set(tags.map((tag) => tagTheme.get(String(tag).toLowerCase().trim())).filter(Boolean));
   if (matches.size > 1) matches.delete('fantasy');
   if (matches.size === 1) return matches.values().next().value;
   if (matches.size > 1) return 'neutral';
-  return quickStartThemes[config.quickStartWorld] || (config.themeKey !== 'city' && builtInThemes[config.themeKey]) || 'neutral';
+  return quickStartThemes.get(config.quickStartWorld) || (config.themeKey !== 'city' && builtInThemes.get(config.themeKey)) || 'neutral';
 }
 
 const points = (pairs) => pairs.map(([x, y]) => ({ x, y }));
