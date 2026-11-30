@@ -17,6 +17,8 @@
 import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
+import { resolveAiIdentity } from '../server/aiIdentity.js';
+import { GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { AiBudgetError, runBudgetedAttempt } from '../server/aiBudget.js';
 
 const API = 'https://api.pixellab.ai/v2';
@@ -62,24 +64,7 @@ async function checkRateLimit(identifier, limit) {
   return checkInMemory(identifier, limit);
 }
 
-async function resolveIdentity(req) {
-  const authHeader = req.headers['authorization'] || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-  if (token && supabaseUrl && anon) {
-    try {
-      const r = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } });
-      if (r.ok) {
-        const u = await r.json();
-        if (u?.id) return { userId: u.id, isAuth: true };
-      }
-    } catch { /* guest */ }
-  }
-  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown-guest';
-  return { userId: null, isAuth: false, ip };
-}
-
+const isJobId = (id) => typeof id === 'string' && /^[0-9a-fA-F-]{20,64}$/.test(id);
 const isB64 = (s) => typeof s === 'string' && s.length > 0 && s.length <= MAX_IMAGE_B64 && /^[A-Za-z0-9+/=]+$/.test(s);
 const LABELS = new Set(['NOSE', 'NECK', 'RIGHT SHOULDER', 'RIGHT ELBOW', 'RIGHT ARM', 'LEFT SHOULDER', 'LEFT ELBOW', 'LEFT ARM',
   'RIGHT HIP', 'RIGHT KNEE', 'RIGHT LEG', 'LEFT HIP', 'LEFT KNEE', 'LEFT LEG', 'RIGHT EYE', 'LEFT EYE', 'RIGHT EAR', 'LEFT EAR']);
@@ -145,9 +130,12 @@ export default async function handler(req, res) {
     if (action === 'estimate') {
       const { image } = req.body;
       if (!isB64(image)) return res.status(400).json({ error: 'image must be a small base64 PNG.' });
-      const r = await runBudgetedAttempt({
-        provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: null,
-        invoke: () => pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action),
+      const r = await runGameAdmission({
+        req, res, operation: action, identity: isGameAdmissionEnabled() ? await resolveAiIdentity(req) : null,
+        invoke: () => runBudgetedAttempt({
+          provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: null,
+          invoke: () => pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action),
+        }),
       });
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       return res.status(200).json({ keypoints: r.data.keypoints, usage: r.data.usage || null });
@@ -167,7 +155,7 @@ export default async function handler(req, res) {
       const frames = keypoints.map(cleanSkeleton);
       if (frames.some((f) => !f)) return res.status(400).json({ error: 'keypoints contain an invalid skeleton.' });
 
-      const id = await resolveIdentity(req);
+      const id = await resolveAiIdentity(req);
       const limit = id.isAuth ? AUTH_DAILY_ANIM_LIMIT : GUEST_DAILY_ANIM_LIMIT;
       const authorize = async () => {
         const rl = await checkRateLimit(`anim:${id.isAuth ? `user:${id.userId}` : `ip:${id.ip}`}`, limit);
@@ -175,19 +163,22 @@ export default async function handler(req, res) {
         res.setHeader('X-RateLimit-Remaining', rl.remaining);
         return !rl.exceeded;
       };
-      const r = await runBudgetedAttempt({
-        provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: null, authorize,
-        invoke: () => pl('POST', '/animate-with-skeleton-v3', {
-          description: description.trim(),
-          action: 'run',
-          direction: 'east',
-          view: 'side',
-          first_frame: { type: 'base64', base64: firstFrame, format: 'png' },
-          first_frame_keypoints: first,
-          keypoints: frames,
-          no_background: true,
-          seed: Number.isInteger(seed) && seed >= 0 ? seed : 0,
-        }, action),
+      const r = await runGameAdmission({
+        req, res, identity: id, operation: action, hasArt: (result) => result?.status === 200 && isJobId(result.data?.background_job_id),
+        invoke: () => runBudgetedAttempt({
+          provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: null, authorize,
+          invoke: () => pl('POST', '/animate-with-skeleton-v3', {
+            description: description.trim(),
+            action: 'run',
+            direction: 'east',
+            view: 'side',
+            first_frame: { type: 'base64', base64: firstFrame, format: 'png' },
+            first_frame_keypoints: first,
+            keypoints: frames,
+            no_background: true,
+            seed: Number.isInteger(seed) && seed >= 0 ? seed : 0,
+          }, action),
+        }),
       });
       if (r === null) {
         return res.status(429).json({
@@ -197,12 +188,15 @@ export default async function handler(req, res) {
       }
 
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
+      if (isGameAdmissionEnabled() && !isJobId(r.data?.background_job_id)) {
+        return res.status(502).json({ error: 'No animation job was returned.', kind: 'bad-output' });
+      }
       return res.status(200).json({ jobId: r.data.background_job_id, status: r.data.status || 'processing' });
     }
 
     if (action === 'poll') {
       const { jobId } = req.body;
-      if (typeof jobId !== 'string' || !/^[0-9a-fA-F-]{20,64}$/.test(jobId)) return res.status(400).json({ error: 'jobId invalid.' });
+      if (!isJobId(jobId)) return res.status(400).json({ error: 'jobId invalid.' });
       const r = await pl('GET', `/background-jobs/${jobId}`);
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       const status = r.data?.status;
@@ -221,6 +215,7 @@ export default async function handler(req, res) {
 
     return res.status(400).json({ error: 'Invalid action. Use "estimate", "start" or "poll".' });
   } catch (err) {
+    if (err instanceof GameAdmissionError) return respondGameAdmissionError(res, err);
     if (err instanceof AiBudgetError) {
       res.setHeader('Cache-Control', 'no-store');
       return res.status(err.status).json({ kind: err.kind, error: err.message });

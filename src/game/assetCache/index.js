@@ -13,6 +13,7 @@
 
 import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
+import { withGameAdmission } from '../assetPipeline/gameAdmissionClient.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
 import { classifyGenerationError, generationFailureCause, generationFailureMessage, isSpendRestriction } from '../assetPipeline/generationErrors.js';
 import * as backend from './idbBackend.js';
@@ -349,7 +350,7 @@ export async function auditRestoredArt(preloadedImages, assetMeta) {
 // Redraw some slots of a cached set and persist the result as a NEW entry (the
 // base entry is never modified). Shared by the matcher's partial reuse and by
 // exact/preset hits whose characters predate ART_REV.
-async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0, matcherCost = null, label, reason = '', tier = 'reuse-partial', awaitServer = false, bailOnFail = false, requiredReplacements = [] }) {
+async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0, matcherCost = null, label, reason = '', tier = 'reuse-partial', awaitServer = false, bailOnFail = false, requiredReplacements = [], admission }) {
   const regenSlots = [...new Set(slots.map((s) => (s === 'player' && config?.gameType !== 'shooter' ? 'player_sheet' : s)))];
   let regen = null;
   try {
@@ -358,6 +359,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
       config: { ...config, sourcePrompt: config?.sourcePrompt || entry.sourcePrompt || userPrompt || '', assetMeta: entry.assetMeta },
       instruction: userPrompt,
       slots: regenSlots,
+      admission,
       onProgress,
       cancelToken
     });
@@ -437,7 +439,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
 // fits the new prompt (LLM with a key, deterministic theme match without), then
 // reuse it whole or redraw only the clashing slots. Returns a full result object
 // or null (fall through the ladder). Never generates a full set.
-async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box }) {
+async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box, admission }) {
   // Shooter Arena is top-down; every other mode is side-view. Reuse never
   // crosses views — a profile sprite is unusable from above and vice versa.
   const view = config?.gameType === 'shooter' ? 'topdown' : 'side';
@@ -470,7 +472,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
     try {
-      verdict = await matchCachedGame({ userPrompt, candidates, view });
+      verdict = await matchCachedGame({ userPrompt, candidates, view, admission });
     } catch (err) {
       if (cancelToken?.cancelled) throw cancelledError();
       if (isPaidAiUnavailable(err)) throw err;
@@ -613,6 +615,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   onProgress?.(`[CACHE] Matched cached game "${label}"${reason} — reusing base art, redrawing: ${slots.join(', ')}`, 78);
   const redrawn = await redrawOverEntry({
     entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0,
+    admission: verdict.replaceSlots?.length ? admission : false,
     matcherCost, label, reason: verdict.reason || '', requiredReplacements: verdict.replaceSlots || []
   });
   return {
@@ -727,9 +730,9 @@ const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = 
 // theme art. Cancellations always propagate.
 // promptKey MUST be forwarded: it was dropped here (2026-09-27 → 2026-11-05), so
 // fresh runs were persisted without a key and exact prompt hits never happened.
-const generateWithFallback = async ({ config, userPrompt, promptKey = null, onProgress, cancelToken, t0, extraCost = null }) => {
+const generateWithFallback = async ({ config, userPrompt, promptKey = null, onProgress, cancelToken, t0, extraCost = null, admission }) => {
   try {
-    return await generateAndCache({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost });
+    return await generateAndCache({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost, admission });
   } catch (err) {
     if (err?.cancelled) throw err;
     console.warn('[AssetCache] Fresh generation failed — using built-in theme art:', err?.message || err);
@@ -739,7 +742,11 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
   }
 };
 
-export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
+export function generateOrRestoreAssets(options) {
+  return withGameAdmission(options.admission, (admission) => generateOrRestoreAssetsInRun({ ...options, admission }));
+}
+
+async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 
@@ -749,7 +756,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   if (!cacheOnly && (readForceFresh() || readDemoMode())) {
     onProgress?.('[CACHE] Force fresh is ON — skipping cache lookup and matching; generating new art for this prompt.', null);
     timeAnnotate({ forcedFresh: true });
-    return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0 });
+    return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0, admission });
   }
 
   // Tier 1 — exact prompt match: instant whole-set restore, exactly $0.
@@ -773,7 +780,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
           const redrawn = await redrawOverEntry({
             entry, baseImages: rehydrated, slots: stale,
             config: { ...artOnlyConfig(entry.config), ...config, sourcePrompt: entry.sourcePrompt || userPrompt || '' },
-            userPrompt, promptKey, onProgress, cancelToken, t0, label,
+            userPrompt, promptKey, onProgress, cancelToken, t0, label, admission: false,
             reason: 'exact hit with characters drawn before today\'s checks'
           });
           return {
@@ -819,7 +826,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   const box = {};
   if (String(userPrompt || '').trim()) {
     try {
-      const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box });
+      const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box, admission });
       if (reused) return reused;
     } catch (err) {
       if (!isPaidAiUnavailable(err)) throw err;
@@ -833,7 +840,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
     return buildFallbackBoot({ config, onProgress, reason: 'Cache only is ON and nothing cached matches this prompt.', cacheOnlyMiss: true });
   }
 
-  return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost: box.matcherCost });
+  return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost: box.matcherCost, admission });
 }
 
 // ── Quick Start world pool (2026-11-07) ──────────────────────────────────────
@@ -885,7 +892,11 @@ async function loadEntryImages(id, cancelToken) {
  * has it. `generate` allows a fresh run (top-down self-fill).
  * `warm` (the warm-up tool) awaits the server upload.
  */
-export async function restoreQuickStartWorld({ world, view, config, knownEntries = null, generate = false, onProgress, cancelToken, warm = false, forceRedraw = false }) {
+export function restoreQuickStartWorld(options) {
+  return withGameAdmission(options.admission, (admission) => restoreQuickStartWorldInRun({ ...options, admission }));
+}
+
+async function restoreQuickStartWorldInRun({ admission, world, view, config, knownEntries = null, generate = false, onProgress, cancelToken, warm = false, forceRedraw = false }) {
   const t0 = performance.now();
   const key = makeQuickStartKey(view, world.id);
   // 'runner' view = the Runner's own pool (sprinter heroes); 'side' = Action Quest's.
@@ -896,7 +907,7 @@ export async function restoreQuickStartWorld({ world, view, config, knownEntries
   // Force fresh / demo: new art from the world prompt, never written to the pool.
   if (canSpend && !warm && (readForceFresh() || readDemoMode())) {
     onProgress?.(`[CACHE] Force fresh is ON — drawing a new ${world.label} world (not added to the Quick Start pool).`, null);
-    return generateWithFallback({ config, userPrompt: world.prompt, promptKey: null, onProgress, cancelToken, t0 });
+    return generateWithFallback({ config, userPrompt: world.prompt, promptKey: null, onProgress, cancelToken, t0, admission });
   }
 
   const known = knownEntries || await listQuickStartEntries();
@@ -923,6 +934,7 @@ export async function restoreQuickStartWorld({ world, view, config, knownEntries
         entry, baseImages: images, slots,
         config: { ...artOnlyConfig(entry.config), ...config, gameType: artType, sourcePrompt: world.prompt },
         userPrompt: world.prompt, promptKey: key, onProgress, cancelToken, t0, label,
+        admission: warm ? admission : false,
         reason: isBase ? 'Quick Start world: first use of a pooled art set' : 'Quick Start world: characters predate today\'s checks',
         tier: 'quickstart', awaitServer: warm, bailOnFail: true
       });
@@ -955,7 +967,7 @@ export async function restoreQuickStartWorld({ world, view, config, knownEntries
 
   if (generate && canSpend) {
     onProgress?.(`[CACHE] New Quick Start world "${world.label}" — generating it once; every later Quick Start reuses it for free.`, 76);
-    const gen = await generateWithFallback({ config: { ...config, gameType: artType }, userPrompt: world.prompt, promptKey: key, onProgress, cancelToken, t0 });
+    const gen = await generateWithFallback({ config: { ...config, gameType: artType }, userPrompt: world.prompt, promptKey: key, onProgress, cancelToken, t0, admission });
     if (!gen.staticBoot) {
       return { ...gen, config: { ...config, gameId: gen.config.gameId, sourcePrompt: world.prompt, dynamicAssetUrls: true }, quickStart: { worldId: world.id, generated: true } };
     }
@@ -1013,9 +1025,9 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
  * engine). skipSlots skips whole slots ('player' = playerless population sets);
  * awaitPersist makes the local put AND Blob upload complete before returning.
  */
-export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true }) {
+export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission }) {
   const started = t0 ?? performance.now();
-  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots });
+  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission });
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.

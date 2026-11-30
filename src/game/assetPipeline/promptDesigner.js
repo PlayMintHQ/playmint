@@ -529,7 +529,7 @@ function designerSchemaFor(gameType) {
   };
 }
 
-export async function designAssetPrompts({ userPrompt, gameType, themeKey, assetDesignDirections, timeoutMs = 12000 }) {
+export async function designAssetPrompts({ userPrompt, gameType, themeKey, assetDesignDirections, timeoutMs = 12000, admission }) {
   const fallback = () => localDesign({ gameType, themeKey, userPrompt, assetDesignDirections });
 
   if (!userPrompt?.trim() || !isGeminiConfigured()) {
@@ -542,6 +542,7 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, asset
       prompt: buildDesignerPrompt(userPrompt, gameType, entities, themeKey),
       responseSchema: designerSchemaFor(gameType),
       timeoutMs,
+      admission,
       label: 'design' // cost-report attribution
     });
     const subjects = subjectsFromDesignerResult(result, entities);

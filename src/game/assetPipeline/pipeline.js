@@ -13,7 +13,8 @@ import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } fro
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
-import { reviewSprite, reviewGround } from './qa';
+import { reviewSprite as checkSprite, reviewGround as checkGround } from './qa';
+import { withGameAdmission } from './gameAdmissionClient.js';
 import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
 import * as gemini from './providers/geminiImage';
@@ -132,6 +133,7 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
     onAttempt({ provider: 'gemini', attempt, total: maxAttemptsPerProvider });
     try {
       const result = await gemini.generateImage({
+        admission: runState.admission,
         prompt,
         aspectRatio: spec.gen.aspectRatio,
         ...(Array.isArray(referenceImageDataUrl) ? { referenceImageDataUrls: referenceImageDataUrl } : { referenceImageDataUrl }),
@@ -680,7 +682,11 @@ function cullFromKept(keptCells, framesMeta, badSet) {
  * Generate and post-process all requested slots.
  * Returns { preloadedImages: { slot: HTMLImageElement }, meta: { slot: { provider, attempts, promptUsed } } }.
  */
-export async function generateAssets({
+export function generateAssets(options) {
+  return withGameAdmission(options.admission, (admission) => generateAssetsInRun({ ...options, admission }));
+}
+
+async function generateAssetsInRun({
   finalPrompts,
   slots = BASELINE_SLOTS,
   seed = Math.floor(Math.random() * 1000000),
@@ -708,8 +714,11 @@ export async function generateAssets({
   initialPreloadedImages = {},
   // Designer's description of the hero ("a hooded runner in red boots") — PixelLab needs a
   // noun phrase of what the character LOOKS like next to the reference frame.
-  playerSubject = ''
+  playerSubject = '',
+  admission
 }) {
+  const reviewSprite = (image, options) => checkSprite(image, { ...options, admission });
+  const reviewGround = (image, options) => checkGround(image, { ...options, admission });
   const preloadedImages = { ...initialPreloadedImages };
   const meta = {};
   // Cost controls (both read AT RUN START, like the provider toggle):
@@ -734,6 +743,7 @@ export async function generateAssets({
   const explicitBudget = parseInt(localStorage.getItem('PM_MAX_GEMINI_CALLS'), 10) || (demoMode ? 32 : 22);
   const runState = {
     skipGemini: false,
+    admission,
     demoMode,
     qualityMode: demoMode || localStorage.getItem('PM_QUALITY_MODE') === '1',
     imageCalls: 0,
@@ -1150,6 +1160,7 @@ export async function generateAssets({
       const generateSingleFrame = async (poseText, { width, height, extraRef = null, model = null }) => {
         runState.imageCalls++;
         const raw = await gemini.generateImage({
+          admission,
           prompt: framePrompt(poseText, !!extraRef),
           aspectRatio: '1:1',
           referenceImageDataUrls: extraRef ? [baseSrc, extraRef] : [baseSrc],
@@ -1343,6 +1354,7 @@ export async function generateAssets({
           let res;
           try {
             res = await animateHeroRun(baseCanvas || baseSrc, {
+              admission,
               description: runState.playerSubject || 'game hero character',
               seed: attemptNo === 1 ? 0 : Math.floor(Math.random() * 1e6),
               onProgress: (text) => report(text),
@@ -1402,6 +1414,7 @@ export async function generateAssets({
           let raw;
           try {
             raw = await gemini.generateImage({
+              admission,
               prompt: RIG_PARTS_PROMPT(chroma),
               aspectRatio: '16:9',
               referenceImageDataUrls: [baseSrc],
@@ -2257,12 +2270,17 @@ function planArenaKit({ config, design, rules, spec, styleGuide, edit = '', only
  * Gemini is the only image provider — without a configured key this rejects
  * immediately, and every caller downgrades to built-in static theme art.
  */
-export async function generateGameAssets({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [] }) {
+export function generateGameAssets(options) {
+  return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
+}
+
+async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — AI asset generation requires a key.');
   }
   gemini.resetUsageTally();
   const design = await designAssetPrompts({
+    admission,
     userPrompt,
     gameType: config.gameType,
     themeKey: config.themeKey,
@@ -2338,7 +2356,9 @@ export async function generateGameAssets({ config, userPrompt = '', onProgress =
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
 
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
-  const { preloadedImages, meta } = await generateAssets({ finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '' });
+  const { preloadedImages, meta } = await generateAssets({
+    admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
+  });
   // Which surface the hazard texture shows — the scene only uses it for that kind.
   if (hazardSurface && meta.hazard) meta.hazard.kind = hazardSurface;
   // Which edge kind the kit art was drawn for: the scene only uses it while the rules still match.
@@ -2407,7 +2427,7 @@ function reportRunCost(onProgress) {
  *    is kept, so a new enemy is drawn in the existing world's palette and style and
  *    a night sky is still the same world.
  */
-async function designRedraw({ config, instruction, slots }) {
+async function designRedraw({ config, instruction, slots, admission }) {
   const prior = config.assetMeta?.design || null;
   const text = String(instruction || '').trim();
   if (!text && prior?.subjects && prior?.styleGuide) {
@@ -2419,6 +2439,7 @@ async function designRedraw({ config, instruction, slots }) {
   if (!text || wholeLook) {
     const parsedTheme = text ? parsePromptKeywords(text).themeKey : null;
     return designAssetPrompts({
+      admission,
       userPrompt: text,
       gameType: config.gameType,
       themeKey: parsedTheme || (text ? null : config.themeKey),
@@ -2437,6 +2458,7 @@ async function designRedraw({ config, instruction, slots }) {
     ? text
     : `${world}. Requested change: ${text}. Keep everything else about this world exactly as it is.`;
   const design = await designAssetPrompts({
+    admission,
     userPrompt,
     gameType: config.gameType,
     themeKey: parsePromptKeywords(world || text).themeKey || config.themeKey || null,
@@ -2459,12 +2481,16 @@ async function designRedraw({ config, instruction, slots }) {
  * designer so the new art follows the request; the caller merges the returned
  * images/meta over the retained ones and remounts the game.
  */
-export async function regenerateAssetSlots({ config, instruction = '', slots, onProgress = () => {}, cancelToken = null, maxImageCalls = null, reuseStaticBase = false }) {
+export function regenerateAssetSlots(options) {
+  return withGameAdmission(options.admission, (admission) => regenerateAssetSlotsInRun({ ...options, admission }));
+}
+
+async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onProgress = () => {}, cancelToken = null, maxImageCalls = null, reuseStaticBase = false, admission }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — asset regeneration requires a key.');
   }
   gemini.resetUsageTally();
-  const design = await designRedraw({ config, instruction, slots });
+  const design = await designRedraw({ config, instruction, slots, admission });
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
   const namedBySlot = {
@@ -2511,6 +2537,7 @@ export async function regenerateAssetSlots({ config, instruction = '', slots, on
   }
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
+    admission,
     finalPrompts,
     slots,
     onProgress,

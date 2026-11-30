@@ -9,6 +9,8 @@
 import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
 import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { resolveAiIdentity } from '../server/aiIdentity.js';
+import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { AiBudgetError, budgetEnabled, runBudgetedAttempt } from '../server/aiBudget.js';
 import { geminiBudgetProfile, geminiBudgetSettlement, PRICED_TEXT_MODEL } from '../server/geminiBudgetPricing.js';
@@ -140,7 +142,7 @@ function getServerClient() {
 // Models differ in which optional fields they accept (imageSize on lite models,
 // thinkingConfig on some tiers). A 400 INVALID_ARGUMENT is retried ONCE with the
 // optional fields stripped instead of failing the slot.
-async function generateWithOptionalFallback(ai, params, stripPaths, operation, authorize) {
+async function generateWithOptionalFallback(ai, params, stripPaths, operation, authorize, admissionContext) {
   const profile = budgetEnabled() ? geminiBudgetProfile(params.model) : null;
   const dispatch = async (request, retry = false) => {
     const meta = { provider: 'gemini', operation, model: request.model, retry };
@@ -149,19 +151,22 @@ async function generateWithOptionalFallback(ai, params, stripPaths, operation, a
       ...(operation === 'json' ? { candidateCount: 1 } : {}),
       httpOptions: { retryOptions: { attempts: 1 } },
     } : request.config;
-    return runBudgetedAttempt({
-      ...meta, ceiling: profile?.ceiling ?? null, authorize: retry ? null : authorize,
-      settlement: (result) => geminiBudgetSettlement(result, request.model, operation === 'image'),
-      invoke: async () => {
-        try {
-          const result = await ai.models.generateContent({ ...request, config });
-          recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
-          return result;
-        } catch (err) {
-          recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
-          throw err;
-        }
-      },
+    return runGameAdmission({
+      ...admissionContext, operation, hasArt: operation === 'image' ? containsGeneratedImage : null,
+      invoke: () => runBudgetedAttempt({
+        ...meta, ceiling: profile?.ceiling ?? null, authorize: retry ? null : authorize,
+        settlement: (result) => geminiBudgetSettlement(result, request.model, operation === 'image'),
+        invoke: async () => {
+          try {
+            const result = await ai.models.generateContent({ ...request, config });
+            recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
+            return result;
+          } catch (err) {
+            recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
+            throw err;
+          }
+        },
+      }),
     });
   };
   try {
@@ -179,7 +184,7 @@ async function generateWithOptionalFallback(ai, params, stripPaths, operation, a
     try {
       return await dispatch({ ...params, config }, true);
     } catch (retryError) {
-      if (retryError instanceof AiBudgetError) retryError.priorProviderAttempt = true;
+      if (retryError instanceof AiBudgetError || retryError instanceof GameAdmissionError) retryError.priorProviderAttempt = true;
       throw retryError;
     }
   }
@@ -198,37 +203,6 @@ export default async function handler(req, res) {
 
   if (paidAiIsPaused()) return respondPaidAiPaused(res);
 
-  // 1. Resolve Identity for Rate Limiting
-  const authHeader = req.headers['authorization'] || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-  
-  let userId = null;
-  let isAuth = false;
-
-  // Validate Supabase JWT if token present
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-
-  if (token && supabaseUrl && supabaseAnonKey) {
-    try {
-      const userRes = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
-        headers: {
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${token}`
-        }
-      });
-      if (userRes.ok) {
-        const userData = await userRes.json();
-        if (userData?.id) {
-          userId = userData.id;
-          isAuth = true;
-        }
-      }
-    } catch {
-      // Degrade to IP rate limit if Supabase check fails
-    }
-  }
-
   // 2. Validate Request Body
   const { action, prompt, model, aspectRatio, imageSize, referenceImageDataUrls, responseSchema, imageDataUrl } = req.body || {};
 
@@ -245,8 +219,9 @@ export default async function handler(req, res) {
   }
 
 
-  const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown-guest';
-  const rateLimitKey = isAuth ? `user:${userId}` : `ip:${clientIp}`;
+  const identity = await resolveAiIdentity(req);
+  const { isAuth, userId, ip } = identity;
+  const rateLimitKey = isAuth ? `user:${userId}` : `ip:${ip}`;
   const isImage = action === 'image';
   const bucketKey = isImage ? rateLimitKey : `text:${rateLimitKey}`;
   const bucketLimit = isImage
@@ -270,8 +245,10 @@ export default async function handler(req, res) {
   });
 
   const enforcingBudget = budgetEnabled();
-  if (!enforcingBudget && !(await authorize())) return sendQuotaExceeded();
-  const authorizeBudgetedRequest = enforcingBudget ? authorize : null;
+  const guarded = enforcingBudget || isGameAdmissionEnabled();
+  if (!guarded && !(await authorize())) return sendQuotaExceeded();
+  const authorizeBudgetedRequest = guarded ? authorize : null;
+  const admissionContext = { req, res, identity };
 
   // 3. Process Action
   const activeModel = isImage
@@ -311,13 +288,13 @@ export default async function handler(req, res) {
         model: activeModel,
         contents,
         config
-      }, ['imageSize', 'thinkingConfig'], action, authorizeBudgetedRequest);
+      }, ['imageSize', 'thinkingConfig'], action, authorizeBudgetedRequest, admissionContext);
       if (result === null) return sendQuotaExceeded();
 
       const candidate = result?.candidates?.[0];
       const imagePart = candidate?.content?.parts?.find(p => p.inlineData?.data);
 
-      if (!imagePart) {
+      if (!imagePart || (isGameAdmissionEnabled() && !containsGeneratedImage(result))) {
         const finishReason = candidate?.finishReason || result?.promptFeedback?.blockReason || 'UNKNOWN';
         const kind = /safety|prohibited|blocklist/i.test(finishReason) ? 'safety' : 'no-image';
         return artworkFailure(res, { status: 500, kind, action, model: activeModel, finishReason: /^[A-Z_]{1,40}$/.test(finishReason) ? finishReason : 'UNKNOWN' });
@@ -359,7 +336,7 @@ export default async function handler(req, res) {
           ...(responseSchema ? { responseSchema } : {}),
           thinkingConfig: { thinkingBudget: 0 }
         }
-      }, ['thinkingConfig'], action, authorizeBudgetedRequest);
+      }, ['thinkingConfig'], action, authorizeBudgetedRequest, admissionContext);
       if (result === null) return sendQuotaExceeded();
 
       let parsed = null;
@@ -378,6 +355,7 @@ export default async function handler(req, res) {
       });
     }
   } catch (err) {
+    if (err instanceof GameAdmissionError) return respondGameAdmissionError(res, err);
     if (err instanceof AiBudgetError) {
       res.setHeader('Cache-Control', 'no-store');
       return res.status(err.status).json({

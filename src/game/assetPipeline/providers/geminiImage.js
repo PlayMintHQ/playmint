@@ -8,6 +8,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage, isSpendRestriction } from '../generationErrors.js';
+import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
 import { estimateGeminiUsd } from '../usagePricing.js';
 
 export class ProviderError extends Error {
@@ -301,7 +302,8 @@ export async function generateImage({
   referenceImageDataUrls = null,
   model = null,
   imageSize = null,
-  label = null
+  label = null,
+  admission
 }) {
   const t0 = performance.now(); // wall time per call (incl. retries + decode probe)
 
@@ -327,7 +329,7 @@ export async function generateImage({
   if (useServerGateway) {
     try {
       const authHeaders = await getAuthHeader();
-      const serverRes = await fetch('/api/generate', {
+      const serverRes = await fetchWithGameAdmission('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
@@ -339,7 +341,7 @@ export async function generateImage({
           imageSize,
           label
         })
-      });
+      }, admission);
       const resData = await readGatewayJson(serverRes);
       if (resData) {
         const dataUrl = resData.dataUrl;
@@ -475,7 +477,7 @@ export async function generateImage({
  * Pass `imageDataUrl` for vision calls (the QA reviewer) — the image rides along as an
  * inlineData part. Any failure surfaces as a ProviderError so callers can fall back.
  */
-export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null }) {
+export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null, admission }) {
   const t0 = performance.now();
 
   // 1. Server-Side Protected Gateway
@@ -483,7 +485,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
   if (useServerGateway) {
     try {
       const authHeaders = await getAuthHeader();
-      const serverRes = await fetch('/api/generate', {
+      const serverRes = await fetchWithGameAdmission('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
@@ -494,7 +496,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
           model: GEMINI_TEXT_MODEL,
           label
         })
-      });
+      }, admission);
       const resData = await readGatewayJson(serverRes);
       if (resData) {
         if (resData.data == null) throw new ProviderError(generationFailureMessage('bad-output'), 'bad-output');
