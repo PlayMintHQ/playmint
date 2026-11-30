@@ -302,6 +302,12 @@ export default class GameManagerScene extends Phaser.Scene {
       const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (this.secondaryTheme?.floorFrame !== undefined ? this.secondaryTheme.floorFrame : (this.activeTheme.floorFrame !== undefined ? this.activeTheme.floorFrame : 0));
       const textureObj = this.textures.get(floorTexture);
       const frame = textureObj?.get(floorFrameIndex);
+      const groundScale = this.gameConfig.dynamicAssetUrls ? 1 :
+        (this.gameConfig.floorTileScale || this.secondaryTheme?.floorTileScale || this.activeTheme.floorTileScale || 0.15);
+      this.groundArt = {
+        texture: floorTexture, frame: floorFrameIndex, height: floorHeight,
+        scaleX: groundScale, scaleY: groundScale,
+      };
 
       if (frame && frame.width && frame.height) {
         const tileWidth = frame.width;
@@ -759,6 +765,19 @@ export default class GameManagerScene extends Phaser.Scene {
     this.bgGraphics.fillRect(-width, -height, width * 3, height * 3);
   }
 
+  useSegmentedGround() {
+    this.floor.setVisible(false);
+    this.floor.body.enable = false;
+    for (const tile of this.floorSegments || []) tile.destroy();
+    this.floorSegments = null;
+    this.floorFill?.destroy();
+    this.floorFillShadow?.destroy();
+    this.floorFill = null;
+    this.floorFillShadow = null;
+    this.groundArt.shade = this.sampleFloorShade(this.groundArt.texture, this.groundArt.frame);
+    this.physics.world.setBounds(0, 0, this.physics.world.bounds.width, this.LOGICAL_FLOOR_Y + 325);
+  }
+
   // Visual-only underground fill from the floor's bottom edge downward, so the floor
   // never ends in empty space above the viewport border. Collision is untouched
   // (this.floor). It is a FLAT dark band, not a tiled repeat of the floor: the
@@ -1167,7 +1186,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.fx?.playerHit(this.player);
   }
 
-  // `cause` is optional: only the shooter's environment deaths pass one.
+  // Environmental deaths preserve a cause and bypass ordinary hit immunity.
   hitObstacle(_player, _other, cause = null) {
     if (this.isGameOver) return;
 

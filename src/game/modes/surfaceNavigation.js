@@ -11,8 +11,11 @@ function intersects(x, y, shape, solid) {
 // A conservative downward crossing. Arcade uses a fixed semi-implicit step:
 // the foot can be slightly lower than the analytic arc at the same time.
 export function flightTime(rise, jump, gravity) {
+  if (!Number.isFinite(jump) || !(gravity > 0)) return null;
   const available = jump ** 2 - 2 * gravity * rise;
-  return available > 0 ? (jump + Math.sqrt(available)) / gravity : null;
+  if (!(available > 0)) return null;
+  const time = (jump + Math.sqrt(available)) / gravity;
+  return time > 0 && time <= 8 ? time : null;
 }
 
 function trajectory(from, to, start, end, shape, motion, solids) {
@@ -76,13 +79,13 @@ export function surfaceNear(nodes, x, footY) {
   return best;
 }
 
-export function surfaceRoutes(start) {
+export function surfaceRoutes(start, failed = null) {
   if (!start) return new Map();
   const routes = new Map([[start, null]]);
   const queue = [start];
   for (let i = 0; i < queue.length; i++) {
     for (const edge of queue[i].edges) {
-      if (routes.has(edge.to)) continue;
+      if (routes.has(edge.to) || failed?.has(edge)) continue;
       routes.set(edge.to, routes.get(queue[i]) || edge);
       queue.push(edge.to);
     }

@@ -1,4 +1,5 @@
 import { ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../gameConfig.js';
+import { selectTerrain } from './modes/terrainPlan.js';
 import { ARENA_EDGES, ARENA_HAZARDS } from './modes/arenaHazards.js';
 import { generateProceduralLayout, normalizeRunnerPacing } from './promptUtils.js';
 import { creationProgression, NORMAL_DIFFICULTY, stageRandom } from './progression.js';
@@ -82,6 +83,8 @@ export function applyNewGameSettings(config, overrides) {
   const progression = creationProgression(config.gameType, overrides);
   const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };
   const final = { ...applyCreationSettings(initial, overrides), progression };
+  const terrain = selectTerrain(final);
+  if (terrain) final.terrain = terrain;
   if (final.gameType === 'platformer') {
     final.questEncounters = { version: 1 };
     final.layoutArray = buildCampaignLayout(final, 1);

@@ -18,6 +18,11 @@ async function boot() {
     createRoot(document.getElementById('root')).render(<VictoryAudioReview />)
     return
   }
+  if (reviewBuild && /^\/terrain-review\/?$/.test(window.location.pathname)) {
+    const { default: TerrainReview } = await import('./devtools/TerrainReview.jsx')
+    createRoot(document.getElementById('root')).render(<TerrainReview />)
+    return
+  }
   if (reviewBuild && /^\/enemy-review\/?$/.test(window.location.pathname)) {
     const { default: EnemyReview } = await import('./devtools/EnemyReview.jsx')
     createRoot(document.getElementById('root')).render(<EnemyReview />)
