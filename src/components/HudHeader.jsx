@@ -1,6 +1,7 @@
 import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import AccountButton from '../auth/AccountButton';
+import AudioSettings from './AudioSettings';
 
 const HudHeader = ({
   liveParams,
@@ -18,6 +19,8 @@ const HudHeader = ({
   playerAnimState,
   onRemix,
   onEditPrompt,
+  audioSettingsOpen,
+  onAudioSettingsChange,
 }) => {
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
@@ -115,6 +118,7 @@ const HudHeader = ({
             </button>
           )}
 
+          <AudioSettings open={audioSettingsOpen} onOpenChange={onAudioSettingsChange} />
           <button className="pm-btn pm-btn-primary hud-header__icon-btn" onClick={onMenuOpen} aria-label="Game settings">
             <IconMenu />
           </button>

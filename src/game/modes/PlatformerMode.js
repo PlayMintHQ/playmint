@@ -310,6 +310,7 @@ export default class PlatformerMode extends BaseMode {
     const touchingDown = this.scene.player.body.touching.down || this.scene.player.body.blocked.down;
     if (touchingDown) {
       this.scene.player.setVelocityY(-this.jumpForce);
+      this.scene.audio?.play('jump');
       this.scene.fx?.pulse(this.scene.player, 0.86, 1.18, 80); // stretch on takeoff
       this.wasGrounded = false;
     }
@@ -442,8 +443,10 @@ export default class PlatformerMode extends BaseMode {
       if (this.meleePlayback?.start(isFacingLeft)) {
         // Its animation still runs to release the original hitbox back to the pool.
         atk.setVisible(false);
+        this.scene.audio?.play('punch');
         return;
       }
+      this.scene.audio?.play('melee');
     }
 
     // Legacy characters keep the feedback flash and visible slash.
@@ -473,6 +476,7 @@ export default class PlatformerMode extends BaseMode {
 
       // Fire from the body center — player.y is the feet on the dynamic path (origin 0.5,1)
       projectile.fire(this.scene.player.x + offsetX, this.scene.player.body.center.y, isFacingLeft);
+      this.scene.audio?.play('questShot');
     }
   }
 
