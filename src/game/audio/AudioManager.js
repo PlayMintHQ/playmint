@@ -18,9 +18,10 @@ function preferences(data) {
 }
 
 export class AudioManager {
-  constructor({ tracks, effectUrl, clips, scope = globalThis }) {
+  constructor({ tracks, effectUrl, victoryUrl, clips, scope = globalThis }) {
     this.tracks = tracks;
     this.effectUrl = effectUrl;
+    this.victoryUrl = victoryUrl;
     this.clips = clips;
     this.scope = scope;
     this.listeners = new Set();
@@ -74,6 +75,13 @@ export class AudioManager {
       result: (cue) => {
         if (this.session !== session || !session.ended || session.resultQueued) return;
         session.resultQueued = true;
+        if (cue === 'victory' && this.victoryUrl) {
+          if (!this.prefs.muted && this.prefs.effects) {
+            session.victory = { offset: 0 };
+            this.sync();
+          }
+          return;
+        }
         const lastVoiceEnd = Math.max(0, ...this.voices.values());
         this.play(session, cue, true, lastVoiceEnd);
       },
@@ -117,8 +125,12 @@ export class AudioManager {
     this.musicGain.gain.value = prefs.muted ? 0 : prefs.music;
     this.effectsGain.gain.value = prefs.muted ? 0 : prefs.effects;
     const audible = this.canPlay(session) && context.state === 'running';
-    if (!audible || !prefs.effects) this.stopVoices();
+    if (!audible || !prefs.effects) {
+      this.stopVoices();
+      this.pauseVictory(session?.victory);
+    }
     if (!session) return;
+    if (audible && prefs.effects && session.victory) this.ensureVictory(session);
     if (audible && prefs.effects && !session.ended) this.loadEffects();
     if (audible && prefs.music && !session.ended) this.ensureMusic(session);
     else this.stopMusic(session);
@@ -185,6 +197,48 @@ export class AudioManager {
     this.stopSource(source);
   }
 
+  async ensureVictory(session) {
+    const cue = session.victory;
+    if (cue.done || cue.pending || cue.source) return;
+    cue.pending = true;
+    this.victoryLoad ??= this.decode(this.victoryUrl).then((buffer) => {
+      if (!buffer) this.victoryLoad = null;
+      return buffer;
+    });
+    const buffer = await this.victoryLoad;
+    cue.pending = false;
+    if (!buffer) { cue.done = true; return; }
+    if (!this.canPlay(session) || !this.prefs.effects || this.context.state !== 'running') return;
+    if (cue.offset >= buffer.duration) { cue.done = true; return; }
+    const startAt = Math.max(this.context.currentTime, ...this.voices.values());
+    let source;
+    try {
+      source = this.context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.effectsGain);
+      source.onended = () => {
+        if (cue.source !== source) return;
+        cue.source = null;
+        cue.done = true;
+        source.disconnect();
+      };
+      source.start(startAt, cue.offset);
+      cue.startAt = startAt;
+      cue.source = source;
+    } catch {
+      source?.disconnect();
+      cue.done = true;
+    }
+  }
+
+  pauseVictory(cue) {
+    if (!cue?.source) return;
+    const { source } = cue;
+    cue.offset = Math.min(source.buffer.duration, cue.offset + Math.max(0, this.context.currentTime - cue.startAt));
+    cue.source = null;
+    this.stopSource(source);
+  }
+
   play(session, cue, ending = false, startAt = 0) {
     const clip = this.clips[cue];
     if (!clip || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
@@ -231,6 +285,7 @@ export class AudioManager {
     this.scope.document.removeEventListener('visibilitychange', this.sync);
     this.stopMusic(session);
     this.stopVoices();
+    this.pauseVictory(session.victory);
     if (this.context) {
       // Leave quick Phaser remounts warm and suspend the device after gameplay.
       this.idleTimer = this.scope.setTimeout(() => {

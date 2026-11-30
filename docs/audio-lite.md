@@ -8,7 +8,7 @@ The shared audio manager owns one lazily opened Web Audio context, one active mu
 
 Shooter Arena always plays the combat loop. The game mode takes priority over the visual theme, from Quick Start and built-in worlds to saved and generated games. Future Arena variants can be chosen from combat tracks. Runner and Action Quest follow the current artwork. Actual built-in artwork takes precedence when a game falls back to it. Original Quick Start worlds have curated mappings, and generated or restored artwork can use matching environment tags and established theme keys. An ordinary generated city, conflicting environments, and unknown settings use the neutral loop when there is no more specific match. The Audio settings panel, settings storage, and playback require no provider, account, or game record.
 
-Runner uses its existing endless structure and plays a jump, landing, pickup, obstacle collision and game-over sound. Action Quest uses distinct sounds for melee, the verified punch and the independent projectile, as well as impacts, damage, defeats, pickups and results. Shooter Arena plays shots only for real projectiles. Nonfinal wave clears use a short cue, and the final wave uses the victory cue.
+Runner supports endless and finite campaigns and plays a jump, landing, pickup, obstacle collision and game-over sound. Action Quest uses distinct sounds for melee, the verified punch and the independent projectile, as well as impacts, damage, defeats, pickups and results. Shooter Arena plays shots only for real projectiles. Intermediate clears use a short cue. Final victory in any mode plays the approved fanfare.
 
 ## Music assets
 
@@ -29,7 +29,7 @@ The exact source file redistributions are recorded in the [Asset Library credits
 
 ## Effect bank
 
-All 15 cues are from Kenney (Kenney Vleugels) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The originals were trimmed and level-matched in one mono PCM WAV at 16 kHz. `src/game/audio/effectClips.json` stores the playback offsets and durations.
+All 14 cues are from Kenney (Kenney Vleugels) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The originals were trimmed and level-matched in one mono PCM WAV at 16 kHz. `src/game/audio/effectClips.json` stores the playback offsets and durations.
 
 | Pack | Original file stems and PlayMint cues |
 | --- | --- |
@@ -37,15 +37,15 @@ All 15 cues are from Kenney (Kenney Vleugels) under [CC0 1.0](https://creativeco
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | `impactGeneric_light_000` landing, `impactSoft_heavy_000` obstacle collision, `impactSoft_medium_001` punch, `impactMetal_light_001` projectile impact, `impactSoft_medium_000` enemy damage, `impactSoft_heavy_001` player damage |
 | [RPG Audio](https://kenney.nl/assets/rpg-audio) | `knifeSlice` original melee |
 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | `laserRetro_000` Arena shot |
-| [Music Jingles](https://kenney.nl/assets/music-jingles) | `jingles_NES03` victory, `jingles_NES00` game over |
+| [Music Jingles](https://kenney.nl/assets/music-jingles) | `jingles_NES00` game over |
 
-Final result cues play once, after any impact or enemy-defeat sound still playing. The short wave-clear cue remains separate.
+Final result cues play once, after any impact or enemy-defeat sound still playing. The short wave-clear cue remains separate. Final victory uses the approved 5.28-second **Victory** by Beatscribe under CC0 1.0. The 31,916-byte master is identical to Option A in PR #9. PlayMint loads it on first victory, connects it to the effects mix, and cleans up its session source on retry or exit. [Original recording](https://github.com/Beatscribe/homebrew_vgm/blob/5a82f88b87bb442499685c494b7a96278121b4c7/SNES/wav/victory.wav) · [Pinned creator license](https://github.com/Beatscribe/homebrew_vgm/blob/5a82f88b87bb442499685c494b7a96278121b4c7/README.md)
 
 The original Ogg redistributions were taken from the [Open Game SFX Index](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/SOURCES.md) at the pinned version.
 
 ## Delivery and checks
 
-The static assets total about 2.73 MB. A first audible game downloads one 110–547 KB music track and one 204 KB effect bank. Disabled channels do not request their media. Vite gives the assets content-based filenames so repeats use the browser cache, while the manager keeps only the latest music buffer and the shared effect bank in memory. The audio system adds no per-frame or per-generation work and no Gemini or PixelLab calls.
+The static assets total about 2.73 MB. A first audible game downloads one 110–547 KB music track and one 186 KB effect bank. Disabled channels do not request their media. Vite gives the assets content-based filenames so repeats use the browser cache, while the manager keeps only the latest music buffer and the shared effect bank in memory. The audio system adds no per-frame or per-generation work and no Gemini or PixelLab calls.
 
 Run `node scripts/test-audio-lite.mjs` for selection, activation, mixes, session teardown and sound bank validation. Run `npm run dev -- --host 127.0.0.1 --port 4188` and `python scripts/test-audio-lite-browser.py` for real Phaser and Web Audio checks in desktop and touch-emulated Chromium. Browser tests block external traffic and reject paid-route attempts.
 

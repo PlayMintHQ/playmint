@@ -1,6 +1,6 @@
 # Victory fanfare listening preview
 
-Open `/victory-audio-review` in a development or Vercel Preview build. The route uses one native audio player and loads the selected sample on demand. This preview does not set the in-game result cue or change Audio Lite settings.
+Open `/victory-audio-review` in a development or Vercel Preview build. The route uses one native audio player and loads the selected sample on demand. The comparison player has its own mix. Option A is approved and gameplay uses the same mastered file.
 
 ## Source and mastering
 
@@ -14,4 +14,4 @@ All three original recordings are by Beatscribe. The creator explicitly dedicate
 
 The preview masters remove trailing silence from the source WAVs, slow the complete phrases to 80%, 85% and 73% of original tempo respectively with pitch preserved, and fade the final quiet tails. They preserve each recording’s final musical cadence. The mono 24 kHz / 48 kbps MP3s measure within about 0.7 LU of one another, with encoded true peaks below −2.7 dBTP. Durations include encoder padding and are rounded in the interface.
 
-The review route and samples are excluded from the production build. The current game keeps `jingles_NES03` as victory, `threeTone1` for intermediate clears, and `jingles_NES00` for Game Over. After selection, a separate gameplay change can start the approved fanfare through the existing effects gain and single-result scheduling. Verify pause, retry, overlapping effects, Arena’s combat music and all three game results at that point.
+The comparison route and Options B and C are excluded from production builds. Option A plays on final victory through Audio Lite. See [Audio Lite](audio-lite.md) for the effect bank and playback lifecycle.
