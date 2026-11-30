@@ -228,7 +228,7 @@ def legacy(page):
                     questEncounters={'version': 1}, terrain={'version': 1, 'kind': 'water'},
                     progression={'levels': 3}, actionEnemyCount=2, worldWidth=3600,
                     actionWalkSpeed=420, actionJumpHeight=650, actionGravity=1500)
-    wait(page, "playMintScene().gameModeManager.activeMode.enemies.getChildren()[0]?.texture.key === 'dyn_enemy'")
+    wait(page, "playMintScene()?.gameModeManager?.activeMode?.enemies?.getChildren()[0]?.texture.key === 'dyn_enemy'")
     assert page.evaluate('!!playMintScene().gameModeManager.activeMode.terrainPlan?.gaps.length')
     print('PASS shared legacy floors and a restored cached sprite over segmented terrain', flush=True)
 
