@@ -38,7 +38,7 @@ export default class QuestPursuit {
       this.graphs.set(signature, nav);
     }
     const home = surfaceNear(nav.nodes, enemy.x, enemy.body.bottom);
-    enemy.pursuit = { ...nav, home, direction: 1, state: 'patrol', clock: 0, rethink: index * 75, memory: 0 };
+    enemy.pursuit = { ...nav, home, direction: 1, state: 'patrol', clock: 0, rethink: index * 75, memory: 0, failed: new Set() };
   }
 
   move(enemy, delta, fighting) {
@@ -55,6 +55,8 @@ export default class QuestPursuit {
         enemy.setVelocityX(edge.vx);
         return;
       }
+      const landed = surfaceNear(nav.nodes, enemy.x, body.bottom);
+      if (landed !== edge.to) nav.failed.add(edge);
       nav.flight = null;
       nav.route = null;
       nav.rethink = 0;
@@ -97,7 +99,7 @@ export default class QuestPursuit {
       nav.rethink = nav.clock + 300;
       nav.node = node;
       nav.chasing = chasing;
-      const routes = surfaceRoutes(node);
+      const routes = surfaceRoutes(node, nav.failed);
       const target = chasing
         ? this.destination(routes, enemy, playerX, playerY, player.body.bottom)
         : { node: nav.home, x: (nav.home.left + nav.home.right) / 2 };

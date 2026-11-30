@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
+import { readTerrain } from './terrainPlan';
+import { RunnerTerrain } from './TerrainGeometry';
 import { createLevelMarker } from './levelMarker';
 import { normalizeRunnerPacing } from '../../game/promptUtils';
 import {
@@ -57,6 +59,13 @@ export default class RunnerMode extends BaseMode {
     this.scene.playPlayerAnim('run');
 
     this.obstacles = this.scene.physics.add.group();
+    const terrain = readTerrain(this.scene.gameConfig);
+    if (terrain) {
+      this.scene.useSegmentedGround();
+      this.terrain = new RunnerTerrain(this, terrain.kind, this.scene.groundArt);
+      this.terrain.update();
+      this.scene.physics.add.collider(this.scene.player, this.terrain.field.group);
+    }
 
     // Paced by a timer. Obstacles are NOT spawned while the screen transition
     // is running (fading from ScreenZero) to ensure the player isn't hit while
@@ -86,7 +95,7 @@ export default class RunnerMode extends BaseMode {
       this.armObstacleTimer(FIRST_OBSTACLE_DELAY_MS);
     }
 
-    this.scene.physics.add.collider(this.obstacles, this.scene.floor);
+    this.scene.physics.add.collider(this.obstacles, this.terrain?.field.group || this.scene.floor);
     // Grace lives in the PROCESS callback: returning false there skips both the
     // callback and the separation. A grace check inside the collide callback still
     // let Arcade shove the player and leave a drifting velocity behind.
@@ -257,6 +266,7 @@ export default class RunnerMode extends BaseMode {
 
     const scale = Phaser.Math.FloatBetween(this.scene.gameConfig.obstacleScaleMin || 0.8, this.scene.gameConfig.obstacleScaleMax || 1.2);
     const spawnX = this.nextSpawnX();
+    if (this.terrain && !this.terrain.allowsObstacle(spawnX)) return;
     this._spawnedAny = true;
 
     const useDynObstacle = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_obstacle');
@@ -335,8 +345,15 @@ export default class RunnerMode extends BaseMode {
     this.wasGrounded = grounded;
     this.lastVy = player.body.velocity.y;
 
-    // Scroll floor
-    if (this.scene.floorSegments) {
+    // Scroll every active terrain body and its actual artwork together.
+    if (this.terrain) {
+      if (this._collisionsEnabled) this.distance += this.runSpeed * delta / 1000;
+      const cause = this.terrain.update();
+      if (cause && this._collisionsEnabled) {
+        this.scene.hitObstacle(player, null, cause);
+        return;
+      }
+    } else if (this.scene.floorSegments) {
       this.scene.floorSegments.forEach((tile) => {
         tile.x -= (this.runSpeed * (delta / 1000));
       });
@@ -371,7 +388,12 @@ export default class RunnerMode extends BaseMode {
 
     // Progressive speed
     this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
-    if (this.finishDistance && this._collisionsEnabled) this.updateFinish(delta);
+    if (this.terrain) {
+      for (const group of [this.obstacles, this.coins]) {
+        for (const sprite of group.getChildren()) if (sprite.active) sprite.body?.setVelocityX(-this.runSpeed);
+      }
+    }
+    if (this.finishDistance && this._collisionsEnabled) this.updateFinish(this.terrain ? 0 : delta);
   }
 
   updateFinish(delta) {
@@ -426,6 +448,7 @@ export default class RunnerMode extends BaseMode {
 
     this.baseSpeed = newConfig.runSpeed || RUNNER_SPEED;
     this.runSpeed = this.baseSpeed;
+    this.terrain?.refresh();
 
     if (this.scene.player && this.scene.player.body) {
       this.scene.player.body.setGravityY(newConfig.gravity || RUNNER_GRAVITY);
@@ -463,6 +486,8 @@ export default class RunnerMode extends BaseMode {
   }
 
   cleanup() {
+    this.terrain?.field.destroy();
+    this.terrain = null;
     if (this._transitionListener) {
       window.removeEventListener('transition-complete', this._transitionListener);
       this._transitionListener = null;

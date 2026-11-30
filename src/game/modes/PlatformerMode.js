@@ -11,6 +11,8 @@ import { placeEnemy } from './platformerPlacement';
 import { createLevelMarker } from './levelMarker';
 import EnemyCombat from './EnemyCombat';
 import QuestPursuit from './QuestPursuit';
+import TerrainGeometry, { hazardCause } from './TerrainGeometry';
+import { hasQuestRoute, questTerrain, readTerrain } from './terrainPlan';
 import { installEncounterArtwork } from './enemyArt';
 import { planEncounter, resolveEncounterRoster } from './enemyRoster';
 
@@ -103,7 +105,9 @@ export default class PlatformerMode extends BaseMode {
     });
 
     this.buildLevel1();
-    this.floorBodies = [this.scene.floor.body];
+    this.floorTarget = this.terrain?.group || this.scene.floor;
+    this.floorBodies = this.terrain?.bodies() || [this.scene.floor.body];
+    if (this.terrain) this.scene.physics.add.collider(this.scene.player, this.floorTarget);
     this.solidBodies = [...this.floorBodies, ...this.platforms.getChildren().map((block) => block.body)];
 
     this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig);
@@ -113,7 +117,7 @@ export default class PlatformerMode extends BaseMode {
       this.enemyCombat = new EnemyCombat(this.scene, {
         roster: this.encounterRoster || { artworkId: 'quest-base', perspective: 'side-view' },
         solids: () => this.solidBodies,
-        collisionTargets: [this.platforms, this.scene.floor],
+        collisionTargets: [this.platforms, this.floorTarget],
         playerSpeed: () => this.moveSpeed,
       });
     }
@@ -130,12 +134,19 @@ export default class PlatformerMode extends BaseMode {
     // Enable collision
     this.scene.physics.add.collider(this.scene.player, this.platforms);
     this.scene.physics.add.collider(this.enemies, this.platforms);
-    this.scene.physics.add.collider(this.enemies, this.scene.floor);
+    this.scene.physics.add.collider(this.enemies, this.floorTarget);
     this.scene.physics.add.collider(this.projectiles, this.platforms, (proj) => {
       this.scene.fx?.projectileImpact(proj.x, proj.y);
       if (proj.deactivate) proj.deactivate();
     });
 
+    if (this.terrain) {
+      this.scene.physics.add.overlap(this.floorTarget, this.projectiles, (_ground, projectile) => {
+        if (!projectile.active) return;
+        this.scene.fx?.projectileImpact(projectile.x, projectile.y);
+        projectile.deactivate();
+      });
+    }
     this.scene.physics.add.overlap(this.scene.player, this.collectibles, (player, collectible) => {
       if (!collectible || !collectible.active) return;
       const value = this.scene.gameConfig.coinValue ?? 25;
@@ -238,7 +249,7 @@ export default class PlatformerMode extends BaseMode {
     // step well under the 120px apex, so the preset is finishable too.
     const { progress, gameConfig } = this.scene;
     const levelLayout = progress.levels ? buildCampaignLayout(gameConfig, progress.stage) : gameConfig.layoutArray;
-    const layout = levelLayout || (isSmallWorld ? [
+    let layout = levelLayout || (isSmallWorld ? [
       { x: 180, y: floorY - 20, scaleX: 2.5, hasEnemy: false },
       { x: 480, y: floorY - 40, scaleX: 2.5, hasEnemy: true },
       { x: 780, y: floorY - 20, scaleX: 2.5, hasEnemy: false },
@@ -256,6 +267,58 @@ export default class PlatformerMode extends BaseMode {
       { x: 3120, y: floorY - 110, scaleX: 1.5, hasEnemy: false },
       { x: 3400, y: floorY - 150, scaleX: 3.0, hasEnemy: false }, // Big finish block
     ]);
+
+    const terrain = readTerrain(gameConfig);
+    if (terrain && layout.length > 0) {
+      const { player } = this.scene;
+      player.body.updateFromGameObject();
+      const half = player.body.halfWidth + 6;
+      const motion = { speed: this.moveSpeed, jump: this.jumpForce, gravity: this.gravity };
+      const shape = { left: -half, right: half, top: -player.body.height - 4 };
+      const spawnX = this.scene.activeTheme?.spawnX || 150;
+      this.terrainPlan = questTerrain({
+        config: gameConfig, stage: progress.stage, floorY, worldWidth: this.worldWidth,
+        motion, shape, spawnX, exitX: layout.at(-1).x, kind: terrain.kind,
+      });
+      if (this.terrainPlan) {
+        this.scene.useSegmentedGround();
+        this.terrain = new TerrainGeometry(this.scene, this.scene.groundArt, this.terrainPlan);
+        // Keep the main physics-validated jumping corridor clear. Other
+        // reachable elevated routes remain available to the player and enemies.
+        layout = layout.filter((platform, index) => index === layout.length - 1 ||
+          this.terrainPlan.ground.some((tile) =>
+            platform.x - platform.scaleX * ACTION_PLATFORM_TILE_W / 2 >= tile.left + 102 &&
+            platform.x + platform.scaleX * ACTION_PLATFORM_TILE_W / 2 <= tile.right - 102 &&
+            tile.top - (platform.y + ACTION_PLATFORM_TILE_H / 2) >= player.body.height + 13));
+        const exit = layout.pop();
+        const rise = Math.min(115, this.jumpForce ** 2 / (2 * this.gravity) * 0.75);
+        if (rise >= player.body.height + ACTION_PLATFORM_TILE_H + 12) {
+          for (const tile of this.terrainPlan.ground.slice(0, -1)) {
+            const x = (tile.left + tile.right) / 2;
+            if (tile.right - tile.left < 390 || layout.some((spot) => Math.abs(spot.x - x) < 170)) continue;
+            layout.push({ x, y: tile.top - rise + ACTION_PLATFORM_TILE_H / 2,
+              scaleX: Math.min(2.6, (tile.right - tile.left - 268) / ACTION_PLATFORM_TILE_W), hasEnemy: true });
+          }
+        }
+        if (progress.stage > 1 && terrain.kind !== 'void') {
+          const gap = this.terrainPlan.gaps.find(({ left, right }) => right - left > 105);
+          if (gap) {
+            layout.push({ x: (gap.left + gap.right) / 2, y: gap.top - 21,
+              scaleX: Math.max(50, player.body.width + 14) / ACTION_PLATFORM_TILE_W, hasEnemy: false });
+          }
+        }
+        const { ground } = this.terrainPlan;
+        const solids = [...ground, ...layout.map((p) => ({
+          left: p.x - p.scaleX * ACTION_PLATFORM_TILE_W / 2,
+          right: p.x + p.scaleX * ACTION_PLATFORM_TILE_W / 2,
+          top: p.y - ACTION_PLATFORM_TILE_H / 2, bottom: p.y + ACTION_PLATFORM_TILE_H / 2,
+        }))];
+        if (!hasQuestRoute(ground, solids, shape, motion, spawnX, floorY)) layout = [];
+        layout.push({ ...exit, y: floorY + ACTION_PLATFORM_TILE_H / 2, hasEnemy: false });
+      } else {
+        layout = [{ ...layout.at(-1), y: floorY + ACTION_PLATFORM_TILE_H / 2, hasEnemy: false }];
+      }
+    }
 
     const maxEnemies = this.enemyCount;
 
@@ -343,6 +406,18 @@ export default class PlatformerMode extends BaseMode {
     if (this.scene.isGameOver || this.scene.isGamePaused) return;
 
     const { player } = this.scene;
+    if (this.terrainPlan) {
+      const cause = hazardCause(player.body, this.terrainPlan.gaps, player.body.center.x, this.scene.LOGICAL_FLOOR_Y);
+      if (cause) {
+        this.scene.hitObstacle(player, null, cause);
+        return;
+      }
+      for (const enemy of this.enemies.getChildren().slice()) {
+        if (enemy.active && hazardCause(enemy.body, this.terrainPlan.gaps, enemy.body.center.x, this.scene.LOGICAL_FLOOR_Y)) {
+          if (enemy !== this.boss) enemy.destroy();
+        }
+      }
+    }
     this.updateBoss(time);
     let isMoving = false;
 
@@ -600,7 +675,8 @@ export default class PlatformerMode extends BaseMode {
     this.bossTuning = bossProfile('platformer', scene.gameConfig.difficulty);
     const x = Math.min(this.winZone.x + 195, this.worldWidth - 72);
     const boss = this.makeEnemy(true);
-    this.bossLane = placeEnemy(boss, scene.floor.body, this.solidBodies, x);
+    const support = this.floorBodies.find((body) => x >= body.left && x <= body.right);
+    this.bossLane = support && placeEnemy(boss, support, this.solidBodies, x);
     if (!this.bossLane) {
       boss.destroy();
       return;
@@ -651,6 +727,13 @@ export default class PlatformerMode extends BaseMode {
   }
 
   onConfigUpdate(newConfig, oldConfig) {
+    if (this.terrain && ['worldWidth', 'actionWalkSpeed', 'actionGravity', 'actionJumpHeight']
+      .some((key) => oldConfig[key] !== newConfig[key])) {
+      const { scene } = this;
+      scene.pendingStage = { config: scene.gameConfig, progress: scene.progress, score: scene.score };
+      scene.scene.restart();
+      return;
+    }
     this.jumpForce = newConfig.actionJumpHeight || 600;
     this.enemyCount = newConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = !!newConfig.actionProjectileEnabled;
@@ -737,7 +820,8 @@ export default class PlatformerMode extends BaseMode {
       const enemy = this.makeEnemy(false, roster[i]);
       const location = candidates.find(({ lane, x }) =>
         (!used.some((p) => Math.abs(p.x - x) < 70 && Math.abs(p.y - lane.y) < 54)) &&
-        (enemy.patrolLane = placeEnemy(enemy, lane.support, this.solidBodies, x)) && enemy.x >= start + 175 && enemy.x <= end &&
+        (enemy.patrolLane = placeEnemy(enemy, lane.support, this.solidBodies, x)) &&
+        enemy.x >= Math.max(start + 175, lane.left - 2) && enemy.x <= Math.min(end, lane.right + 2) &&
         !used.some((p) => Math.abs(p.x - enemy.x) < 66 && Math.abs(p.y - lane.y) < 54));
       if (!location) { enemy.destroy(); continue; }
       used.push({ x: enemy.x, y: location.lane.y });
@@ -862,6 +946,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.terrain?.destroy();
+    this.terrain = null;
     this.enemyCombat?.destroy();
     this.enemyCombat = null;
     this.meleePlayback?.destroy();

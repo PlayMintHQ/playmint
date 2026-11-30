@@ -408,11 +408,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
-        ...applyNewGameSettings(bootConfigFor(newConfig, gen, qs), creationOverrides),
+        ...applyNewGameSettings({ ...bootConfigFor(newConfig, gen, qs), assetMeta: gen.assetMeta }, creationOverrides),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null,
-        preloadedImages: gen.preloadedImages,
-        assetMeta: gen.assetMeta
+        preloadedImages: gen.preloadedImages
       });
     } catch (err) {
       if (runToken.cancelled || err?.cancelled) return;
@@ -630,11 +629,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
-        ...applyNewGameSettings(gen.config, creationOverrides),
+        ...applyNewGameSettings({ ...gen.config, assetMeta: gen.assetMeta }, creationOverrides),
         remixParentId: currentConfig?.remixParentId || null,
         remixParentTitle: currentConfig?.remixParentTitle || null,
-        preloadedImages: gen.preloadedImages,
-        assetMeta: gen.assetMeta
+        preloadedImages: gen.preloadedImages
       });
     } catch (err) {
       if (token.cancelled || err?.cancelled) return;
