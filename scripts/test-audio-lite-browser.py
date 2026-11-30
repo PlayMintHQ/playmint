@@ -31,8 +31,9 @@ window.AudioContext = class extends window.AudioContext {
     const start = node.start.bind(node);
     node.start = (...args) => {
       start(...args);
-      const [, offset, duration] = args;
-      const next = { loop: node.loop, offset, duration, active: true, length: node.buffer.length };
+      const [when, offset, duration] = args;
+      const startAt = Math.max(when, this.currentTime);
+      const next = { loop: node.loop, offset, duration, startAt, active: true, length: node.buffer.length };
       audioProbe.sounds.push(next);
       node.addEventListener('ended', () => { next.active = false; });
       const stop = node.stop.bind(node);
@@ -444,24 +445,25 @@ def unavailable_arena(page, _files):
     print("PASS preview replay declines to start with missing stored artwork")
 
 
-with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(
-        executable_path=os.environ.get("CHROMIUM_PATH") or shutil.which("chromium"),
-        args=["--no-sandbox", "--autoplay-policy=user-gesture-required"],
-    )
-    scenarios = [
-        (runner, False), (action_quest, False), (mobile_shooter, True), (mobile_boxer, True),
-        (lambda page, _files: runner_resume(page, False, True), True),
-        (lambda page, _files: runner_resume(page, True, True), True),
-        (lambda page, _files: runner_resume(page, True, False), False),
-        (archived_arena, False), (unavailable_arena, False),
-    ]
-    for scenario, mobile in scenarios:
-        context, page, attempts, files, errors = isolation(browser, mobile)
-        try:
-            scenario(page, files)
-            assert not attempts, attempts
-            assert not errors, errors
-        finally:
-            context.close()
-    browser.close()
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=os.environ.get("CHROMIUM_PATH") or shutil.which("chromium"),
+            args=["--no-sandbox", "--autoplay-policy=user-gesture-required"],
+        )
+        scenarios = [
+            (runner, False), (action_quest, False), (mobile_shooter, True), (mobile_boxer, True),
+            (lambda page, _files: runner_resume(page, False, True), True),
+            (lambda page, _files: runner_resume(page, True, True), True),
+            (lambda page, _files: runner_resume(page, True, False), False),
+            (archived_arena, False), (unavailable_arena, False),
+        ]
+        for scenario, mobile in scenarios:
+            context, page, attempts, files, errors = isolation(browser, mobile)
+            try:
+                scenario(page, files)
+                assert not attempts, attempts
+                assert not errors, errors
+            finally:
+                context.close()
+        browser.close()

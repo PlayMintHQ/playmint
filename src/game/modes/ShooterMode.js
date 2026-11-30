@@ -6,6 +6,8 @@ import { COVER_BLOCK_PX, layoutArenaCover, resolveArenaRules, layoutArenaHazards
 import { drawArenaSurface, getArenaArtPlan } from './arenaSurface';
 import { planArenaArt, paintCoverSlab, tonemapCover, relLum, proceduralCoverMaterial } from '../assetPipeline/arenaArt';
 import { installArenaDebug } from './arenaDebug';
+import { stageWaveLimit } from '../progression';
+import ArenaBoss from './ArenaBoss';
 
 // AIM ASSIST is the default; the config flag (or the localStorage dev override,
 // same shape as the other PM_* switches) turns on the manual twin-stick scheme.
@@ -459,49 +461,51 @@ export default class ShooterMode extends BaseMode {
     const centerX = this.worldWidth / 2;
     const centerY = this.worldHeight / 2;
     const radius = Math.min(this.worldWidth, this.worldHeight) / 2 - 40;
-    // Static/keyless path prefers the top-down placeholder figure over the
-    // side-view theme sprite (which reads as lying down once rotated).
-    const useTopdownPlaceholder = !scene.gameConfig.dynamicAssetUrls && scene.textures.exists('topdown_enemy');
-    const useDynEnemy = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy');
-    const enemyTexture = useDynEnemy ? 'dyn_enemy'
-      : useTopdownPlaceholder ? 'topdown_enemy'
-      : (scene.activeTheme?.enemyTexture || 'dude');
-
     // Arrival points sit just inside the walkable platform and never on a hazard
     // (or in cover); a walled arena keeps the old perimeter ring.
-    const points = (this.arena && (this.arena.edge !== 'wall' || this.arena.pools.length))
-      ? spawnRimPoints(this.arena, count, { width: this.worldWidth, height: this.worldHeight, clearOf: this.coverRects })
+    const campaign = scene.progress.levels > 0;
+    const clearance = campaign ? [...this.coverRects, {
+      x: scene.player.x - 105, y: scene.player.y - 105, width: 210, height: 210,
+    }] : this.coverRects;
+    const points = (this.arena && (campaign || this.arena.edge !== 'wall' || this.arena.pools.length))
+      ? spawnRimPoints(this.arena, count, { width: this.worldWidth, height: this.worldHeight, clearOf: clearance })
       : null;
     for (let i = 0; i < count; i++) {
       const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
       const x = points ? points[i].x : Phaser.Math.Clamp(centerX + Math.cos(angle) * radius, 20, this.worldWidth - 20);
       const y = points ? points[i].y : Phaser.Math.Clamp(centerY + Math.sin(angle) * radius, 20, this.worldHeight - 20);
 
-      const enemy = this.enemies.create(x, y, enemyTexture);
-      enemy.health = 3;
-      enemy.body.setAllowGravity(false);
-
-      if (scene.gameConfig.dynamicAssetUrls) {
-        const textureObj = scene.textures.get(enemyTexture);
-        const frame = textureObj?.get(0);
-        const h = frame ? frame.height : 128;
-        enemy.setScale(50 / h);
-        enemy.body.setSize(enemy.width, enemy.height);
-        enemy.body.setOffset(0, 0);
-      } else if (useTopdownPlaceholder) {
-        // SVG authored at its in-game size (44px), already red — no tint needed.
-        enemy.body.setSize(enemy.width, enemy.height);
-        enemy.body.setOffset(0, 0);
-      } else {
-        enemy.setFrame(5);
-        enemy.setTint(0xff0000);
-        enemy.body.setSize(20, 42);
-        enemy.body.setOffset(6, 6);
-      }
-      enemy.rotation = -Math.PI / 2;
+      this.createEnemy(x, y);
     }
 
     this.currentWave += 1;
+  }
+
+  createEnemy(x, y) {
+    const { scene } = this;
+    const useTopdownPlaceholder = !scene.gameConfig.dynamicAssetUrls && scene.textures.exists('topdown_enemy');
+    const useDynEnemy = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy');
+    const texture = useDynEnemy ? 'dyn_enemy'
+      : useTopdownPlaceholder ? 'topdown_enemy'
+      : (scene.activeTheme?.enemyTexture || 'dude');
+    const enemy = this.enemies.create(x, y, texture);
+    enemy.health = 3;
+    enemy.body.setAllowGravity(false);
+    if (scene.gameConfig.dynamicAssetUrls) {
+      const frame = scene.textures.get(texture)?.get(0);
+      enemy.setScale(50 / (frame?.height || 128));
+      enemy.body.setSize(enemy.width, enemy.height);
+      enemy.body.setOffset(0, 0);
+    } else if (useTopdownPlaceholder) {
+      enemy.body.setSize(enemy.width, enemy.height);
+      enemy.body.setOffset(0, 0);
+    } else {
+      enemy.setFrame(5).setTint(0xff0000);
+      enemy.body.setSize(20, 42);
+      enemy.body.setOffset(6, 6);
+    }
+    enemy.rotation = -Math.PI / 2;
+    return enemy;
   }
 
   update(time, delta) {
@@ -577,6 +581,7 @@ export default class ShooterMode extends BaseMode {
     this.refreshNav(player, time);
     const enemies = this.enemies.getChildren().filter((e) => e && e.active && !e._dying);
     for (const enemy of enemies) {
+      if (enemy === this.boss?.fighter) continue;
       const b = enemy.body;
       if (!b) continue;
       let tx = player.x, ty = player.y;
@@ -622,6 +627,7 @@ export default class ShooterMode extends BaseMode {
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
       enemy.rotation = heading;
     }
+    this.boss?.update(time);
 
     // Hazards (the player). One-hit death is unchanged; a fall is instant, a burn
     // or drowning needs `lethalAfter` ms on the surface, so brushing an edge of a
@@ -676,14 +682,28 @@ export default class ShooterMode extends BaseMode {
     if (scene.keyStates) scene.keyStates._shootTrigger = false;
     this.fireTrigger = false;
 
-    // Wave clear / win condition.
-    if (this.enemies.countActive(true) === 0) {
-      if (this.currentWave < this.waveCount) {
+    if (this.enemies.countActive(true) === 0) this.clearWave();
+  }
+
+  clearWave() {
+    const { scene } = this;
+    const { stage, levels, bossEnabled } = scene.progress;
+    if (this.currentWave < this.waveCount) {
+      if (stage < levels && this.currentWave >= stageWaveLimit(stage, levels, this.waveCount)) {
+        scene.completeStage(() => {
+          this.shootHeld = false;
+          this.fireTrigger = false;
+          this.moveInput = { up: false, down: false, left: false, right: false, x: 0, y: 0 };
+          this.spawnWave();
+        });
+      } else {
         scene.audio?.play('waveComplete');
         this.spawnWave();
-      } else if (scene.winGame) {
-        scene.winGame();
       }
+    } else if (bossEnabled) {
+      this.boss ??= new ArenaBoss(this);
+    } else {
+      scene.winGame();
     }
   }
 
@@ -789,6 +809,8 @@ export default class ShooterMode extends BaseMode {
     const { scene } = this;
 
     enemy.health -= 1;
+    const boss = enemy === this.boss?.fighter;
+    if (boss) this.boss.publish();
     this.awardScore(10);
 
     if (enemy.health <= 0) {
@@ -800,18 +822,22 @@ export default class ShooterMode extends BaseMode {
       if (enemy.scene) enemy.destroy();
 
       this.awardScore(100);
+      if (boss) {
+        this.boss.finish();
+        scene.winGame();
+      }
     } else {
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
-        if (enemy.active) enemy.setTint(0xff0000);
+        if (enemy.active) enemy.setTint(boss ? 0xf3a1ff : 0xff0000);
       });
     }
   }
 
-  handlePlayerEnemyCollision(player, enemy) {
-    if (enemy._dying) return;
-    this.scene.hitObstacle(player, enemy, 'hit');
+  handlePlayerEnemyCollision(_player, enemy) {
+    if (enemy._dying || this.falling) return;
+    this.scene.damagePlayer();
   }
 
   onConfigUpdate(newConfig) {
@@ -827,6 +853,11 @@ export default class ShooterMode extends BaseMode {
     this.enemySpeed = newConfig.shooterEnemySpeed || 100;
     // Wave/enemy-count changes apply starting the next wave, not mid-wave.
     this.waveCount = newConfig.shooterWaveCount || 5;
+    const progress = this.scene.progress;
+    if (progress.bossEnabled) {
+      progress.levels = Math.max(progress.stage, Math.min(newConfig.progression.levels, this.waveCount));
+      this.scene.publishProgress();
+    }
     this.enemiesPerWave = newConfig.shooterEnemiesPerWave || 4;
     // The aim mode is read once at init: switching it mid-run would leave a
     // half-wired input scheme (a right stick that no longer aims, a mouse that

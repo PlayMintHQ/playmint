@@ -2,10 +2,12 @@ import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import AccountButton from '../auth/AccountButton';
 import AudioSettings from './AudioSettings';
+import './HudProgress.css';
 
 const HudHeader = ({
   liveParams,
   score,
+  runProgress,
   isFullscreen,
   isFullscreenSupported,
   onFullscreen,
@@ -134,6 +136,29 @@ const HudHeader = ({
               by {liveParams.creatorName}
             </span>
           )}
+        </div>
+      )}
+
+      {runProgress && (runProgress.maxHearts > 0 || runProgress.levels > 0) && (
+        <div className="hud-progress">
+          {runProgress.maxHearts > 0 && (
+            <div className="hud-progress__hearts" role="status" aria-label={`Health ${runProgress.hearts} of ${runProgress.maxHearts}`}>
+              {Array.from({ length: runProgress.maxHearts }, (_, index) => (
+                <span key={index} className={index < runProgress.hearts ? 'hud-progress__heart--full' : ''} aria-hidden="true">♥</span>
+              ))}
+            </div>
+          )}
+          {runProgress.levels > 0 && (
+            <span role="status">
+              {liveParams.gameType === 'shooter' ? 'Stage' : 'Level'} {runProgress.stage}{runProgress.completed ? ' complete' : ` / ${runProgress.levels}`}
+            </span>
+          )}
+        </div>
+      )}
+      {runProgress?.boss && (
+        <div className="hud-progress hud-progress__boss">
+          <label htmlFor="pm-boss-health">{runProgress.boss.name}</label>
+          <progress id="pm-boss-health" value={runProgress.boss.hearts} max={runProgress.boss.max} />
         </div>
       )}
 

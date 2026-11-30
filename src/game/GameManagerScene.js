@@ -12,6 +12,7 @@ import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
+import { createRunProgress } from './progression';
 
 
 export default class GameManagerScene extends Phaser.Scene {
@@ -20,6 +21,7 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   preload() {
+    if (this.continuingStage) return; // the Texture Manager survives a scene restart
     // Absolute asset root. Every load below is written as 'assets/…' (relative),
     // which resolved against the PAGE path — fine while the app only lived at
     // '/', broken under nested routes like /g/:id (→ /g/assets/…, which the SPA
@@ -119,16 +121,21 @@ export default class GameManagerScene extends Phaser.Scene {
   init(data) {
     this._bootId = ++sceneBootCount;
     console.log(`[BOOT#${this._bootId}] GameManagerScene.init() — data=${JSON.stringify(data)}`);
-    const liveConfig = { ...window.__GAME_LIVE_CONFIG, ...data };
+    const pendingStage = this.pendingStage;
+    this.pendingStage = null;
+    this.continuingStage = !!pendingStage;
+    const liveConfig = pendingStage?.config ?? { ...window.__GAME_LIVE_CONFIG, ...data };
     this.gameConfig = {
       ...DEFAULT_CONFIG,
       ...liveConfig
     };
     this.artThemeKey = liveConfig.themeKey;
+    this.progress = pendingStage?.progress ?? createRunProgress(this.gameConfig);
+    this.score = pendingStage?.score ?? 0;
 
     // Register preloaded HTML images into Phaser's Texture Manager
     const preloaded = this.gameConfig?.preloadedImages;
-    if (preloaded) {
+    if (preloaded && !this.continuingStage) {
       console.log('[Phaser GameManagerScene] Registering preloaded HTML images into Texture Manager:', Object.keys(preloaded));
       
       const textureMap = {
@@ -215,10 +222,14 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.isGameOver = false;
+    this.hasWon = false;
     this.deathCause = null;
+    this.damageImmune = false;
+    this.stageComplete = false;
+    this.bossVitals = null;
     window.dispatchEvent(new CustomEvent('game-reset'));
-    this.score = 0;
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
+    this.publishProgress();
     this.activeTheme = getTheme(this.gameConfig.themeKey);
     this.secondaryTheme = this.gameConfig.secondaryThemeKey ? getTheme(this.gameConfig.secondaryThemeKey) : null;
     const usesGeneratedArt = !!this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_bg_far');
@@ -565,7 +576,7 @@ export default class GameManagerScene extends Phaser.Scene {
         e.preventDefault();
       }
 
-      if (this.isGameOver || this.isGamePaused) return;
+      if (this.isGameOver || this.isGamePaused || this.stageComplete) return;
 
       this.keyStates[e.code] = true;
 
@@ -672,7 +683,7 @@ export default class GameManagerScene extends Phaser.Scene {
         // walking on resume. Pausing drops all held keys.
         this.keyStates = {};
       } else {
-        if (!this.isGameOver) {
+        if (!this.isGameOver && !this.stageComplete) {
           this.physics.resume();
           if (this.scoreTimer) this.scoreTimer.paused = false;
           this.anims.resumeAll();
@@ -1103,12 +1114,69 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
+  publishProgress() {
+    window.dispatchEvent(new CustomEvent('update-progress', {
+      detail: { ...this.progress, gameType: this.gameConfig.gameType, completed: this.stageComplete, boss: this.bossVitals },
+    }));
+  }
+
+  setBossHealth(name, hearts, max) {
+    this.bossVitals = { name, hearts, max };
+    this.publishProgress();
+  }
+
+  completeStage(continueInScene) {
+    if (this.isGameOver || this.stageComplete) return;
+    const { stage, levels } = this.progress;
+    if (stage >= levels) {
+      this.winGame();
+      return;
+    }
+
+    this.stageComplete = true;
+    this.physics.pause();
+    if (this.scoreTimer) this.scoreTimer.paused = true;
+    this.audio?.play('waveComplete');
+    this.publishProgress();
+    this.time.delayedCall(1250, () => {
+      this.progress.stage++;
+      if (!continueInScene) {
+        this.pendingStage = { progress: this.progress, score: this.score, config: this.gameConfig };
+        this.scene.restart();
+        return;
+      }
+      this.stageComplete = false;
+      this.keyStates = {};
+      this.physics.resume();
+      continueInScene();
+      this.publishProgress();
+    });
+  }
+
+  damagePlayer(cause = 'hit') {
+    if (this.isGameOver || this.isGamePaused || this.stageComplete || this.damageImmune) return;
+    this.progress.hearts = Math.max(0, this.progress.hearts - 1);
+    this.publishProgress();
+    if (this.progress.hearts === 0) {
+      this.hitObstacle(this.player, null, cause);
+      return;
+    }
+    this.damageImmune = true;
+    this.time.delayedCall(900, () => { this.damageImmune = false; });
+    this.audio?.play('playerDamage');
+    this.fx?.playerHit(this.player);
+  }
+
   // `cause` is optional: only the shooter's environment deaths pass one.
   hitObstacle(_player, _other, cause = null) {
     if (this.isGameOver) return;
 
     this.isGameOver = true;
     this.deathCause = cause;
+    if (this.progress.hearts > 0) {
+      this.progress.hearts = 0;
+      this.publishProgress();
+    }
     this.audio?.finish(this.gameConfig.gameType === 'runner' ? 'collision' : 'playerDamage');
 
     this.physics.pause();
@@ -1151,7 +1219,7 @@ export default class GameManagerScene extends Phaser.Scene {
     if (window.__PM_SHOULD_PAUSE && !this.isGamePaused && !this.isGameOver) {
       this.togglePauseListener({ detail: { isPaused: true } });
     }
-    if (this.isGameOver || this.isGamePaused) return;
+    if (this.isGameOver || this.isGamePaused || this.stageComplete) return;
 
     // Update parallax backgrounds if enabled
     if (this.parallaxSystem) {
