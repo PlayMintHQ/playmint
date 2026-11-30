@@ -45,4 +45,6 @@ npm run preview -- --host 127.0.0.1 --port 4219
 PLAYMINT_AUDIO_TEST_URL=http://127.0.0.1:4219 python scripts/test-contextual-bosses-browser.py
 ```
 
+For deterministic sprite QA, also run `npm run dev -- --host 127.0.0.1 --port 4221` and set `PLAYMINT_BOSS_QA_DEV_URL=http://127.0.0.1:4221` for the Python suite. This exercises the same border cleanup, alpha checks and crop path against an image served by a simulated provider.
+
 The browser tests use Chromium and real Phaser Arcade Physics with same-origin static reads only. They place players inside controlled test scenarios and use normal combat, collision, progression and audio code. Physical Android validation and fresh provider-art validation are separate from these runs.

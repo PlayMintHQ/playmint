@@ -231,12 +231,63 @@ def cached_replay(page):
     print('PASS contextual boss survives serialized share boot and restored cached artwork', flush=True)
 
 
+def browser_image_qa(browser, dev_origin):
+    context = browser.new_context()
+    unwanted = []
+
+    def static_only(route):
+        if route.request.method != 'GET' or not route.request.url.startswith(dev_origin + '/'):
+            unwanted.append(route.request.url)
+            route.abort()
+        else:
+            route.continue_()
+
+    context.route('**/*', static_only)
+    page = context.new_page()
+    page.route('**/__boss_qa_test', lambda route: route.fulfill(content_type='text/html', body='<!doctype html>'))
+    assert page.goto(dev_origin + '/__boss_qa_test').ok
+    results = page.evaluate('''async () => {
+      const { planBoss } = await import('/src/game/bosses/profile.js');
+      const { prepareBossAsset } = await import('/src/game/assetPipeline/bossAsset.js');
+      const profile = planBoss({ gameType: 'platformer', progression: { levels: 3 },
+        sourcePrompt: 'In a medieval castle, defeat a fire-breathing dragon.' });
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1024;
+      const paint = canvas.getContext('2d');
+      paint.fillStyle = '#ff00ff';
+      paint.fillRect(0, 0, 1024, 1024);
+      const sprite = new Image();
+      sprite.src = '/assets/bosses/dragon.png';
+      await sprite.decode();
+      paint.imageSmoothingEnabled = false;
+      paint.drawImage(sprite, 176, 274, 672, 451);
+      const reviewIdentity = () => ({ identity: profile.requested.label, perspective: 'side' });
+      const simulatedImage = () => canvas.toDataURL('image/png');
+      const valid = await prepareBossAsset(profile, { simulatedImage, reviewIdentity });
+      if (valid.status !== 'reviewed') return [valid.status];
+      const cropped = new Image();
+      cropped.src = valid.image.src;
+      await cropped.decode();
+      paint.fillStyle = '#192c23';
+      paint.fillRect(0, 0, 1024, 1024);
+      const invalid = await prepareBossAsset(profile, { simulatedImage, reviewIdentity });
+      return [valid.status, cropped.width, cropped.height, invalid.status];
+    }''')
+    assert results[0] == 'reviewed' and max(results[1:3]) == 164 and results[3] == 'invalid-image', results
+    assert not unwanted, unwanted
+    context.close()
+    print('PASS browser canvas keyed and cropped a simulated Gemini sprite and rejected a solid unusable image', flush=True)
+
+
 def main():
     executable = shutil.which('chromium')
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=executable, args=[
             '--no-sandbox', '--disable-webgl', '--autoplay-policy=user-gesture-required',
         ])
+        qa_root = os.environ.get('PLAYMINT_BOSS_QA_DEV_URL', '').rstrip('/')
+        if qa_root:
+            browser_image_qa(browser, qa_root)
         for touch, testcase in [(False, 'dragon'), (True, 'dragon'), (False, 'robot'), (True, 'robot'),
                                 (True, 'sorcerer'), (False, 'champion'), (False, 'fallback'), (False, 'replay')]:
             context, page, attempts, files, errors = audio['isolation'](browser, mobile=touch)

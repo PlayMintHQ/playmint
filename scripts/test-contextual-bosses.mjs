@@ -22,6 +22,15 @@ const warden = planBoss({ ...quest, sourcePrompt: 'Discover a medieval castle.',
 
 assert.equal(dragon.requested.origin, 'explicit');
 assert.equal(dragon.verified.id, 'dragon');
+const withOrdinaryEnemies = planBoss({ ...quest,
+  sourcePrompt: 'Defeat an armored champion in the medieval ruins. Final boss: a fire-breathing dragon.',
+});
+assert.equal(withOrdinaryEnemies.verified.id, 'dragon');
+const frost = planBoss({ ...quest, sourcePrompt: 'Medieval kingdom, final boss: an ice dragon.' });
+assert.equal(frost.requested.id, 'dragon');
+assert.equal(frost.verified, null);
+assert.match(bossAssetRequest(frost).prompt, /ice dragon/);
+assert.notEqual(bossAssetRequest(frost).key, bossAssetRequest(dragon).key);
 assert.equal(automaton.verified.id, 'robot');
 assert.equal(magus.verified.id, 'sorcerer');
 assert.equal(warden.requested.origin, 'inferred');

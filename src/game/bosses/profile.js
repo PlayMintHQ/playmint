@@ -10,25 +10,25 @@ const catalog = {
   dragon: {
     name: 'Cinderwing', label: 'fire dragon', category: 'monster', mode: quest, themes: ['medieval', 'volcanic'],
     movement: 'ground-stalk', attacks: ['fire-breath'], color: 0xff9653,
-    width: 122, height: 82, body: [58, 60], muzzle: [44, -33], environment: 'medieval',
+    width: 122, height: 82, body: [58, 60], muzzle: [44, -33],
     description: 'Copper fire dragon with a crown of ivory horns, folded broad wings, visible claws and an amber-lit throat',
   },
   robot: {
     name: 'Siege Automaton', label: 'combat robot', category: 'machine', mode: arena, themes: ['cyberpunk', 'space'],
     movement: 'cover-strafe', attacks: ['energy-volley', 'charged-bolt', 'targeted-pulse'], color: 0x7cf5ff,
-    width: 78, height: 78, body: [42, 42], muzzle: [34, 0], environment: 'cyberpunk',
+    width: 78, height: 78, body: [42, 42], muzzle: [34, 0],
     description: 'Armored combat robot viewed directly overhead, with twin angular treads, a cyan reactor and a right-facing energy cannon',
   },
   sorcerer: {
     name: 'The Hollow Magus', label: 'sorcerer', category: 'caster', mode: quest, themes: ['medieval', 'forest'],
     movement: 'ground-retreat', attacks: ['arcane-rune'], color: 0xdd94ff,
-    width: 70, height: 87, body: [37, 69], muzzle: [23, -58], environment: 'medieval',
+    width: 70, height: 87, body: [37, 69], muzzle: [23, -58],
     description: 'Hooded violet sorcerer holding a violet crystal staff, with gold trim and a long tapered cloak',
   },
   champion: {
     name: 'The Iron Warden', label: 'armored champion', category: 'fighter', mode: quest, themes: ['medieval', 'forest'],
     movement: 'ground-charge', attacks: ['charge', 'armored-strike'], color: 0xffcb71,
-    width: 79, height: 82, body: [49, 68], muzzle: [30, -34], environment: 'medieval',
+    width: 79, height: 82, body: [49, 68], muzzle: [30, -34],
     description: 'Heavy knight with broad plate armor, a greatshield and a raised iron sword',
   },
 };
@@ -59,12 +59,14 @@ function explicitBoss(prompt) {
   // Scope named entities to a final encounter or a singular opponent. Ordinary
   // enemy lists and negated boss clauses are not evidence of an explicit boss.
   if (/\b(?:without (?:a |any )?|no |disable (?:the )?)(?:final )?boss(?:es)?\b/i.test(prompt)) return null;
-  const named = prompt.match(/\b(?:an? |the )?([\p{L}][\p{L} '-]{1,48}) boss\b/iu)?.[1];
-  const clause = prompt.match(/\b(?:final boss(?:\s+(?:is|should be|called|named)|\s*[:=])?|boss(?:\s+(?:is|should be|called|named)|\s*[:=])|(?:to |must )?defeat|fight(?:ing)? against|fighting)\s+(?:an? |the )?([^.!?;\n]+)/i)?.[1] || named;
+  const named = prompt.match(/\b(?:final boss(?:\s+(?:is|should be|called|named)|\s*[:=])?|boss(?:\s+(?:is|should be|called|named)|\s*[:=]))\s+(?:an? |the )?([^.!?;\n]+)/i)?.[1];
+  const titled = prompt.match(/\b(?:an? |the )?([\p{L}][\p{L} '-]{1,48}) boss\b/iu)?.[1];
+  const encounter = prompt.match(/\b(?:(?:to |must )?defeat|fight(?:ing)? against|fighting)\s+(?:an? |the )?([^.!?;\n]+)/i)?.[1];
+  const clause = named || (identify(titled || '') ? titled : null) || encounter;
   if (!clause || /^(?:all|waves|hordes|enemies|some|many|multiple)\b/i.test(clause)) return null;
   const subject = clause.split(/\b(?:while|using|alongside|who|with a team|and then)\b/i)[0].split(',')[0];
   const id = identify(subject);
-  if (!id && /\b(?:skeletons|robots|soldiers|dragons|monsters|enemies|guards|aliens)\b/i.test(subject)) return null;
+  if (!named && !id && /\b(?:skeletons|robots|soldiers|dragons|monsters|enemies|guards|aliens)\b/i.test(subject)) return null;
   const label = cleanIdentity(subject);
   return label && { id: id ?? null, label, origin: 'explicit' };
 }
