@@ -149,9 +149,11 @@ def arena(page, files):
         boss.impact(bolt, true);
       }
       boss.finish();
-      // Pin the attack loop after observing a real hit so the next assertion
-      // measures exactly how many manual shots the boss takes.
-      boss.nextAttack = Infinity;
+      // Use a clear firing lane after the live attack. This measures standard
+      // shot damage without making a randomized dodge or cover check decide it.
+      const { x, y } = boss.spawnPoint();
+      boss.fighter.body.reset(x, y);
+      boss.update = () => {};
     }""")
     page.get_by_label('Health 1 of 3', exact=True).wait_for()
     for left in range(19, -1, -1):
