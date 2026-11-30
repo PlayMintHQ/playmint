@@ -13,6 +13,11 @@ import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 // if the auth chunk or the network hangs.
 async function boot() {
   const reviewBuild = import.meta.env.DEV || import.meta.env.PLAYMINT_REVIEW_ROUTES
+  if (reviewBuild && /^\/victory-audio-review\/?$/.test(window.location.pathname)) {
+    const { default: VictoryAudioReview } = await import('./devtools/VictoryAudioReview.jsx')
+    createRoot(document.getElementById('root')).render(<VictoryAudioReview />)
+    return
+  }
   if (reviewBuild && window.location.pathname === '/melee-preview') {
     const { default: MeleePreview } = await import('./devtools/MeleePreview.jsx')
     createRoot(document.getElementById('root')).render(<MeleePreview />)
