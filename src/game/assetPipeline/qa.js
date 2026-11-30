@@ -205,7 +205,7 @@ function buildPrompt(kind, grid) {
  * Review a post-processed sprite (PNG data URL).
  * @returns {{facingRight: boolean, backgroundClean: boolean, gridConsistent?: boolean} | null}
  */
-export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, label = null } = {}) {
+export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, label = null, admission } = {}) {
   // Single provider gate: when the free path is forced, NO Gemini call may fire —
   // a null review just means "proceed unverified", exactly like a failed call.
   if (!isGeminiConfigured()) return null;
@@ -220,6 +220,7 @@ export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, labe
       prompt: buildPrompt(kind, grid),
       responseSchema: schema,
       imageDataUrl: dataUrl,
+      admission,
       label: label || `qa:${kind}` // cost-report attribution
     });
     if (kind === 'strip') {
@@ -264,10 +265,10 @@ async function shrinkForReview(dataUrl, maxSide = 768) {
  * Review a generated ground. Retries once when the verdict is missing (a vision hiccup must not
  * silently downgrade every ground). Returns the raw review or null.
  */
-export async function reviewGround(dataUrl, { label = 'qa:ground' } = {}) {
+export async function reviewGround(dataUrl, { label = 'qa:ground', admission } = {}) {
   let small;
   try { small = await shrinkForReview(dataUrl); } catch { return null; }
-  let review = await reviewSprite(small, { kind: 'ground', label });
-  if (!review) review = await reviewSprite(small, { kind: 'ground', label });
+  let review = await reviewSprite(small, { kind: 'ground', label, admission });
+  if (!review) review = await reviewSprite(small, { kind: 'ground', label, admission });
   return review;
 }

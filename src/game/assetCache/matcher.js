@@ -150,7 +150,7 @@ const buildMatchPrompt = (userPrompt, payload, userTheme = null) => (
   `backgrounds/floor would need redrawing is a wrong world, not a partial match).`
 );
 
-export async function matchCachedGame({ userPrompt, candidates, view = 'side' }) {
+export async function matchCachedGame({ userPrompt, candidates, view = 'side', admission }) {
   candidates = candidates.filter((c) => sameView(c, view));
   if (!candidates.length) return null;
   const userTheme = parsePromptKeywords(userPrompt || '').themeKey;
@@ -181,6 +181,7 @@ export async function matchCachedGame({ userPrompt, candidates, view = 'side' })
     prompt: buildMatchPrompt(userPrompt, payload, userTheme),
     responseSchema: MATCH_SCHEMA,
     timeoutMs: 12000,
+    admission,
     label: 'cache-match'
   });
   const matchId = typeof result?.matchId === 'string' ? result.matchId.trim() : '';

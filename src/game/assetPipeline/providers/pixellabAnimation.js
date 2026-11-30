@@ -11,6 +11,7 @@
  * Throws a PixelLabError whose `kind` tells the caller whether to stop trying
  * ('unconfigured' | 'quota' | 'busy' | 'billing' | 'paused' | 'upstream' | 'timeout' | 'bad-output' | 'cancelled').
  */
+import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
 import { buildRunSkeletons } from '../runCycle.js';
 import { recordExternalCall } from './geminiImage.js';
 
@@ -40,16 +41,16 @@ async function getAuthHeader() {
   }
 }
 
-async function post(body, signal) {
+async function post(body, signal, admission) {
   const auth = await getAuthHeader();
   let res;
   try {
-    res = await fetch('/api/animate', {
+    res = await fetchWithGameAdmission('/api/animate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify(body),
       signal
-    });
+    }, admission);
   } catch (err) {
     if (err?.name === 'AbortError') throw new PixelLabError('cancelled', 'cancelled');
     throw new PixelLabError(`animation endpoint unreachable (${err?.message || err})`, 'unconfigured');
@@ -108,13 +109,13 @@ async function decodeFrames(images) {
  * @returns {Promise<{cells: HTMLCanvasElement[], generations: number, estUsd: number, firstFrame: HTMLCanvasElement}>}
  *   cells: 8 run frames, then idle, then jump (see RUN_SHEET_META in runCycle.js)
  */
-export async function animateHeroRun(heroSrc, { description = 'game hero character', seed = 0, onProgress = () => {}, signal, isCancelled = () => false, timeoutMs = 150000 } = {}) {
+export async function animateHeroRun(heroSrc, { description = 'game hero character', seed = 0, onProgress = () => {}, signal, isCancelled = () => false, timeoutMs = 150000, admission } = {}) {
   const t0 = performance.now();
   const first = prepareHeroFrame(heroSrc);
   const firstB64 = b64(first);
 
   onProgress('[ASSETS] Reading the hero skeleton...');
-  const est = await post({ action: 'estimate', image: firstB64 }, signal);
+  const est = await post({ action: 'estimate', image: firstB64 }, signal, admission);
   let skeletons;
   try {
     skeletons = buildRunSkeletons(est.keypoints);
@@ -131,13 +132,13 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
     firstKeypoints: firstKp,
     keypoints: skeletons,
     seed
-  }, signal);
+  }, signal, admission);
 
   let result = null;
   while (performance.now() - t0 < timeoutMs) {
     if (isCancelled()) throw new PixelLabError('cancelled', 'cancelled');
     await sleep(3000);
-    const r = await post({ action: 'poll', jobId: started.jobId }, signal);
+    const r = await post({ action: 'poll', jobId: started.jobId }, signal, false);
     if (r.status === 'completed') { result = r; break; }
     if (r.status === 'failed') throw new PixelLabError(r.error || 'animation job failed', 'upstream');
   }

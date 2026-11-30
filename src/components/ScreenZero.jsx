@@ -5,6 +5,7 @@ import { generateGameConfig } from '../game/geminiService';
 import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
 import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, buildPromptFallback, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
 import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld, recordQuickStartPick, readRecent, quickStartTitle } from '../game/quickStart';
+import { withGameAdmission } from '../game/assetPipeline/gameAdmissionClient.js';
 import * as metrics from '../game/metrics';
 import AccountButton from '../auth/AccountButton';
 import { useAuth } from '../auth/authContext';
@@ -266,7 +267,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // worlds if one can't be served, then a built-in world. Each attempt rebuilds
   // the config for ITS world (title, physics, layout), so the art and the title
   // always agree.
-  const resolveQuickStartArt = async (firstConfig, qs, token) => {
+  const resolveQuickStartArt = (firstConfig, qs, token) => withGameAdmission(undefined, async (admission) => {
     const tried = new Set();
     let pick = qs.pick;
     let config = firstConfig;
@@ -276,7 +277,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       if (i > 0) config = await buildQuickStartConfig(qs.mode, pick.world);
       const res = await restoreQuickStartWorld({
         world: pick.world, view: qs.view, config, knownEntries: qs.known,
-        generate: pick.generate, onProgress: assetProgressHandler, cancelToken: token
+        generate: pick.generate, onProgress: assetProgressHandler, cancelToken: token, admission
       });
       if (res) {
         if (!res.staticBoot) {
@@ -292,7 +293,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     if (fallback) return fallback;
     const themeKey = THEME_KEYS.includes(config.themeKey) ? config.themeKey : pickRandomTheme();
     return buildStaticBoot({ ...config, gameName: config.gameName }, themeKey, null);
-  };
+  });
 
   // A Quick Start boots its OWN config (rolled for the world) with the result's art routing.
   const bootConfigFor = (newConfig, gen, qs) => (qs ? gen.config : presetBootConfig(newConfig, gen));

@@ -4,6 +4,10 @@ const MESSAGES = {
   'budget-limit': 'PlayMint’s AI artwork budget can’t cover this request right now. You can play existing games or use built-in artwork while you wait.',
   'budget-unavailable': 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork.',
   'budget-unpriced': 'This AI artwork option is temporarily unavailable. You can play existing games or use built-in artwork.',
+  'game-quota': 'Your AI creation allowance is in use or has been reached for the last 24 hours. You can still play cached or built-in games.',
+  'game-admission-unavailable': 'New AI creation is temporarily unavailable. You can still play cached or built-in games.',
+  'game-admission-expired': 'This AI creation session ended. You can start again or use built-in artwork.',
+  'game-admission-attempts': 'This creation reached its artwork attempt limit. Try a cached or built-in game.',
   billing: 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork while you wait.',
   quota: 'The AI art service is at its usage limit right now. Please try again later.',
   auth: 'The AI art service is temporarily unavailable. Please try again later.',
@@ -54,6 +58,9 @@ export function generationFailureCause(error) {
   return error;
 }
 
-export const isSharedSpendRestriction = (kind) => ['paused', 'budget-limit', 'budget-unavailable'].includes(kind);
+export const isSharedSpendRestriction = (kind) => [
+  'paused', 'budget-limit', 'budget-unavailable', 'game-quota', 'game-admission-unavailable',
+  'game-admission-expired', 'game-admission-attempts',
+].includes(kind);
 export const isSpendRestriction = (kind) => isSharedSpendRestriction(kind) || ['provider-paused', 'budget-unpriced'].includes(kind);
 export const stopsImageRun = (error) => isSpendRestriction(error?.kind) || ['auth', 'no-key', 'billing'].includes(error?.kind);

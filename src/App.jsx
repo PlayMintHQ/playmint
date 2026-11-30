@@ -1156,6 +1156,7 @@ function App() {
             instruction: params.sourcePrompt || '',
             slots: ['player', 'enemy'],
             cancelToken: token,
+            admission: false,
             maxImageCalls: 6
           });
         } else {
@@ -1174,6 +1175,7 @@ function App() {
             instruction: '',
             slots: ['player_sheet'],
             cancelToken: token,
+            admission: false,
             maxImageCalls: 4,
             reuseStaticBase: true
           });
