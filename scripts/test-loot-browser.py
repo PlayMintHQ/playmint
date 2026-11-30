@@ -216,13 +216,15 @@ def runner(page, touch, files):
     }""")
     wait(page, '!playMintScene().loot.has("shield")')
     assert not page.evaluate('playMintScene().isGameOver')
+    audio['grounded'](page)
     collect(page, 'shield')
     page.evaluate("""() => {
       const m = playMintScene().gameModeManager.activeMode;
       m.distance = m.terrain.gaps[0].left - 40;
     }""")
     wait(page, 'playMintScene().isGameOver')
-    assert page.evaluate("playMintScene().deathCause === 'burn'")
+    cause = page.evaluate('playMintScene().deathCause')
+    assert cause == 'burn', cause
     again = page.get_by_role('button', name='Play Again', exact=True)
     (again.tap if touch else again.click)()
     wait(page, 'playMintScene()?.loot && !playMintScene().isGameOver && !playMintScene().loot.hud.length')

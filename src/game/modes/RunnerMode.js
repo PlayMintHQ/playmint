@@ -100,15 +100,16 @@ export default class RunnerMode extends BaseMode {
     // callback and the separation. A grace check inside the collide callback still
     // let Arcade shove the player and leave a drifting velocity behind.
     this.scene.physics.add.collider(this.scene.player, this.obstacles, (player, obstacle) => {
+      this.scene.hitObstacle(player, obstacle);
+    }, (_player, obstacle) => {
+      if (!this._collisionsEnabled || this.scene.time.now - (this.scene._createTime || 0) < 1500) return false;
+      // Consume the shield before Arcade separation can push the runner off
+      // the ground or into the next obstacle during an absorbed collision.
       if (this.scene.loot?.absorb()) {
         obstacle.destroy();
-        player.body.setVelocityX(0);
-        return;
+        return false;
       }
-      this.scene.hitObstacle(player, obstacle);
-    }, () => {
-      if (!this._collisionsEnabled) return false;
-      return (this.scene.time.now - (this.scene._createTime || 0)) >= 1500;
+      return true;
     }, this);
 
     // Coin pickups: spawned in an arc over obstacles (see spawnCoinArc), collected

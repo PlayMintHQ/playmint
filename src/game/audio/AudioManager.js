@@ -71,6 +71,12 @@ export class AudioManager {
     GESTURES.forEach((type) => this.scope.addEventListener(type, this.unlock, true));
     this.scope.document.addEventListener('visibilitychange', this.sync);
     this.sync();
+    // The theme is known while the compiler is still fading out. Decode
+    // during that pause so the Ready transition need not wait for a fetch.
+    if (paused && this.context?.state === 'running' && !this.scope.document.hidden && !this.prefs.muted) {
+      if (this.prefs.music) this.ensureMusic(session);
+      if (this.prefs.effects) this.loadEffects();
+    }
     session.handle = {
       play: (cue) => this.play(session, cue),
       setPaused: (value) => {
