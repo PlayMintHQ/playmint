@@ -9,6 +9,9 @@ import { buildCampaignLayout } from '../gameplaySettings';
 import { bossProfile } from '../progression';
 import { placeEnemy } from './platformerPlacement';
 import { createLevelMarker } from './levelMarker';
+import EnemyCombat from './EnemyCombat';
+import { installEncounterArtwork } from './enemyArt';
+import { planEncounter, resolveEncounterRoster } from './enemyRoster';
 
 export default class PlatformerMode extends BaseMode {
   init() {
@@ -101,6 +104,15 @@ export default class PlatformerMode extends BaseMode {
     this.buildLevel1();
     this.solidBodies = [this.scene.floor.body, ...this.platforms.getChildren().map((block) => block.body)];
 
+    this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig);
+    if (this.encounterRoster) {
+      installEncounterArtwork(this.scene.textures, this.encounterRoster);
+      this.enemyCombat = new EnemyCombat(this.scene, {
+        roster: this.encounterRoster, solids: () => this.solidBodies,
+        collisionTargets: [this.platforms, this.scene.floor],
+        playerSpeed: () => this.moveSpeed,
+      });
+    }
     this.spawnEnemiesForPlatforms();
     
     // Enable collision
@@ -366,9 +378,14 @@ export default class PlatformerMode extends BaseMode {
     if (this.meleeCooldown > 0) this.meleeCooldown -= delta;
 
     // Enemy Patrol Logic
+    this.enemyCombat?.beginFrame(this.enemies.getChildren());
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active) return;
       
+      if (enemy.encounter) {
+        this.updateEncounterEnemy(enemy, delta, dt);
+        return;
+      }
       // Face direction of movement
       if (enemy.body.velocity.x > 0) enemy.setFlipX(false);
       else if (enemy.body.velocity.x < 0) enemy.setFlipX(true);
@@ -422,6 +439,29 @@ export default class PlatformerMode extends BaseMode {
     } else {
       this.scene.playPlayerAnim('jump');
     }
+  }
+
+  updateEncounterEnemy(enemy, delta, dt) {
+    const { player } = this.scene;
+    const { left, right } = enemy.patrolLane;
+    const { role } = enemy.encounter;
+    if (this.enemyCombat.update(enemy, delta)) {
+      enemy.setFlipX(enemy.encounter.aim.x < enemy.body.center.x).setVelocityX(0);
+      return;
+    }
+    const distanceX = player.x - enemy.x;
+    const samePlane = Math.abs(player.body.center.y - enemy.body.center.y) < 65;
+    const pursue = role !== 'ranged' && samePlane && Math.abs(distanceX) < 230;
+    const direction = pursue ? Math.sign(distanceX) : enemy.patrolDirection;
+    const speed = enemy.patrolSpeed * this.enemyCombat.speed(role);
+    const nextX = enemy.x + direction * speed * dt;
+    if (nextX >= right || nextX <= left) {
+      enemy.patrolDirection = nextX >= right ? -1 : 1;
+      enemy.setVelocityX(pursue ? 0 : enemy.patrolDirection * speed);
+      return;
+    }
+    enemy.setVelocityX(direction * speed);
+    if (direction) enemy.setFlipX(direction < 0);
   }
 
   melee() {
@@ -512,18 +552,21 @@ export default class PlatformerMode extends BaseMode {
       enemy.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => {
         // Red is the persistent "damaged" marker, not part of the flash.
-        if (enemy.active) enemy.setTint(boss ? 0xe38cff : 0xff0000);
+        if (!enemy.active) return;
+        if (enemy.encounter) enemy.clearTint();
+        else enemy.setTint(boss ? 0xe38cff : 0xff0000);
       });
     }
   }
 
   handlePlayerEnemyCollision(_player, enemy) {
-    if (enemy._dying) return;
+    if (enemy._dying || enemy.encounter) return;
     this.scene.damagePlayer();
   }
 
   reachExit() {
     const { progress } = this.scene;
+    if (!this.boss) this.enemyCombat?.clear();
     if (!progress.bossEnabled || progress.stage < progress.levels) {
       this.scene.completeStage();
       return;
@@ -627,6 +670,7 @@ export default class PlatformerMode extends BaseMode {
 
   refreshEnemies() {
     if (!this.enemies) return;
+    this.enemyCombat?.clear();
     for (const enemy of this.enemies.getChildren().slice()) {
       if (enemy !== this.boss) enemy.destroy();
     }
@@ -638,12 +682,14 @@ export default class PlatformerMode extends BaseMode {
       ? 'dyn_enemy' : (this.scene.activeTheme?.enemyTexture || 'dude');
   }
 
-  makeEnemy(boss = false) {
-    const texture = this.enemyTexture();
+  makeEnemy(boss = false, role = null) {
+    const texture = role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
     const enemy = this.enemies.create(0, 0, texture);
     enemy.health = boss ? this.bossTuning.health : 3;
     enemy.setGravityY(this.gravity).setCollideWorldBounds(true);
-    if (texture === 'fox') {
+    if (role) {
+      enemy.body.setSize(enemy.width * 0.68, enemy.height * 0.92, true);
+    } else if (texture === 'fox') {
       const animation = this.scene.activeTheme?.enemyAnim || 'slug_walk';
       enemy.play(animation, true);
       if (boss) enemy.anims.stop();
@@ -671,6 +717,8 @@ export default class PlatformerMode extends BaseMode {
     if (!this.platforms || this.enemyCount === 0) return;
     let enemiesCreated = 0;
     const maxEnemies = this.enemyCount;
+    const stage = this.scene.progress.stage;
+    const encounter = planEncounter(maxEnemies, stage, this.encounterRoster);
     const theme = this.scene.activeTheme;
 
     const enemySpots = [];
@@ -695,13 +743,14 @@ export default class PlatformerMode extends BaseMode {
       
       // Safety guard: do not spawn enemies on top of or too close to the player starting spawn point
       const spawnX = theme?.spawnX || 150;
-      if (block.x < spawnX + 120) return;
+      if (block.x < spawnX + (this.encounterRoster ? 190 : 120)) return;
       // Under the left cluster on the level's first screen…
       if (corner.left && block.body.right < corner.left) return;
       // …or under the right cluster on its last.
       if (corner.right && block.body.left > this.worldWidth - corner.right) return;
 
-      const enemy = this.makeEnemy();
+      const role = encounter[enemiesCreated];
+      const enemy = this.makeEnemy(false, role);
       const { top, left, right } = block.body;
       const support = { top: Math.min(top, this.scene.floor.body.top), left, right };
       enemy.patrolLane = placeEnemy(enemy, support, this.solidBodies, block.x);
@@ -709,7 +758,11 @@ export default class PlatformerMode extends BaseMode {
         enemy.destroy();
         return;
       }
-      enemy.patrolSpeed = 50 + (this.scene.progress.stage - 1) * 10;
+      enemy.patrolSpeed = 50 + (stage - 1) * 10;
+      if (role) {
+        this.enemyCombat.arm(enemy, role, enemiesCreated);
+        enemy.patrolDirection = 1;
+      }
       enemy.setVelocityX(enemy.patrolSpeed);
       enemy.setBounceX(1);
       enemiesCreated++;
@@ -720,6 +773,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.enemyCombat?.destroy();
+    this.enemyCombat = null;
     this.meleePlayback?.destroy();
     this.meleePlayback = null;
     if (this.resizeTimeout) {
