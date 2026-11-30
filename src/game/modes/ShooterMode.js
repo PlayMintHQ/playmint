@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
-import { buildNavGrid, computeFlowField, cellOf, steerPoint } from './arenaNav';
+import { buildNavGrid, computeFlowField, cellOf, segmentClear, steerPoint } from './arenaNav';
 import { COVER_BLOCK_PX, layoutArenaCover, resolveArenaRules, layoutArenaHazards, surfaceAt, navBlockRects, spawnRimPoints, SURFACE, isLethalSurface, arenaSurfaceKind, isStarryWorld } from './arenaHazards';
 import { drawArenaSurface, getArenaArtPlan } from './arenaSurface';
 import { planArenaArt, paintCoverSlab, tonemapCover, relLum, proceduralCoverMaterial } from '../assetPipeline/arenaArt';
 import { installArenaDebug } from './arenaDebug';
 import { stageWaveLimit } from '../progression';
 import ArenaBoss from './ArenaBoss';
+import EnemyCombat from './EnemyCombat';
+import { installEncounterArtwork } from './enemyArt';
+import { planEncounter, resolveEncounterRoster } from './enemyRoster';
 
 // AIM ASSIST is the default; the config flag (or the localStorage dev override,
 // same shape as the other PM_* switches) turns on the manual twin-stick scheme.
@@ -141,6 +144,15 @@ export default class ShooterMode extends BaseMode {
     this.buildNav();
     // Dev builds only: the no-spend arena harness (arenaDebug.js).
     if (import.meta.env.DEV) this.removeArenaDebug = installArenaDebug(this);
+    this.encounterRoster = resolveEncounterRoster(scene.gameConfig);
+    if (this.encounterRoster) {
+      installEncounterArtwork(scene.textures, this.encounterRoster);
+      this.enemyCombat = new EnemyCombat(scene, {
+        roster: this.encounterRoster, solids: () => this.coverRects,
+        collisionTargets: this.cover ? [this.cover] : [],
+        playerSpeed: () => this.moveSpeed,
+      });
+    }
     if (this.cover) {
       scene.physics.add.collider(player, this.cover);
       scene.physics.add.collider(this.enemies, this.cover);
@@ -457,6 +469,11 @@ export default class ShooterMode extends BaseMode {
   // camera's current framing, clamped inside the world bounds.
   spawnWave() {
     const { scene } = this;
+    if (this.encounterRoster) {
+      this.spawnEncounterWave();
+      this.currentWave += 1;
+      return;
+    }
     const count = this.enemiesPerWave + this.currentWave;
     const centerX = this.worldWidth / 2;
     const centerY = this.worldHeight / 2;
@@ -481,17 +498,55 @@ export default class ShooterMode extends BaseMode {
     this.currentWave += 1;
   }
 
-  createEnemy(x, y) {
+  spawnEncounterWave() {
+    const { player } = this.scene;
+    const roles = planEncounter(this.enemiesPerWave, this.currentWave + 1, this.encounterRoster);
+    const p = this.arena?.platform || { x: 0, y: 0, width: this.worldWidth, height: this.worldHeight };
+    const initialRadius = Math.min(p.width, p.height) * 0.34;
+    const centerX = p.x + p.width / 2, centerY = p.y + p.height / 2;
+    const grid = this.navGrid;
+    const reachable = grid && computeFlowField(grid, player.x, player.y);
+    const placed = [];
+    const safe = (x, y) => {
+      if (x < p.x + 30 || y < p.y + 30 || x > p.x + p.width - 30 || y > p.y + p.height - 30) return false;
+      if (Math.hypot(x - player.x, y - player.y) < 170) return false;
+      if (placed.some((point) => Math.hypot(point.x - x, point.y - y) < 58)) return false;
+      if (!segmentClear(x, y, x, y, this.walkRects, 31)) return false;
+      return !grid || Number.isFinite(reachable[cellOf(grid, x, y)]);
+    };
+    // Sample rings around the arena center. A rejected cell never falls back to a
+    // blind point that could overlap a hazard, cover, the player or another actor.
+    const shift = this.currentWave * 0.71;
+    let slot = 0;
+    for (const radius of [initialRadius, initialRadius * 1.25, initialRadius * 0.72]) {
+      for (let i = 0; i < 48 && slot < roles.length; i++) {
+        const angle = shift + i * Math.PI * 2 / 48;
+        const x = centerX + Math.cos(angle) * radius;
+        const y = centerY + Math.sin(angle) * radius;
+        if (!safe(x, y)) continue;
+        const enemy = this.createEnemy(x, y, roles[slot]);
+        this.enemyCombat.arm(enemy, roles[slot], slot);
+        placed.push({ x, y });
+        slot++;
+      }
+    }
+  }
+
+  createEnemy(x, y, role = null) {
     const { scene } = this;
     const useTopdownPlaceholder = !scene.gameConfig.dynamicAssetUrls && scene.textures.exists('topdown_enemy');
     const useDynEnemy = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy');
-    const texture = useDynEnemy ? 'dyn_enemy'
+    const texture = role ? this.encounterRoster.actors[role].texture
+      : useDynEnemy ? 'dyn_enemy'
       : useTopdownPlaceholder ? 'topdown_enemy'
       : (scene.activeTheme?.enemyTexture || 'dude');
     const enemy = this.enemies.create(x, y, texture);
     enemy.health = 3;
     enemy.body.setAllowGravity(false);
-    if (scene.gameConfig.dynamicAssetUrls) {
+    if (role) {
+      enemy.body.setCircle(role === 'heavy' ? 24 : 20, role === 'heavy' ? 3 : 7, role === 'heavy' ? 0 : 4);
+      enemy.setCollideWorldBounds(true);
+    } else if (scene.gameConfig.dynamicAssetUrls) {
       const frame = scene.textures.get(texture)?.get(0);
       enemy.setScale(50 / (frame?.height || 128));
       enemy.body.setSize(enemy.width, enemy.height);
@@ -580,10 +635,18 @@ export default class ShooterMode extends BaseMode {
     // each other, and one that has not moved for a moment gets a sideways nudge.
     this.refreshNav(player, time);
     const enemies = this.enemies.getChildren().filter((e) => e && e.active && !e._dying);
+    this.enemyCombat?.beginFrame(enemies);
     for (const enemy of enemies) {
       if (enemy === this.boss?.fighter) continue;
       const b = enemy.body;
       if (!b) continue;
+      const role = enemy.encounter?.role;
+      if (role && role !== 'chaser' && this.enemyCombat.update(enemy, delta)) {
+        const { aim } = enemy.encounter;
+        enemy.rotation = Phaser.Math.Angle.Between(enemy.x, enemy.y, aim.x, aim.y);
+        b.setVelocity(0, 0);
+        continue;
+      }
       let tx = player.x, ty = player.y;
       if (this.navDist && this.walkRects.length) {
         if (!enemy._wp || time >= enemy._wpUntil) {
@@ -623,7 +686,14 @@ export default class ShooterMode extends BaseMode {
         this.environmentKill(enemy, enemySurface);
         continue;
       }
-      const enemySpeed = this.enemySpeed * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
+      const speedScale = role ? this.enemyCombat.speed(role) : 1;
+      let enemySpeed = this.enemySpeed * speedScale * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
+      if (role === 'ranged') {
+        const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+        if (distance >= 150 && distance < 280 && this.hasLineOfSight(enemy.x, enemy.y, player.x, player.y)) {
+          enemySpeed = 0;
+        }
+      }
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
       enemy.rotation = heading;
     }
@@ -688,6 +758,7 @@ export default class ShooterMode extends BaseMode {
   clearWave() {
     const { scene } = this;
     const { stage, levels, bossEnabled } = scene.progress;
+    if (!this.boss) this.enemyCombat?.clear();
     if (this.currentWave < this.waveCount) {
       if (stage < levels && this.currentWave >= stageWaveLimit(stage, levels, this.waveCount)) {
         scene.completeStage(() => {
@@ -830,13 +901,15 @@ export default class ShooterMode extends BaseMode {
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
-        if (enemy.active) enemy.setTint(boss ? 0xf3a1ff : 0xff0000);
+        if (!enemy.active) return;
+        if (enemy.encounter) enemy.clearTint();
+        else enemy.setTint(boss ? 0xf3a1ff : 0xff0000);
       });
     }
   }
 
   handlePlayerEnemyCollision(_player, enemy) {
-    if (enemy._dying || this.falling) return;
+    if (enemy._dying || this.falling || (enemy.encounter && enemy.encounter.role !== 'chaser')) return;
     this.scene.damagePlayer();
   }
 
@@ -871,6 +944,8 @@ export default class ShooterMode extends BaseMode {
   }
 
   cleanup() {
+    this.enemyCombat?.destroy();
+    this.enemyCombat = null;
     if (this.removeArenaDebug) { this.removeArenaDebug(); this.removeArenaDebug = null; }
     if (this.resizeTimeout) clearTimeout(this.resizeTimeout);
     if (this.resizeListener) this.scene.scale.off('resize', this.resizeListener, this);

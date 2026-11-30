@@ -18,6 +18,11 @@ async function boot() {
     createRoot(document.getElementById('root')).render(<VictoryAudioReview />)
     return
   }
+  if (reviewBuild && /^\/enemy-review\/?$/.test(window.location.pathname)) {
+    const { default: EnemyReview } = await import('./devtools/EnemyReview.jsx')
+    createRoot(document.getElementById('root')).render(<EnemyReview />)
+    return
+  }
   if (reviewBuild && window.location.pathname === '/melee-preview') {
     const { default: MeleePreview } = await import('./devtools/MeleePreview.jsx')
     createRoot(document.getElementById('root')).render(<MeleePreview />)
