@@ -297,6 +297,7 @@ export default class PlatformerMode extends BaseMode {
 
       // Add the exit trigger and label on the last block.
       if (index === layout.length - 1) {
+        block.campaignExit = progress.levels > 0;
         this.winZone = this.scene.physics.add.sprite(p.x, p.y - 100, 'crate').setVisible(false);
         this.winZone.body.setAllowGravity(false);
         this.winZone.body.setSize(100, 200);
@@ -539,8 +540,7 @@ export default class PlatformerMode extends BaseMode {
 
     const { scene } = this;
     this.bossTuning = bossProfile('platformer', scene.gameConfig.difficulty);
-    const toward = scene.player.x < this.worldWidth - 270 ? 1 : -1;
-    const x = Phaser.Math.Clamp(scene.player.x + 215 * toward, 72, this.worldWidth - 72);
+    const x = Math.min(this.winZone.x + 195, this.worldWidth - 72);
     const texture = this.enemyTexture();
     const boss = this.enemies.create(x, scene.LOGICAL_FLOOR_Y - 76, texture);
     const frame = scene.textures.get(texture).get(0);
@@ -653,7 +653,7 @@ export default class PlatformerMode extends BaseMode {
     const fallbackSpots = [];
 
     this.platforms.children.iterate((block) => {
-      if (!block || !block.leftEdge || !block.rightEdge) return;
+      if (!block || block.campaignExit || !block.leftEdge || !block.rightEdge) return;
       if (block.hasEnemySpot) enemySpots.push(block);
       else fallbackSpots.push(block);
     });

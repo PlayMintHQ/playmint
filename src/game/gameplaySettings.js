@@ -1,4 +1,4 @@
-import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig.js';
+import { ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../gameConfig.js';
 import { ARENA_EDGES, ARENA_HAZARDS } from './modes/arenaHazards.js';
 import { generateProceduralLayout, normalizeRunnerPacing } from './promptUtils.js';
 import { creationProgression, NORMAL_DIFFICULTY, stageRandom } from './progression.js';
@@ -89,7 +89,17 @@ export function applyNewGameSettings(config, overrides) {
 export function buildCampaignLayout(config, stage) {
   const difficulty = Math.min(10, (config.difficulty || NORMAL_DIFFICULTY) + stage - 1);
   const random = stageRandom(config.layoutSeed || config.sourcePrompt || config.gameName || 'quest', stage);
-  return buildActionQuestLayout({ ...config, difficulty }, true, random);
+  const worldWidth = config.worldWidth || 4000;
+  const finalStage = stage === config.progression?.levels;
+  const reserve = Math.min(650, Math.round(worldWidth * 0.3));
+  const terrainWidth = finalStage ? worldWidth - reserve : worldWidth;
+  const layout = buildActionQuestLayout({ ...config, difficulty, worldWidth: terrainWidth }, true, random);
+  if (finalStage) {
+    // Keep a ground-level lane clear for both the player and the charging boss.
+    layout.push({ x: worldWidth - Math.min(365, Math.round(worldWidth * 0.25)),
+      y: 1000 + ACTION_PLATFORM_TILE_H / 2, scaleX: 3, hasEnemy: false });
+  }
+  return layout;
 }
 
 export function applyCreationSettings(config, overrides) {

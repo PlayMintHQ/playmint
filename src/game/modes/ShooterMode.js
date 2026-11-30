@@ -463,8 +463,12 @@ export default class ShooterMode extends BaseMode {
     const radius = Math.min(this.worldWidth, this.worldHeight) / 2 - 40;
     // Arrival points sit just inside the walkable platform and never on a hazard
     // (or in cover); a walled arena keeps the old perimeter ring.
-    const points = (this.arena && (this.arena.edge !== 'wall' || this.arena.pools.length))
-      ? spawnRimPoints(this.arena, count, { width: this.worldWidth, height: this.worldHeight, clearOf: this.coverRects })
+    const campaign = scene.progress.levels > 0;
+    const clearance = campaign ? [...this.coverRects, {
+      x: scene.player.x - 105, y: scene.player.y - 105, width: 210, height: 210,
+    }] : this.coverRects;
+    const points = (this.arena && (campaign || this.arena.edge !== 'wall' || this.arena.pools.length))
+      ? spawnRimPoints(this.arena, count, { width: this.worldWidth, height: this.worldHeight, clearOf: clearance })
       : null;
     for (let i = 0; i < count; i++) {
       const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);

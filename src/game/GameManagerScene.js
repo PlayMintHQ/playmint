@@ -1135,6 +1135,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
     this.stageComplete = true;
     this.physics.pause();
+    if (this.scoreTimer) this.scoreTimer.paused = true;
     this.audio?.play('waveComplete');
     this.publishProgress();
     this.time.delayedCall(1250, () => {

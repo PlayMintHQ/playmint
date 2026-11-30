@@ -82,6 +82,7 @@ def quest(page, _files):
         page.evaluate("""() => {
           const s = playMintScene(), mode = s.gameModeManager.activeMode;
           if (mode.enemies.countActive(true)) throw Error('ordinary enemies must stay at zero');
+          if (s.progress.stage === s.progress.levels) s.damageImmune = true;
           s.player.body.reset(mode.winZone.x, mode.winZone.y);
         }""")
     assert layouts[0] != layouts[1] != layouts[2]
@@ -89,18 +90,20 @@ def quest(page, _files):
     assert bar.get_attribute('max') == '9'
     assert not page.evaluate('playMintScene().hasWon')
     wait(page, "['windup', 'charge', 'recover'].includes(playMintScene().gameModeManager.activeMode.bossPhase)")
+    audio['grounded'](page)
     # Exercise both real desktop input paths with the boss in range on the floor.
-    page.evaluate("""() => {
+    position_boss = """() => {
       const s = playMintScene(), mode = s.gameModeManager.activeMode;
-      const { x, y } = s.player.body.center;
       mode.bossPhase = 'recover';
-      mode.bossAt = s.time.now + 30000;
-      mode.boss.body.reset(x + 64, y);
+      mode.bossAt = Infinity;
+      mode.boss.body.reset(s.player.x + 74, s.LOGICAL_FLOOR_Y - mode.boss.displayHeight / 2);
       s.player.setFlipX(false);
-    }""")
+    }"""
+    page.evaluate(position_boss)
     page.keyboard.press('KeyF')
     audio['hear'](page, 'questShot')
     wait(page, 'playMintScene().gameModeManager.activeMode.boss.health === 8')
+    page.evaluate(position_boss)
     page.keyboard.press('KeyE')
     audio['hear'](page, 'melee')
     wait(page, 'playMintScene().gameModeManager.activeMode.boss.health === 7')
@@ -146,7 +149,9 @@ def arena(page, files):
         boss.impact(bolt, true);
       }
       boss.finish();
-      boss.nextAttack = s.time.now + 30000;
+      // Pin the attack loop after observing a real hit so the next assertion
+      // measures exactly how many manual shots the boss takes.
+      boss.nextAttack = Infinity;
     }""")
     page.get_by_label('Health 1 of 3', exact=True).wait_for()
     for left in range(19, -1, -1):
