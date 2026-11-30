@@ -30,6 +30,7 @@ export const stripForShare = (liveParams, { forRow = false } = {}) => {
   // A replayed AI game still resolves its own row by art_id, which is the match
   // key the column was designed for.
   const {
+    lootReview: _lootReview,
     preloadedImages: _pi,
     assetMeta,
     autoSaveExempt: _exempt,

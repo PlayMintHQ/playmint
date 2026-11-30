@@ -112,6 +112,7 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
    * Deactivates the projectile and hides its physics body, returning it to the pool.
    */
   deactivate() {
+    this.lootShot = null;
     this.setActive(false);
     this.setVisible(false);
 

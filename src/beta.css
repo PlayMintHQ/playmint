@@ -756,3 +756,45 @@
 @media (prefers-reduced-motion: reduce) {
   .pm-beta-shell *, .pm-beta-composer-overlay *, .pm-beta-creator-panel * { transition-duration: .01ms !important; }
 }
+
+.pm-game-entry {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  min-height: 100dvh;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 40%, #291a46, #0b0815 75%);
+}
+
+.pm-game-entry h1 {
+  margin: 0 0 .45rem;
+  color: #fff;
+}
+
+.hud-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-top: .25rem;
+  color: #f8f2ff;
+  font-size: .73rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-loot > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  min-width: 2.8rem;
+  padding: .19rem .4rem;
+  border: 1px solid #8794ba70;
+  border-radius: .45rem;
+  background: #171328df;
+}
+
+.hud-loot b {
+  color: #8de9e2;
+}

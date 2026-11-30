@@ -179,7 +179,7 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
               <button
                 type="button"
                 className="pm-library__playBadge"
-                onClick={() => onPlay(game)}
+                onClick={(event) => onPlay(game, event)}
                 title={`Play ${game.title}`}
                 style={{ cursor: 'pointer' }}
               >
@@ -236,7 +236,7 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
               <button
                 type="button"
                 className="pm-btn pm-btn-primary"
-                onClick={() => onPlay(game)}
+                onClick={(event) => onPlay(game, event)}
                 style={{ flex: '1 1 180px', justifyContent: 'center', padding: '0.8rem 1.25rem', fontSize: '1rem', fontWeight: 600 }}
               >
                 <IconPlay /> Play Game

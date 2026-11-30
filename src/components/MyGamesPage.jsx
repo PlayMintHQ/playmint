@@ -1,7 +1,4 @@
-// PLAY opens the game's own record: /g/<rowId>?play=1 (2026-11-05, client: "a
-// Community game should load from its exact public game ID / public game
-// record"). The public page fetches that row by id and boots it — one path for
-// My Games, Community and shared links, always the row that was clicked.
+// Play requests the exact saved row through the public game loader.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/authContext';
 import ConfirmDialog from './ConfirmDialog';
@@ -44,17 +41,7 @@ const loadLibrary = async (userId) => {
   };
 };
 
-/**
- * Play a saved game: a fresh document on the game's own record. Cross-document on
- * purpose (no state from the library or a previous game survives), `replace` so
- * Back from the game does not return to a stale grid.
- */
-const playSavedGame = (game) => {
-  if (!game?.id) return;
-  window.location.replace(`/g/${encodeURIComponent(game.id)}?play=1`);
-};
-
-function GameCard({ game, onRename, onDelete, onVisibility, onThumbnailError, isCommunity = false }) {
+function GameCard({ game, onPlay, onRename, onDelete, onVisibility, onThumbnailError, isCommunity = false }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(game.title || '');
   const [busy, setBusy] = useState(false);
@@ -175,7 +162,7 @@ function GameCard({ game, onRename, onDelete, onVisibility, onThumbnailError, is
       <button
         type="button"
         className="pm-library__art"
-        onClick={() => playSavedGame(game)}
+        onClick={(event) => onPlay(game, event)}
         title={`Play ${game.title}`}
         aria-label={`Play ${game.title}`}
       >
@@ -325,7 +312,7 @@ function GameCard({ game, onRename, onDelete, onVisibility, onThumbnailError, is
           onConfirm={publishAndShare}
         />
         <div className="pm-library__actions">
-          <button type="button" className="pm-btn pm-btn-primary pm-library__play" onClick={() => playSavedGame(game)}>
+          <button type="button" className="pm-btn pm-btn-primary pm-library__play" onClick={(event) => onPlay(game, event)}>
             <IconPlay /> Play
           </button>
           {/* Community cards always show the creator's remix choice, so a
@@ -385,7 +372,7 @@ function GameCard({ game, onRename, onDelete, onVisibility, onThumbnailError, is
   );
 }
 
-export function MyGamesPage() {
+export function MyGamesPage({ onPlay }) {
   const { status, user, displayName, openSignIn } = useAuth();
 
   // The loaded library is stored WITH the user id it belongs to, and rendered
@@ -498,6 +485,7 @@ export function MyGamesPage() {
               <div className="pm-library__grid">
                 {games.map((game) => (
                   <GameCard
+                    onPlay={onPlay}
                     key={game.id}
                     game={game}
                     onRename={handleRenamed}
@@ -538,18 +526,18 @@ export function RouteStubPage() {
   );
 }
 
-export function ExplorePage() {
+export function ExplorePage({ onPlay }) {
   return (
     <main>
       <BetaHero title="Explore Community Games" subtitle="Play, discover, and remix worlds made by creators like you." />
       <section className="pm-beta-width pm-beta-catalogue">
-        <CommunityCatalogue />
+        <CommunityCatalogue onPlay={onPlay} />
       </section>
     </main>
   );
 }
 
-export function CommunityCatalogue({ compact = false }) {
+export function CommunityCatalogue({ compact = false, onPlay }) {
   const [sort, setSort] = useState('updated');
   const [search, setSearch] = useState('');
   const [catalogue, setCatalogue] = useState(null);
@@ -646,7 +634,7 @@ export function CommunityCatalogue({ compact = false }) {
       )}
       {visible.length > 0 && (
         <div className="pm-library__grid">{(compact ? visible.slice(0, 3) : visible).map((game) => (
-          <GameCard key={game.id} game={game} isCommunity onThumbnailError={markForReview} />
+          <GameCard key={game.id} game={game} onPlay={onPlay} isCommunity onThumbnailError={markForReview} />
         ))}</div>
       )}
       {result?.ok && !pending && !visible.length && (

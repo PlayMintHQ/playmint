@@ -166,8 +166,19 @@ export default class ShooterMode extends BaseMode {
     scene.physics.add.overlap(player, this.enemies, this.handlePlayerEnemyCollision, null, this);
 
     scene.physics.add.overlap(this.projectiles, this.enemies, (proj, enemy) => {
+      if (!proj.active || !enemy.active || enemy._dying) return;
+      const shot = proj.lootShot;
+      if (shot?.targets?.has(enemy)) return;
+      if (enemy === this.boss?.fighter && shot?.volley) {
+        if (shot.volley.hitBoss) {
+          proj.deactivate();
+          return;
+        }
+        shot.volley.hitBoss = true;
+      }
       scene.fx?.projectileImpact(proj.x, proj.y);
-      if (proj.deactivate) proj.deactivate();
+      if (!shot?.targets || --shot.remaining === 0) proj.deactivate();
+      else shot.targets.add(enemy);
       this.damageEnemy(enemy);
     });
 
@@ -747,7 +758,7 @@ export default class ShooterMode extends BaseMode {
         if (target) this.fireAt(target);
         else this.fireInDirection(player.rotation);
       }
-      this.fireCooldown = this.fireRate;
+      this.fireCooldown = scene.loot?.has('rapid') ? Math.max(90, this.fireRate * 0.60) : this.fireRate;
     }
     if (scene.keyStates) scene.keyStates._shootTrigger = false;
     this.fireTrigger = false;
@@ -854,16 +865,24 @@ export default class ShooterMode extends BaseMode {
   spawnProjectileToward(targetX, targetY) {
     const { scene } = this;
     const player = scene.player;
-    const projectile = this.projectiles.get();
-    if (!projectile) return;
-
     const useDynamic = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_projectile');
     const textureKey = useDynamic ? 'dyn_projectile' : 'projectile';
-    projectile.setTexture(textureKey);
-    projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
-
-    projectile.fireAt(player.x, player.y, targetX, targetY, this.projectileSpeed);
-    scene.audio?.play('arenaShot');
+    const center = Phaser.Math.Angle.Between(player.x, player.y, targetX, targetY);
+    const volley = scene.loot?.has('triple') ? { hitBoss: false } : null;
+    const piercing = scene.loot?.has('pierce');
+    let fired = false;
+    for (const offset of volley ? [0, -0.17, 0.17] : [0]) {
+      const projectile = this.projectiles.get();
+      if (!projectile) break;
+      projectile.setTexture(textureKey);
+      projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
+      const angle = center + offset;
+      projectile.fireAt(player.x, player.y,
+        player.x + 100 * Math.cos(angle), player.y + 100 * Math.sin(angle), this.projectileSpeed);
+      projectile.lootShot = piercing ? { targets: new WeakSet(), remaining: 3 } : volley ? { volley } : null;
+      fired = true;
+    }
+    if (fired) scene.audio?.play('arenaShot');
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.
@@ -885,6 +904,7 @@ export default class ShooterMode extends BaseMode {
     this.awardScore(10);
 
     if (enemy.health <= 0) {
+      if (!boss && scene.loot) scene.loot.dropEnemy(enemy, this.lootLanding(enemy));
       enemy._dying = true;
       if (enemy.body) enemy.body.enable = false;
 
@@ -906,6 +926,19 @@ export default class ShooterMode extends BaseMode {
         else enemy.setTint(boss ? 0xf3a1ff : 0xff0000);
       });
     }
+  }
+
+  lootLanding(enemy) {
+    const { x, y } = enemy.body.center;
+    for (const [dx, dy] of [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]]) {
+      const px = x + dx, py = y + dy;
+      if (px < 22 || py < 22 || px > this.worldWidth - 22 || py > this.worldHeight - 22) continue;
+      if (this.arena && surfaceAt(this.arena, px, py, -20)) continue;
+      if (!segmentClear(px, py, px, py, this.walkRects, 20)) continue;
+      if (this.navGrid && !Number.isFinite(this.navDist?.[cellOf(this.navGrid, px, py)])) continue;
+      return { x: px, y: py };
+    }
+    return null;
   }
 
   handlePlayerEnemyCollision(_player, enemy) {

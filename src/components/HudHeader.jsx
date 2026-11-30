@@ -1,3 +1,4 @@
+import { items } from '../game/loot/rules';
 import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import AccountButton from '../auth/AccountButton';
@@ -158,6 +159,17 @@ const HudHeader = ({
               {runProgress.enemiesRemaining > 0 ? `${runProgress.enemiesRemaining} enemies left` : 'Exit open'}
             </span>
           )}
+        </div>
+      )}
+      {runProgress?.loot?.length > 0 && (
+        <div className="hud-loot" aria-label="Active power-ups">
+          {runProgress.loot.map(({ type, seconds }) => (
+            <span key={type} title={items[type].label}
+              aria-label={seconds == null ? items[type].label : `${items[type].label} ${seconds} seconds`}>
+              <b aria-hidden="true">{items[type].glyph}</b>
+              {seconds == null ? <span>Shield</span> : <span>{seconds}s</span>}
+            </span>
+          ))}
         </div>
       )}
       {runProgress?.boss && (

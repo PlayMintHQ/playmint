@@ -1,3 +1,5 @@
+import Loot from './loot/Loot';
+import { lootRules } from './loot/rules';
 import Phaser from 'phaser';
 
 let sceneBootCount = 0;
@@ -124,6 +126,7 @@ export default class GameManagerScene extends Phaser.Scene {
     const pendingStage = this.pendingStage;
     this.pendingStage = null;
     this.continuingStage = !!pendingStage;
+    this.carriedLoot = pendingStage?.lootState;
     const liveConfig = pendingStage?.config ?? { ...window.__GAME_LIVE_CONFIG, ...data };
     this.gameConfig = {
       ...DEFAULT_CONFIG,
@@ -236,7 +239,8 @@ export default class GameManagerScene extends Phaser.Scene {
     // A missing theme on an older art set is different from the built-in ice preset.
     const audioConfig = usesGeneratedArt ? { ...this.gameConfig, themeKey: this.artThemeKey } : this.gameConfig;
     this.audio = gameAudio.begin(selectMusic(audioConfig, usesGeneratedArt),
-      !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING));
+      !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING),
+      this.continuingStage ? this.audio : null);
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
     if (window.__GAME_IS_TRANSITIONING) {
       window.addEventListener('transition-complete', onAudioTransitionEnd, { once: true });
@@ -568,7 +572,12 @@ export default class GameManagerScene extends Phaser.Scene {
 
     // Core game mode handling
     this.gameModeManager.setMode(this.gameConfig.gameType);
+    const policy = lootRules(this.gameConfig);
+    this.loot = policy ? new Loot(this, policy, this.carriedLoot) : null;
+    this.carriedLoot = null;
     this.gameModeManager.create();
+    this.loot?.startReview(this.gameModeManager.activeMode);
+    if (this.loot) this.publishProgress();
 
     // DOM-level keyboard handling — bypasses Phaser KeyboardPlugin entirely
     this.keyStates = {};
@@ -728,8 +737,13 @@ export default class GameManagerScene extends Phaser.Scene {
       clearTimeout(this.resizeTimeout);
       clearTimeout(this._orientationTimeout);
       window.removeEventListener('transition-complete', onAudioTransitionEnd);
-      this.audio?.dispose();
-      this.audio = null;
+      if (this.pendingStage) this.audio?.handoff();
+      else {
+        this.audio?.dispose();
+        this.audio = null;
+      }
+      this.loot?.destroy();
+      this.loot = null;
       if (this.player) { this.player.destroy(); this.player = null; }
       if (this.floor) { this.floor.destroy(); this.floor = null; }
       window.removeEventListener('keydown', this.domKeyDown);
@@ -1135,7 +1149,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
   publishProgress() {
     window.dispatchEvent(new CustomEvent('update-progress', {
-      detail: { ...this.progress, gameType: this.gameConfig.gameType, completed: this.stageComplete, boss: this.bossVitals },
+      detail: { ...this.progress, gameType: this.gameConfig.gameType, completed: this.stageComplete, boss: this.bossVitals, loot: this.isGameOver ? [] : this.loot?.hud },
     }));
   }
 
@@ -1160,7 +1174,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.time.delayedCall(1250, () => {
       this.progress.stage++;
       if (!continueInScene) {
-        this.pendingStage = { progress: this.progress, score: this.score, config: this.gameConfig };
+        this.pendingStage = { progress: this.progress, score: this.score, config: this.gameConfig, lootState: this.loot?.state };
         this.scene.restart();
         return;
       }
@@ -1174,6 +1188,11 @@ export default class GameManagerScene extends Phaser.Scene {
 
   damagePlayer(cause = 'hit') {
     if (this.isGameOver || this.isGamePaused || this.stageComplete || this.damageImmune) return;
+    if (this.loot?.absorb()) {
+      this.damageImmune = true;
+      this.time.delayedCall(900, () => { this.damageImmune = false; });
+      return;
+    }
     this.progress.hearts = Math.max(0, this.progress.hearts - 1);
     this.publishProgress();
     if (this.progress.hearts === 0) {
@@ -1192,6 +1211,8 @@ export default class GameManagerScene extends Phaser.Scene {
 
     this.isGameOver = true;
     this.deathCause = cause;
+    this.loot?.ward.setVisible(false);
+    if (this.loot) this.publishProgress();
     if (this.progress.hearts > 0) {
       this.progress.hearts = 0;
       this.publishProgress();
@@ -1216,6 +1237,8 @@ export default class GameManagerScene extends Phaser.Scene {
     if (this.isGameOver) return;
     this.isGameOver = true;
     this.hasWon = true;
+    this.loot?.ward.setVisible(false);
+    if (this.loot) this.publishProgress();
     this.audio?.finish();
 
     this.physics.pause();
@@ -1277,5 +1300,8 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.gameModeManager.update(time, delta);
+    if (this.loot && !this.isGameOver && !this.stageComplete) {
+      this.loot.tick(delta, this.gameConfig.gameType === 'runner' ? this.gameModeManager.activeMode : null);
+    }
   }
 }

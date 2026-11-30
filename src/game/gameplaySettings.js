@@ -83,6 +83,7 @@ export function applyNewGameSettings(config, overrides) {
   const progression = creationProgression(config.gameType, overrides);
   const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };
   const final = { ...applyCreationSettings(initial, overrides), progression };
+  if (['runner', 'platformer', 'shooter'].includes(final.gameType)) final.loot ??= { version: 1 };
   const terrain = selectTerrain(final);
   if (terrain) final.terrain = terrain;
   if (final.gameType === 'platformer') {

@@ -50,7 +50,7 @@ export default function QuickStartPicker({ mode, onPlay }) {
         <button className="pm-beta-auto pm-beta-quick-more" type="button" aria-expanded={showAll} onClick={() => setShowAll((open) => !open)}>{showAll ? 'Show fewer worlds' : 'See all worlds'}</button>
       )}
       {worlds.length === 0 && <p>Choose a game mode to browse its worlds, or play a random world.</p>}
-      <button className="pm-btn pm-btn-primary pm-beta-quick-play" type="button" onClick={() => onPlay(selected?.id)}>
+      <button className="pm-btn pm-btn-primary pm-beta-quick-play" type="button" onClick={(event) => onPlay(selected?.id, event)}>
         <IconPlay /> {selected ? `Play ${selected.label}` : 'Play a Quick Start world'}
       </button>
       <p>You can tune gameplay, save, and publish from the in-game settings.</p>

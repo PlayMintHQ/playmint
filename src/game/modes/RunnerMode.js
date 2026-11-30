@@ -100,6 +100,11 @@ export default class RunnerMode extends BaseMode {
     // callback and the separation. A grace check inside the collide callback still
     // let Arcade shove the player and leave a drifting velocity behind.
     this.scene.physics.add.collider(this.scene.player, this.obstacles, (player, obstacle) => {
+      if (this.scene.loot?.absorb()) {
+        obstacle.destroy();
+        player.body.setVelocityX(0);
+        return;
+      }
       this.scene.hitObstacle(player, obstacle);
     }, () => {
       if (!this._collisionsEnabled) return false;
@@ -111,7 +116,8 @@ export default class RunnerMode extends BaseMode {
     this.coins = this.scene.physics.add.group();
     this.scene.physics.add.overlap(this.scene.player, this.coins, (player, coin) => {
       if (!coin || !coin.active) return;
-      const value = this.scene.gameConfig.coinValue ?? 25;
+      const base = this.scene.gameConfig.coinValue ?? 25;
+      const value = this.scene.loot?.score(base) ?? base;
       // Read the position before destroying — the burst needs to spawn where the
       // coin was, not where the (fixed-position) player is.
       this.scene.fx?.pickup(coin.x, coin.y, value);
@@ -298,6 +304,7 @@ export default class RunnerMode extends BaseMode {
     obstacle.body.setVelocityX(-this.runSpeed);
 
     this.spawnCoinArc(spawnX);
+    if (this.scene.loot) this.spawnLootArc(spawnX, targetSize * scale);
   }
 
   // A 3-coin arc traced over the obstacle so collecting rewards the jump the
@@ -319,6 +326,20 @@ export default class RunnerMode extends BaseMode {
       coin.body.setAllowGravity(false);
       coin.body.setVelocityX(-this.runSpeed);
     });
+  }
+
+  spawnLootArc(x, obstacleHeight) {
+    const { scene } = this;
+    const { jumpForce, gravity } = this.runnerPhysics();
+    const apex = jumpForce ** 2 / (2 * gravity);
+    const lift = Math.max(80, obstacleHeight + 20);
+    if (lift > scene.player.body.halfHeight + apex * 0.78) return;
+    const y = (this.terrain?.field.bodies()[0]?.top ?? scene.LOGICAL_FLOOR_Y) - lift;
+    // The obstacle scheduler already excludes the entire approach and landing
+    // window around a terrain gap. Keep this optional arc in that same lane.
+    const extra = scene.loot.rewardRunner(x, y, Math.max(scene.loot.policy.lifetime,
+      (x - scene.player.x) / this.runSpeed * 1000 + 1000));
+    extra?.body.setVelocityX(-this.runSpeed);
   }
 
   update(time, delta) {
@@ -389,9 +410,12 @@ export default class RunnerMode extends BaseMode {
     // Progressive speed
     this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
     if (this.terrain) {
-      for (const group of [this.obstacles, this.coins]) {
-        for (const sprite of group.getChildren()) if (sprite.active) sprite.body?.setVelocityX(-this.runSpeed);
-      }
+      for (const obstacle of this.obstacles.getChildren()) if (obstacle.active) obstacle.body?.setVelocityX(-this.runSpeed);
+    }
+    if (this.scene.loot) {
+      for (const coin of this.coins.getChildren()) if (coin.active) this.scene.loot.attract(coin, this.runSpeed);
+    } else if (this.terrain) {
+      for (const coin of this.coins.getChildren()) if (coin.active) coin.body?.setVelocityX(-this.runSpeed);
     }
     if (this.finishDistance && this._collisionsEnabled) this.updateFinish(this.terrain ? 0 : delta);
   }

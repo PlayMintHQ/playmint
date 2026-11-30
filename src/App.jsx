@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
+import { gameAudio } from './game/audio';
 import GameSelectorModal from './components/GameSelectorModal';
 import HudHeader from './components/HudHeader';
 import CreatorPanel from './components/CreatorPanel';
@@ -163,7 +164,7 @@ const getInitialState = () => {
   return { presetKey: 'standard', liveParams: initialPreset, isImported: false };
 };
 
-function App({ storedReview = null }) {
+function App({ storedReview = null, reviewInstructions = null }) {
   const [initialConfig] = useState(() => storedReview ? {
     presetKey: 'custom',
     liveParams: { ...storedReview, autoSaveExempt: true },
@@ -180,8 +181,10 @@ function App({ storedReview = null }) {
     saveRunId: initialConfig.liveParams?.saveRunId || newRunId()
   }));
   const [hasStarted, setHasStarted] = useState(initialConfig.isImported);
+  const [awaitingEntry, setAwaitingEntry] = useState(() => initialConfig.isImported && !gameAudio.canStart());
   const [regenState, setRegenState] = useState(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const entryVisible = hasStarted && !isTransitioning && awaitingEntry;
   const fullscreenContainerRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isFullscreenSupported, setIsFullscreenSupported] = useState(true);
@@ -222,10 +225,9 @@ function App({ storedReview = null }) {
       window.removeEventListener('popstate', onRouteChange);
     };
   }, [isTransitioning]);
-  // /g/<rowId>?play=1 — a My Games / Community "Play" (see MyGamesPage). Read
-  // once and stripped from the URL: the router carries the query string along on
-  // every navigate(), so a leftover play=1 would autoplay the next page opened.
-  const [autoplayRowId] = useState(() => {
+  // Legacy ?play=1 links also request the exact row. Consume the URL flag once
+  // so SPA navigation cannot carry it into unrelated routes.
+  const [autoplayRowId, setAutoplayRowId] = useState(() => {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get('play') !== '1') return null;
@@ -640,6 +642,7 @@ function App({ storedReview = null }) {
     // Fresh run id: this is a NEW game, so it must be free to auto-save as its
     // own row even if the previous game was the same preset.
     setLiveParams(withNewGame(customConfig));
+    setAwaitingEntry(!gameAudio.canStart());
     setHasStarted(true);
     setIsPromptOpen(false);
     setIsGameOver(false);
@@ -647,6 +650,7 @@ function App({ storedReview = null }) {
   };
 
   const handleOverlayGenerate = (key, customConfig) => {
+    setAwaitingEntry(!gameAudio.canStart());
     setPresetKey(key);
     setGameKey(k => k + 1);
     setLiveParams(withNewGame(customConfig));
@@ -682,6 +686,7 @@ function App({ storedReview = null }) {
   const leaveRunningGame = () => {
     setHasStarted(false);
     setIsMenuOpen(false);
+    setIsAudioSettingsOpen(false);
     setIsQuickEditOpen(false);
     setIsPromptOpen(false);
     setIsGameOver(false);
@@ -717,8 +722,18 @@ function App({ storedReview = null }) {
   //    row's own snapshot (asset_meta) is compared with the stored art; on a
   //    different WORLD we never show someone else's game — the row boots in its
   //    built-in world with a notice instead.
-  const handlePlayPublicGame = (publicGame) => {
+  const requestSavedPlay = (game, event) => {
+    if (!game?.id) return;
+    gameAudio.prepare(event.nativeEvent);
+    setAutoplayRowId(game.id);
+    navigate(`/g/${encodeURIComponent(game.id)}`, { replace: true });
+  };
+
+  const handlePlayPublicGame = (publicGame, event) => {
     if (!publicGame) return;
+    if (event) gameAudio.prepare(event.nativeEvent);
+    setAutoplayRowId(null);
+    setAwaitingEntry(!event && !gameAudio.canStart());
     const isOwner = authStatus === 'authed' && user?.id === publicGame.owner_id;
     const artId = publicGame.art_id || null;
     const themeKey = THEME_KEYS.includes(publicGame.config?.themeKey) ? publicGame.config.themeKey : 'ice';
@@ -1532,8 +1547,20 @@ function App({ storedReview = null }) {
       {/* In-place world regeneration progress (Creator Panel prompt) */}
       <RegenOverlay state={regenState} onCancel={cancelEdit} />
 
+      {entryVisible && (
+        <main className="pm-game-entry" aria-labelledby="pm-game-entry-title">
+          <h1 id="pm-game-entry-title">{liveParams.gameName}</h1>
+          {reviewInstructions && <p>{reviewInstructions}</p>}
+          <button type="button" className="pm-btn pm-btn-primary" onClick={(event) => {
+            gameAudio.prepare(event.nativeEvent);
+            setAwaitingEntry(false);
+          }}>Tap to Play</button>
+          <button type="button" className="pm-btn pm-btn-muted" onClick={handleGoHome}>Back to PlayMint</button>
+        </main>
+      )}
+
       {/* Game view rendered if started OR if transitioning */}
-      {(hasStarted || isTransitioning) && (
+      {((hasStarted && !entryVisible) || isTransitioning) && (
         <>
           {/* Main Game Container - Rendered at zIndex: 0 */}
           <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 0, overflow: 'hidden' }}>
@@ -1699,8 +1726,8 @@ function App({ storedReview = null }) {
 
       {!hasStarted && (
         <BetaShell route={route}>
-          {route.name === 'explore' && <ExplorePage />}
-          {route.name === 'my-games' && <MyGamesPage />}
+          {route.name === 'explore' && <ExplorePage onPlay={requestSavedPlay} />}
+          {route.name === 'my-games' && <MyGamesPage onPlay={requestSavedPlay} />}
           {route.name === 'profile' && <ProfilePage />}
           {route.name === 'pricing' && <PricingPage />}
           {route.name === 'about' && <AboutPage />}
@@ -1717,6 +1744,7 @@ function App({ storedReview = null }) {
           {(route.name === 'home' || route.name === 'create') && (
             <ScreenZero
               page={route.name}
+              onPlaySaved={requestSavedPlay}
               currentConfig={liveParams}
               onStartTransition={(config) => {
                 setGameKey(k => k + 1);
@@ -1724,6 +1752,7 @@ function App({ storedReview = null }) {
                 setLiveParams(withNewGame(config));
               }}
               onCompleteTransition={() => {
+                setAwaitingEntry(!gameAudio.canStart());
                 setHasStarted(true);
                 setIsTransitioning(false);
                 window.__GAME_IS_TRANSITIONING = false;

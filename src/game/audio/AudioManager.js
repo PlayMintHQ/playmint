@@ -40,26 +40,38 @@ export class AudioManager {
     return () => this.listeners.delete(listener);
   };
 
-  setPreferences(patch) {
+  setPreferences(patch, event) {
     this.prefs = preferences({ ...this.prefs, ...patch });
     try { this.scope.localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs)); } catch { /* Storage is optional. */ }
+    if (this.session && this.context?.state !== 'running') this.prepare(event);
     this.sync();
     this.listeners.forEach((listener) => listener());
   }
 
-  begin(track, paused = false) {
+  canStart() {
+    return this.prefs.muted || (!this.prefs.music && !this.prefs.effects) ||
+      !(this.scope.AudioContext || this.scope.webkitAudioContext) || this.context?.state === 'running';
+  }
+
+  begin(track, paused = false, previous = null) {
+    track = this.tracks[track] ? track : 'neutral';
+    if (previous && this.session?.handle === previous && this.session.track === track && !this.session.ended) {
+      this.scope.clearTimeout(this.session.retireTimer);
+      previous.setPaused(paused);
+      return previous;
+    }
     this.dispose(this.session);
     this.scope.clearTimeout(this.idleTimer);
     if (this.effectLoadFailed) {
       this.effectLoad = null;
       this.effectLoadFailed = false;
     }
-    const session = { track: this.tracks[track] ? track : 'neutral', paused, offset: 0, lastCue: new Map() };
+    const session = { track, paused, offset: 0, lastCue: new Map() };
     this.session = session;
     GESTURES.forEach((type) => this.scope.addEventListener(type, this.unlock, true));
     this.scope.document.addEventListener('visibilitychange', this.sync);
     this.sync();
-    return {
+    session.handle = {
       play: (cue) => this.play(session, cue),
       setPaused: (value) => {
         if (this.session !== session || session.paused === value) return;
@@ -85,15 +97,24 @@ export class AudioManager {
         const lastVoiceEnd = Math.max(0, ...this.voices.values());
         this.play(session, cue, true, lastVoiceEnd);
       },
+      handoff: () => {
+        session.retireTimer = this.scope.setTimeout(() => this.dispose(session), 300);
+      },
       dispose: () => this.dispose(session),
     };
+    return session.handle;
   }
 
   unlock = (event) => {
     // Touch pointerdown is not an activation on WebKit. Its up/end handlers
     // run inside the native gesture, including on the virtual game buttons.
     if (!event.isTrusted || event.repeat || (event.type === 'pointerdown' && event.pointerType === 'touch')) return;
-    if (!this.session || this.prefs.muted || (!this.prefs.music && !this.prefs.effects)) return;
+    if (this.session) this.prepare(event);
+  };
+
+  prepare(event) {
+    if (!event?.isTrusted || this.prefs.muted || (!this.prefs.music && !this.prefs.effects)) return;
+    this.scope.clearTimeout(this.idleTimer);
     try {
       const Context = this.scope.AudioContext || this.scope.webkitAudioContext;
       if (!Context) return;
@@ -112,8 +133,16 @@ export class AudioManager {
         });
       }
       this.sync();
+      if (!this.session) this.scheduleIdle(300000);
     } catch { /* An unavailable audio device never interrupts gameplay. */ }
-  };
+  }
+
+  scheduleIdle(delay) {
+    this.scope.clearTimeout(this.idleTimer);
+    this.idleTimer = this.scope.setTimeout(() => {
+      if (!this.session && this.context?.state === 'running') this.context.suspend().catch(() => {});
+    }, delay);
+  }
 
   canPlay(session) {
     return !!session && this.session === session && !session.paused && !this.scope.document.hidden && !this.prefs.muted;
@@ -280,6 +309,7 @@ export class AudioManager {
 
   dispose(session) {
     if (!session || this.session !== session) return;
+    this.scope.clearTimeout(session.retireTimer);
     this.session = null;
     GESTURES.forEach((type) => this.scope.removeEventListener(type, this.unlock, true));
     this.scope.document.removeEventListener('visibilitychange', this.sync);
@@ -288,9 +318,7 @@ export class AudioManager {
     this.pauseVictory(session.victory);
     if (this.context) {
       // Leave quick Phaser remounts warm and suspend the device after gameplay.
-      this.idleTimer = this.scope.setTimeout(() => {
-        if (!this.session && this.context.state === 'running') this.context.suspend().catch(() => {});
-      }, 1500);
+      this.scheduleIdle(1500);
     }
   }
 }
