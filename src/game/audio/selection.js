@@ -34,11 +34,13 @@ const environmentTags = new Map(Object.entries({
 }));
 
 export function selectMusic({ themeKey, secondaryThemeKey, quickStartWorld, sourcePrompt, assetMeta, gameType }, usesGeneratedArt) {
+  // Arena music is mode-first. Future variants here must all be combat tracks.
+  if (gameType === 'shooter') return 'combat';
+
   // The built-in replacement artwork takes priority over the requested world.
   if (!usesGeneratedArt) return builtInTracks.get(themeKey) ?? 'neutral';
   if (quickStartWorld) {
-    const pool = gameType === 'shooter' ? QUICK_START_WORLDS.topdown : QUICK_START_WORLDS.side;
-    const world = pool.find(({ id }) => id === quickStartWorld);
+    const world = QUICK_START_WORLDS.side.find(({ id }) => id === quickStartWorld);
     if (world && world.prompt === sourcePrompt) return quickStartTracks.get(world.id) ?? 'neutral';
   }
 
@@ -53,6 +55,5 @@ export function selectMusic({ themeKey, secondaryThemeKey, quickStartWorld, sour
   // 'city' also describes ordinary modern cities. Use a sci-fi soundtrack
   // for generated city art only when the world or art metadata identifies it.
   if (themeKey !== 'city' && builtInTracks.has(themeKey)) return builtInTracks.get(themeKey);
-  if (gameType === 'shooter' && (tags.includes('battlefield') || tags.includes('combat arena'))) return 'combat';
   return 'neutral';
 }

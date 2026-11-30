@@ -14,13 +14,30 @@ assert.equal(source({ themeKey: 'city', assetMeta: { tags: ['rooftop'] } }, true
 assert.equal(source({ themeKey: null, assetMeta: { tags: ['snow', 'desert'] } }, true), 'neutral');
 assert.equal(source({ themeKey: null, assetMeta: { tags: ['fantasy', 'jungle'] } }, true), 'forest');
 assert.equal(source({ sourcePrompt: 'This prompt mentions a volcano in the background.' }, true), 'neutral');
-assert.equal(source({ gameType: 'shooter', assetMeta: { tags: ['combat arena'] } }, true), 'combat');
-assert.equal(source({ gameType: 'shooter' }, true), 'neutral');
+const arenaConfigs = [
+  {},
+  { themeKey: 'forest', assetMeta: { tags: ['jungle'] } },
+  { themeKey: 'lava', sourcePrompt: 'A desert arena in ancient ruins', assetMeta: { tags: ['desert'] } },
+  { themeKey: 'ice', sourcePrompt: 'A medieval castle', assetMeta: { tags: ['medieval fantasy'] } },
+  { themeKey: 'city', assetMeta: { tags: ['cyberpunk'] } },
+  { themeKey: 'space', gameName: 'Ancient Ruins Assault', assetMeta: { tags: ['ruins'] } },
+  { themeKey: 'ice', secondaryThemeKey: 'lava', assetMeta: { tags: ['snow', 'volcanic'] } },
+  ...QUICK_START_WORLDS.topdown.map((world) => ({
+    quickStartWorld: world.id, sourcePrompt: world.prompt, themeKey: world.theme,
+  })),
+];
+for (const config of arenaConfigs) {
+  for (const usesGeneratedArt of [true, false]) {
+    assert.equal(source({ ...config, gameType: 'shooter' }, usesGeneratedArt), 'combat');
+  }
+}
 const desert = QUICK_START_WORLDS.side.find(({ id }) => id === 'desert-giants');
 const config = { themeKey: 'lava', quickStartWorld: desert.id, sourcePrompt: desert.prompt };
-assert.equal(source(config, true), 'desert');
-assert.equal(source(config, false), 'volcanic');
-assert.equal(source({ ...config, sourcePrompt: 'edited', assetMeta: { tags: ['forest'] } }, true), 'forest');
+for (const gameType of ['runner', 'platformer']) {
+  assert.equal(source({ ...config, gameType }, true), 'desert');
+  assert.equal(source({ ...config, gameType }, false), 'volcanic');
+  assert.equal(source({ ...config, gameType, sourcePrompt: 'edited', assetMeta: { tags: ['forest'] } }, true), 'forest');
+}
 
 let now = 0;
 let activeContexts = 0;
@@ -120,7 +137,8 @@ now += 50;
 scene.play('jump');
 assert.equal(effects().length, 2);
 
-manager.context.currentTime = 2;
+// The mix can pause after a full loop and resume at the wrapped position.
+manager.context.currentTime = 14;
 scene.setPaused(true);
 scene.play('jump');
 assert.equal(playingMusic().length, 0);

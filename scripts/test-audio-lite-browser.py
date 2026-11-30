@@ -103,6 +103,12 @@ def music(page):
     wait(page, "() => audioProbe.sounds.filter((sound) => sound.loop && sound.active).length === 1")
 
 
+def combat_music(page, files):
+    music(page)
+    tracks = [Path(item).name for item in files if item.endswith(".mp3")]
+    assert len(tracks) == 1 and tracks[0].startswith(("combat.", "combat-")), tracks
+
+
 def grounded(page):
     wait(page, """() => {
       const body = playMintScene()?.player?.body;
@@ -220,9 +226,18 @@ def mobile_shooter(page, files):
     audio.tap()
     wait(page, "playMintScene().isGamePaused")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    page.get_by_role("slider", name="Music volume").fill("24")
+    page.get_by_role("slider", name="Sound effects volume").fill("73")
+    mute = page.get_by_role("checkbox", name="Mute all audio")
+    mute.check()
     audio.tap()
-    music(page)
-    assert any("/futuristic" in item for item in files)
+    wait(page, "!playMintScene().isGamePaused")
+    assert loops(page) == 0
+    audio.tap()
+    mute.uncheck()
+    audio.tap()
+    combat_music(page, files)
+    assert page.evaluate("audioProbe.gains.map(({ gain }) => Math.round(gain.value * 100))") == [24, 73]
     assert count(page, "arenaShot") == 0
     shoot = page.get_by_role("button", name="Fire")
     input_device = page.context.new_cdp_session(page)
@@ -248,7 +263,7 @@ def mobile_shooter(page, files):
             wait(page, "playMintScene().gameModeManager.activeMode.fireCooldown <= 0")
     hear(page, "victory")
     assert loops(page) == 0 and count(page, "arenaShot") == 3
-    print("PASS mobile Shooter Arena, native touch unlock, manual fire, impacts, wave and victory sounds")
+    print("PASS mobile Shooter Arena combat loop, volume, mute, manual fire, impacts, waves and victory")
 
 
 def mobile_boxer(page, files):
@@ -394,7 +409,7 @@ def archived_arena(page, files):
     slots = ["background_far", "player", "enemy", "projectile"]
     meta = {
         "schemaVersion": 2, "slots": slots,
-        "assetMeta": {"view": "topdown", "artRev": 0, "slots": {"player": {"artRev": 0}}},
+        "assetMeta": {"view": "topdown", "artRev": 0, "tags": ["desert"], "slots": {"player": {"artRev": 0}}},
         "config": {"gameType": "shooter", "themeKey": "space", "gameName": "Ancient Ruins Assault",
                    "shooterWaveCount": 3, "shooterEdge": "wall", "shooterHazardCount": 0},
     }
@@ -415,11 +430,11 @@ def archived_arena(page, files):
         s.gameConfig.gameName === 'Ancient Ruins Assault' && s.gameModeManager.activeMode.waveCount === 3;
     }""")
     page.keyboard.press("KeyG")
-    music(page)
+    combat_music(page, files)
     page.keyboard.press("KeyF")
     hear(page, "arenaShot")
     assert not page.get_by_text("Animating your character…").is_visible()
-    print("PASS preview replay used the stored shooter config and cached sprite/arena path with stale-art repair disabled")
+    print("PASS Ancient Ruins Assault cache replay used the combat loop and stored arena art")
 
 
 def unavailable_arena(page, _files):
