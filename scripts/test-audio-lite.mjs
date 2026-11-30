@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { AudioManager } from '../src/game/audio/AudioManager.js';
 import { selectMusic } from '../src/game/audio/selection.js';
@@ -108,6 +109,7 @@ Object.assign(scope, {
 const makeManager = () => new AudioManager({
   tracks: { neutral: 'neutral', forest: 'forest', volcanic: 'slow', ice: 'missing' },
   effectUrl: 'effects',
+  victoryUrl: 'victory',
   clips: { jump: [0, 1], damage: [1, 1], gameOver: [2, 1] },
   scope,
 });
@@ -189,12 +191,41 @@ failed.play('jump');
 assert.equal(effects().length, 5);
 failed.dispose();
 assert.ok(effects().every((source) => source.stopped));
+
+const winning = manager.begin('forest');
+await tick();
+winning.finish('damage');
+winning.result('victory');
+winning.result('victory');
+await tick();
+assert.equal(playingMusic().length, 0);
+assert.equal(requests.filter((url) => url === 'victory').length, 1);
+assert.deepEqual(effects().at(-1).args, [15, 0]);
+let fanfare = effects().at(-1);
+manager.context.currentTime = 17;
+winning.setPaused(true);
+assert.ok(fanfare.stopped);
+winning.setPaused(false);
+await tick();
+assert.deepEqual(effects().at(-1).args, [17, 2]);
+fanfare = effects().at(-1);
+manager.setPreferences({ effects: 0.45, muted: true });
+assert.ok(fanfare.stopped);
+manager.setPreferences({ muted: false });
+await tick();
+assert.deepEqual(effects().at(-1).args, [17, 2]);
+assert.equal(gains[1].gain.value, 0.45);
+fanfare = effects().at(-1);
+manager.begin('forest').dispose();
+assert.ok(fanfare.stopped);
+assert.equal(requests.filter((url) => url === 'victory').length, 1);
 scope.clearTimeout(manager.idleTimer);
 
 const mediaRoot = new URL('../src/game/audio/', import.meta.url);
 const cues = JSON.parse(await readFile(new URL('effectClips.json', mediaRoot), 'utf8'));
-assert.notDeepEqual(cues.victory, cues.gameOver);
-assert.notDeepEqual(cues.victory, cues.waveComplete);
+assert.equal(cues.victory, undefined);
+const approved = await readFile(new URL('media/victory.mp3', mediaRoot));
+assert.equal(createHash('sha256').update(approved).digest('hex'), '1ae7b9770ab6f58842d518a937582ccbff04be6a2aeb24fb5b6d508b8c905002');
 const wave = await readFile(new URL('media/effects.wav', mediaRoot));
 const sampleRate = wave.readUInt32LE(24);
 const dataSize = wave.readUInt32LE(wave.indexOf('data') + 4);

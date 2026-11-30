@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { IconPlay } from '../components/Icons';
-import victory from './victory-audio/victory.mp3?url&no-inline';
+import victory from '../game/audio/media/victory.mp3?url&no-inline';
 import happyEnding from './victory-audio/happy-ending.mp3?url&no-inline';
 import marchingFanfare from './victory-audio/marching-fanfare.mp3?url&no-inline';
 import './VictoryAudioReview.css';
@@ -74,7 +74,7 @@ export default function VictoryAudioReview() {
           })}
         </div>
         {failed && <p className="pm-victory-review__notice" role="alert">Playback failed. Press Play to try again.</p>}
-        <p className="pm-victory-review__notice">Music by Beatscribe · <a href={`${source}/README.md`}>CC0 source and credits</a>. The current game cue stays in place until a fanfare is approved.</p>
+        <p className="pm-victory-review__notice">Music by Beatscribe · <a href={`${source}/README.md`}>CC0 source and credits</a>. Option A is the approved final victory fanfare.</p>
       </main>
       <audio ref={player} preload="none"
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}

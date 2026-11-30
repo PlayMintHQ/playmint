@@ -33,7 +33,7 @@ window.AudioContext = class extends window.AudioContext {
       start(...args);
       const [when, offset, duration] = args;
       const startAt = Math.max(when, this.currentTime);
-      const next = { loop: node.loop, offset, duration, startAt, active: true, length: node.buffer.length };
+      const next = { loop: node.loop, offset, duration, startAt, active: true, bufferDuration: node.buffer.duration };
       audioProbe.sounds.push(next);
       node.addEventListener('ended', () => { next.active = false; });
       const stop = node.stop.bind(node);
@@ -86,11 +86,17 @@ def launch(page, game_type, theme, **settings):
 
 
 def count(page, cue):
+    if cue == "victory":
+        return page.evaluate("audioProbe.sounds.filter(s => !s.loop && s.duration === undefined && s.bufferDuration >= 5 && s.bufferDuration <= 8).length")
     return page.evaluate("""([offset, duration]) => audioProbe.sounds.filter(
       (sound) => !sound.loop && sound.offset === offset && sound.duration === duration).length""", CLIPS[cue])
 
 
 def hear(page, cue, calls=1):
+    if cue == "victory":
+        page.wait_for_function("n => audioProbe.sounds.filter(s => !s.loop && s.duration === undefined && s.bufferDuration >= 5 && s.bufferDuration <= 8).length >= n",
+                               arg=calls, timeout=10000)
+        return
     page.wait_for_function("""([offset, duration, calls]) => audioProbe.sounds.filter(
       (sound) => !sound.loop && sound.offset === offset && sound.duration === duration).length >= calls""",
                            arg=[*CLIPS[cue], calls], timeout=10000)
