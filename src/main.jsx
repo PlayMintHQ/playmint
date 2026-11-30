@@ -18,6 +18,11 @@ async function boot() {
     createRoot(document.getElementById('root')).render(<VictoryAudioReview />)
     return
   }
+  if (reviewBuild && /^\/boss-review\/?$/.test(window.location.pathname)) {
+    const { default: BossReview } = await import('./devtools/BossReview.jsx')
+    createRoot(document.getElementById('root')).render(<BossReview />)
+    return
+  }
   if (reviewBuild && /^\/loot-review\/?$/.test(window.location.pathname)) {
     const { default: LootReview } = await import('./devtools/LootReview.jsx')
     createRoot(document.getElementById('root')).render(<LootReview />)

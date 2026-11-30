@@ -7,6 +7,8 @@ import { getCornerMargins } from '../uiZones';
 import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../../gameConfig';
 import { buildCampaignLayout } from '../gameplaySettings';
 import { bossProfile } from '../progression';
+import ContextBossCombat, { compatibleBossTexture } from '../bosses/Combat';
+import { bossNotice, bossTuning } from '../bosses/profile';
 import { placeEnemy } from './platformerPlacement';
 import { createLevelMarker } from './levelMarker';
 import EnemyCombat from './EnemyCombat';
@@ -418,7 +420,7 @@ export default class PlatformerMode extends BaseMode {
         }
       }
     }
-    this.updateBoss(time);
+    this.updateBoss(time, delta);
     let isMoving = false;
 
     // Movement Logic with organic acceleration and friction deceleration
@@ -623,7 +625,7 @@ export default class PlatformerMode extends BaseMode {
     
     enemy.health = Math.max(0, enemy.health - damage);
     const boss = enemy === this.boss;
-    if (boss) this.scene.setBossHealth('Guardian', enemy.health, this.bossTuning.health);
+    if (boss) this.publishBossHealth();
     this.awardScore(10);
     
     if (enemy.health <= 0) {
@@ -638,6 +640,7 @@ export default class PlatformerMode extends BaseMode {
       // their own arcade body — a real emitter is cheaper and reads better.
       this.scene.fx?.enemyKilled(enemy, 100);
       this.scene.fx?.hitstop(60);
+      if (boss) this.contextBoss?.finish();
       if (enemy.scene) enemy.destroy();
       this.checkRequiredEnemies();
 
@@ -647,12 +650,14 @@ export default class PlatformerMode extends BaseMode {
       // Damage flash. The tween this replaces listed no tweened property at all
       // (targets/duration/yoyo only), so it animated nothing and merely served
       // as a 60ms timer — the hit had no visible response whatsoever.
+      if (boss) this.contextBoss?.hurt();
       this.scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => {
         // Red is the persistent "damaged" marker, not part of the flash.
         if (!enemy.active) return;
-        if (enemy.encounter) enemy.clearTint();
+        if (boss && this.contextBoss) this.contextBoss.restoreTint();
+        else if (enemy.encounter) enemy.clearTint();
         else enemy.setTint(boss ? 0xe38cff : 0xff0000);
       });
     }
@@ -682,6 +687,8 @@ export default class PlatformerMode extends BaseMode {
 
   handlePlayerEnemyCollision(_player, enemy) {
     if (enemy._dying || enemy.encounter) return;
+    if (enemy === this.boss && this.contextBoss &&
+      (this.contextBoss.phase !== 'attack' || this.contextBoss.pattern !== 'charge')) return;
     this.scene.damagePlayer();
   }
 
@@ -696,27 +703,66 @@ export default class PlatformerMode extends BaseMode {
     }
     if (this.boss) return;
     const { scene } = this;
-    this.bossTuning = bossProfile('platformer', scene.gameConfig.difficulty);
-    const x = Math.min(this.winZone.x + 195, this.worldWidth - 72);
-    const boss = this.makeEnemy(true);
-    const support = this.floorBodies.find((body) => x >= body.left && x <= body.right);
-    this.bossLane = support && placeEnemy(boss, support, this.solidBodies, x);
-    if (!this.bossLane) {
-      boss.destroy();
-      return;
+    const profile = scene.contextualBoss;
+    const support = this.floorBodies.find((body) => this.winZone.x >= body.left && this.winZone.x <= body.right);
+    const x = Math.min(this.winZone.x + 195, (support?.right ?? this.worldWidth) - 72);
+    if (compatibleBossTexture(scene, profile) && support) {
+      this.bossTuning = bossTuning(profile, scene.gameConfig.difficulty);
+      const fighter = this.makeEnemy(true, null, profile);
+      const lane = placeEnemy(fighter, support, this.solidBodies, x);
+      // The entrance and boss must share the reserved ground lane. Do not
+      // place a wider fixture beyond a ceiling or on the far side of a pit.
+      if (lane && this.winZone.x >= lane.left && this.winZone.x <= lane.right && lane.x - this.winZone.x >= 90) {
+        this.boss = fighter;
+        this.bossLane = lane;
+        this.contextBoss = new ContextBossCombat(scene, fighter, profile, this.bossTuning, {
+          lane, solids: () => this.solidBodies, collisionTargets: [this.platforms, this.floorTarget],
+        });
+      } else fighter.destroy();
+    }
+    if (!this.boss) {
+      this.bossTuning = bossProfile('platformer', scene.gameConfig.difficulty);
+      const fighter = this.makeEnemy(true);
+      const classicX = Math.min(this.winZone.x + 195, this.worldWidth - 72);
+      const classicSupport = this.floorBodies.find((body) => classicX >= body.left && classicX <= body.right);
+      this.bossLane = classicSupport && placeEnemy(fighter, classicSupport, this.solidBodies, classicX);
+      if (!this.bossLane) {
+        fighter.destroy();
+        return;
+      }
+      this.boss = fighter;
     }
     this.exitMarker.destroy();
-    this.boss = boss;
     this.bossPhase = 'approach';
     this.bossAt = scene.time.now + 750;
-    scene.setBossHealth('Guardian', boss.health, boss.health);
+    this.publishBossHealth();
     scene.audio?.play('waveComplete');
-    scene.fx?.burst(boss.x, boss.y, { color: 0xe38cff, count: 12, speed: 150 });
+    scene.fx?.burst(this.boss.x, this.boss.y, { color: this.bossTuning.color || 0xe38cff, count: 12, speed: 150 });
   }
 
-  updateBoss(time) {
+  publishBossHealth() {
+    if (this.contextBoss) this.contextBoss.publish();
+    else this.scene.setBossHealth('Guardian', this.boss.health, this.bossTuning.health, bossNotice(this.scene.contextualBoss));
+  }
+
+  moveContextBoss(distance) {
+    const { boss, bossLane, contextBoss, scene } = this;
+    const ranged = contextBoss.profile.movement !== 'ground-charge';
+    const direction = Math.sign(scene.player.x - boss.x) || 1;
+    const toward = distance > (ranged ? 238 : 140);
+    const retreat = distance < 115 && ranged && contextBoss.profile.movement === 'ground-retreat';
+    const move = toward ? direction : retreat ? -direction : 0;
+    const space = move > 0 ? bossLane.right - boss.x : boss.x - bossLane.left;
+    boss.setVelocityX(move * Phaser.Math.Clamp((space - 4) * 8, 0, retreat ? 75 : 125));
+  }
+
+  updateBoss(time, delta) {
     const boss = this.boss;
     if (!boss?.active) return;
+    if (this.contextBoss) {
+      this.contextBoss.update(delta, (distance) => this.moveContextBoss(distance));
+      return;
+    }
     const { scene } = this;
     const difference = scene.player.x - boss.x;
     const facing = Math.sign(difference) || 1;
@@ -879,11 +925,17 @@ export default class PlatformerMode extends BaseMode {
       ? 'dyn_enemy' : (this.scene.activeTheme?.enemyTexture || 'dude');
   }
 
-  makeEnemy(boss = false, role = null) {
-    const texture = role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
+  makeEnemy(boss = false, role = null, profile = null) {
+    const texture = profile ? profile.asset.key : role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
     const enemy = this.enemies.create(0, 0, texture);
     enemy.health = boss ? this.bossTuning.health : 3;
     enemy.setGravityY(this.gravity).setCollideWorldBounds(true);
+    if (profile) {
+      const { width, height } = profile.collision;
+      enemy.setDepth(3);
+      enemy.body.setSize(width, height, true).setOffset((enemy.width - width) / 2, enemy.height - height);
+      return enemy;
+    }
     if (role) {
       enemy.body.setSize(enemy.width * 0.68, enemy.height * 0.92, true);
     } else if (texture === 'fox') {

@@ -382,7 +382,9 @@ export default class ShooterMode extends BaseMode {
     const player = scene.player;
     if (this.arenaView) { this.arenaView.destroy(); this.arenaView = null; }
     const here = player ? [{ x: player.x - 110, y: player.y - 110, width: 220, height: 220 }] : [];
-    this.buildArena([...this.coverRects, ...here]);
+    const boss = this.boss?.context?.fighter;
+    const keepBossClear = boss?.active ? [{ x: boss.x - 62, y: boss.y - 62, width: 124, height: 124 }] : [];
+    this.buildArena([...this.coverRects, ...here, ...keepBossClear]);
     // Cover left standing in a new void band would float in the air: drop it.
     if (this.cover && this.arena.edge !== 'wall') {
       const p = this.arena.platform;
@@ -708,7 +710,7 @@ export default class ShooterMode extends BaseMode {
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
       enemy.rotation = heading;
     }
-    this.boss?.update(time);
+    this.boss?.update(time, delta);
 
     // Hazards (the player). One-hit death is unchanged; a fall is instant, a burn
     // or drowning needs `lethalAfter` ms on the surface, so brushing an edge of a
@@ -910,19 +912,19 @@ export default class ShooterMode extends BaseMode {
 
       scene.fx?.enemyKilled(enemy, 100);
       scene.fx?.hitstop(60);
+      if (boss) this.boss.finish();
       if (enemy.scene) enemy.destroy();
 
       this.awardScore(100);
-      if (boss) {
-        this.boss.finish();
-        scene.winGame();
-      }
+      if (boss) scene.winGame();
     } else {
+      if (boss) this.boss.context?.hurt();
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
         if (!enemy.active) return;
-        if (enemy.encounter) enemy.clearTint();
+        if (boss && this.boss.context) this.boss.context.restoreTint();
+        else if (enemy.encounter) enemy.clearTint();
         else enemy.setTint(boss ? 0xf3a1ff : 0xff0000);
       });
     }
@@ -942,7 +944,7 @@ export default class ShooterMode extends BaseMode {
   }
 
   handlePlayerEnemyCollision(_player, enemy) {
-    if (enemy._dying || this.falling || (enemy.encounter && enemy.encounter.role !== 'chaser')) return;
+    if (enemy._dying || this.falling || this.boss?.context?.fighter === enemy || (enemy.encounter && enemy.encounter.role !== 'chaser')) return;
     this.scene.damagePlayer();
   }
 

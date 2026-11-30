@@ -176,6 +176,7 @@ const HudHeader = ({
         <div className="hud-progress hud-progress__boss">
           <label htmlFor="pm-boss-health">{runProgress.boss.name}</label>
           <progress id="pm-boss-health" value={runProgress.boss.hearts} max={runProgress.boss.max} />
+          {runProgress.boss.notice && <small>{runProgress.boss.notice}</small>}
         </div>
       )}
 

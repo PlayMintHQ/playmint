@@ -26,7 +26,7 @@ export function createRunProgress(config) {
   return {
     stage: 1,
     levels: hasCampaign ? Math.min(campaign, gameType === 'shooter' ? waves : MAX_LEVELS) : 0,
-    bossEnabled: combat && hasCampaign,
+    bossEnabled: combat && hasCampaign && config.bossEnabled !== false && config.progression?.bossEnabled !== false,
     maxHearts,
     hearts: maxHearts,
   };

@@ -14,6 +14,7 @@ import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
+import { resolveBoss } from './bosses/profile';
 import { createRunProgress } from './progression';
 
 
@@ -32,6 +33,8 @@ export default class GameManagerScene extends Phaser.Scene {
     // unaffected. Do NOT use <base href> instead: it would retarget App's
     // relative '#config=' replaceState.
     this.load.setPath('/');
+    const bossAsset = this.contextualBoss?.asset;
+    if (bossAsset && !this.textures.exists(bossAsset.key)) this.load.image(bossAsset.key, bossAsset.url.slice(1));
 
     // Configure Phaser loader to handle cross-origin image requests
     this.load.crossOrigin = 'anonymous';
@@ -42,7 +45,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
-      if (!String(fileObj.key).startsWith('dyn_')) {
+      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('dyn_')) {
         window.dispatchEvent(new CustomEvent('playmint-error', { detail: { message: errorMsg } }));
       }
     });
@@ -133,6 +136,7 @@ export default class GameManagerScene extends Phaser.Scene {
       ...liveConfig
     };
     this.artThemeKey = liveConfig.themeKey;
+    this.contextualBoss = resolveBoss(this.gameConfig);
     this.progress = pendingStage?.progress ?? createRunProgress(this.gameConfig);
     this.score = pendingStage?.score ?? 0;
 
@@ -1153,8 +1157,8 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
-  setBossHealth(name, hearts, max) {
-    this.bossVitals = { name, hearts, max };
+  setBossHealth(name, hearts, max, notice = null) {
+    this.bossVitals = { name, hearts, max, notice };
     this.publishProgress();
   }
 
@@ -1211,6 +1215,8 @@ export default class GameManagerScene extends Phaser.Scene {
 
     this.isGameOver = true;
     this.deathCause = cause;
+    const mode = this.gameModeManager?.activeMode;
+    (mode?.contextBoss || mode?.boss?.context)?.clearAttacks();
     this.loot?.ward.setVisible(false);
     if (this.loot) this.publishProgress();
     if (this.progress.hearts > 0) {
