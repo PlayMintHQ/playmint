@@ -21,6 +21,7 @@ import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 import { QUICK_START_WORLDS, makeQuickStartKey } from '../quickStart.js';
+import { MELEE_CLIP_SLOT } from '../meleeClip.js';
 
 const SCHEMA_VERSION = 2;
 // Versions a SAVED game may restore from by id (2026-11-07). The stored layout
@@ -116,15 +117,21 @@ const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
 // Blob → data URL → decoded HTMLImageElement, per slot. Data URLs (not object
 // URLs) on purpose: restored images are then behaviorally identical to fresh
 // pipeline output (img.src is a data URL), so restyle/reboot paths need no
-// special-casing. Throws on any failure — the caller deletes the entry.
+// special-casing. Required art failures invalidate the entry. Optional melee
+// art can be skipped so a corrupt clip cannot make an existing game unplayable.
 const rehydrateEntry = async (entry, cancelToken) => {
   const slots = Object.entries(entry.images || {});
   if (slots.length === 0) throw new Error('empty cache entry');
   const preloadedImages = {};
   for (const [slot, blob] of slots) {
     if (cancelToken?.cancelled) throw cancelledError();
-    preloadedImages[slot] = await loadImage(await blobToDataUrl(blob), { crossOrigin: null });
+    try {
+      preloadedImages[slot] = await loadImage(await blobToDataUrl(blob), { crossOrigin: null });
+    } catch (err) {
+      if (slot !== MELEE_CLIP_SLOT) throw err;
+    }
   }
+  if (Object.keys(preloadedImages).length === 0) throw new Error('no readable cache art');
   return preloadedImages;
 };
 

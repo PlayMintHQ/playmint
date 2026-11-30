@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import MeleeAttack from '../objects/MeleeAttack';
+import ActionMeleePlayback from './ActionMeleePlayback';
 import { getCornerMargins } from '../uiZones';
 import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../../gameConfig';
 
@@ -71,6 +72,7 @@ export default class PlatformerMode extends BaseMode {
     const spawnX = theme.spawnX || 150;
     const spawnY = typeof theme.spawnY === 'number' ? (this.scene.LOGICAL_FLOOR_Y + theme.spawnY) : (this.scene.LOGICAL_FLOOR_Y - 250);
     this.scene.player.setPosition(spawnX, spawnY);
+    this.meleePlayback = ActionMeleePlayback.create(this.scene);
 
     // Camera follow - handled via Multi-Camera Manager
     if (this.scene.cameraManager) {
@@ -426,23 +428,27 @@ export default class PlatformerMode extends BaseMode {
 
     this.meleeCooldown = this.MELEE_COOLDOWN_MS;
 
-    // Flash the player white to show an attack was registered
-    this.scene.player.setTintFill(0xffffff);
-    this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
-
     // Retrieve an inactive MeleeAttack from the pool
     const atk = this.meleeAttacks.get();
-    if (!atk) return;   // Pool exhausted – silently skip
+    if (atk) {
+      const isFacingLeft = this.scene.player.flipX;
+      // Dynamic players are anchored at the feet. Use the body center for the hitbox.
+      const offsetX = isFacingLeft ? -72 : 72;
+      atk.swing(
+        this.scene.player.x + offsetX,
+        this.scene.player.body.center.y,
+        isFacingLeft
+      );
+      if (this.meleePlayback?.start(isFacingLeft)) {
+        // Its animation still runs to release the original hitbox back to the pool.
+        atk.setVisible(false);
+        return;
+      }
+    }
 
-    const isFacingLeft = this.scene.player.flipX;
-    // Place the slash in front of the player. Use the body center — dynamic-asset
-    // players have origin (0.5, 1), so player.y is the FEET, not the torso.
-    const offsetX = isFacingLeft ? -72 : 72;
-    atk.swing(
-      this.scene.player.x + offsetX,
-      this.scene.player.body.center.y,
-      isFacingLeft
-    );
+    // Legacy characters keep the feedback flash and visible slash.
+    this.scene.player.setTintFill(0xffffff);
+    this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
   }
 
   shoot() {
@@ -634,6 +640,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.meleePlayback?.destroy();
+    this.meleePlayback = null;
     if (this.resizeTimeout) {
       clearTimeout(this.resizeTimeout);
     }
