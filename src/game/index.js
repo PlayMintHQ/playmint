@@ -10,6 +10,8 @@ const config = {
   },
   pixelArt: true,
   roundPixels: true,
+  // PlayMint opens one shared Web Audio context after a gameplay gesture.
+  audio: { noAudio: true },
   input: {
     activePointers: 4,
     keyboard: true,

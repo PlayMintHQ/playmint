@@ -407,6 +407,7 @@ export default class ShooterMode extends BaseMode {
   environmentKill(enemy, surface) {
     const { scene } = this;
     enemy._dying = true;
+    scene.audio?.play('enemyDefeat');
     if (enemy.body) enemy.body.enable = false;
     const fall = SURFACE[surface]?.kind === 'fall';
     if (!fall) enemy.setTint(surface === 'acid' ? 0x9dff3a : surface === 'deep' ? 0x6ab8ff : 0xff6a2a);
@@ -678,6 +679,7 @@ export default class ShooterMode extends BaseMode {
     // Wave clear / win condition.
     if (this.enemies.countActive(true) === 0) {
       if (this.currentWave < this.waveCount) {
+        scene.audio?.play('waveComplete');
         this.spawnWave();
       } else if (scene.winGame) {
         scene.winGame();
@@ -770,6 +772,7 @@ export default class ShooterMode extends BaseMode {
     projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
 
     projectile.fireAt(player.x, player.y, targetX, targetY, this.projectileSpeed);
+    scene.audio?.play('arenaShot');
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.
