@@ -168,7 +168,7 @@ export default class PlatformerMode extends BaseMode {
     this.scene.physics.add.overlap(this.meleeAttacks, this.enemies, (atk, enemy) => {
       if (!atk.hasHit) {
         atk.hasHit = true;
-        this.damageEnemy(enemy);
+        this.damageEnemy(enemy, atk.damage);
       }
     });
 
@@ -570,6 +570,7 @@ export default class PlatformerMode extends BaseMode {
     const atk = this.meleeAttacks.get();
     if (atk) {
       const isFacingLeft = this.scene.player.flipX;
+      atk.damage = this.scene.loot?.has('melee') ? 2 : 1;
       // Dynamic players are anchored at the feet. Use the body center for the hitbox.
       const offsetX = isFacingLeft ? -72 : 72;
       atk.swing(
@@ -617,15 +618,16 @@ export default class PlatformerMode extends BaseMode {
     }
   }
 
-  damageEnemy(enemy) {
+  damageEnemy(enemy, damage = 1) {
     if (!enemy || !enemy.active || enemy._dying) return;
     
-    enemy.health -= 1;
+    enemy.health = Math.max(0, enemy.health - damage);
     const boss = enemy === this.boss;
     if (boss) this.scene.setBossHealth('Guardian', enemy.health, this.bossTuning.health);
     this.awardScore(10);
     
     if (enemy.health <= 0) {
+      if (!boss && this.scene.loot) this.scene.loot.dropEnemy(enemy, this.lootLanding(enemy));
       // Mark dying immediately to prevent double-processing from rapid overlaps
       enemy._dying = true;
       if (enemy.body) {
@@ -654,6 +656,28 @@ export default class PlatformerMode extends BaseMode {
         else enemy.setTint(boss ? 0xe38cff : 0xff0000);
       });
     }
+  }
+
+  lootLanding(enemy) {
+    const { center, bottom } = enemy.body;
+    const supports = this.questPursuit?.reachableLanes || this.floorBodies.map((body) => ({
+      left: body.left, right: body.right, y: body.top,
+    }));
+    let best = null, nearest = Infinity;
+    for (const lane of supports) {
+      if (lane.right - lane.left < 29 || lane.y < bottom - 4 || lane.y > bottom + 76) continue;
+      const x = Math.max(lane.left + 14, Math.min(center.x, lane.right - 14));
+      if (Math.abs(x - center.x) > 66) continue;
+      const y = lane.y - 17;
+      if (this.solidBodies.some((body) =>
+        x + 12 > body.left && x - 12 < body.right && y + 12 > body.top && y - 12 < body.bottom)) continue;
+      const cost = Math.abs(x - center.x) + Math.abs(lane.y - bottom);
+      if (cost < nearest) {
+        nearest = cost;
+        best = { x, y };
+      }
+    }
+    return best;
   }
 
   handlePlayerEnemyCollision(_player, enemy) {
@@ -730,7 +754,7 @@ export default class PlatformerMode extends BaseMode {
     if (this.terrain && ['worldWidth', 'actionWalkSpeed', 'actionGravity', 'actionJumpHeight']
       .some((key) => oldConfig[key] !== newConfig[key])) {
       const { scene } = this;
-      scene.pendingStage = { config: scene.gameConfig, progress: scene.progress, score: scene.score };
+      scene.pendingStage = { config: scene.gameConfig, progress: scene.progress, score: scene.score, lootState: scene.loot?.state };
       scene.scene.restart();
       return;
     }

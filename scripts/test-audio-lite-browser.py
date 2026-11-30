@@ -78,10 +78,23 @@ def wait(page, value):
     page.wait_for_function(value, timeout=12000)
 
 
+def enter(page):
+    start = page.get_by_role('button', name='Tap to Play', exact=True)
+    # A previous Play gesture or a muted browser can already have a canvas.
+    # Wait for either path so asynchronous cached preview routes still work.
+    start.or_(page.locator('canvas')).first.wait_for()
+    if start.is_visible():
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            start.tap()
+        else:
+            start.click()
+
+
 def launch(page, game_type, theme, **settings):
     payload = {"gameType": game_type, "gameName": "Audio Lite test", "themeKey": theme, **settings}
     encoded = base64.b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode()
     assert page.goto(f"{ORIGIN}/?audioTest={game_type}#config={encoded}").ok
+    enter(page)
     wait(page, "() => playMintScene()?.gameModeManager?.activeMode && playMintScene()?.player?.body")
 
 
@@ -127,9 +140,8 @@ def runner(page, files):
     launch(page, "runner", "lava")
     page.evaluate("playMintScene().gameModeManager.activeMode.obstacleTimer.paused = true")
     grounded(page)
-    assert page.evaluate("audioProbe.contexts") == 0 and not files, (page.evaluate("audioProbe.contexts"), files)
-    page.keyboard.press("KeyA")
     music(page)
+    assert page.evaluate("audioProbe.contexts") == 1
     assert len(files) == 2 and any("/volcanic" in item for item in files), files
     grounded(page)
     page.keyboard.press("Space")
@@ -183,8 +195,6 @@ def runner(page, files):
     assert loops(page) == 0
     wait(page, "audioProbe.context.state === 'suspended'")
     launch(page, "platformer", "ice", actionEnemyCount=0, actionProjectileEnabled=True)
-    assert loops(page) == 0
-    page.keyboard.press("KeyA")
     music(page)
     assert any("/ice" in item for item in files)
     page.get_by_role("button", name="Audio settings").click()
@@ -275,6 +285,7 @@ def mobile_shooter(page, files):
 
 def mobile_boxer(page, files):
     assert page.goto(ORIGIN + "/melee-preview").ok
+    enter(page)
     grounded(page)
     page.keyboard.press("KeyD")
     music(page)
@@ -431,6 +442,7 @@ def archived_arena(page, files):
 
     page.route(f"**/mock-blob/games/{cache_id}/*.png", serve_art)
     assert page.goto(ORIGIN + "/audio-arena-review").ok
+    enter(page)
     wait(page, """() => {
       const s = playMintScene();
       return s?.useDynPlayer && s.player.texture.key === 'dyn_player' && s.textures.exists('dyn_enemy') &&

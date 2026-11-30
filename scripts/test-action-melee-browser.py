@@ -54,8 +54,19 @@ def wait(page, condition):
     )
 
 
+def enter(page):
+    start = page.get_by_role('button', name='Tap to Play', exact=True)
+    start.or_(page.locator('canvas')).first.wait_for()
+    if start.is_visible():
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            start.tap()
+        else:
+            start.click()
+
+
 def fixture(page):
     assert page.goto(ORIGIN + "/melee-preview").ok
+    enter(page)
     wait(page, "s.gameConfig.name === 'Verified unarmed boxer' && mode.meleePlayback && s.player.body.blocked.down")
 
 
@@ -200,6 +211,7 @@ def restore_saved_games(page):
     for kind, encoded in hashes.items():
         # A full navigation exercises the saved config's boot and art lookup.
         assert page.goto(f"{ORIGIN}/?fixture={kind}#config={encoded}").ok
+        enter(page)
         wait(page, f"s.gameConfig.gameId === 'melee-fixture-{kind}' && s.useDynPlayer && s.player.body.blocked.down")
         if kind == "new":
             page.keyboard.press("KeyE")

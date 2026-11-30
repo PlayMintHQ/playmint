@@ -1,3 +1,4 @@
+import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { applyNewGameSettings, applyDifficultyPreset } from '../game/gameplaySettings';
@@ -54,7 +55,7 @@ const getRandomDifficulty = () => {
   return Math.floor(Math.random() * 10) + 1;
 };
 
-const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
+const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [transitionPhase, setTransitionPhase] = useState('idle');
@@ -208,6 +209,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const handleGenerate = (e) => {
     e.preventDefault();
     if (isGenerating) return;
+    gameAudio.prepare(e.nativeEvent);
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
     processPrompt(prompt).catch(console.error);
@@ -287,7 +289,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         }
         fallback ??= res;
       }
-      setTerminalLogs(prev => [...prev, `[CACHE] "${pick.world.label}" could not be loaded — picking another world.`]);
+      const unavailableWorld = pick.world.label;
+      setTerminalLogs(prev => [...prev, `[CACHE] "${unavailableWorld}" could not be loaded — picking another world.`]);
       pick = pickQuickStartWorld(qs.view, { cachedIds: qs.cachedIds, canSpend: false, recent: [...readRecent(qs.view), ...tried] });
       if (pick && tried.has(pick.world.id)) pick = null;
     }
@@ -680,9 +683,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // Quick Start (2026-11-07): a random world from the shared pool — never the
   // last few seen — instead of one ice art set per mode. See src/game/quickStart.js.
   const quickStartBusyRef = useRef(false);
-  const generateRandom = async (worldId) => {
+  const generateRandom = async (worldId, event) => {
     // The pool lookup runs before the compile screen appears — ignore repeat clicks.
     if (quickStartBusyRef.current) return;
+    gameAudio.prepare(event?.nativeEvent);
     quickStartBusyRef.current = true;
     const token = beginRun();
     // Immediate feedback: the pool lookup below (IndexedDB + server) can take
@@ -849,7 +853,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </section>
                   <div className="pm-beta-guest">
                     <p>No account needed to generate and play.</p>
-                    <button type="button" className="pm-btn pm-btn-muted" onClick={() => generateRandom()}>Quick Start</button>
+                    <button type="button" className="pm-btn pm-btn-muted" onClick={(event) => generateRandom(undefined, event)}>Quick Start</button>
                   </div>
                 </>
               ) : (
@@ -898,7 +902,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           </>
         )}
       </div>
-      {isHome && !compiling && <HomeSections />}
+      {isHome && !compiling && <HomeSections onPlay={onPlaySaved} />}
     </main>
   );
 };

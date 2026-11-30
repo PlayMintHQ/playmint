@@ -63,6 +63,7 @@ CLEAR_ENEMIES = """() => {
 def open_encounter(page, mode, tier):
     url = f'{audio["ORIGIN"]}/enemy-review?mode={mode}&difficulty={tier}'
     assert page.goto(url, wait_until='domcontentloaded').ok
+    audio['enter'](page)
     wait(page, 'playMintScene()?.gameModeManager?.activeMode?.enemyCombat')
     wait(page, 'playMintScene().gameModeManager.activeMode.enemies.countActive(true) === 3')
 

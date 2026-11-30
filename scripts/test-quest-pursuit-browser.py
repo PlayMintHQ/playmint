@@ -9,6 +9,7 @@ wait = audio['wait']
 
 def review(page):
     assert page.goto(f'{audio["ORIGIN"]}/enemy-review?mode=quest', wait_until='domcontentloaded').ok
+    audio['enter'](page)
     wait(page, 'playMintScene()?.gameModeManager?.activeMode?.gateOpen === false')
 
 

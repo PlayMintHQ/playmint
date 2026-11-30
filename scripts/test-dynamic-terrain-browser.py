@@ -10,6 +10,7 @@ wait = audio['wait']
 def start(page, scenario, tier='normal'):
     assert page.goto(f'{audio["ORIGIN"]}/terrain-review?scenario={scenario}&difficulty={tier}',
                      wait_until='domcontentloaded').ok
+    audio['enter'](page)
     wait(page, 'playMintScene()?.gameModeManager?.activeMode?.terrain')
     audio['grounded'](page)
 

@@ -55,12 +55,12 @@ export default function AudioSettings({ open, onOpenChange }) {
               <input
                 type="range" min="0" max="100" value={Math.round(settings[channel] * 100)}
                 aria-label={label}
-                onChange={(event) => gameAudio.setPreferences({ [channel]: Number(event.target.value) / 100 })}
+                onChange={(event) => gameAudio.setPreferences({ [channel]: Number(event.target.value) / 100 }, event.nativeEvent)}
               />
             </label>
           ))}
           <label className="pm-game-audio__mute">
-            <input type="checkbox" checked={settings.muted} onChange={(event) => gameAudio.setPreferences({ muted: event.target.checked })} />
+            <input type="checkbox" checked={settings.muted} onChange={(event) => gameAudio.setPreferences({ muted: event.target.checked }, event.nativeEvent)} />
             Mute all audio
           </label>
         </div>

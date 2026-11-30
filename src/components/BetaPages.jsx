@@ -10,7 +10,7 @@ const features = [
   { title: 'Publish & share', description: 'Sign in to publish your games and share a link to your world.', to: '/my-games', art: 'hero-world', Icon: IconGlobe },
 ];
 
-export function HomeSections() {
+export function HomeSections({ onPlay }) {
   return (
     <>
       <section className="pm-beta-section pm-beta-feature-section pm-beta-width">
@@ -29,7 +29,7 @@ export function HomeSections() {
           <h2>One prompt. <span>Multiple worlds.</span></h2>
           <BetaLink to="/explore" className="pm-btn pm-btn-muted"><IconCompass /> Explore worlds</BetaLink>
         </div>
-        <CommunityCatalogue compact />
+        <CommunityCatalogue compact onPlay={onPlay} />
       </section>
       <BetaPricing />
       <section className="pm-beta-last-cta">
