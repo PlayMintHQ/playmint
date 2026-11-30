@@ -46,3 +46,13 @@ The original Ogg redistributions were taken from the [Open Game SFX Index](https
 The static assets total about 2.73 MB. A first audible game downloads one 110–547 KB music track and one 204 KB effect bank. Disabled channels do not request their media. Vite gives the assets content-based filenames so repeats use the browser cache, while the manager keeps only the latest music buffer and the shared effect bank in memory. The audio system adds no per-frame or per-generation work and no Gemini or PixelLab calls.
 
 Run `node scripts/test-audio-lite.mjs` for selection, activation, mixes, session teardown and sound bank validation. Run `npm run dev -- --host 127.0.0.1 --port 4188` and `python scripts/test-audio-lite-browser.py` for real Phaser and Web Audio checks in desktop and touch-emulated Chromium. Browser tests block external traffic and reject paid-route attempts.
+
+### Runner restart follow-up
+
+Repeated scene restarts reused Phaser's scale and input managers. Before the correction, each boot added a scale listener, two scene teardown listeners, and two touch pointers until Phaser's cap. Some earlier scene closures also left transition listeners behind. Resize and orientation work could remain queued across boots. Cleanup now removes the current run's hooks and timers. The game uses the touch pointers already allocated by its Phaser runtime. The audio sliders update audio preferences and gains. The panel uses the normal scene pause.
+
+The regression test checks listener and pointer counts, stale orientation work, viewport bounds, texture identity, and animation after three restarts. It exercises both built-in art and a local IndexedDB sprite-sheet fixture. The original Android-only disappearance was not reproduced in the isolated Chromium run.
+
+### Saved Shooter Arena review
+
+Open `/audio-arena-review` on a branch preview to play **Ancient Ruins Assault**, a completed art set in PlayMint's existing shared Quick Start cache. The route loads the stored game configuration and artwork before starting the real app. Background character repairs are suppressed for the reviewed game. A missing or incomplete entry displays an error so the built-in prototype artwork cannot be mistaken for the stored version. The review route is excluded from production builds.

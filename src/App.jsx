@@ -163,8 +163,12 @@ const getInitialState = () => {
   return { presetKey: 'standard', liveParams: initialPreset, isImported: false };
 };
 
-function App() {
-  const [initialConfig] = useState(getInitialState);
+function App({ storedReview = null }) {
+  const [initialConfig] = useState(() => storedReview ? {
+    presetKey: 'custom',
+    liveParams: { ...storedReview, autoSaveExempt: true },
+    isImported: true
+  } : getInitialState());
   const [presetKey, setPresetKey] = useState(initialConfig.presetKey);
   const [liveParams, setLiveParams] = useState(() => ({
     ...initialConfig.liveParams,
@@ -1099,6 +1103,7 @@ function App() {
   useEffect(() => {
     const params = liveParamsRef.current;
     if (!params || !hasStarted) return;
+    if (storedReview && params.gameId === storedReview.gameId) return;
     // One attempt per GAME, keyed by the per-boot identity rather than a bare
     // boolean: a boolean reset effect runs in the same commit as this one (and
     // would clear a guard this effect had just set), while a keyed check
@@ -1250,7 +1255,7 @@ function App() {
     };
   // dynamicAssetUrls / hasArt: a restored game (share link, F5, My Games) boots on
   // placeholders and gets its art one remount later — the effect must re-evaluate then.
-  }, [hasStarted, liveParams.gameId, liveParams.saveRunId, liveParams.dynamicAssetUrls, hasLiveArt, liveParams.preloadedImages?.player, authStatus, user?.id]);
+  }, [hasStarted, liveParams.gameId, liveParams.saveRunId, liveParams.dynamicAssetUrls, hasLiveArt, liveParams.preloadedImages?.player, authStatus, user?.id, storedReview]);
 
   // A new game clears the visible repair state and cancels an in-flight redraw
   // belonging to the previous one. The one-shot guard does NOT need resetting —
@@ -1297,6 +1302,9 @@ function App() {
   }, [hasStarted, authStatus, liveParams.saveRunId, liveParams.gameId]);
 
   const handlePromptGenerate = async (promptText) => {
+    if (storedReview && liveParams.gameId === storedReview.gameId) {
+      return { applied: false, summary: 'This preview uses saved artwork for audio review.' };
+    }
     console.log('[App.jsx] handlePromptGenerate triggered with prompt:', promptText);
     // Synchronously blur active elements immediately before closing menu / updating config
     if (document.activeElement && typeof document.activeElement.blur === 'function') {

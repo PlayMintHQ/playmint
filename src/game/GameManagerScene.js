@@ -190,9 +190,6 @@ export default class GameManagerScene extends Phaser.Scene {
   create() {
     if (this._creating) return;
     this._creating = true;
-    // The cleanup guard is per-create: it was never reset, so from the 2nd retry on
-    // cleanup was skipped and window listeners piled up (double restarts).
-    this._cleanedUp = false;
     // AnimationManager is game-wide: a pause left on by a previous run (Game Over →
     // panel → restart) would keep every theme animation frozen.
     this.anims.resumeAll();
@@ -230,10 +227,9 @@ export default class GameManagerScene extends Phaser.Scene {
     this.audio = gameAudio.begin(selectMusic(audioConfig, usesGeneratedArt),
       !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING));
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
-    window.addEventListener('transition-complete', onAudioTransitionEnd, { once: true });
-
-    // Enable multitouch for mobile controls (movement + jumping)
-    this.input.addPointer(2);
+    if (window.__GAME_IS_TRANSITIONING) {
+      window.addEventListener('transition-complete', onAudioTransitionEnd, { once: true });
+    }
 
     const width = this.scale.width;
     const height = this.scale.height;
@@ -707,8 +703,13 @@ export default class GameManagerScene extends Phaser.Scene {
     window.dispatchEvent(new CustomEvent('scene-ready-for-capture'));
 
     const cleanupScene = () => {
-      if (this._cleanedUp) return;
-      this._cleanedUp = true;
+      // Phaser reuses this Scene and its Scale and Input managers on restart.
+      // Dispose the paired end hooks as well as the pending layout work for this boot.
+      this.events.off('shutdown', cleanupScene);
+      this.events.off('destroy', cleanupScene);
+      this.scale.off('resize', this.handleResize, this);
+      clearTimeout(this.resizeTimeout);
+      clearTimeout(this._orientationTimeout);
       window.removeEventListener('transition-complete', onAudioTransitionEnd);
       this.audio?.dispose();
       this.audio = null;
@@ -736,8 +737,8 @@ export default class GameManagerScene extends Phaser.Scene {
         this.gameModeManager.cleanup();
       }
     };
-    this.events.on('shutdown', cleanupScene);
-    this.events.on('destroy', cleanupScene);
+    this.events.once('shutdown', cleanupScene);
+    this.events.once('destroy', cleanupScene);
     this._creating = false;
   }
 

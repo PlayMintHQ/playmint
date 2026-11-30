@@ -12,9 +12,15 @@ import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 // auth client lazily. The race + catch guarantee the app ALWAYS renders, even
 // if the auth chunk or the network hangs.
 async function boot() {
-  if ((import.meta.env.DEV || import.meta.env.PLAYMINT_MELEE_PREVIEW) && window.location.pathname === '/melee-preview') {
+  const reviewBuild = import.meta.env.DEV || import.meta.env.PLAYMINT_REVIEW_ROUTES
+  if (reviewBuild && window.location.pathname === '/melee-preview') {
     const { default: MeleePreview } = await import('./devtools/MeleePreview.jsx')
     createRoot(document.getElementById('root')).render(<MeleePreview />)
+    return
+  }
+  if (reviewBuild && window.location.pathname === '/audio-arena-review') {
+    const { default: AudioArenaReview } = await import('./devtools/AudioArenaReview.jsx')
+    createRoot(document.getElementById('root')).render(<AudioArenaReview />)
     return
   }
   // Developer tool: /?calibrate=ground runs the real ground-gate review on labelled fixtures.

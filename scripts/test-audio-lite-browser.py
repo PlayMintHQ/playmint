@@ -265,12 +265,183 @@ def mobile_boxer(page, files):
     print("PASS verified Action Quest boxer emits punch and separate projectile cues on touch")
 
 
+def seed_runner_art(page):
+    assert page.goto(ORIGIN + "/").ok
+    page.evaluate("""async () => {
+      const fixtures = {
+        background_far: '/assets/themes/forest/bg_far.png',
+        floor: '/assets/themes/forest/ground_tile.png',
+        obstacle: '/assets/crate.png',
+        player: '/assets/dude.png',
+      };
+      const images = Object.fromEntries(await Promise.all(Object.entries(fixtures).map(async ([slot, url]) =>
+        [slot, await (await fetch(url)).blob()])));
+      const request = indexedDB.open('playmint-cache', 1);
+      const db = await new Promise((resolve, reject) => {
+        request.onerror = () => reject(request.error);
+        request.onupgradeneeded = () => {
+          const store = request.result.createObjectStore('games', { keyPath: 'id' });
+          store.createIndex('promptKey', 'promptKey');
+          store.createIndex('lastAccess', 'lastAccess');
+        };
+        request.onsuccess = () => resolve(request.result);
+      });
+      const tx = db.transaction('games', 'readwrite');
+      tx.objectStore('games').put({
+        id: 'runner-audio-regression', schemaVersion: 2, lastAccess: Date.now(), images,
+        config: { gameType: 'runner', themeKey: 'forest' },
+        assetMeta: { view: 'side', artRev: 20261105, slots: { player: { frames: {
+          cols: 9, rows: 1, frameWidth: 32, frameHeight: 48,
+          runFrameCount: 4, idleFrameIndex: 4, jumpFrameIndex: 6,
+        } } } },
+      });
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    }""")
+
+
+def runner_resume(page, cached, mobile):
+    if cached:
+        seed_runner_art(page)
+    options = {"gameId": "runner-audio-regression"} if cached else {}
+    launch(page, "runner", "forest" if cached else "lava", **options)
+    texture = "dyn_player" if cached else "fox"
+    wait(page, f"playMintScene()?.player?.texture.key === '{texture}'")
+    counts = """() => {
+      const s = playMintScene();
+      return {
+        resize: s.scale.listenerCount('resize'),
+        shutdown: s.events.listenerCount('shutdown'),
+        destroy: s.events.listenerCount('destroy'),
+        pointers: s.game.input.pointers.length,
+      };
+    }"""
+    baseline = page.evaluate(counts)
+    audio = page.get_by_role("button", name="Audio settings")
+    page.keyboard.press("KeyG")
+    music(page)
+    for run in range(4):
+        grounded(page)
+        current = page.evaluate(counts)
+        assert current == baseline, (run, baseline, current)
+        if mobile:
+            page.get_by_role("button", name="Jump").tap()
+        else:
+            page.keyboard.press("Space")
+        wait(page, "playMintScene().player.body.velocity.y < -50")
+        audio.click()
+        wait(page, "playMintScene().isGamePaused")
+        assert loops(page) == 0
+        if run:
+            assert page.get_by_role("slider", name="Music volume").input_value() == str(26 + run)
+        page.get_by_role("slider", name="Music volume").fill(str(27 + run))
+        if mobile and run == 2:
+            page.set_viewport_size({"width": 780, "height": 393})
+            wait(page, "playMintScene().cameras.main.width > 700")
+        audio.click()
+        wait(page, "!playMintScene().isGamePaused")
+        if mobile and run == 2:
+            page.set_viewport_size({"width": 393, "height": 850})
+            wait(page, "playMintScene().cameras.main.width < 400")
+        music(page)
+        grounded(page)
+        wait(page, """() => {
+          const { player, textures, cameras, tweens, time, anims } = playMintScene();
+          const camera = cameras.main;
+          const box = player.getBounds(), view = camera.worldView;
+          return !tweens.paused && !time.paused && !anims.paused && player.alpha === 1 &&
+            player.depth === 0 && player.anims.isPlaying && textures.get(player.texture.key) === player.texture &&
+            player.willRender(camera) && camera.renderList.includes(player) &&
+            box.right > view.left && box.left < view.right && box.bottom > view.top && box.top < view.bottom;
+        }""")
+        frame = page.evaluate("playMintScene().player.frame.name")
+        page.wait_for_function("old => playMintScene().player.frame.name !== old", arg=frame, timeout=5000)
+        if run < 3:
+            old = page.evaluate("""() => {
+              const s = playMintScene();
+              s.hitObstacle(s.player, null);
+              return s._bootId;
+            }""")
+            retry = page.get_by_role("button", name="Play Again")
+            retry.wait_for()
+            # A rotation callback queued on a dying run must be disposed before the next boot.
+            page.evaluate("""() => {
+              const s = playMintScene();
+              const dyingRun = s._bootId;
+              window.crossBootRefresh = false;
+              window.orientationDeadline = performance.now() + 450;
+              const schedule = window.setTimeout;
+              window.setTimeout = (run, delay) => schedule(() => {
+                if (s._bootId !== dyingRun) crossBootRefresh = true;
+                run();
+              }, delay);
+              try { s.orientationHandler(); } finally { window.setTimeout = schedule; }
+            }""")
+            retry.click()
+            page.wait_for_function("old => playMintScene()?._bootId > old && playMintScene().player?.body",
+                                   arg=old, timeout=15000)
+            wait(page, "() => performance.now() > orientationDeadline")
+            assert page.evaluate("!crossBootRefresh")
+    assert page.evaluate("audioProbe.contexts") == 1 and loops(page) == 1
+    print(f"PASS Runner {'cached' if cached else 'built-in'} art after three restarts and repeated audio settings")
+
+
+def archived_arena(page, files):
+    cache_id = "943fcc96-6478-4941-b417-793551910dff"
+    slots = ["background_far", "player", "enemy", "projectile"]
+    meta = {
+        "schemaVersion": 2, "slots": slots,
+        "assetMeta": {"view": "topdown", "artRev": 0, "slots": {"player": {"artRev": 0}}},
+        "config": {"gameType": "shooter", "themeKey": "space", "gameName": "Ancient Ruins Assault",
+                   "shooterWaveCount": 3, "shooterEdge": "wall", "shooterHazardCount": 0},
+    }
+    fixture = Path(__file__).resolve().parents[1] / "public/assets"
+    page.route("**/api/games/upload", lambda route: route.fulfill(json={"baseUrl": ORIGIN + "/mock-blob"}))
+    page.route(f"**/mock-blob/games/{cache_id}/meta.json", lambda route: route.fulfill(json=meta))
+    images = dict(zip(slots, ["themes/forest/bg_far.png", "dude.png", "crate.png", "crate.png"]))
+
+    def serve_art(route):
+        slot = Path(route.request.url).stem
+        route.fulfill(path=fixture / images[slot], content_type="image/png")
+
+    page.route(f"**/mock-blob/games/{cache_id}/*.png", serve_art)
+    assert page.goto(ORIGIN + "/audio-arena-review").ok
+    wait(page, """() => {
+      const s = playMintScene();
+      return s?.useDynPlayer && s.player.texture.key === 'dyn_player' && s.textures.exists('dyn_enemy') &&
+        s.gameConfig.gameName === 'Ancient Ruins Assault' && s.gameModeManager.activeMode.waveCount === 3;
+    }""")
+    page.keyboard.press("KeyG")
+    music(page)
+    page.keyboard.press("KeyF")
+    hear(page, "arenaShot")
+    assert not page.get_by_text("Animating your character…").is_visible()
+    print("PASS preview replay used the stored shooter config and cached sprite/arena path with stale-art repair disabled")
+
+
+def unavailable_arena(page, _files):
+    assert page.goto(ORIGIN + "/audio-arena-review").ok
+    assert "Ancient Ruins Assault artwork is unavailable" in page.get_by_role("alert").inner_text()
+    assert not page.locator("canvas").count()
+    print("PASS preview replay declines to start with missing stored artwork")
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(
         executable_path=os.environ.get("CHROMIUM_PATH") or shutil.which("chromium"),
         args=["--no-sandbox", "--autoplay-policy=user-gesture-required"],
     )
-    for scenario, mobile in [(runner, False), (action_quest, False), (mobile_shooter, True), (mobile_boxer, True)]:
+    scenarios = [
+        (runner, False), (action_quest, False), (mobile_shooter, True), (mobile_boxer, True),
+        (lambda page, _files: runner_resume(page, False, True), True),
+        (lambda page, _files: runner_resume(page, True, True), True),
+        (lambda page, _files: runner_resume(page, True, False), False),
+        (archived_arena, False), (unavailable_arena, False),
+    ]
+    for scenario, mobile in scenarios:
         context, page, attempts, files, errors = isolation(browser, mobile)
         try:
             scenario(page, files)

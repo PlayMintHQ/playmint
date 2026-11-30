@@ -68,7 +68,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), devBlobApi(env)],
     define: {
-      'import.meta.env.PLAYMINT_MELEE_PREVIEW': JSON.stringify(process.env.VERCEL_ENV === 'preview'),
+      'import.meta.env.PLAYMINT_REVIEW_ROUTES': JSON.stringify(process.env.VERCEL_ENV === 'preview'),
     },
   }
 })
