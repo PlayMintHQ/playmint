@@ -164,8 +164,9 @@ scene.finish('damage');
 scene.finish('damage');
 scene.play('jump');
 scene.result('gameOver');
+scene.result('gameOver');
 assert.equal(playingMusic().length, 0);
-assert.deepEqual(effects().slice(2).map((node) => node.args), [[0, 1, 1], [0, 2, 1]]);
+assert.deepEqual(effects().slice(2).map((node) => node.args), [[0, 1, 1], [15, 2, 1]]);
 
 const restart = manager.begin('forest');
 await tick();
@@ -192,6 +193,8 @@ scope.clearTimeout(manager.idleTimer);
 
 const mediaRoot = new URL('../src/game/audio/', import.meta.url);
 const cues = JSON.parse(await readFile(new URL('effectClips.json', mediaRoot), 'utf8'));
+assert.notDeepEqual(cues.victory, cues.gameOver);
+assert.notDeepEqual(cues.victory, cues.waveComplete);
 const wave = await readFile(new URL('media/effects.wav', mediaRoot));
 const sampleRate = wave.readUInt32LE(24);
 const dataSize = wave.readUInt32LE(wave.indexOf('data') + 4);

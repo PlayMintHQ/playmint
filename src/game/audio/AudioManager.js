@@ -24,7 +24,7 @@ export class AudioManager {
     this.clips = clips;
     this.scope = scope;
     this.listeners = new Set();
-    this.voices = new Set();
+    this.voices = new Map();
     try {
       this.prefs = preferences(JSON.parse(scope.localStorage.getItem(PREFS_KEY)));
     } catch {
@@ -71,7 +71,12 @@ export class AudioManager {
         this.stopMusic(session);
         if (impact) this.play(session, impact, true);
       },
-      result: (cue) => this.play(session, cue, true),
+      result: (cue) => {
+        if (this.session !== session || !session.ended || session.resultQueued) return;
+        session.resultQueued = true;
+        const lastVoiceEnd = Math.max(0, ...this.voices.values());
+        this.play(session, cue, true, lastVoiceEnd);
+      },
       dispose: () => this.dispose(session),
     };
   }
@@ -180,21 +185,21 @@ export class AudioManager {
     this.stopSource(source);
   }
 
-  play(session, cue, ending = false) {
+  play(session, cue, ending = false, startAt = 0) {
     const clip = this.clips[cue];
     if (!clip || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
     const now = this.scope.performance.now();
     if (now - (session.lastCue.get(cue) ?? -Infinity) < CUE_INTERVAL) return;
     session.lastCue.set(cue, now);
-    if (this.effectBuffer) this.playClip(this.effectBuffer, clip);
+    if (this.effectBuffer) this.playClip(this.effectBuffer, clip, startAt);
     else this.loadEffects().then((buffer) => {
       if (buffer && this.scope.performance.now() - now <= COLD_CUE_LIMIT &&
-          this.prefs.effects && this.canPlay(session) && !!session.ended === ending) this.playClip(buffer, clip);
+          this.prefs.effects && this.canPlay(session) && !!session.ended === ending) this.playClip(buffer, clip, startAt);
     });
   }
 
-  playClip(buffer, [offset, duration]) {
-    if (this.context.state !== 'running' || this.voices.size >= MAX_VOICES) return;
+  playClip(buffer, [offset, duration], startAt) {
+    if (this.context.state !== 'running' || (this.voices.size >= MAX_VOICES && startAt <= this.context.currentTime)) return;
     try {
       const source = this.context.createBufferSource();
       source.buffer = buffer;
@@ -203,8 +208,8 @@ export class AudioManager {
         this.voices.delete(source);
         source.disconnect();
       };
-      source.start(0, offset, duration);
-      this.voices.add(source);
+      source.start(startAt, offset, duration);
+      this.voices.set(source, Math.max(startAt, this.context.currentTime) + duration);
     } catch { /* A dropped cue is harmless. */ }
   }
 
@@ -215,7 +220,7 @@ export class AudioManager {
   }
 
   stopVoices() {
-    this.voices.forEach((source) => this.stopSource(source));
+    for (const source of this.voices.keys()) this.stopSource(source);
     this.voices.clear();
   }
 

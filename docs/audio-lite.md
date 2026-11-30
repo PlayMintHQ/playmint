@@ -33,11 +33,13 @@ All 15 cues are from Kenney (Kenney Vleugels) under [CC0 1.0](https://creativeco
 
 | Pack | Original file stems and PlayMint cues |
 | --- | --- |
-| [Digital Audio](https://kenney.nl/assets/digital-audio) | `phaseJump1` jump, `powerUp2` pickup, `laser2` Quest projectile, `phaserDown2` enemy defeat, `threeTone1` wave clear, `lowDown` game over |
+| [Digital Audio](https://kenney.nl/assets/digital-audio) | `phaseJump1` jump, `powerUp2` pickup, `laser2` Quest projectile, `phaserDown2` enemy defeat, `threeTone1` wave clear |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | `impactGeneric_light_000` landing, `impactSoft_heavy_000` obstacle collision, `impactSoft_medium_001` punch, `impactMetal_light_001` projectile impact, `impactSoft_medium_000` enemy damage, `impactSoft_heavy_001` player damage |
 | [RPG Audio](https://kenney.nl/assets/rpg-audio) | `knifeSlice` original melee |
 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | `laserRetro_000` Arena shot |
-| [Music Jingles](https://kenney.nl/assets/music-jingles) | `jingles_NES00` victory |
+| [Music Jingles](https://kenney.nl/assets/music-jingles) | `jingles_NES03` victory, `jingles_NES00` game over |
+
+Final result cues play once, after any impact or enemy-defeat sound still playing. The short wave-clear cue remains separate.
 
 The original Ogg redistributions were taken from the [Open Game SFX Index](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/SOURCES.md) at the pinned version.
 
