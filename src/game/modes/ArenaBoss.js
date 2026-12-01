@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
+import ContextBossCombat, { compatibleBossTexture } from '../bosses/Combat';
+import { bossNotice, bossTuning } from '../bosses/profile';
 import { bossProfile } from '../progression';
 import { buildNavGrid, cellOf, segmentClear, steerPoint } from './arenaNav';
 
@@ -12,6 +14,27 @@ export default class ArenaBoss {
     const { scene } = mode;
     this.tuning = bossProfile('shooter', scene.gameConfig.difficulty);
     this.unobstructedGrid = buildNavGrid({ width: mode.worldWidth, height: mode.worldHeight });
+    const profile = scene.contextualBoss;
+    const location = compatibleBossTexture(scene, profile) && this.spawnPoint(true);
+    if (location) {
+      const { x, y } = location;
+      const boss = mode.enemies.create(x, y, profile.asset.key);
+      const diameter = profile.collision.width;
+      const inset = (boss.width - diameter) / 2;
+      boss.body.setAllowGravity(false).setCircle(diameter / 2, inset, inset);
+      boss.setDepth(3).setCollideWorldBounds(true);
+      this.tuning = bossTuning(profile, scene.gameConfig.difficulty);
+      boss.health = this.tuning.health;
+      this.fighter = boss;
+      this.side = 1;
+      this.context = new ContextBossCombat(scene, boss, profile, this.tuning, {
+        solids: () => mode.walkRects, collisionTargets: mode.cover ? [mode.cover] : [],
+      });
+      this.publish();
+      scene.audio?.play('waveComplete');
+      scene.fx?.burst(x, y, { color: this.tuning.color, count: 14, speed: 150 });
+      return;
+    }
     const { x, y } = this.spawnPoint();
     const boss = mode.createEnemy(x, y);
     boss.setScale(boss.scaleX * 1.6).setTint(0xf3a1ff).setDepth(3).setCollideWorldBounds(true);
@@ -37,14 +60,15 @@ export default class ArenaBoss {
   }
 
   publish() {
-    this.mode.scene.setBossHealth(NAME, this.fighter.health, this.tuning.health);
+    if (this.context) this.context.publish();
+    else this.mode.scene.setBossHealth(NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
   }
 
-  spawnPoint() {
+  spawnPoint(contextual = false) {
     const { scene, navGrid, navDist } = this.mode;
     const { player } = scene;
     const { cols, cell, blocked, width, height } = navGrid || this.unobstructedGrid;
-    let chosen = { x: player.x, y: player.y };
+    let chosen = contextual ? null : { x: player.x, y: player.y };
     let best = Infinity;
     for (let idx = 0; idx < blocked.length; idx++) {
       if (blocked[idx]) continue;
@@ -52,6 +76,8 @@ export default class ArenaBoss {
       const y = (Math.floor(idx / cols) + 0.5) * cell;
       if (x < 42 || y < 42 || x > width - 42 || y > height - 42) continue;
       const distance = Math.hypot(x - player.x, y - player.y);
+      if (contextual && (distance < 135 || (navGrid && !Number.isFinite(navDist?.[idx])) ||
+        !segmentClear(x, y, x, y, this.mode.walkRects, 24))) continue;
       const base = Math.abs(distance - 216) + (distance < 120 ? 400 : 0)
         + (Number.isFinite(navDist?.[idx]) ? 0 : 350);
       if (base >= best) continue;
@@ -68,9 +94,13 @@ export default class ArenaBoss {
     if (player) this.mode.scene.damagePlayer();
   }
 
-  update(time) {
+  update(time, delta) {
     const { mode, fighter } = this;
     if (!fighter.active) return;
+    if (this.context) {
+      this.context.update(delta, (distance) => this.navigate(distance, true));
+      return;
+    }
     const { scene, navGrid, navDist, walkRects } = mode;
     const { player } = scene;
     if (navGrid?.blocked[cellOf(navGrid, fighter.x, fighter.y)]) {
@@ -103,13 +133,27 @@ export default class ArenaBoss {
       return;
     }
 
+    this.navigate(distance);
+  }
+
+  navigate(distance, contextual = false) {
+    const { mode, fighter } = this;
+    const { scene, navGrid, navDist, walkRects } = mode;
+    const { player } = scene;
+    const angle = Phaser.Math.Angle.Between(fighter.x, fighter.y, player.x, player.y);
+    const inSight = mode.hasLineOfSight(fighter.x, fighter.y, player.x, player.y);
     const attackRange = Phaser.Math.Clamp(mode.fireRange * 0.75, 140, 260);
     const speed = Phaser.Math.Clamp(mode.enemySpeed * 0.8, 68, 138);
     if (distance > attackRange || !inSight) {
       const target = navDist ? steerPoint(navGrid, navDist, walkRects,
         fighter.x, fighter.y, player.x, player.y, { pad: mode.navPad || 25 }) : player;
       const heading = Phaser.Math.Angle.Between(fighter.x, fighter.y, target.x, target.y);
-      fighter.body.setVelocity(Math.cos(heading) * speed, Math.sin(heading) * speed);
+      const vx = Math.cos(heading), vy = Math.sin(heading);
+      if (contextual && !segmentClear(fighter.x, fighter.y, fighter.x + vx * 16, fighter.y + vy * 16, walkRects, 22)) {
+        const clearX = segmentClear(fighter.x, fighter.y, fighter.x + vx * 16, fighter.y, walkRects, 22);
+        const clearY = segmentClear(fighter.x, fighter.y, fighter.x, fighter.y + vy * 16, walkRects, 22);
+        fighter.body.setVelocity(clearX ? vx * speed : 0, clearY ? vy * speed : 0);
+      } else fighter.body.setVelocity(vx * speed, vy * speed);
     } else {
       const heading = angle + (distance < 105 ? Math.PI : this.side * Math.PI / 2);
       const vx = Math.cos(heading), vy = Math.sin(heading);
@@ -141,6 +185,10 @@ export default class ArenaBoss {
   }
 
   finish() {
+    if (this.context) {
+      this.context.finish();
+      return;
+    }
     this.tell.clear();
     for (const projectile of this.projectiles.getChildren()) projectile.deactivate();
   }

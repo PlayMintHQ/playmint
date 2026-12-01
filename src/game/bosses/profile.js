@@ -1,0 +1,172 @@
+import { bossProfile as campaignTuning, createRunProgress, healthPreset } from '../progression.js';
+
+const VERSION = 1;
+const STYLE = 'pixel-art';
+const states = ['idle', 'move', 'prepare', 'attack', 'hurt', 'defeat'];
+const arena = 'shooter';
+const quest = 'platformer';
+
+const catalog = {
+  dragon: {
+    name: 'Cinderwing', label: 'fire dragon', category: 'monster', mode: quest, themes: ['medieval', 'volcanic'],
+    movement: 'ground-stalk', attacks: ['fire-breath'], color: 0xff9653,
+    width: 122, height: 82, body: [58, 60], muzzle: [44, -33],
+    description: 'Copper fire dragon with a crown of ivory horns, folded broad wings, visible claws and an amber-lit throat',
+  },
+  robot: {
+    name: 'Siege Automaton', label: 'combat robot', category: 'machine', mode: arena, themes: ['cyberpunk', 'space'],
+    movement: 'cover-strafe', attacks: ['energy-volley', 'charged-bolt', 'targeted-pulse'], color: 0x7cf5ff,
+    width: 78, height: 78, body: [42, 42], muzzle: [34, 0],
+    description: 'Armored combat robot viewed directly overhead, with twin angular treads, a cyan reactor and a right-facing energy cannon',
+  },
+  sorcerer: {
+    name: 'The Hollow Magus', label: 'sorcerer', category: 'caster', mode: quest, themes: ['medieval', 'forest'],
+    movement: 'ground-retreat', attacks: ['arcane-rune'], color: 0xdd94ff,
+    width: 70, height: 87, body: [37, 69], muzzle: [23, -58],
+    description: 'Hooded violet sorcerer holding a violet crystal staff, with gold trim and a long tapered cloak',
+  },
+  champion: {
+    name: 'The Iron Warden', label: 'armored champion', category: 'fighter', mode: quest, themes: ['medieval', 'forest'],
+    movement: 'ground-charge', attacks: ['charge', 'armored-strike'], color: 0xffcb71,
+    width: 79, height: 82, body: [49, 68], muzzle: [30, -34],
+    description: 'Heavy knight with broad plate armor, a greatshield and a raised iron sword',
+  },
+};
+
+const identities = {
+  dragon: /\bdragon\b/i,
+  robot: /\b(?:robot|automaton|mech|robotic sentinel|war machine)\b/i,
+  sorcerer: /\b(?:sorcerer|sorceress|warlock|witch|magus|wizard|spellcaster)\b/i,
+  champion: /\b(?:armored champion|armoured champion|armored knight|armoured knight|armored guard|iron warden)\b/i,
+};
+
+const environmentPatterns = {
+  volcanic: /\b(?:volcanic|volcano|lava|molten)\b/i,
+  cyberpunk: /\b(?:cyberpunk|futuristic|neon city|cybernetic)\b/i,
+  space: /\b(?:space station|outer space|alien planet|asteroid|space)\b/i,
+  medieval: /\b(?:medieval|fantasy|castle|kingdom)\b/i,
+  forest: /\b(?:forest|jungle|overgrown)\b/i,
+  snow: /\b(?:snow|ice|arctic)\b/i,
+  desert: /\b(?:desert|dunes)\b/i,
+};
+
+const themeKeys = { lava: 'volcanic', city: 'cyberpunk', space: 'space', forest: 'forest', ice: 'snow', desert: 'desert' };
+const identify = (value) => Object.keys(identities).find((id) => identities[id].test(value));
+const universe = (value) => Object.keys(environmentPatterns).find((id) => environmentPatterns[id].test(value));
+const cleanIdentity = (str) => str?.replace(/[^\p{L}\p{N}\s’'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 76);
+
+function explicitBoss(prompt) {
+  // Scope named entities to a final encounter or a singular opponent. Ordinary
+  // enemy lists and negated boss clauses are not evidence of an explicit boss.
+  if (/\b(?:without (?:a |any )?|no |disable (?:the )?)(?:final )?boss(?:es)?\b/i.test(prompt)) return null;
+  const named = prompt.match(/\b(?:final boss(?:\s+(?:is|should be|called|named)|\s*[:=])?|boss(?:\s+(?:is|should be|called|named)|\s*[:=]))\s+(?:an? |the )?([^.!?;\n]+)/i)?.[1];
+  const titled = prompt.match(/\b(?:an? |the )?([\p{L}][\p{L} '-]{1,48}) boss\b/iu)?.[1];
+  const encounter = prompt.match(/\b(?:(?:to |must )?defeat|fight(?:ing)? against|fighting)\s+(?:an? |the )?([^.!?;\n]+)/i)?.[1];
+  const clause = named || (identify(titled || '') ? titled : null) || encounter;
+  if (!clause || /^(?:all|waves|hordes|enemies|some|many|multiple)\b/i.test(clause)) return null;
+  const subject = clause.split(/\b(?:while|using|alongside|who|with a team|and then)\b/i)[0].split(',')[0];
+  const id = identify(subject);
+  if (!named && !id && /\b(?:skeletons|robots|soldiers|dragons|monsters|enemies|guards|aliens)\b/i.test(subject)) return null;
+  const label = cleanIdentity(subject);
+  return label && { id: id ?? null, label, origin: 'explicit' };
+}
+
+export function planBoss(config, { prompt = config.sourcePrompt || '' } = {}) {
+  const { gameType, assetMeta } = config;
+  if (typeof prompt !== 'string') prompt = '';
+  if (!createRunProgress(config).bossEnabled) return null;
+  const perspective = gameType === arena ? 'topdown' : 'side';
+  const tags = Array.isArray(assetMeta?.tags) ? assetMeta.tags.join(' ') : '';
+  const theme = universe(tags) || universe(prompt) || themeKeys[config.themeKey] || 'unknown';
+  const style = /\b(?:realistic|watercolou?r|vector art|claymation|low.poly)\b/i.test(tags || prompt) ? 'other' : STYLE;
+  let requested = explicitBoss(prompt);
+  if (!requested) {
+    const hero = assetMeta?.slots?.player?.entity || '';
+    const enemy = assetMeta?.slots?.enemy?.entity || '';
+    const durable = /\b(?:knight|sword|katana|axe|melee)\b/i.test(hero) || config.actionProjectileEnabled === false;
+    const inferred = gameType === arena
+      ? (['cyberpunk', 'space'].includes(theme) ? 'robot' : null)
+      : theme === 'volcanic' ? 'dragon'
+      : theme === 'medieval' && (durable || healthPreset(config.difficulty).hearts <= 2 || /\b(?:guard|knight)\b/i.test(enemy)) ? 'champion'
+      : ['medieval', 'forest'].includes(theme) ? 'sorcerer' : null;
+    requested = inferred
+      ? { id: inferred, label: catalog[inferred].label, origin: 'inferred' }
+      : { id: null, label: null, origin: 'inferred' };
+  }
+
+  return bindBoss(config, requested, { theme, style, perspective, palette: assetMeta?.palette || null });
+}
+
+function bindBoss(config, requested, artDirection) {
+  const { gameType, assetMeta } = config;
+  const { theme, style, perspective } = artDirection;
+  const fallback = gameType === arena ? 'Arena Champion' : 'Guardian';
+  const entry = catalog[requested.id];
+  const request = requested.label || '';
+  const divergent = (requested.id === 'dragon' && /\b(?:ice|frost|undead|skeletal|robotic|mechanical|water|poison)\b/i.test(request))
+    || (requested.id === 'robot' && /\b(?:humanoid|spider|flying|aerial|steampunk)\b/i.test(request));
+  const compatible = !divergent && entry?.mode === gameType && entry.themes.includes(theme)
+    && style === STYLE && perspective === (gameType === arena ? 'topdown' : 'side')
+    && (!assetMeta?.view || assetMeta.view === perspective);
+  const base = { version: VERSION, gameType, requested, artDirection, fallback: { name: fallback, behavior: 'classic' } };
+  if (!compatible) return { ...base, verified: null };
+  const profile = {
+    ...base,
+    verified: { id: requested.id, name: entry.name, source: 'local-fixture', assetVersion: 1 },
+    category: entry.category,
+    movement: entry.movement,
+    attacks: entry.attacks,
+    collision: { width: entry.body[0], height: entry.body[1] },
+    animation: { version: 1, states, facing: gameType === arena ? 'rotate' : 'mirror', anchor: entry.muzzle },
+    asset: { key: 'context-boss-' + requested.id, url: '/assets/bosses/' + requested.id + '.png', width: entry.width, height: entry.height },
+  };
+  return { ...profile, balance: bossTuning(profile, config.difficulty) };
+}
+
+export function resolveBoss(config) {
+  const saved = config.contextualBoss;
+  if (saved?.version !== VERSION || saved.gameType !== config.gameType || !createRunProgress(config).bossEnabled) return null;
+  const { requested, artDirection } = saved;
+  if (!requested || !artDirection || !['explicit', 'inferred'].includes(requested.origin)) return null;
+  // Replay can omit the original art designer metadata. Re-bind against the
+  // saved art contract and local catalog, never a texture URL or stats from
+  // an untrusted share payload.
+  const current = bindBoss(config, {
+    id: Object.hasOwn(catalog, requested.id) ? requested.id : null,
+    origin: requested.origin,
+    label: typeof requested.label === 'string' ? cleanIdentity(requested.label) : null,
+  }, { theme: artDirection.theme, style: artDirection.style, perspective: artDirection.perspective });
+  if (saved.verified?.id !== current.verified?.id ||
+      saved.verified?.assetVersion !== current.verified?.assetVersion ||
+      saved.verified?.source !== current.verified?.source) return { ...current, verified: null, asset: null };
+  return current;
+}
+
+export function bossDescription(profile) {
+  const entry = catalog[profile?.requested?.id];
+  const request = profile?.requested;
+  if (request?.origin === 'explicit') return request.label;
+  return entry?.mode === profile?.gameType ? entry.description : request?.label;
+}
+
+export function bossNotice(profile, active) {
+  if (active) return 'Local boss artwork';
+  return profile?.requested?.origin === 'explicit' && profile.requested.label
+    ? 'Requested boss artwork unavailable' : null;
+}
+
+export function bossTuning(profile, difficulty) {
+  const base = campaignTuning(profile.gameType, difficulty);
+  const tier = [5, 3, 2, 1].indexOf(healthPreset(difficulty).hearts);
+  const originalHealth = base.health + (profile.verified.id === 'champion' ? 2 : 0);
+  return {
+    ...base,
+    health: Math.round(originalHealth * 1.2),
+    windup: Math.max(base.windup, [1050, 900, 780, 700][tier]),
+    cooldown: Math.max(base.cooldown, [2450, 2130, 1850, 1680][tier]),
+    projectileSpeed: [205, 235, 260, 285][tier],
+    spread: [1, 2, 3, 3][tier],
+    color: catalog[profile.verified.id].color,
+    projectile: { width: 14, height: 14, maximumLive: 8, type: profile.category === 'monster' ? 'flame' : 'energy' },
+  };
+}

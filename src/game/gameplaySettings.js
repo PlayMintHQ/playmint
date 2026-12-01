@@ -2,6 +2,7 @@ import { ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../gameConfig
 import { selectTerrain } from './modes/terrainPlan.js';
 import { ARENA_EDGES, ARENA_HAZARDS } from './modes/arenaHazards.js';
 import { generateProceduralLayout, normalizeRunnerPacing } from './promptUtils.js';
+import { planBoss } from './bosses/profile.js';
 import { creationProgression, NORMAL_DIFFICULTY, stageRandom } from './progression.js';
 
 export const DIFFICULTY_CONTROL = {
@@ -81,9 +82,12 @@ export function buildActionQuestLayout(config, fitToPhysics = false, random) {
 
 export function applyNewGameSettings(config, overrides) {
   const progression = creationProgression(config.gameType, overrides);
+  if (config.progression?.bossEnabled === false || overrides?.bossEnabled === false) progression.bossEnabled = false;
   const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };
   const final = { ...applyCreationSettings(initial, overrides), progression };
   if (['runner', 'platformer', 'shooter'].includes(final.gameType)) final.loot ??= { version: 1 };
+  const boss = planBoss(final);
+  if (boss) final.contextualBoss = boss;
   const terrain = selectTerrain(final);
   if (terrain) final.terrain = terrain;
   if (final.gameType === 'platformer') {
