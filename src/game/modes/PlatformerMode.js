@@ -1,3 +1,4 @@
+import { paintSurfaceLip } from '../visualQuality/terrainArt';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -112,7 +113,7 @@ export default class PlatformerMode extends BaseMode {
     if (this.terrain) this.scene.physics.add.collider(this.scene.player, this.floorTarget);
     this.solidBodies = [...this.floorBodies, ...this.platforms.getChildren().map((block) => block.body)];
 
-    this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig);
+    this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig, this.scene.textures);
     if (this.encounterRoster) installEncounterArtwork(this.scene.textures, this.encounterRoster);
     this.requireDefeats = this.scene.gameConfig.questEncounters?.version === 1 && this.scene.progress.levels > 0;
     if (this.encounterRoster || this.requireDefeats) {
@@ -344,6 +345,8 @@ export default class PlatformerMode extends BaseMode {
     const frameWidth = frame ? frame.width : TILE_W;
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
+    this.platformLips?.destroy();
+    this.platformLips = this.scene.visualDirection ? this.scene.add.graphics().setDepth(0.1) : null;
     layout.forEach((p, index) => {
       const platWidth = p.scaleX * TILE_W;
 
@@ -357,6 +360,8 @@ export default class PlatformerMode extends BaseMode {
       // Physics: add static body matching the tileSprite dimensions
       this.scene.physics.add.existing(block, true);
       this.platforms.add(block);
+      if (this.platformLips) paintSurfaceLip(this.platformLips, block.body.left, block.body.top,
+        platWidth, this.scene.groundArt.shade, { inset: 2, seams: 4 });
 
       if (p.hasEnemy && maxEnemies > 0) {
         block.hasEnemySpot = true;
@@ -1022,6 +1027,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.platformLips?.destroy();
+    this.platformLips = null;
     this.terrain?.destroy();
     this.terrain = null;
     this.enemyCombat?.destroy();

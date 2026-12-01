@@ -1,3 +1,4 @@
+import { readArtDirection } from '../visualQuality/direction.js';
 import { bossProfile as campaignTuning, createRunProgress, healthPreset } from '../progression.js';
 
 const VERSION = 1;
@@ -94,7 +95,7 @@ export function planBoss(config, { prompt = config.sourcePrompt || '' } = {}) {
       : { id: null, label: null, origin: 'inferred' };
   }
 
-  return bindBoss(config, requested, { theme, style, perspective, palette: assetMeta?.palette || null });
+  return bindBoss(config, requested, { theme, style, perspective, palette: readArtDirection(config)?.palette || assetMeta?.palette || null });
 }
 
 function bindBoss(config, requested, artDirection) {

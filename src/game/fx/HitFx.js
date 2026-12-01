@@ -1,3 +1,5 @@
+import { sceneEffectAccent } from '../visualQuality/direction';
+
 /**
  * Impact feedback (added 2026-08-20).
  *
@@ -207,7 +209,7 @@ export default class HitFx {
     this.scene.audio?.play('enemyDamage');
     this.shake(0.0025, 70);
     this.burst(impactX ?? enemy.x, impactY ?? enemy.y, {
-      color: 0xffdd55, count: 6, speed: 150, lifespan: 300, scale: 0.8
+      color: sceneEffectAccent(this.scene.visualDirection, 'hit', 0xffdd55), count: 6, speed: 150, lifespan: 300, scale: 0.8
     });
   }
 
@@ -227,7 +229,7 @@ export default class HitFx {
 
   projectileImpact(x, y) {
     this.scene.audio?.play('projectileImpact');
-    this.burst(x, y, { color: 0xaad4ff, count: 5, speed: 130, lifespan: 260, gravityY: 0, scale: 0.7 });
+    this.burst(x, y, { color: sceneEffectAccent(this.scene.visualDirection, 'impact', 0xaad4ff), count: 5, speed: 130, lifespan: 260, gravityY: 0, scale: 0.7 });
   }
 
   landing(x, y) {

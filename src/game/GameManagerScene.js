@@ -14,6 +14,8 @@ import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
+import { preloadVisualFixture, validatedFixtureTexture, visualFixture } from './visualQuality/fixtures';
+import { readArtDirection } from './visualQuality/direction';
 import { resolveBoss } from './bosses/profile';
 import { createRunProgress } from './progression';
 
@@ -33,6 +35,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // unaffected. Do NOT use <base href> instead: it would retarget App's
     // relative '#config=' replaceState.
     this.load.setPath('/');
+    preloadVisualFixture(this);
     const bossAsset = this.contextualBoss?.asset;
     if (bossAsset && !this.textures.exists(bossAsset.key)) this.load.image(bossAsset.key, bossAsset.url.slice(1));
 
@@ -45,7 +48,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
-      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('dyn_')) {
+      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('vq-') && !String(fileObj.key).startsWith('dyn_')) {
         window.dispatchEvent(new CustomEvent('playmint-error', { detail: { message: errorMsg } }));
       }
     });
@@ -136,6 +139,7 @@ export default class GameManagerScene extends Phaser.Scene {
       ...liveConfig
     };
     this.artThemeKey = liveConfig.themeKey;
+    this.visualDirection = readArtDirection(this.gameConfig);
     this.contextualBoss = resolveBoss(this.gameConfig);
     this.progress = pendingStage?.progress ?? createRunProgress(this.gameConfig);
     this.score = pendingStage?.score ?? 0;
@@ -482,11 +486,19 @@ export default class GameManagerScene extends Phaser.Scene {
     // below gates on this flag, not on dynamicAssetUrls alone.
     this.useDynPlayer = !!this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_player');
 
+    const fixture = visualFixture(this.gameConfig);
+    this.visualHero = validatedFixtureTexture(this.textures, fixture, 'hero');
     let playerTexture = playerType;
     let playerFrame = undefined;
     if (this.useDynPlayer) {
       playerTexture = 'dyn_player';
       playerFrame = undefined;
+    } else if (this.visualHero) {
+      playerTexture = this.visualHero;
+      if (fixture.mode === 'platformer' && !this.anims.exists('vq-quest-walk')) {
+        this.anims.create({ key: 'vq-quest-walk',
+          frames: this.anims.generateFrameNumbers(playerTexture, { start: 0, end: 3 }), frameRate: 10, repeat: -1 });
+      }
     } else if (this.gameConfig.gameType === 'shooter' && this.textures.exists('topdown_player')) {
       // Static/keyless shooter uses the top-down placeholder — the side-view
       // theme characters read as lying down when rotated toward travel.
@@ -509,7 +521,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const h = frame ? frame.height : 128;
       // Target a standardized height of 64px
       scale = 64 / h;
-    } else if (playerTexture === 'topdown_player') {
+    } else if (playerTexture === 'topdown_player' || playerTexture === 'vq-arena-hero') {
       scale = 1; // the SVG is authored at its in-game size (48px)
     }
     this.player.setScale(scale);
@@ -1054,6 +1066,14 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playPlayerAnim(animName) {
+    if (this.visualHero === 'vq-quest-hero') {
+      if (animName === 'run') this.player.play('vq-quest-walk', true);
+      else {
+        this.player.anims.stop();
+        this.player.setFrame(animName === 'jump' ? 4 : 0);
+      }
+      return;
+    }
     if (this.useDynPlayer) {
       if (!this.player || !this.player.anims) return;
       // Generated run cycle when the pipeline delivered a sprite sheet; dedicated jump

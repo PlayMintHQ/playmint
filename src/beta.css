@@ -798,3 +798,28 @@
 .hud-loot b {
   color: #8de9e2;
 }
+
+.vq-review section {
+  width: min(100%, 34rem);
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0.9rem;
+  background: var(--pm-bg-panel);
+  text-align: left;
+}
+
+.vq-review h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.vq-review p {
+  margin: 0 0 0.9rem;
+  color: var(--pm-text-muted);
+}
+
+.vq-review-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
