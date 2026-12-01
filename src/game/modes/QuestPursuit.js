@@ -1,3 +1,4 @@
+import { observeQuestTarget, questEngagementMemory } from '../combat/questEngagement.js';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
 import { enemyRoles } from './enemyRoster';
 import { segmentClear } from './arenaNav';
@@ -14,6 +15,7 @@ export default class QuestPursuit {
     this.solids = solids;
     this.surfaces = surfaces;
     this.graphs = new Map();
+    this.engagementMemory = questEngagementMemory(mode.scene.gameConfig);
     const { player } = mode.scene;
     player.body.updateFromGameObject();
     this.heroShape = { left: -player.body.halfWidth - 5, right: player.body.halfWidth + 5, top: -player.body.height - 3 };
@@ -40,7 +42,33 @@ export default class QuestPursuit {
       this.graphs.set(signature, nav);
     }
     const home = surfaceNear(nav.nodes, enemy.x, enemy.body.bottom);
-    enemy.pursuit = { ...nav, home, direction: 1, state: 'patrol', clock: 0, rethink: index * 75, memory: 0, failed: new Set() };
+    enemy.pursuit = {
+      ...nav, home, direction: 1, state: 'patrol', clock: 0, rethink: index * 75,
+      engagement: { active: false, expiresAt: 0, alertUntil: 0 },
+      failed: new Set(),
+    };
+  }
+
+  update(enemy, delta) {
+    const engaged = this.observe(enemy, delta);
+    const preparing = this.mode.enemyCombat.update(enemy, delta, engaged && grounded(enemy.body) && !enemy.pursuit.flight);
+    this.move(enemy, delta, preparing);
+  }
+
+  observe(enemy, delta) {
+    const nav = enemy.pursuit;
+    const { mode } = this;
+    const { player } = mode.scene;
+    const from = enemy.body.center, to = player.body.center;
+    const range = tierRange[healthPreset(mode.scene.gameConfig.difficulty).label];
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const sensed = distance <= range &&
+      (distance < range * 0.56 || mode.enemyCombat.clearLine(from, to));
+    nav.clock += Math.min(delta, 50);
+    if (observeQuestTarget(nav.engagement, nav.clock, sensed, this.engagementMemory)) {
+      mode.scene.fx?.popText(enemy.x, enemy.body.top - 11, 'Alerted', '#ffedba');
+    }
+    return nav.engagement.active && nav.clock >= nav.engagement.alertUntil;
   }
 
   move(enemy, delta, fighting) {
@@ -50,7 +78,6 @@ export default class QuestPursuit {
     if (!nav.home) { enemy.setVelocityX(0); return; }
     const body = enemy.body;
     const onGround = grounded(body);
-    nav.clock += Math.min(delta, 50);
     if (nav.flight) {
       const { edge, started } = nav.flight;
       if (!onGround || nav.clock - started < 100) {
@@ -83,19 +110,13 @@ export default class QuestPursuit {
 
     const playerX = player.body.center.x;
     const playerY = player.body.center.y;
-    const range = tierRange[healthPreset(mode.scene.gameConfig.difficulty).label];
-    const distance = Math.hypot(playerX - body.center.x, playerY - body.center.y);
-    const targetInRange = distance <= range &&
-      (distance < range * 0.56 || mode.enemyCombat.clearLine(body.center, player.body.center));
-    if (targetInRange && nav.memory <= nav.clock) {
+    const chasing = nav.engagement.active;
+    if (chasing && nav.engagement.alertUntil > nav.clock) {
       nav.state = 'detected';
-      nav.detectedUntil = nav.clock + 150;
+      enemy.setFlipX(playerX < body.center.x).setVelocityX(0);
+      return;
     }
-    if (targetInRange) nav.memory = nav.clock + 1950;
-    if (nav.detectedUntil > nav.clock) { enemy.setVelocityX(0); return; }
-
     const node = surfaceNear(nav.nodes, enemy.x, body.bottom);
-    const chasing = nav.memory > nav.clock;
     nav.state = chasing ? 'pursuit' : node === nav.home ? 'patrol' : 'return';
     if (nav.rethink <= nav.clock || nav.node !== node || nav.chasing !== chasing) {
       nav.rethink = nav.clock + 300;
@@ -109,6 +130,12 @@ export default class QuestPursuit {
     }
 
     if (chasing && node && this.holdMeleeRange(enemy, node, player, delta)) return;
+    if (chasing && !nav.route) {
+      // Keep watching for an opening during a blocked route. Losing a
+      // destination for one replan must not send an engaged enemy on patrol.
+      enemy.setFlipX(playerX < body.center.x).setVelocityX(0);
+      return;
+    }
     const edge = nav.route?.edge;
     if (edge && edge.type !== 'run' && Math.abs(enemy.x - edge.start) < 3) {
       nav.flight = { edge, started: nav.clock };

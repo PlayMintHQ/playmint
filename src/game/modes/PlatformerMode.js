@@ -482,8 +482,7 @@ export default class PlatformerMode extends BaseMode {
       if (!enemy || !enemy.active) return;
       
       if (enemy.pursuit) {
-        const grounded = enemy.body.blocked.down || enemy.body.touching.down;
-        this.questPursuit.move(enemy, delta, this.enemyCombat.update(enemy, delta, grounded && !enemy.pursuit.flight));
+        this.questPursuit.update(enemy, delta);
         return;
       }
       if (enemy.encounter) {
