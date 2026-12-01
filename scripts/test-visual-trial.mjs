@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dispatchVisualTrial, planVisualTrial, previewFullSceneQuote } from '../server/visualTrial.js';
 
 const plan = await planVisualTrial();
+assert.equal(plan.id, '4db28e83940243897e8b');
 assert.equal(plan.maximumPaidRequests, 2);
 assert.equal(plan.conservativeCeilingUsd, 1.11739);
 assert.equal(previewFullSceneQuote().conservativeCeilingUsdBothArms, 5.58695);
@@ -18,7 +19,12 @@ const parent = await mkdtemp(join(tmpdir(), 'pm-visual-trial-test-'));
 Object.assign(process.env, {
   NODE_ENV: 'test',
   VERCEL_ENV: 'preview',
+  GEMINI_API_KEY: 'test-key-only',
+  PLAYMINT_VISUAL_TRIAL_GOOGLE_ACCESS_TOKEN: 'test-token-only',
+  PLAYMINT_VISUAL_TRIAL_GOOGLE_PROJECT_NUMBER: '123456789012',
+  PLAYMINT_VISUAL_TRIAL_GOOGLE_BILLING_ACCOUNT: 'billingAccounts/AAAAAA-BBBBBB-CCCCCC',
   SUPABASE_URL: 'https://isolated-db.invalid',
+  PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN: 'https://isolated-db.invalid',
   SUPABASE_SERVICE_ROLE_KEY: 'test-only',
   PLAYMINT_AI_BUDGET_NAMESPACE: 'visual-trial-tests',
   PLAYMINT_PAID_AI_DISABLED: '0',
@@ -28,10 +34,30 @@ Object.assign(process.env, {
 
 const params = { approvedPlanId: plan.id, reportRoot: parent };
 let headroom = true, calls = 0, reject = false, fail = false, pause = false;
+let correctKey = true, fundedAccountMatches = true;
 const requests = [];
 globalThis.fetch = async (url, options) => {
-  const operation = new URL(url).pathname.split('/').at(-1);
-  assert.equal(new URL(url).hostname, 'isolated-db.invalid', 'no live dependency access');
+  const endpoint = new URL(url);
+  if (endpoint.hostname.endsWith('.googleapis.com')) {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    if (endpoint.hostname === 'apikeys.googleapis.com') {
+      assert.equal(endpoint.pathname, '/v2/keys:lookupKey');
+      assert.equal(endpoint.searchParams.get('keyString'), 'test-key-only');
+      const parent = correctKey ? 'projects/123456789012/locations/global' : 'projects/123456789013/locations/global';
+      return Response.json({ parent, name: parent + '/keys/mock' });
+    }
+    if (endpoint.hostname === 'cloudresourcemanager.googleapis.com') {
+      assert.equal(endpoint.pathname, '/v3/projects/123456789012');
+      return Response.json({ name: 'projects/123456789012', projectId: 'mock-isolated-project', state: 'ACTIVE' });
+    }
+    assert.equal(endpoint.hostname, 'cloudbilling.googleapis.com');
+    assert.equal(endpoint.pathname, '/v1/projects/mock-isolated-project/billingInfo');
+    return Response.json({ projectId: 'mock-isolated-project', billingEnabled: true,
+      billingAccountName: fundedAccountMatches ? 'billingAccounts/AAAAAA-BBBBBB-CCCCCC' : 'billingAccounts/111111-222222-333333' });
+  }
+  const operation = endpoint.pathname.split('/').at(-1);
+  assert.equal(endpoint.hostname, 'isolated-db.invalid', 'no live dependency access');
   const body = JSON.parse(options.body);
   requests.push([operation, body]);
   if (operation === 'ai_budget_report') {
@@ -61,6 +87,9 @@ const createClient = () => ({ models: { generateContent: async (req) => {
 try {
   await assert.rejects(dispatchVisualTrial({ ...params, createClient, approvedPlanId: 'stale' }), /approval/);
   assert.equal(requests.length, 0);
+  await chmod(parent, 0o755);
+  await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /private directory/);
+  await chmod(parent, 0o700);
   process.env.VERCEL_ENV = 'production';
   await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /non-production/);
   process.env.VERCEL_ENV = 'preview';
@@ -70,6 +99,16 @@ try {
   pause = true;
   await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /headroom/);
   pause = false;
+  correctKey = false;
+  await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /not belong/);
+  correctKey = true;
+  fundedAccountMatches = false;
+  await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /not actively linked/);
+  fundedAccountMatches = true;
+  process.env.PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN = 'https://different-db.invalid';
+  await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /isolated Supabase origin/);
+  process.env.PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN = 'https://isolated-db.invalid';
+  assert.equal(calls, 0, 'wrong project, billing and ledger never dispatch');
   reject = true;
   await assert.rejects(dispatchVisualTrial({ ...params, createClient }), { kind: 'budget-limit' });
   assert.equal(calls, 0);
@@ -93,4 +132,4 @@ try {
 } finally {
   await rm(parent, { recursive: true });
 }
-console.log('PASS signed-off plan shape, fail-closed ledger and pause, no SDK/application retry, paired dispatch using simulated provider, actual settlement and run lock');
+console.log('PASS plan and private directory, Google key/project/billing association, fail-closed ledger and pause, no SDK/application retry, paired dispatch using simulated provider, actual settlement and run lock');

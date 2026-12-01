@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { GoogleGenAI, ServiceTier, ThinkingLevel } from '@google/genai';
 import { buildFinalPrompt } from '../src/game/assetPipeline/promptDesigner.js';
@@ -10,6 +10,14 @@ import { makeArtDirection } from '../src/game/visualQuality/direction.js';
 import { budgetEnabled, budgetNamespace, budgetRpc, runBudgetedAttempt } from './aiBudget.js';
 import { geminiBudgetProfile, geminiBudgetSettlement } from './geminiBudgetPricing.js';
 import { paidAiIsPaused } from './paidAiPolicy.js';
+import { verifyVisualTrialBilling } from './visualTrialBilling.js';
+
+class TrialPreflightError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'TrialPreflightError';
+  }
+}
 
 const MODEL = GEMINI_SHEET_MODEL;
 const REFERENCE = new URL('../public/assets/themes/forest/bg_far.png', import.meta.url);
@@ -93,7 +101,12 @@ export async function visualTrialPreflight(plan) {
   const namespace = budgetNamespace();
   if (process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production' ||
       !budgetEnabled() || !/^visual-trial-[a-z0-9][a-z0-9_-]{0,42}$/.test(namespace) || paidAiIsPaused()) {
-    throw new Error('The trial needs an isolated, unpaused budget namespace and a non-production operator environment.');
+    throw new TrialPreflightError('The trial needs an isolated, unpaused budget namespace and a non-production operator environment.');
+  }
+  const ledger = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const isolated = process.env.PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN?.trim().replace(/\/+$/, '');
+  if (!isolated?.startsWith('https://') || ledger !== isolated || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    throw new TrialPreflightError('The isolated Supabase origin and its service credential must be configured before this trial.');
   }
   const report = await budgetRpc('ai_budget_report');
   const limits = { day: 4_000_000, month: 60_000_000 };
@@ -102,22 +115,34 @@ export async function visualTrialPreflight(plan) {
   if (!policy || policy.paused !== false || policy.gemini_paused !== false ||
       !Object.entries(limits).every(([kind, limit]) => report.periods?.some((p) =>
         p.scope === 'all' && p.kind === kind && p.limit_microusd === limit && p.remaining_microusd >= expected))) {
-    throw new Error('The private ledger did not confirm the requested caps and enough remaining authorized headroom.');
+    throw new TrialPreflightError('The private ledger did not confirm the requested caps and enough remaining authorized headroom.');
   }
   return namespace;
+}
+
+export async function verifyVisualTrialReadiness(plan, reportRoot) {
+  if (!reportRoot || resolve(reportRoot) !== reportRoot ||
+      reportRoot !== process.env.PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT) {
+    throw new TrialPreflightError('The designated output root must be a configured absolute path.');
+  }
+  const dir = await lstat(reportRoot).catch(() => null);
+  if (!dir?.isDirectory() || (dir.mode & 0o077) || dir.uid !== process.getuid()) {
+    throw new TrialPreflightError('The designated output root must be a private directory owned by the operator.');
+  }
+  const namespace = await visualTrialPreflight(plan);
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  await verifyVisualTrialBilling(apiKey);
+  return { namespace, apiKey };
 }
 
 export async function dispatchVisualTrial({ approvedPlanId, reportRoot, createClient } = {}) {
   const { reference, ...plan } = await planVisualTrial();
   if (approvedPlanId !== plan.id || process.env.PLAYMINT_VISUAL_TRIAL_APPROVAL !== plan.id || !reportRoot ||
       reportRoot !== process.env.PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT) {
-    throw new Error('A matching approval and designated absolute output root are required.');
+    throw new TrialPreflightError('A matching approval and designated absolute output root are required.');
   }
-  if (resolve(reportRoot) !== reportRoot) throw new Error('The designated output root must be absolute.');
-  const namespace = await visualTrialPreflight(plan);
-  const token = process.env.GEMINI_API_KEY?.trim();
-  if (!token && !createClient) throw new Error('The isolated operator environment is missing its server-side Gemini key.');
-  const client = createClient ? createClient() : new GoogleGenAI({ apiKey: token });
+  const { namespace, apiKey } = await verifyVisualTrialReadiness(plan, reportRoot);
+  const client = createClient ? createClient() : new GoogleGenAI({ apiKey });
   const dir = join(reportRoot, plan.id);
   // One run per approved plan in the designated private output root. A crash
   // keeps the lock and raw ledger history. A denied/failed attempt never retries.
