@@ -7,7 +7,7 @@ import { GoogleGenAI, ServiceTier, ThinkingLevel } from '@google/genai';
 import { buildFinalPrompt } from '../src/game/assetPipeline/promptDesigner.js';
 import { GEMINI_SHEET_MODEL } from '../src/game/assetPipeline/slotSpecs.js';
 import { makeArtDirection } from '../src/game/visualQuality/direction.js';
-import { budgetEnabled, budgetNamespace, budgetRpc, runBudgetedAttempt } from './aiBudget.js';
+import { budgetEnabled, budgetNamespace, budgetRpc, isVisualTrialLedger, runBudgetedAttempt } from './aiBudget.js';
 import { geminiBudgetProfile, geminiBudgetSettlement } from './geminiBudgetPricing.js';
 import { paidAiIsPaused } from './paidAiPolicy.js';
 import { verifyVisualTrialBilling } from './visualTrialBilling.js';
@@ -105,7 +105,9 @@ export async function visualTrialPreflight(plan) {
   }
   const ledger = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
   const isolated = process.env.PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN?.trim().replace(/\/+$/, '');
-  if (!isolated?.startsWith('https://') || ledger !== isolated || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  const localLedger = isVisualTrialLedger(isolated, namespace);
+  if (!(localLedger || isolated?.startsWith('https://')) || ledger !== isolated ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     throw new TrialPreflightError('The isolated Supabase origin and its service credential must be configured before this trial.');
   }
   const report = await budgetRpc('ai_budget_report');
@@ -142,7 +144,11 @@ export async function dispatchVisualTrial({ approvedPlanId, reportRoot, createCl
     throw new TrialPreflightError('A matching approval and designated absolute output root are required.');
   }
   const { namespace, apiKey } = await verifyVisualTrialReadiness(plan, reportRoot);
-  const client = createClient ? createClient() : new GoogleGenAI({ apiKey });
+  const client = createClient ? createClient() : new GoogleGenAI({
+    apiKey,
+    vertexai: false,
+    httpOptions: { baseUrl: 'https://generativelanguage.googleapis.com' },
+  });
   const dir = join(reportRoot, plan.id);
   // One run per approved plan in the designated private output root. A crash
   // keeps the lock and raw ledger history. A denied/failed attempt never retries.

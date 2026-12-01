@@ -18,11 +18,35 @@ Flash Image 1K output is 1,120 image tokens at $60 per million, or $0.0672. Inpu
 
 The complete-scene rows are a separate future quote. Per arm they include one 1K background, one 1K terrain swatch shared by ground and platforms, one 1K standing player sprite, one 1K three-enemy cast sheet and one 1K standing dragon sprite. They would be scheduled on two UTC days to keep each day's maximum exposure under $4. The table excludes the cost of other app generations. The two-image approval does not authorize full scenes, fresh animations, or retries. Existing animations and level geometry stay in both arms. A comparison that includes fully running generated hero or boss animation needs its own priced plan.
 
-## Before dispatch
+## Minimum account setup
+
+The two-sheet experiment runs privately outside the Create flow. The workspace can run the exact PlayMint spending migration in local Postgres and PostgREST. A new hosted Supabase project or a Vercel secret is unnecessary for this experiment. This checks the actual ledger and image-processing path with matched requests. A full PlayMint generation test would also exercise the Create workflow, live assembly, and ordinary provider routing.
+
+1. In Google AI Studio, choose or create a dedicated **PlayMint Visual Trial** project. In Google Cloud Console, open **Billing → My projects**, then link the test project to the prepaid account you funded. Confirm the association and available Prepay credit in AI Studio. [Google AI Studio billing](https://ai.google.dev/gemini-api/docs/billing)
+2. Select that project in AI Studio **API keys**, create a new key, and restrict it to the **Generative Language API** in Google Cloud **APIs & Services → Credentials**. In the private Codex Cloud environment's secret settings, bind it as `GEMINI_API_KEY`. [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key)
+3. In the same private environment, set `PLAYMINT_VISUAL_TRIAL_GOOGLE_PROJECT_NUMBER` to the numeric project number on the Cloud project overview. Set `PLAYMINT_VISUAL_TRIAL_GOOGLE_BILLING_ACCOUNT` to `billingAccounts/` followed by the billing account ID shown in **Billing → Account management**.
+4. Bind a short-lived access token as `PLAYMINT_VISUAL_TRIAL_GOOGLE_ACCESS_TOKEN` just before the run. Use the `https://www.googleapis.com/auth/cloud-platform.read-only` scope and a Google identity that can read the test project, look up its API key, and read its billing association. An administrator with the Google Cloud CLI can obtain the token with the two commands below from a private workstation. Enter credentials only in the environment's secret settings. [Google ADC setup](https://cloud.google.com/docs/authentication/set-up-adc-local-dev-environment) · [API key lookup](https://cloud.google.com/api-keys/docs/reference/rest/v2/keys/lookupKey) · [Project billing association](https://cloud.google.com/billing/docs/reference/rest/v1/projects/getBillingInfo)
+
+```sh
+gcloud auth application-default login --scopes=https://www.googleapis.com/auth/cloud-platform.read-only
+gcloud auth application-default print-access-token
+```
+
+## Operator preflight
+
+To prepare or resume the private ledger on the operator's machine, run the following with `TRIAL_ROOT` set to the private absolute output directory. Bootstrap retains the local ledger volume and credentials between runs. Its REST service is loopback-only, and Postgres has no published port. The smoke test reserves and releases a hold in a separate namespace and verifies that the ledger denies an over-cap request. It makes no Google requests.
+
+```sh
+node scripts/start-visual-trial-ledger.mjs "$TRIAL_ROOT/local-ledger"
+node --env-file="$TRIAL_ROOT/local-ledger/ledger.env" scripts/test-visual-trial-local-ledger.mjs
+PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT="$TRIAL_ROOT" \
+  node --env-file="$TRIAL_ROOT/local-ledger/ledger.env" scripts/visual-trial.mjs \
+  --verify-preflight --output-root "$TRIAL_ROOT"
+```
 
 1. Confirm the intended isolated project's API key belongs to a funded Gemini billing account. Use Google AI Studio **Projects** to verify the billing association, then **Billing and Spend** to check available Prepay credit and the paid tier for that account. The PlayMint ledger is an estimate and cannot verify its credit balance. The workspace has no verified access to that account, so the actual balance remains unknown. No checkout, credit purchase or production configuration change is part of this PR. [Google AI Studio billing](https://ai.google.dev/gemini-api/docs/billing)
 2. Use an authorized private, non-production operator environment, an independently billed staging key, and a dedicated `visual-trial-*` namespace in an isolated Supabase ledger. The repository's approved policy is $4/day and $60/month, with 50% and 80% alerts. The preflight requires those exact caps, provider and global pause off, enough current headroom for the pair, and a successful private RPC response. The central ledger rechecks the caps for every dispatch. An unavailable or ambiguous ledger, pause, quota failure or invalid image stops the trial. A dispatched attempt without trustworthy usage remains booked for reconciliation.
-3. Review the immutable pair with `node scripts/visual-trial.mjs`. Attach the isolated `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the designated `PLAYMINT_AI_BUDGET_NAMESPACE` through secret bindings. Set `PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN` to the independently verified staging origin. Never reuse the Production bindings. Supply the numeric `PLAYMINT_VISUAL_TRIAL_GOOGLE_PROJECT_NUMBER`, the funded `PLAYMINT_VISUAL_TRIAL_GOOGLE_BILLING_ACCOUNT` resource name, and a short-lived `PLAYMINT_VISUAL_TRIAL_GOOGLE_ACCESS_TOKEN` through secure configuration. Use a read-only identity authorized for API key lookup, project metadata and billing association. No key, token or response body is logged. [API key lookup](https://cloud.google.com/api-keys/docs/reference/rest/v2/keys/lookupKey) · [Project billing association](https://cloud.google.com/billing/docs/reference/rest/v1/projects/getBillingInfo)
+3. Review the immutable pair with `node scripts/visual-trial.mjs`. The local bootstrap supplies `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PLAYMINT_AI_BUDGET_NAMESPACE`, and `PLAYMINT_VISUAL_TRIAL_SUPABASE_ORIGIN`. An independently verified staging installation may supply these via secret bindings instead. Keep production credentials and all trial credentials out of repositories, previews and logs.
 4. Use a private, operator-owned absolute directory with no group or world permissions for `PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT`. Run `node scripts/visual-trial.mjs --verify-preflight --output-root "$PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT"` for read-only Google and ledger checks. The command confirms account association and active billing separately from the prepaid balance. The one-run directory lock is exclusive within this designated state directory. Retain the directory after a failure so an interrupted run cannot be automatically rerun.
 5. The private command requires the matching approved plan ID in `PLAYMINT_VISUAL_TRIAL_APPROVAL` and as the `--dispatch-approved` argument. After approval and successful preflight, it keeps raw images, the request manifest, reference hash and ledger-style usage estimates privately. Record any unknown charges using reconciliation. No public API exposes the operation. There are no automatic retries or substitutions.
 
