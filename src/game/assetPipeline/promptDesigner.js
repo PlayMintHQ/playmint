@@ -702,7 +702,7 @@ const styleBase = (styleGuide) =>
   `limited color palette, hard pixel edges, no anti-aliasing, flat shading, bold readable shapes. ` +
   directionPrompt(styleGuide.artDirection);
 
-export function buildFinalPrompt(slotKey, subjects, styleGuide, { userNamed = false, gameType = null } = {}) {
+export function buildFinalPrompt(slotKey, subjects, styleGuide, { userNamed = false, gameType = null, chromaOverride = null } = {}) {
   const spec = SLOT_SPECS[slotKey];
   // Shooter ground: the subject is the designed GROUND SURFACE (`floor`), never the distant
   // scenery text of `background_far` ("night skyline, neon signs…"), which made the model paint
@@ -711,11 +711,11 @@ export function buildFinalPrompt(slotKey, subjects, styleGuide, { userNamed = fa
     ? subjects.floor
     : (subjects[slotKey] ?? (spec.subjectKey ? subjects[spec.subjectKey] : undefined));
   const style = `${styleBase(styleGuide)}, ${slotStyleClauses(slotKey, styleGuide, { userNamed, gameType })}`;
-  const chroma = CHARACTER_SLOTS.has(slotKey)
+  const chroma = chromaOverride ?? (CHARACTER_SLOTS.has(slotKey)
     ? pickCharacterChroma(subject || '')
     : KEYED_SPRITE_SLOTS.has(slotKey)
       ? pickChromaColor(`${subject || ''} ${style}`)
-      : null;
+      : null);
   return spec.scaffold(subject, style, { chroma, gameType });
 }
 
