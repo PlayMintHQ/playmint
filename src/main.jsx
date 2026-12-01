@@ -18,6 +18,11 @@ async function boot() {
     createRoot(document.getElementById('root')).render(<VictoryAudioReview />)
     return
   }
+  if (reviewBuild && /^\/gemini-trial-review\/?$/.test(window.location.pathname)) {
+    const { default: GeminiTrialReview } = await import('./devtools/GeminiTrialReview.jsx')
+    createRoot(document.getElementById('root')).render(<GeminiTrialReview />)
+    return
+  }
   if (reviewBuild && /^\/visual-quality-review\/?$/.test(window.location.pathname)) {
     const { default: VisualQualityReview } = await import('./devtools/VisualQualityReview.jsx')
     createRoot(document.getElementById('root')).render(<VisualQualityReview />)
