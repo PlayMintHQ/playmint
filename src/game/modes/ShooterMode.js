@@ -703,7 +703,16 @@ export default class ShooterMode extends BaseMode {
       let enemySpeed = this.enemySpeed * speedScale * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
       if (role === 'ranged') {
         const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-        if (distance >= 150 && distance < 280 && this.hasLineOfSight(enemy.x, enemy.y, player.x, player.y)) {
+        if (distance < 150 && distance > 0 &&
+            this.hasLineOfSight(enemy.x, enemy.y, player.x, player.y)) {
+          const awayX = (enemy.x - player.x) / distance, awayY = (enemy.y - player.y) / distance;
+          if (segmentClear(enemy.x, enemy.y, enemy.x + awayX * 28, enemy.y + awayY * 28, this.walkRects, this.navPad || 25)) {
+            b.setVelocity(awayX * enemySpeed, awayY * enemySpeed);
+            enemy.rotation = Phaser.Math.Angle.Between(enemy.x, enemy.y, player.x, player.y);
+            continue;
+          }
+          enemySpeed = 0;
+        } else if (distance < 280 && this.hasLineOfSight(enemy.x, enemy.y, player.x, player.y)) {
           enemySpeed = 0;
         }
       }
@@ -944,8 +953,8 @@ export default class ShooterMode extends BaseMode {
   }
 
   handlePlayerEnemyCollision(_player, enemy) {
-    if (enemy._dying || this.falling || this.boss?.context?.fighter === enemy || (enemy.encounter && enemy.encounter.role !== 'chaser')) return;
-    this.scene.damagePlayer();
+    if (!enemy.active || enemy._dying || this.falling || this.scene.isGameOver) return;
+    this.scene.enemyContacts.touch(enemy, enemy === this.boss?.fighter ? 2 : 1);
   }
 
   onConfigUpdate(newConfig) {

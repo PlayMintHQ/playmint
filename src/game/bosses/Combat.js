@@ -195,7 +195,8 @@ export default class ContextBossCombat {
       const x = Phaser.Math.Clamp(hitZone.x, player.left, player.right);
       const y = Phaser.Math.Clamp(hitZone.y, player.top, player.bottom);
       if (Math.hypot(x - hitZone.x, y - hitZone.y) <= hitZone.radius &&
-          (pattern !== 'armored-strike' || this.facing * (player.center.x - hitZone.x) >= 0) &&
+          (pattern !== 'armored-strike' || (this.facing * (player.center.x - hitZone.x) >= 0 &&
+            !scene.physics.world.intersects(fighter.body, player))) &&
           segmentClear(hitZone.x, hitZone.y, x, y, this.solids())) scene.damagePlayer();
       scene.fx?.burst(hitZone.x, hitZone.y, { color: this.tuning.color, count: 10, speed: 105 });
     } else {

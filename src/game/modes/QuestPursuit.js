@@ -1,3 +1,5 @@
+import { approachVelocity, meleeSpacing } from '../combat/contact.js';
+import { enemyRoles } from './enemyRoster';
 import { segmentClear } from './arenaNav';
 import { enemyFootprint } from './platformerPlacement';
 import { buildSurfaceGraph, clampTo, surfaceNear, surfaceRoutes } from './surfaceNavigation';
@@ -106,6 +108,7 @@ export default class QuestPursuit {
       nav.route = routes.has(target?.node) ? { edge: routes.get(target.node), x: target.x } : null;
     }
 
+    if (chasing && node && this.holdMeleeRange(enemy, node, player, delta)) return;
     const edge = nav.route?.edge;
     if (edge && edge.type !== 'run' && Math.abs(enemy.x - edge.start) < 3) {
       nav.flight = { edge, started: nav.clock };
@@ -119,10 +122,26 @@ export default class QuestPursuit {
     const patrolX = nav.direction > 0 ? node.right : node.left;
     const x = edge?.type === 'run' ? edge.end : edge?.start ?? (patrol ? patrolX : nav.route.x);
     const speed = patrol ? enemy.patrolSpeed : nav.motion.speed * Math.min(1, mode.enemyCombat.pressure.speed);
-    const vx = Math.abs(x - enemy.x) < 2 ? 0 : Math.sign(x - enemy.x) *
-      Math.min(speed, Math.abs(x - enemy.x) / Math.max(delta / 1000, 1 / 60));
+    const vx = approachVelocity(x - enemy.x, speed, delta);
     enemy.setVelocityX(vx);
     if (vx) enemy.setFlipX(vx < 0);
+  }
+
+  holdMeleeRange(enemy, node, player, delta) {
+    const role = enemy.encounter.role;
+    if (role === 'ranged') return false;
+    const { body, pursuit } = enemy;
+    const spacing = meleeSpacing(body, player.body, enemyRoles[role].reach);
+    if (Math.abs(body.bottom - player.body.bottom) > 24 ||
+        !this.mode.enemyCombat.clearLine(body.center, player.body.center, 0)) return false;
+    const side = Math.sign(spacing.horizontal) || (enemy.flipX ? -1 : 1);
+    const target = enemy.x + spacing.horizontal - side * (spacing.halfSpan + spacing.preferred);
+    if (target < node.left - 10 || target > node.right + 10) return false;
+    enemy.setFlipX(side < 0);
+    const offset = clampTo(target, node) - enemy.x;
+    const speed = offset * side < 0 ? 105 : pursuit.motion.speed * Math.min(1, this.mode.enemyCombat.pressure.speed);
+    enemy.setVelocityX(approachVelocity(offset, speed, delta, 3));
+    return true;
   }
 
   destination(routes, enemy, px, py, footY) {

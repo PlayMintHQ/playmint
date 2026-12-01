@@ -1,3 +1,4 @@
+import { meleeSpacing } from '../combat/contact.js';
 import Projectile from '../objects/Projectile';
 import { segmentClear } from './arenaNav';
 import { enemyPressure, enemyRoles } from './enemyRoster';
@@ -68,6 +69,10 @@ export default class EnemyCombat {
     const { role } = state;
     const ranged = role === 'ranged';
     const { reach } = enemyRoles[role];
+    const spacing = !ranged && this.roster.perspective === 'side-view'
+      ? meleeSpacing(enemy.body, this.scene.player.body, reach) : null;
+    const inReach = spacing ? spacing.distance <= spacing.reach : distance <= reach;
+    const arc = spacing ? enemy.body.halfWidth + spacing.reach : reach - 7;
     state.justAttacked = false;
     state.wait -= Math.min(delta, 50);
     if (state.swing) {
@@ -75,7 +80,7 @@ export default class EnemyCombat {
       if (state.swing.time > 0) {
         const { angle, time } = state.swing;
         this.markers.lineStyle(role === 'heavy' ? 4 : 2, 0xffd4a5, time / 150)
-          .beginPath().arc(from.x, from.y, reach - 7, angle - 0.72, angle + 0.72).strokePath();
+          .beginPath().arc(from.x, from.y, arc, angle - 0.72, angle + 0.72).strokePath();
       } else state.swing = null;
     }
 
@@ -91,11 +96,12 @@ export default class EnemyCombat {
         else {
           state.swing = { angle: Math.atan2(aim.y - from.y, aim.x - from.x), time: 150 };
           const inFront = (to.x - from.x) * (aim.x - from.x) + (to.y - from.y) * (aim.y - from.y) >= 0;
-          if (inFront && distance <= reach && this.clearLine(from, to, 0)) this.scene.damagePlayer();
+          if (inFront && inReach && this.clearLine(from, to, 0) &&
+              !this.scene.physics.world.intersects(enemy.body, this.scene.player.body)) this.scene.damagePlayer();
         }
         return false;
       }
-    } else if (canPrepare && state.wait <= 0 && distance <= reach && (!ranged || distance >= MIN_SHOT_DISTANCE) &&
+    } else if (canPrepare && state.wait <= 0 && inReach && (!ranged || distance >= MIN_SHOT_DISTANCE) &&
         this.windingUp < this.pressure.simultaneous && this.clearLine(from, to)) {
       state.recovering = false;
       state.aim = { x: to.x, y: to.y };

@@ -16,6 +16,7 @@ import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
 import { preloadVisualFixture, validatedFixtureTexture, visualFixture } from './visualQuality/fixtures.js';
 import { readArtDirection } from './visualQuality/direction.js';
+import { EnemyContacts } from './combat/contact.js';
 import { resolveBoss } from './bosses/profile';
 import { createRunProgress } from './progression';
 
@@ -238,6 +239,16 @@ export default class GameManagerScene extends Phaser.Scene {
     this.damageImmune = false;
     this.stageComplete = false;
     this.bossVitals = null;
+    this.enemyContacts = new EnemyContacts();
+    if (this.gameConfig.gameType !== 'runner') {
+      const world = this.physics.world;
+      const applyContact = () => {
+        const damage = this.enemyContacts.step();
+        if (damage) this.damagePlayer('hit', damage);
+      };
+      world.on('worldstep', applyContact);
+      this.events.once('shutdown', () => world.off('worldstep', applyContact));
+    }
     window.dispatchEvent(new CustomEvent('game-reset'));
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
     this.publishProgress();
@@ -1210,14 +1221,14 @@ export default class GameManagerScene extends Phaser.Scene {
     });
   }
 
-  damagePlayer(cause = 'hit') {
+  damagePlayer(cause = 'hit', amount = 1) {
     if (this.isGameOver || this.isGamePaused || this.stageComplete || this.damageImmune) return;
     if (this.loot?.absorb()) {
       this.damageImmune = true;
       this.time.delayedCall(900, () => { this.damageImmune = false; });
       return;
     }
-    this.progress.hearts = Math.max(0, this.progress.hearts - 1);
+    this.progress.hearts = Math.max(0, this.progress.hearts - amount);
     this.publishProgress();
     if (this.progress.hearts === 0) {
       this.hitObstacle(this.player, null, cause);
