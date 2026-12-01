@@ -1,3 +1,4 @@
+import { paintHazard, paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import { groundRect, runnerGapSpacing, runnerGapWidth } from './terrainPlan';
 
 const color = {
@@ -10,9 +11,11 @@ const causes = { void: 'fall', water: 'drown', lava: 'burn' };
 export default class TerrainGeometry {
   constructor(scene, artwork, plan = null) {
     this.scene = scene;
+    this.scrolling = !plan;
     this.artwork = artwork;
     this.group = scene.physics.add.staticGroup();
     this.graphics = scene.add.graphics().setDepth(-0.3);
+    this.lips = scene.visualDirection ? scene.add.graphics().setDepth(-0.15) : null;
     this.pool = [];
     if (plan) this.render(plan.ground, plan.gaps);
   }
@@ -20,6 +23,7 @@ export default class TerrainGeometry {
   render(ground, gaps, offset = 0) {
     const { scene, graphics, artwork } = this;
     graphics.clear();
+    this.lips?.clear();
     const cap = Math.max(22, artwork.height);
     for (let i = 0; i < ground.length; i++) {
       const record = ground[i];
@@ -44,6 +48,12 @@ export default class TerrainGeometry {
       tile.setVisible(true).setPosition(x, record.top);
       if (tile.width !== width) tile.setSize(width, cap);
       graphics.fillStyle(artwork.shade).fillRect(x, record.top + cap, width, record.bottom - record.top - cap);
+      if (this.lips) {
+        const camera = scene.cameras.main;
+        const left = this.scrolling ? Math.max(x, camera.scrollX - 160) : x;
+        const right = this.scrolling ? Math.min(x + width, camera.scrollX + camera.width / camera.zoom + 160) : x + width;
+        if (right > left) paintSurfaceLip(this.lips, left, record.top, right - left, artwork.shade);
+      }
     }
     for (let i = ground.length; i < this.pool.length; i++) {
       const { solid, tile } = this.pool[i];
@@ -58,6 +68,10 @@ export default class TerrainGeometry {
     const x = gap.left + offset;
     const width = gap.right - gap.left;
     const g = this.graphics;
+    if (this.lips) {
+      paintHazard(g, { x, top: gap.top, width, kind: gap.kind }, this.artwork.shade);
+      return;
+    }
     g.fillStyle(dark, 0.94).fillRect(x, gap.top, width, 220);
     g.fillStyle(light, gap.kind === 'void' ? 0.45 : 0.95).fillRect(x, gap.top, width, 4);
     if (gap.kind !== 'void') {
@@ -81,6 +95,7 @@ export default class TerrainGeometry {
     for (const { tile } of this.pool) if (tile.scene) tile.destroy();
     if (this.group.scene) this.group.destroy(true, true);
     if (this.graphics.scene) this.graphics.destroy();
+    if (this.lips?.scene) this.lips.destroy();
     this.pool.length = 0;
   }
 }

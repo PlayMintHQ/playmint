@@ -9,6 +9,7 @@
 // gate) is replaced by a ground that cannot contain geometry: the set's seamless floor tile baked
 // stochastically, or a procedural ground in the world's palette.
 import { tileCanvas, bakeStochastic, proceduralGround, hashSeed, samplePalette, paletteOfCenter } from '../assetPipeline/tiling.js';
+import { paintArenaMarkings } from '../visualQuality/terrainArt.js';
 import { calmGround, localContrast } from '../assetPipeline/arenaArt.js';
 
 /** Which ground a game gets. Pure (node-tested); the scene wrapper below does the drawing. */
@@ -115,6 +116,7 @@ export function buildArenaGround(scene, width, height) {
     image = scene.add.image(0, 0, 'pm_arena_ground').setOrigin(0, 0).setScale(BAKE_SCALE).setDepth(-1);
   }
 
+  if (scene.visualDirection?.theme === 'city') paintArenaMarkings(scene, width, height, palette);
   scene.arenaFloor = image;
   scene.arenaGroundPalette = palette;
   scene.arenaGroundSource = source;

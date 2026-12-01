@@ -1,3 +1,4 @@
+import { validatedFixtureTexture, visualFixture, visualFixtureKey } from '../visualQuality/fixtures.js';
 import { healthPreset } from '../progression.js';
 
 const cast = {
@@ -17,7 +18,7 @@ export const enemyRoles = {
   heavy: { health: 5, speed: 0.60, reach: 64 },
 };
 
-export function resolveEncounterRoster(config) {
+export function resolveEncounterRoster(config, textures) {
   const entry = config.encounterRoster;
   if (entry?.version !== 1 || !Object.hasOwn(cast, entry.artworkId)) return null;
   const artwork = cast[entry.artworkId];
@@ -27,13 +28,15 @@ export function resolveEncounterRoster(config) {
   const { requestedIdentities = [] } = entry;
   if (!Array.isArray(requestedIdentities) || requestedIdentities.length > roles.length ||
       requestedIdentities.some((identity) => !Object.values(artwork.actors).includes(identity))) return null;
+  const kit = visualFixture(config);
+  const detailed = kit && roles.every((role) => validatedFixtureTexture(textures, kit, role));
   return {
     artworkId: entry.artworkId,
     perspective: artwork.perspective,
     requestedIdentities,
     actors: Object.fromEntries(roles.map((role) => [role, {
       verifiedIdentity: artwork.actors[role],
-      texture: `encounter-${entry.artworkId}-${role}`,
+      texture: detailed ? visualFixtureKey(kit, role) : `encounter-${entry.artworkId}-${role}`,
     }])),
   };
 }

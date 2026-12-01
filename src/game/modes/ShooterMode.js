@@ -144,7 +144,7 @@ export default class ShooterMode extends BaseMode {
     this.buildNav();
     // Dev builds only: the no-spend arena harness (arenaDebug.js).
     if (import.meta.env.DEV) this.removeArenaDebug = installArenaDebug(this);
-    this.encounterRoster = resolveEncounterRoster(scene.gameConfig);
+    this.encounterRoster = resolveEncounterRoster(scene.gameConfig, scene.textures);
     if (this.encounterRoster) {
       installEncounterArtwork(scene.textures, this.encounterRoster);
       this.enemyCombat = new EnemyCombat(scene, {

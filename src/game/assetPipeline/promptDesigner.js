@@ -1,3 +1,4 @@
+import { directionPrompt } from '../visualQuality/direction.js';
 /**
  * Asset prompt designer.
  *
@@ -698,7 +699,8 @@ function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = n
 // guarantee stays programmatic (supersample + downscale).
 const styleBase = (styleGuide) =>
   `${styleGuide.styleSummary}, rendered as a SNES-era 16-bit video game sprite: ` +
-  `limited color palette, hard pixel edges, no anti-aliasing, flat shading, bold readable shapes`;
+  `limited color palette, hard pixel edges, no anti-aliasing, flat shading, bold readable shapes. ` +
+  directionPrompt(styleGuide.artDirection);
 
 export function buildFinalPrompt(slotKey, subjects, styleGuide, { userNamed = false, gameType = null } = {}) {
   const spec = SLOT_SPECS[slotKey];

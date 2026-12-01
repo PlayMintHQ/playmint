@@ -1,3 +1,5 @@
+import { makeArtDirection } from '../visualQuality/direction.js';
+import { auditGeneratedSprites } from '../visualQuality/audit.js';
 /**
  * Asset generation pipeline — the single entry point for every generation path
  * (ScreenZero prompt flow, App.jsx prompt flow, CreatorPanel regeneration).
@@ -2286,6 +2288,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     themeKey: config.themeKey,
     assetDesignDirections: config.assetDesignDirections
   });
+  const direction = makeArtDirection(config, design);
+  design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
   // Slots whose entity the user explicitly named get identity-first styling
@@ -2359,6 +2363,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const { preloadedImages, meta } = await generateAssets({
     admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
   });
+  await auditGeneratedSprites(preloadedImages, meta, direction);
+  if (cancelToken?.cancelled) throw cancelledError();
   // Which surface the hazard texture shows — the scene only uses it for that kind.
   if (hazardSurface && meta.hazard) meta.hazard.kind = hazardSurface;
   // Which edge kind the kit art was drawn for: the scene only uses it while the rules still match.
@@ -2383,6 +2389,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     artRev: ART_REV,
     designSource: design.source,
     design: compactDesign(design),
+    visualQuality: { version: 1, direction },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),
@@ -2491,6 +2498,8 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
   }
   gemini.resetUsageTally();
   const design = await designRedraw({ config, instruction, slots, admission });
+  const direction = makeArtDirection(config, design);
+  design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
   const namedBySlot = {
@@ -2549,6 +2558,8 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
     initialPreloadedImages: reuseStaticBase ? (config.preloadedImages || {}) : {},
     playerSubject: design.subjects?.player || ''
   });
+  await auditGeneratedSprites(preloadedImages, meta, direction);
+  if (cancelToken?.cancelled) throw cancelledError();
   if (redrawSurface && meta.hazard) meta.hazard.kind = redrawSurface;
   if (kit) for (const slot of kit.slots) if (meta[slot]) meta[slot].kind = kit.kinds[slot];
 

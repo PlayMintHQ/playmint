@@ -18,6 +18,11 @@ async function boot() {
     createRoot(document.getElementById('root')).render(<VictoryAudioReview />)
     return
   }
+  if (reviewBuild && /^\/visual-quality-review\/?$/.test(window.location.pathname)) {
+    const { default: VisualQualityReview } = await import('./devtools/VisualQualityReview.jsx')
+    createRoot(document.getElementById('root')).render(<VisualQualityReview />)
+    return
+  }
   if (reviewBuild && /^\/boss-review\/?$/.test(window.location.pathname)) {
     const { default: BossReview } = await import('./devtools/BossReview.jsx')
     createRoot(document.getElementById('root')).render(<BossReview />)
