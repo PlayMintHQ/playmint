@@ -75,7 +75,7 @@ def dragon(page, touch):
     preview(page, 'dragon', full=True)
     quest_gates(page, 3)
     bar = page.get_by_role('progressbar', name=NAMES['dragon'])
-    assert bar.get_attribute('max') == '9'
+    assert bar.get_attribute('max') == '11'
     assert page.evaluate("bossCombat().fighter.texture.key === 'context-boss-dragon'")
     set_quest_distance(page, 166)
     page.evaluate("""() => {
@@ -93,20 +93,18 @@ def dragon(page, touch):
     page.evaluate("""() => {
       bossCombat().remaining = 8000;
       bossCombat().setPhase('recover');
-      playMintScene().loot.state.effects.weapon = { type: 'melee', ms: 4600 };
     }""")
     set_quest_distance(page, 74)
     if touch:
         page.get_by_role('button', name='Melee Attack', exact=True).tap()
     else:
         page.keyboard.press('KeyE')
-    wait(page, 'bossCombat().fighter.health < 9')
-    after_melee = page.evaluate('bossCombat().fighter.health')
+    wait(page, 'bossCombat().fighter.health === 10')
     if touch:
         page.get_by_role('button', name='Shoot', exact=True).tap()
     else:
         page.keyboard.press('KeyF')
-    page.wait_for_function('hp => bossCombat().fighter.health < hp', arg=after_melee)
+    wait(page, 'bossCombat().fighter.health === 9')
     page.evaluate('while (bossCombat().fighter.health > 0) bossScene().damageEnemy(bossCombat().fighter)')
     wait(page, 'playMintScene().hasWon')
     audio['hear'](page, 'victory')
@@ -125,7 +123,7 @@ def robot(page, touch, files):
         }""")
     wait(page, 'bossCombat()')
     bar = page.get_by_role('progressbar', name=NAMES['robot'])
-    assert bar.get_attribute('max') == '20'
+    assert bar.get_attribute('max') == '24'
     assert page.evaluate("bossCombat().fighter.texture.key === 'context-boss-robot' && bossCombat().fighter.body.isCircle")
     assert audio['count'](page, 'arenaShot') == 0
     wait(page, "bossCombat().phase === 'prepare' && bossCombat().pattern === 'energy-volley'")
@@ -136,7 +134,7 @@ def robot(page, touch, files):
     page.evaluate("""() => {
       const s = playMintScene(), m = bossScene(), b = bossCombat();
       s.damageImmune = false;
-      b.fighter.health = 10;
+      b.fighter.health = b.tuning.health / 2;
       b.setPhase('recover'); b.remaining = 0; b.cycle = 2;
       for (const p of b.shots.getChildren()) p.deactivate();
     }""")
@@ -173,20 +171,36 @@ def robot(page, touch, files):
     }""")
     wait(page, 'playMintScene().loot.has("triple")')
     loot['fire'](page, touch)
-    wait(page, 'bossCombat().fighter.health === 9')
+    wait(page, 'bossCombat().fighter.health === 11')
     page.wait_for_timeout(320)
-    assert page.evaluate('bossCombat().fighter.health') == 9
-    page.evaluate('bossCombat().fighter.health = 1; bossScene().fireCooldown = 0')
-    loot['fire'](page, touch)
+    assert page.evaluate('bossCombat().fighter.health') == 11
+    for effect, expected_hp in [('rapid', 10), ('pierce', 9)]:
+        loot['collect'](page, effect)
+        page.evaluate('bossScene().fireCooldown = 0')
+        loot['fire'](page, touch)
+        if effect == 'rapid':
+            assert page.evaluate('bossScene().fireCooldown < bossScene().fireRate * .62')
+        page.wait_for_function('hp => bossCombat().fighter.health === hp', arg=expected_hp)
+        page.wait_for_timeout(200)
+        assert page.evaluate('bossCombat().fighter.health') == expected_hp
+    page.evaluate('''() => {
+      const s = playMintScene(), b = bossCombat();
+      s.loot.state.effects.weapon.ms = 0;
+      b.remaining = 60000;
+    }''')
+    for expected_hp in range(8, -1, -1):
+        wait(page, 'bossScene().fireCooldown <= 0')
+        loot['fire'](page, touch)
+        page.wait_for_function('hp => bossCombat().fighter.health === hp', arg=expected_hp)
     wait(page, 'playMintScene().hasWon')
     audio['hear'](page, 'victory')
-    print(f'PASS robot stages, energy volley, aimed bolt, dodgeable pulse, manual aim, Triple cap and victory ({touch=})', flush=True)
+    print(f'PASS robot stages, energy volley, aimed bolt, dodgeable pulse, manual aim, Triple/Rapid/Piercing, and unboosted finishing shots ({touch=})', flush=True)
 
 
 def other(page, name, tier, touch):
     preview(page, name, tier=tier)
     quest_gates(page, 1)
-    page.get_by_role('progressbar', name=NAMES[name]).wait_for()
+    assert page.get_by_role('progressbar', name=NAMES[name]).get_attribute('max') == ('18' if name == 'sorcerer' else '10')
     distance, pattern = (168, 'arcane-rune') if name == 'sorcerer' else (143, 'charge')
     set_quest_distance(page, distance)
     wait(page, f"bossCombat().phase === 'prepare' && bossCombat().pattern === '{pattern}'")

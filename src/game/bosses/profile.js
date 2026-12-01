@@ -158,9 +158,10 @@ export function bossNotice(profile, active) {
 export function bossTuning(profile, difficulty) {
   const base = campaignTuning(profile.gameType, difficulty);
   const tier = [5, 3, 2, 1].indexOf(healthPreset(difficulty).hearts);
+  const originalHealth = base.health + (profile.verified.id === 'champion' ? 2 : 0);
   return {
     ...base,
-    health: profile.verified.id === 'champion' ? base.health + 2 : base.health,
+    health: Math.round(originalHealth * 1.2),
     windup: Math.max(base.windup, [1050, 900, 780, 700][tier]),
     cooldown: Math.max(base.cooldown, [2450, 2130, 1850, 1680][tier]),
     projectileSpeed: [205, 235, 260, 285][tier],

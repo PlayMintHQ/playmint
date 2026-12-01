@@ -79,6 +79,14 @@ assert.equal(request.imageSize, '1K');
 assert.equal(geminiBudgetProfile(request.model).ceiling, 558695);
 assert.match(request.prompt, /side profile/i);
 assert.match(bossAssetRequest(automaton).prompt, /overhead/i);
+const healthByDifficulty = [
+  [dragon, [7, 11, 14, 18]], [magus, [7, 11, 14, 18]],
+  [warden, [10, 13, 17, 20]], [automaton, [17, 24, 29, 34]],
+];
+for (const [profile, expected] of healthByDifficulty) {
+  assert.deepEqual([2, 5, 8, 10].map((difficulty) => bossTuning(profile, difficulty).health), expected);
+}
+
 const differentRequests = [automaton, magus, {
   ...dragon, animation: { ...dragon.animation, version: 2 },
 }, { ...dragon, artDirection: { ...dragon.artDirection, theme: 'volcanic' } }];

@@ -9,6 +9,15 @@ The PlayMint campaign plans an optional version 1 boss profile after applying th
 | Action Quest | The Iron Warden, side-view armored champion | Telegraphs a lane before charging; uses a close-range directional strike; stops and recovers after attacking |
 | Shooter Arena | Siege Automaton, top-down tracked robot | Uses existing Arena cover navigation, fires energy spreads and single charged bolts, adds a clearly marked pulse to its rotation at half health |
 
+Contextual bosses use the approved durability increase. The original maximum is multiplied by 1.2 and rounded to the nearest whole number.
+
+| Contextual boss | Easy | Normal | Hard | Ultra Hard |
+| --- | ---: | ---: | ---: | ---: |
+| Cinderwing | 7 | 11 | 14 | 18 |
+| Siege Automaton | 17 | 24 | 29 | 34 |
+| The Hollow Magus | 7 | 11 | 14 | 18 |
+| The Iron Warden | 10 | 13 | 17 | 20 |
+
 The profile stores the requested identity and its origin, verified asset identity and source, perspective, compatible environment and style, combat category, movement, attack identifiers, collision footprint, animation phase names and attack anchor, difficulty-derived timing, health, projectile constraints, and the classic fallback. Playback binds to the versioned catalog. Share links carry the profile but cannot replace its texture URL, dimensions, attack tuning or provenance. Existing games without a profile still use the original Guardian or Arena Champion. Runner and explicit boss-disabled campaigns leave this feature inactive.
 
 The final Quest gate uses its existing enemy-clear check and reserve area. It checks the visible feet, collision footprint, gate access and minimum separation against the actual ground and platform bodies. Arena uses its existing cover and hazard navigation, a circular robot collider and a clear spawn in the player's reachable component. Boss attacks use the existing damage path, shields and post-hit immunity. Player melee and projectiles, manual Arena fire, aim assist, loot, the one-hit Triple Shot boss cap, and the final-victory audio use the established code paths.
