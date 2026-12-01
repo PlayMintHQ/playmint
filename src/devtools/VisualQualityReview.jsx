@@ -1,6 +1,6 @@
 import App from '../App';
 import { applyNewGameSettings } from '../game/gameplaySettings';
-import { makeArtDirection } from '../game/visualQuality/direction';
+import { makeArtDirection } from '../game/visualQuality/direction.js';
 import { localDesign } from '../game/assetPipeline/promptDesigner';
 
 const demos = {

@@ -14,8 +14,8 @@ import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
-import { preloadVisualFixture, validatedFixtureTexture, visualFixture } from './visualQuality/fixtures';
-import { readArtDirection } from './visualQuality/direction';
+import { preloadVisualFixture, validatedFixtureTexture, visualFixture } from './visualQuality/fixtures.js';
+import { readArtDirection } from './visualQuality/direction.js';
 import { resolveBoss } from './bosses/profile';
 import { createRunProgress } from './progression';
 

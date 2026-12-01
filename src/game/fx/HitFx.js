@@ -1,4 +1,4 @@
-import { sceneEffectAccent } from '../visualQuality/direction';
+import { sceneEffectAccent } from '../visualQuality/direction.js';
 
 /**
  * Impact feedback (added 2026-08-20).

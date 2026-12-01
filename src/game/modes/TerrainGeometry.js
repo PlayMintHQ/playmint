@@ -1,4 +1,4 @@
-import { paintHazard, paintSurfaceLip } from '../visualQuality/terrainArt';
+import { paintHazard, paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import { groundRect, runnerGapSpacing, runnerGapWidth } from './terrainPlan';
 
 const color = {

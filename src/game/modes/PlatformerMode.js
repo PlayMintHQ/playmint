@@ -1,4 +1,4 @@
-import { paintSurfaceLip } from '../visualQuality/terrainArt';
+import { paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
