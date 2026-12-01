@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dispatchVisualTrial, planVisualTrial, previewFullSceneQuote } from '../server/visualTrial.js';
+import { dispatchVisualTrial, planVisualTrial, previewFullSceneQuote, verifyVisualTrialKey } from '../server/visualTrial.js';
 
 const plan = await planVisualTrial();
 assert.equal(plan.id, '4db28e83940243897e8b');
@@ -35,9 +35,19 @@ Object.assign(process.env, {
 const params = { approvedPlanId: plan.id, reportRoot: parent };
 let headroom = true, calls = 0, reject = false, fail = false, pause = false;
 let correctKey = true, fundedAccountMatches = true;
+let modelVisible = true;
+let modelReads = 0;
 const requests = [];
 globalThis.fetch = async (url, options) => {
   const endpoint = new URL(url);
+  if (endpoint.hostname === 'generativelanguage.googleapis.com') {
+    assert.equal(endpoint.pathname, '/v1beta/models/gemini-3.1-flash-image');
+    assert.equal(options.method, 'GET', 'model test is read-only');
+    assert.equal(options.headers['x-goog-api-key'], 'test-key-only');
+    assert.equal(options.redirect, 'error');
+    modelReads++;
+    return modelVisible ? Response.json({ name: 'models/gemini-3.1-flash-image' }) : new Response(null, { status: 403 });
+  }
   if (endpoint.hostname.endsWith('.googleapis.com')) {
     assert.equal(options.method, 'GET');
     assert.equal(options.redirect, 'error');
@@ -87,6 +97,12 @@ const createClient = () => ({ models: { generateContent: async (req) => {
 try {
   await assert.rejects(dispatchVisualTrial({ ...params, createClient, approvedPlanId: 'stale' }), /approval/);
   assert.equal(requests.length, 0);
+  await verifyVisualTrialKey(plan);
+  modelVisible = false;
+  await assert.rejects(verifyVisualTrialKey(plan), /model lookup failed/);
+  assert.equal(modelReads, 2);
+  assert.equal(calls, 0);
+  assert.ok(requests.every(([operation]) => operation === 'ai_budget_report'));
   await chmod(parent, 0o755);
   await assert.rejects(dispatchVisualTrial({ ...params, createClient }), /private directory/);
   await chmod(parent, 0o700);

@@ -1,8 +1,9 @@
 import { parseArgs } from 'node:util';
-import { dispatchVisualTrial, planVisualTrial, previewFullSceneQuote, verifyVisualTrialReadiness, visualTrialPreflight } from '../server/visualTrial.js';
+import { dispatchVisualTrial, planVisualTrial, previewFullSceneQuote, verifyVisualTrialKey, verifyVisualTrialReadiness, visualTrialPreflight } from '../server/visualTrial.js';
 
 const { values } = parseArgs({ options: {
   'verify-ledger': { type: 'boolean' },
+  'verify-key': { type: 'boolean' },
   'verify-preflight': { type: 'boolean' },
   'dispatch-approved': { type: 'string' },
   'output-root': { type: 'string' },
@@ -17,6 +18,9 @@ try {
   } else if (values['verify-preflight']) {
     await verifyVisualTrialReadiness(plan, values['output-root']);
     console.log('Isolated ledger caps, headroom, output directory and funded-account association verified. No paid request made.');
+  } else if (values['verify-key']) {
+    await verifyVisualTrialKey(plan);
+    console.log('Trial key reached the approved model metadata. Billing verification is separate. No image request made.');
   } else if (values['verify-ledger']) {
     await visualTrialPreflight(plan);
     console.log('Isolated PlayMint budget caps and current headroom verified. Gemini prepaid balance is separate.');

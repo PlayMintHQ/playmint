@@ -122,6 +122,28 @@ export async function visualTrialPreflight(plan) {
   return namespace;
 }
 
+function trialApiKey() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new TrialPreflightError('Bind the separate trial key as GEMINI_API_KEY in this private environment.');
+  return apiKey;
+}
+
+export async function verifyVisualTrialKey(plan) {
+  await visualTrialPreflight(plan);
+  const apiKey = trialApiKey();
+  try {
+    // A read-only model lookup tests the injected key and the network route.
+    // It does not infer a billing account or submit a generation request.
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}`, {
+      method: 'GET', headers: { 'x-goog-api-key': apiKey }, redirect: 'error', signal: AbortSignal.timeout(5000),
+    });
+    if (response.ok && (await response.json()).name === `models/${MODEL}`) return;
+  } catch {
+    // Provider errors can contain credential material. Keep output bounded.
+  }
+  throw new TrialPreflightError('The Gemini model lookup failed. Check this environment’s HTTPS access and the restricted trial key.');
+}
+
 export async function verifyVisualTrialReadiness(plan, reportRoot) {
   if (!reportRoot || resolve(reportRoot) !== reportRoot ||
       reportRoot !== process.env.PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT) {
@@ -132,7 +154,7 @@ export async function verifyVisualTrialReadiness(plan, reportRoot) {
     throw new TrialPreflightError('The designated output root must be a private directory owned by the operator.');
   }
   const namespace = await visualTrialPreflight(plan);
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = trialApiKey();
   await verifyVisualTrialBilling(apiKey);
   return { namespace, apiKey };
 }
