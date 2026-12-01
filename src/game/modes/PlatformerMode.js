@@ -1,3 +1,4 @@
+import { approachVelocity, meleeSpacing } from '../combat/contact.js';
 import { paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
@@ -17,7 +18,7 @@ import QuestPursuit from './QuestPursuit';
 import TerrainGeometry, { hazardCause } from './TerrainGeometry';
 import { hasQuestRoute, questTerrain, readTerrain } from './terrainPlan';
 import { installEncounterArtwork } from './enemyArt';
-import { planEncounter, resolveEncounterRoster } from './enemyRoster';
+import { enemyRoles, planEncounter, resolveEncounterRoster } from './enemyRoster';
 
 export default class PlatformerMode extends BaseMode {
   init() {
@@ -481,8 +482,7 @@ export default class PlatformerMode extends BaseMode {
       if (!enemy || !enemy.active) return;
       
       if (enemy.pursuit) {
-        const grounded = enemy.body.blocked.down || enemy.body.touching.down;
-        this.questPursuit.move(enemy, delta, this.enemyCombat.update(enemy, delta, grounded && !enemy.pursuit.flight));
+        this.questPursuit.update(enemy, delta);
         return;
       }
       if (enemy.encounter) {
@@ -549,18 +549,24 @@ export default class PlatformerMode extends BaseMode {
     const { left, right } = enemy.patrolLane;
     const { role } = enemy.encounter;
     if (this.enemyCombat.update(enemy, delta)) {
-      enemy.setFlipX(enemy.encounter.aim.x < enemy.body.center.x).setVelocityX(0);
+      enemy.setFlipX(player.body.center.x < enemy.body.center.x).setVelocityX(0);
       return;
     }
-    const distanceX = player.x - enemy.x;
-    const samePlane = Math.abs(player.body.center.y - enemy.body.center.y) < 65;
-    const pursue = role !== 'ranged' && samePlane && Math.abs(distanceX) < 230;
-    const direction = pursue ? Math.sign(distanceX) : enemy.patrolDirection;
+    const spacing = meleeSpacing(enemy.body, player.body, enemyRoles[role].reach);
+    const samePlane = Math.abs(player.body.bottom - enemy.body.bottom) < 30;
+    const pursue = role !== 'ranged' && samePlane && Math.abs(spacing.horizontal) < 230;
     const speed = enemy.patrolSpeed * this.enemyCombat.speed(role);
+    if (pursue) {
+      const side = Math.sign(spacing.horizontal) || (enemy.flipX ? -1 : 1);
+      const target = enemy.x + spacing.horizontal - side * (spacing.halfSpan + spacing.preferred);
+      enemy.setFlipX(side < 0).setVelocityX(approachVelocity(Math.max(left, Math.min(right, target)) - enemy.x, speed, delta, 3));
+      return;
+    }
+    const direction = enemy.patrolDirection;
     const nextX = enemy.x + direction * speed * dt;
     if (nextX >= right || nextX <= left) {
       enemy.patrolDirection = nextX >= right ? -1 : 1;
-      enemy.setVelocityX(pursue ? 0 : enemy.patrolDirection * speed);
+      enemy.setVelocityX(enemy.patrolDirection * speed);
       return;
     }
     enemy.setVelocityX(direction * speed);
@@ -690,11 +696,17 @@ export default class PlatformerMode extends BaseMode {
     return best;
   }
 
-  handlePlayerEnemyCollision(_player, enemy) {
-    if (enemy._dying || enemy.encounter) return;
-    if (enemy === this.boss && this.contextBoss &&
-      (this.contextBoss.phase !== 'attack' || this.contextBoss.pattern !== 'charge')) return;
-    this.scene.damagePlayer();
+  handlePlayerEnemyCollision(player, enemy) {
+    if (!enemy.active || enemy._dying || this.scene.isGameOver) return;
+    const isBoss = enemy === this.boss;
+    this.scene.enemyContacts.touch(enemy, isBoss ? 2 : 1);
+    const direction = player.body.center.x - enemy.body.center.x;
+    if (enemy.body.velocity.x * direction > 0) enemy.setVelocityX(0);
+    if (isBoss && this.contextBoss?.pattern === 'charge' && this.contextBoss.phase === 'attack') {
+      this.contextBoss.remaining = 0;
+    } else if (isBoss && this.bossPhase === 'charge') {
+      this.bossAt = this.scene.time.now;
+    }
   }
 
   reachExit() {

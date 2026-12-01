@@ -1,3 +1,5 @@
+import { questAttackCooldown } from '../combat/questAttackTiming.js';
+import { meleeSpacing } from '../combat/contact.js';
 import Projectile from '../objects/Projectile';
 import { segmentClear } from './arenaNav';
 import { enemyPressure, enemyRoles } from './enemyRoster';
@@ -9,6 +11,7 @@ export default class EnemyCombat {
   constructor(scene, { roster, solids, collisionTargets, playerSpeed }) {
     this.scene = scene;
     this.roster = roster;
+    this.sideView = roster.perspective === 'side-view';
     this.solids = solids;
     this.playerSpeed = playerSpeed;
     this.markers = scene.add.graphics().setDepth(6);
@@ -33,7 +36,8 @@ export default class EnemyCombat {
   arm(enemy, role, index) {
     const profile = enemyRoles[role];
     enemy.health = profile.health;
-    enemy.encounter = { role, wait: 650 + index % 4 * 210, aim: null, identity: this.roster.actors?.[role]?.verifiedIdentity };
+    enemy.encounter = { role, wait: this.sideView ? 0 : 650 + index % 4 * 210, aim: null,
+      identity: this.roster.actors?.[role]?.verifiedIdentity };
   }
 
   impact(bolt, hitPlayer = false) {
@@ -46,8 +50,10 @@ export default class EnemyCombat {
   beginFrame(enemies) {
     this.pressure = enemyPressure(this.scene.gameConfig.difficulty);
     this.windingUp = 0;
-    for (const enemy of enemies) {
-      if (enemy?.active && enemy.encounter?.aim) this.windingUp++;
+    if (!this.sideView) {
+      for (const enemy of enemies) {
+        if (enemy?.active && enemy.encounter?.aim) this.windingUp++;
+      }
     }
     this.markers.clear();
   }
@@ -60,7 +66,7 @@ export default class EnemyCombat {
     return segmentClear(a.x, a.y, b.x, b.y, this.solids(), pad);
   }
 
-  update(enemy, delta, canPrepare = true) {
+  update(enemy, delta, canAttack = true) {
     const state = enemy.encounter;
     const from = enemy.body.center;
     const to = this.scene.player.body.center;
@@ -68,6 +74,10 @@ export default class EnemyCombat {
     const { role } = state;
     const ranged = role === 'ranged';
     const { reach } = enemyRoles[role];
+    const spacing = !ranged && this.sideView
+      ? meleeSpacing(enemy.body, this.scene.player.body, reach) : null;
+    const inReach = spacing ? spacing.distance <= spacing.reach : distance <= reach;
+    const arc = spacing ? enemy.body.halfWidth + spacing.reach : reach - 7;
     state.justAttacked = false;
     state.wait -= Math.min(delta, 50);
     if (state.swing) {
@@ -75,8 +85,23 @@ export default class EnemyCombat {
       if (state.swing.time > 0) {
         const { angle, time } = state.swing;
         this.markers.lineStyle(role === 'heavy' ? 4 : 2, 0xffd4a5, time / 150)
-          .beginPath().arc(from.x, from.y, reach - 7, angle - 0.72, angle + 0.72).strokePath();
+          .beginPath().arc(from.x, from.y, arc, angle - 0.72, angle + 0.72).strokePath();
       } else state.swing = null;
+    }
+
+    if (this.sideView) {
+      if (!canAttack || state.wait > 0 || !inReach || !this.clearLine(from, to, ranged ? 5 : 0)) return false;
+      if (ranged) {
+        if (distance < MIN_SHOT_DISTANCE || !this.fire(enemy, to)) return false;
+      } else {
+        // Physics overlap already deals contact damage and respects shields.
+        if (this.scene.physics.world.intersects(enemy.body, this.scene.player.body)) return false;
+        state.swing = { angle: Math.atan2(to.y - from.y, to.x - from.x), time: 150 };
+        this.scene.damagePlayer();
+      }
+      state.wait = questAttackCooldown(this.scene.gameConfig.difficulty, role);
+      state.justAttacked = true;
+      return true;
     }
 
     if (state.aim) {
@@ -84,20 +109,19 @@ export default class EnemyCombat {
         const aim = state.aim;
         state.aim = null;
         state.justAttacked = true;
-        state.recovering = true;
         this.windingUp--;
         state.wait = this.pressure.cooldown + (role === 'heavy' ? 260 : 0);
         if (ranged) this.fire(enemy, aim);
         else {
           state.swing = { angle: Math.atan2(aim.y - from.y, aim.x - from.x), time: 150 };
           const inFront = (to.x - from.x) * (aim.x - from.x) + (to.y - from.y) * (aim.y - from.y) >= 0;
-          if (inFront && distance <= reach && this.clearLine(from, to, 0)) this.scene.damagePlayer();
+          if (inFront && inReach && this.clearLine(from, to, 0) &&
+              !this.scene.physics.world.intersects(enemy.body, this.scene.player.body)) this.scene.damagePlayer();
         }
         return false;
       }
-    } else if (canPrepare && state.wait <= 0 && distance <= reach && (!ranged || distance >= MIN_SHOT_DISTANCE) &&
+    } else if (canAttack && state.wait <= 0 && inReach && (!ranged || distance >= MIN_SHOT_DISTANCE) &&
         this.windingUp < this.pressure.simultaneous && this.clearLine(from, to)) {
-      state.recovering = false;
       state.aim = { x: to.x, y: to.y };
       state.wait = this.pressure.windup + (role === 'heavy' ? 150 : 0);
       this.windingUp++;
@@ -119,13 +143,13 @@ export default class EnemyCombat {
     const from = enemy.body.center;
     const distance = Math.hypot(aim.x - from.x, aim.y - from.y);
     const offset = Math.max(enemy.body.halfWidth, enemy.body.halfHeight) + 12;
-    if (distance <= offset || !this.clearLine(from, aim, 5)) return;
+    if (distance <= offset || !this.clearLine(from, aim, 5)) return false;
     const muzzle = {
       x: from.x + (aim.x - from.x) * offset / distance,
       y: from.y + (aim.y - from.y) * offset / distance,
     };
     const bolt = this.shots.get();
-    if (!bolt) return;
+    if (!bolt) return false;
     bolt.setTexture(this.bolt).setDepth(5);
     const speed = Math.min(this.pressure.projectileSpeed, Math.max(120, this.playerSpeed() * 1.35));
     bolt.fireAt(muzzle.x, muzzle.y, aim.x, aim.y, speed);
@@ -137,6 +161,7 @@ export default class EnemyCombat {
     body.prev.copy(body.position);
     body.prevFrame.copy(body.position);
     body.autoFrame.copy(body.position);
+    return true;
   }
 
   clear() {
