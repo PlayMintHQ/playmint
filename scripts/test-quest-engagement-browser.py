@@ -63,10 +63,10 @@ def fight(page, difficulty, role, touch, escape=False):
         wait(page, 'engagementProbe.player.body.velocity.y < -100')
     page.wait_for_function('engagementProbe.releases.length >= 3', timeout=20000)
     measured = page.evaluate("""() => {
-      const s = playMintScene(), p = s.gameModeManager.activeMode.enemyCombat.pressure;
+      const s = playMintScene(), combat = s.gameModeManager.activeMode.enemyCombat;
       const { releases, alerts, enemy, player } = engagementProbe;
-      return { interval: releases[2] - releases[1], alerts, expected: p.cooldown + p.windup +
-        (enemy.encounter.role === 'heavy' ? 410 : 0), matching: Math.abs(enemy.body.center.x - player.body.center.x),
+      const timing = combat.attackTiming(enemy.encounter.role);
+      return { interval: releases[2] - releases[1], alerts, expected: timing.cooldown + timing.windup, matching: Math.abs(enemy.body.center.x - player.body.center.x),
         hearts: s.progress.hearts };
     }""")
     assert measured['alerts'] == 1, measured

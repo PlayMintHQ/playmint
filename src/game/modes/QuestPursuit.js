@@ -102,7 +102,7 @@ export default class QuestPursuit {
       enemy.setVelocityX(0);
       return;
     }
-    if (enemy.encounter.recovering && enemy.encounter.wait > mode.enemyCombat.pressure.cooldown - 300) {
+    if (mode.enemyCombat.isRecovering(enemy)) {
       nav.state = 'recovery';
       enemy.setVelocityX(0);
       return;
