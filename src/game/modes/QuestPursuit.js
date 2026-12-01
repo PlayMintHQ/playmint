@@ -44,15 +44,15 @@ export default class QuestPursuit {
     const home = surfaceNear(nav.nodes, enemy.x, enemy.body.bottom);
     enemy.pursuit = {
       ...nav, home, direction: 1, state: 'patrol', clock: 0, rethink: index * 75,
-      engagement: { active: false, expiresAt: 0, alertUntil: 0 },
+      engagement: { active: false, expiresAt: 0 },
       failed: new Set(),
     };
   }
 
   update(enemy, delta) {
     const engaged = this.observe(enemy, delta);
-    const preparing = this.mode.enemyCombat.update(enemy, delta, engaged && grounded(enemy.body) && !enemy.pursuit.flight);
-    this.move(enemy, delta, preparing);
+    const attacked = this.mode.enemyCombat.update(enemy, delta, engaged && grounded(enemy.body) && !enemy.pursuit.flight);
+    this.move(enemy, delta, attacked);
   }
 
   observe(enemy, delta) {
@@ -65,13 +65,10 @@ export default class QuestPursuit {
     const sensed = distance <= range &&
       (distance < range * 0.56 || mode.enemyCombat.clearLine(from, to));
     nav.clock += Math.min(delta, 50);
-    if (observeQuestTarget(nav.engagement, nav.clock, sensed, this.engagementMemory)) {
-      mode.scene.fx?.popText(enemy.x, enemy.body.top - 11, 'Alerted', '#ffedba');
-    }
-    return nav.engagement.active && nav.clock >= nav.engagement.alertUntil;
+    return observeQuestTarget(nav.engagement, nav.clock, sensed, this.engagementMemory);
   }
 
-  move(enemy, delta, fighting) {
+  move(enemy, delta, attacked) {
     const nav = enemy.pursuit;
     const { mode } = this;
     const { player } = mode.scene;
@@ -92,30 +89,15 @@ export default class QuestPursuit {
     }
     if (!onGround) return;
 
-    if (fighting) {
-      nav.state = 'prepare';
-      enemy.setFlipX(enemy.encounter.aim.x < body.center.x).setVelocityX(0);
-      return;
-    }
-    if (enemy.encounter.justAttacked) {
+    if (attacked) {
       nav.state = 'attack';
-      enemy.setVelocityX(0);
-      return;
-    }
-    if (mode.enemyCombat.isRecovering(enemy)) {
-      nav.state = 'recovery';
-      enemy.setVelocityX(0);
+      enemy.setFlipX(player.body.center.x < body.center.x).setVelocityX(0);
       return;
     }
 
     const playerX = player.body.center.x;
     const playerY = player.body.center.y;
     const chasing = nav.engagement.active;
-    if (chasing && nav.engagement.alertUntil > nav.clock) {
-      nav.state = 'detected';
-      enemy.setFlipX(playerX < body.center.x).setVelocityX(0);
-      return;
-    }
     const node = surfaceNear(nav.nodes, enemy.x, body.bottom);
     nav.state = chasing ? 'pursuit' : node === nav.home ? 'patrol' : 'return';
     if (nav.rethink <= nav.clock || nav.node !== node || nav.chasing !== chasing) {

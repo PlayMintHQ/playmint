@@ -52,10 +52,9 @@ def fight_at_range(page, role, elevated=False):
         wait(page, f'({gap}) >= 2 && ({gap}) <= 14 && Math.abs(testEnemy.body.velocity.x) < 3')
         assert page.evaluate('testEnemy.x') < initial - 25
     page.evaluate('testEnemy.encounter.wait = 0')
-    wait(page, 'testEnemy.encounter.aim !== null')
     wait(page, 'playMintScene().progress.hearts === 2')
     assert page.evaluate(gap) > 0
-    print(f'PASS {role} maintains separation, telegraphs and hits from {"elevated" if elevated else "ground"} range', flush=True)
+    print(f'PASS {role} maintains separation and hits from {"elevated" if elevated else "ground"} range', flush=True)
 
 
 def overlap_checks(page, mode, tier, touch):

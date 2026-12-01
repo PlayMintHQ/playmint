@@ -549,7 +549,7 @@ export default class PlatformerMode extends BaseMode {
     const { left, right } = enemy.patrolLane;
     const { role } = enemy.encounter;
     if (this.enemyCombat.update(enemy, delta)) {
-      enemy.setFlipX(enemy.encounter.aim.x < enemy.body.center.x).setVelocityX(0);
+      enemy.setFlipX(player.body.center.x < enemy.body.center.x).setVelocityX(0);
       return;
     }
     const spacing = meleeSpacing(enemy.body, player.body, enemyRoles[role].reach);

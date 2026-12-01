@@ -118,8 +118,9 @@ def check_encounter(page, mode, tier, hearts, touch):
     }""")
     assert blocked
     assert page.evaluate(POSITION_LANE), 'Missing controlled line of sight'
-    wait(page, """() => playMintScene().gameModeManager.activeMode.enemies.getChildren()
-        .some(e => e.encounter.role === 'ranged' && e.encounter.aim)""")
+    if mode == 'arena':
+        wait(page, """() => playMintScene().gameModeManager.activeMode.enemies.getChildren()
+            .some(e => e.encounter.role === 'ranged' && e.encounter.aim)""")
     wait(page, 'playMintScene().gameModeManager.activeMode.enemyCombat.shots.countActive(true) > 0')
     # The oldest pooled projectile is gameplay-owned. Wait for its real Arcade overlap.
     if hearts > 1:

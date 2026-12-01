@@ -1,4 +1,4 @@
-"""Measure Action Quest attack phases with real Phaser, local fixtures and no providers."""
+"""Measure immediate Action Quest attacks in Phaser with local fixtures and no providers."""
 import argparse
 import json
 import runpy
@@ -14,7 +14,7 @@ roles = ('chaser', 'ranged', 'heavy')
 hearts = {2: 5, 5: 3, 8: 2, 10: 1}
 
 
-def measure(page, role, difficulty, baseline, evidence=None):
+def measure(page, role, difficulty, evidence=None):
     if difficulty == 5:
         assert page.goto(audio['ORIGIN'] + '/visual-quality-review?mode=quest&look=after').ok
         audio['enter'](page)
@@ -36,79 +36,67 @@ def measure(page, role, difficulty, baseline, evidence=None):
       const pFoot = player.body.bottom - player.y;
       const eFoot = enemy.body.bottom - enemy.y;
       const left = lane.left + 60;
+      const enemyCenterFromOrigin = enemy.body.center.x - enemy.x;
       player.body.reset(left, lane.y - pFoot);
-      enemy.body.reset(left + (role === 'ranged' ? 209 : 103), lane.y - eFoot);
+      player.body.updateFromGameObject();
+      const gap = role === 'ranged' ? 209 : player.body.halfWidth + enemy.body.halfWidth + 10;
+      enemy.body.reset(player.body.center.x + gap - enemyCenterFromOrigin, lane.y - eFoot);
+      enemy.body.updateFromGameObject();
       enemy.encounter.aim = null;
-      enemy.encounter.wait = 650;
+      if (enemy.encounter.wait > 0) throw Error('A fresh Quest enemy should be ready to attack');
       enemy.encounter.swing = null;
-      enemy.encounter.recovering = false;
-      enemy.pursuit.engagement = { active: false, expiresAt: 0, alertUntil: 0 };
+      enemy.pursuit.engagement = { active: false, expiresAt: 0 };
       enemy.pursuit.rethink = 0;
-      // Keep the target alive solely to observe sustained real releases. Range,
-      // attack warnings, collisions, recovery and pursuit use live game logic.
+      // Keep the target alive for sustained observation. Real damage and
+      // projectile impacts are tested separately without this observation aid.
       scene.damageImmune = true;
       const probe = window.cadenceProbe = { enemy, player, floor: player.y, events: [],
-        contact: 0, loss: 0, alerts: 0, lastAim: false, lastSwing: false, recovering: false };
+        contact: 0, alerts: 0, preparations: 0, swings: 0, shots: 0 };
       const at = () => Math.round(enemy.pursuit.clock);
       const popText = scene.fx.popText.bind(scene.fx);
       scene.fx.popText = (...args) => {
-        if (args[2] === 'Alerted') {
-          probe.alerts++;
-          probe.events.push(['detection', at()]);
-        }
+        if (args[2] === 'Alerted') probe.alerts++;
         return popText(...args);
       };
+      const combat = mode.enemyCombat;
+      for (const name of ['fillCircle', 'fillRoundedRect', 'fillRect', 'fillTriangle', 'lineBetween']) {
+        const draw = combat.markers[name].bind(combat.markers);
+        combat.markers[name] = (...args) => { probe.preparations++; return draw(...args); };
+      }
       scene.events.on('postupdate', () => {
         const { encounter, pursuit } = enemy;
-        const aim = Boolean(encounter.aim), swing = Boolean(encounter.swing);
-        if (!pursuit.engagement.active) probe.loss++;
+        if (probe.detection === undefined && pursuit.engagement.active) probe.detection = at();
+        if (encounter.aim) probe.preparations++;
         if (scene.physics.world.intersects(enemy.body, player.body)) probe.contact++;
-        if (!probe.lastAim && aim) probe.events.push(['windup', at()]);
         if (encounter.justAttacked) {
-          probe.events.push(['attack', at()]);
-          probe.recovering = true;
-          if (!swing) probe.events.push(['attack-complete', at()]);
-        } else if (probe.recovering && pursuit.state !== 'recovery') {
-          probe.events.push(['recovery-complete', at()]);
-          probe.recovering = false;
+          probe.events.push(at());
+          if (encounter.swing) probe.swings++;
+          if (combat.shots.getChildren().some(shot => shot.active && Math.abs(shot.body.velocity.x) > 100)) probe.shots++;
         }
-        if (probe.lastSwing && !swing) probe.events.push(['attack-complete', at()]);
-        probe.lastAim = aim;
-        probe.lastSwing = swing;
       });
     }""", role)
-    wait(page, "cadenceProbe.events.some(([type]) => type === 'windup')")
+    wait(page, 'cadenceProbe.events.length > 0')
     if evidence:
         page.screenshot(path=str(evidence))
     page.wait_for_function("""() => {
-      const { enemy, events } = cadenceProbe;
-      const initial = events.find(([type]) => type === 'detection')?.[1];
-      return initial !== undefined && enemy.pursuit.clock - initial >= 15000;
+      const { enemy, detection } = cadenceProbe;
+      return detection !== undefined && enemy.pursuit.clock - detection >= 15000;
     }""", timeout=35000)
     sample = page.evaluate("""() => {
-      const { enemy, player, events, alerts, contact, loss } = cadenceProbe;
-      const initial = events.find(([type]) => type === 'detection')[1];
-      return { duration: Math.round(enemy.pursuit.clock) - initial, alerts, contact, loss,
+      const { enemy, events, alerts, contact, detection, preparations, swings, shots } = cadenceProbe;
+      return { duration: Math.round(enemy.pursuit.clock) - detection, alerts, contact, preparations, swings, shots,
         hearts: playMintScene().progress.hearts,
-        hpPreset: playMintScene().progress.maxHearts,
-        gap: Math.round(Math.abs(enemy.body.center.x - player.body.center.x) -
-          (enemy.body.width + player.body.width) / 2),
-        events: events.map(([type, at]) => [type, at - initial]) };
+        attackTimes: events.map(at => at - detection) };
     }""")
-    events = sample['events']
-    attacks = [at for event, at in events if event == 'attack']
-    recoveries = [at for event, at in events if event == 'recovery-complete']
-    completed = [at for event, at in events if event == 'attack-complete']
-    assert sample['alerts'] == 1 and sample['loss'] == 0, sample
+    attacks = sample['attackTimes']
+    assert sample['alerts'] == 0 and sample['preparations'] == 0, sample
     assert sample['contact'] == 0 and sample['hearts'] == hearts[difficulty], sample
-    assert len(attacks) >= 4 and len(recoveries) >= 4 and len(completed) >= 4, sample
-    assert all(complete <= recovered for complete, recovered in zip(completed, recoveries)), sample
-    cadence_ms = median([b - a for a, b in zip(attacks, attacks[1:])])
-    if baseline:
-        assert 2910 <= cadence_ms <= 2995, sample
-    else:
-        target = {2: 2200, 5: 1550, 8: 1345, 10: 1220}[difficulty] + {'chaser': 0, 'heavy': 220, 'ranged': 275}[role]
-        assert target - 40 <= cadence_ms <= target + 110, (target, sample)
+    assert len(attacks) >= 10 and 0 <= attacks[0] <= 50, sample
+    assert (sample['shots'] if role == 'ranged' else sample['swings']) == len(attacks), sample
+    intervals = [b - a for a, b in zip(attacks, attacks[1:])]
+    cadence_ms = median(intervals)
+    target = {2: 1050, 5: 850, 8: 700, 10: 600}[difficulty] + {'chaser': 0, 'heavy': 100, 'ranged': 150}[role]
+    assert min(intervals) >= target - 1 and target - 1 <= cadence_ms <= target + 55, (target, sample)
     sample.update(role=role, difficulty=difficulty, medianIntervalMs=cadence_ms)
     return sample
 
@@ -117,7 +105,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--difficulty', type=int, default=5)
     parser.add_argument('--role', choices=roles)
-    parser.add_argument('--baseline', action='store_true')
     parser.add_argument('--evidence', type=Path)
     args = parser.parse_args()
     with sync_playwright() as pw:
@@ -126,7 +113,7 @@ def main():
         for role in [args.role] if args.role else roles:
             mobile = args.difficulty in {5, 10}
             context, page, attempts, _, errors = audio['isolation'](browser, mobile=mobile)
-            sample = measure(page, role, args.difficulty, args.baseline, args.evidence)
+            sample = measure(page, role, args.difficulty, args.evidence)
             assert not attempts, attempts
             assert not errors, errors
             context.close()

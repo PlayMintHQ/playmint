@@ -30,8 +30,8 @@ def fight(page, difficulty, role, touch, escape=False):
       const left = lane.left + 60;
       player.body.reset(left, lane.y - pFoot);
       enemy.body.reset(left + (role === 'ranged' ? 209 : 103), lane.y - eFoot);
-      enemy.encounter.wait = 260;
-      enemy.pursuit.engagement = { active: false, expiresAt: 0, alertUntil: 0 };
+      enemy.encounter.wait = 0;
+      enemy.pursuit.engagement = { active: false, expiresAt: 0 };
       enemy.pursuit.rethink = 0;
       // These cases measure the real release cadence. Damage, shield and
       // contact behavior are covered separately without this observation aid.
@@ -43,17 +43,20 @@ def fight(page, difficulty, role, touch, escape=False):
         return popText(...args);
       };
       scene.events.on('postupdate', () => {
-        if (enemy.encounter.justAttacked) engagementProbe.releases.push(enemy.pursuit.clock);
+        if (enemy.encounter.justAttacked) {
+          engagementProbe.releases.push(enemy.pursuit.clock);
+          engagementProbe.cooldown = enemy.encounter.wait;
+        }
       });
     }""", role)
-    wait(page, 'engagementProbe.alerts === 1 && engagementProbe.releases.length === 1')
+    wait(page, 'engagementProbe.releases.length > 0')
     original = page.evaluate('engagementProbe.player.x')
     if escape:
         # Loss lasts beyond the old 1,950 ms memory, but within the new grace.
         page.evaluate('engagementProbe.player.body.reset(3650, engagementProbe.floor)')
         page.wait_for_function('t => engagementProbe.enemy.pursuit.clock - t >= 2300',
                                arg=page.evaluate('engagementProbe.enemy.pursuit.clock'))
-        assert page.evaluate('engagementProbe.enemy.pursuit.engagement.active && engagementProbe.alerts === 1')
+        assert page.evaluate('engagementProbe.enemy.pursuit.engagement.active && engagementProbe.alerts === 0')
         page.evaluate('x => engagementProbe.player.body.reset(x, engagementProbe.floor)', original)
     else:
         if touch:
@@ -63,13 +66,12 @@ def fight(page, difficulty, role, touch, escape=False):
         wait(page, 'engagementProbe.player.body.velocity.y < -100')
     page.wait_for_function('engagementProbe.releases.length >= 3', timeout=20000)
     measured = page.evaluate("""() => {
-      const s = playMintScene(), combat = s.gameModeManager.activeMode.enemyCombat;
-      const { releases, alerts, enemy, player } = engagementProbe;
-      const timing = combat.attackTiming(enemy.encounter.role);
-      return { interval: releases[2] - releases[1], alerts, expected: timing.cooldown + timing.windup, matching: Math.abs(enemy.body.center.x - player.body.center.x),
+      const s = playMintScene();
+      const { releases, alerts, enemy, player, cooldown } = engagementProbe;
+      return { interval: releases[2] - releases[1], alerts, expected: cooldown, matching: Math.abs(enemy.body.center.x - player.body.center.x),
         hearts: s.progress.hearts };
     }""")
-    assert measured['alerts'] == 1, measured
+    assert measured['alerts'] == 0, measured
     assert measured['expected'] - 35 <= measured['interval'] <= measured['expected'] + 100, measured
     assert measured['hearts'] == {2: 5, 5: 3, 8: 2, 10: 1}[difficulty], measured
     if role == 'ranged':
@@ -77,14 +79,22 @@ def fight(page, difficulty, role, touch, escape=False):
     if escape:
         page.evaluate('engagementProbe.player.body.reset(3650, engagementProbe.floor)')
         wait(page, '!engagementProbe.enemy.pursuit.engagement.active')
-        assert page.evaluate('engagementProbe.alerts') == 1
+        wait(page, '!engagementProbe.enemy.pursuit.flight && (engagementProbe.enemy.body.blocked.down || engagementProbe.enemy.body.touching.down)')
+        before = page.evaluate('engagementProbe.releases.length')
         page.evaluate("""() => {
-          const { player, enemy, floor } = engagementProbe;
-          const towardStart = enemy.x > 500 ? -1 : 1;
-          player.body.reset(enemy.x + towardStart * 90, floor);
+          const { player, enemy } = engagementProbe;
+          const { node } = enemy.pursuit;
+          const side = enemy.x - node.left > node.right - enemy.x ? -1 : 1;
+          const dx = (enemy.body.width + player.body.width) / 2 + 8;
+          const x = enemy.body.center.x + side * dx - (player.body.center.x - player.x);
+          const y = node.y - (player.body.bottom - player.y);
+          player.body.reset(x, y);
+          player.body.updateFromGameObject();
         }""")
-        wait(page, 'engagementProbe.alerts === 2')
-    print(f'PASS {role}, difficulty {difficulty}, {touch=}: one alert, steady attack cadence and retained engagement'
+        wait(page, 'engagementProbe.enemy.pursuit.engagement.active')
+        wait(page, f'engagementProbe.releases.length > {before}')
+        assert page.evaluate('engagementProbe.alerts') == 0
+    print(f'PASS {role}, difficulty {difficulty}, {touch=}: immediate attacks, no alerts and retained engagement'
           + (' with escape and genuine reacquisition' if escape else ''), flush=True)
 
 
