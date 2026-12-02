@@ -12,12 +12,10 @@ from playwright.sync_api import sync_playwright
 audio = runpy.run_path(str(Path(__file__).with_name('test-audio-lite-browser.py')))
 
 
-def canvas(page):
-    # Read the game framebuffer after drawing. The mobile HUD is a DOM overlay.
-    data = page.evaluate("""() => new Promise(resolve => {
-      const game = window.__PHASER_GAME;
-      game.events.once('postrender', () => resolve(game.canvas.toDataURL()));
-    })""")
+def enemy_view(page, role):
+    # Draw the live actor through its normal Phaser renderer at a fixed origin.
+    # This isolates its pixels from camera motion and other actors in the scene.
+    data = page.evaluate('role => snapshotEnemy(role)', role)
     return Image.open(io.BytesIO(base64.b64decode(data.split(',', 1)[1]))).convert('RGB')
 
 
@@ -25,28 +23,28 @@ def compare_roles(page, toggle):
     page.evaluate("""() => {
       const scene = playMintScene(), mode = scene.gameModeManager.activeMode;
       scene.scene.pause();
-      scene.cameras.main.stopFollow();
-      window.centerEnemy = role => {
+      const target = scene.textures.addDynamicTexture('qa-enemy-snapshot', 128, 128);
+      window.snapshotEnemy = role => new Promise(resolve => {
         const enemy = [...mode.requiredEnemies].find(e => e.encounter.role === role);
-        scene.cameras.main.centerOn(enemy.x, enemy.y);
-      };
+        target.clear().draw(enemy, 64, 64);
+        target.snapshot(image => resolve(image.src));
+      });
       window.encounterState = () => JSON.stringify([scene.progress, scene.player.x, scene.player.y,
         ...[...mode.requiredEnemies].map(e => [e.encounter.role, e.x, e.y, e.body.width, e.body.height,
           e.body.velocity.x, e.body.velocity.y, e.health, e.texture.key, e.frame.name])]);
       window.resumeEncounter = () => scene.scene.resume();
     }""")
+    page.wait_for_function("window.__PHASER_GAME.scene.getScenes(false).some(s => s.scene.isPaused())")
     state = page.evaluate('encounterState()')
     for role in ['chaser', 'ranged', 'heavy']:
-        page.evaluate('role => centerEnemy(role)', role)
-        page.wait_for_timeout(100)
-        before = canvas(page)
+        before = enemy_view(page, role)
         toggle.tap()
         assert toggle.get_attribute('aria-pressed') == 'true'
-        after = canvas(page)
+        after = enemy_view(page, role)
         assert ImageChops.difference(before, after).getbbox(), role
         toggle.tap()
         assert toggle.get_attribute('aria-pressed') == 'false'
-        assert ImageChops.difference(before, canvas(page)).getbbox() is None, role
+        assert ImageChops.difference(before, enemy_view(page, role)).getbbox() is None, role
         assert state == page.evaluate('encounterState()'), role
     page.evaluate('resumeEncounter()')
 

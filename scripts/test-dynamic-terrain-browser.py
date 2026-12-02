@@ -155,6 +155,13 @@ def touch_jump_while_moving(page):
 
 def quest(page, scenario, kind, tier, touch):
     start(page, scenario, tier)
+    if scenario == 'rooftop' and tier == 'ultra':
+        # The teleport for this terrain test lands beside a lethal defender.
+        # Clear the approach before measuring the touch jump across the gap.
+        page.evaluate("""() => {
+          const m = playMintScene().gameModeManager.activeMode;
+          for (const e of [...m.requiredEnemies]) while (e.health > 0) m.damageEnemy(e);
+        }""")
     planned = page.evaluate("""() => {
       const s = playMintScene(), m = s.gameModeManager.activeMode;
       const gap = m.terrainPlan.gaps[0];
