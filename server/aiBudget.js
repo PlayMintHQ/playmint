@@ -8,6 +8,10 @@ const POLICY_REJECTIONS = new Set(['paused', 'provider-paused', 'budget-limit', 
 
 export const budgetNamespace = () => process.env.PLAYMINT_AI_BUDGET_NAMESPACE?.trim() || '';
 export const budgetEnabled = () => process.env.PLAYMINT_AI_BUDGET_NAMESPACE !== undefined;
+export const isVisualTrialLedger = (url, namespace) =>
+  process.env.PLAYMINT_VISUAL_TRIAL_LOCAL_LEDGER === '1' &&
+  process.env.VERCEL_ENV !== 'production' && process.env.NODE_ENV !== 'production' &&
+  url === 'http://127.0.0.1:4262' && /^visual-trial-[a-z0-9][a-z0-9_-]{0,42}$/.test(namespace);
 
 export class AiBudgetError extends Error {
   constructor(kind) {
@@ -22,8 +26,9 @@ export async function budgetRpc(name, args = {}, namespace = budgetNamespace()) 
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key || !NAMESPACE.test(namespace)) throw new AiBudgetError('budget-unavailable');
+  const rpcPath = isVisualTrialLedger(url, namespace) ? '/rpc' : '/rest/v1/rpc';
   try {
-    const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
+    const response = await fetch(`${url}${rpcPath}/${name}`, {
       method: 'POST',
       redirect: 'error',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
