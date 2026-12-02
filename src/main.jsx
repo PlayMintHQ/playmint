@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { loadQuestSkins } from './game/questPreview/skins.js'
 import AuthProvider from './auth/AuthProvider.jsx'
 import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 
@@ -36,6 +37,9 @@ async function boot() {
     }
   }
 
+  if (import.meta.env.PLAYMINT_QUEST_PREVIEW) {
+    await loadQuestSkins().catch(() => console.warn('Quest skins unavailable'))
+  }
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <AuthProvider>

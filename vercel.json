@@ -1,4 +1,11 @@
 {
+  "buildCommand": "node -e \"if (process.env.VERCEL_ENV !== 'preview') process.exit(1)\" && npm run build",
+  "headers": [
+    { "source": "/action-quest/:path*", "headers": [
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+    ] }
+  ],
   "rewrites": [
     { "source": "/g/:id", "destination": "/api/game-preview?id=:id" },
     { "source": "/g/:id/", "destination": "/api/game-preview?id=:id" },

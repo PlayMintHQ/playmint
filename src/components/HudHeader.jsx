@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { hasQuestSkins, usingGemini, selectGemini } from '../game/questPreview/skins.js';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import AccountButton from '../auth/AccountButton';
 
@@ -19,6 +20,7 @@ const HudHeader = ({
   onRemix,
   onEditPrompt,
 }) => {
+  const [gemini, setGemini] = useState(usingGemini);
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
       {/* Top row: Logo + Controls (always single line) */}
@@ -46,6 +48,14 @@ const HudHeader = ({
             <span className="hud-header__score-label">SCORE: </span>
             <span style={{ color: 'var(--pm-accent-teal)' }}>{score}</span>
           </div>
+
+          {liveParams.gameType === 'platformer' && hasQuestSkins() && (
+            <button type="button" className={`pm-btn ${gemini ? 'pm-btn-primary' : 'pm-btn-outline'} hud-header__icon-btn`}
+              aria-label="Sprites Gemini" aria-pressed={gemini} title="Basculer entre les sprites d’origine et Gemini"
+              onClick={() => { selectGemini(!gemini); setGemini(!gemini); }}>
+              Gemini
+            </button>
+          )}
 
           {/* Always rendered. The old code hid this on narrow screens and when
               the browser reported no Fullscreen API, which on iOS Safari left a

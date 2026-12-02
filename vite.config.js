@@ -67,5 +67,6 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [react(), devBlobApi(env)],
+    define: { 'import.meta.env.PLAYMINT_QUEST_PREVIEW': JSON.stringify(process.env.VERCEL_ENV === 'preview') },
   }
 })

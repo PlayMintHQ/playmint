@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachQuestSkin } from '../questPreview/skins.js';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import MeleeAttack from '../objects/MeleeAttack';
@@ -626,6 +627,7 @@ export default class PlatformerMode extends BaseMode {
       enemy.setBounceX(1);
       enemy.setCollideWorldBounds(true);
       enemy.patrolPlatform = block;
+      attachQuestSkin(enemy, enemiesCreated);
       enemiesCreated++;
     };
 

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
 import HudHeader from './components/HudHeader';
+import { hasQuestSkins } from './game/questPreview/skins.js';
 import CreatorPanel from './components/CreatorPanel';
 import ScreenZero from './components/ScreenZero';
 import { GAME_PRESETS } from './gameConfig';
@@ -153,6 +154,12 @@ const getInitialState = () => {
         console.error('Failed to parse config from URL:', error);
       }
     }
+  }
+
+  if (hasQuestSkins()) {
+    const preset = GAME_PRESETS.action_quest;
+    return { presetKey: 'action_quest', isImported: true,
+      liveParams: { ...preset, gameName: preset.name, themeKey: 'forest', autoSaveExempt: true } };
   }
 
   // Presets boot on built-in theme art (no AI generation without a prompt).
