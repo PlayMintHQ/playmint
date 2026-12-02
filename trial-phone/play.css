@@ -1,0 +1,15 @@
+:root {color-scheme:dark; font:16px/1.45 system-ui,sans-serif; color:#f4f3df; background:#14201d}
+* {box-sizing:border-box} body{margin:0;overflow:hidden} button{cursor:pointer; touch-action:manipulation; font:inherit}
+#game{position:fixed;inset:0} canvas{image-rendering:pixelated} [hidden]{display:none!important}
+#entry,#result{position:fixed;inset:0;z-index:110; display:grid;place-items:center;padding:20px;text-align:center}
+#entry{background:linear-gradient(180deg,#0c2123ad,#132222f2),url('/assets/themes/forest/bg_far.png') center / cover}
+#result{background:#071410ce} section{max-width:385px}
+h1,h2{font-family:Georgia,serif;font-weight:600;line-height:1.04;margin:0 0 .4em;font-size:clamp(38px,9vw,66px)}
+p{color:#d8e1cf;margin:0 auto 1.5em} small{display:block;color:#b5c3b4;margin-top:1.2em}
+section button{padding:10px 28px;background:#edd49a;border:0;border-radius:8px;color:#271c0c;font-weight:700;min-height:44px}
+#hud{position:fixed;z-index:105;top:max(9px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+#hud [role=group],#health{background:#10201ff2;color:#fff4da;border:1px solid #e4d7ac66;border-radius:12px}
+#hud [role=group]{display:flex;gap:2px;padding:3px;pointer-events:auto}
+#hud button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:inherit;font-weight:650;font-size:15px}
+#hud button[aria-pressed=true]{background:#e8d099;color:#28231a}
+#health{padding:7px 11px;font-variant-numeric:tabular-nums} :focus-visible{outline:2px solid white;outline-offset:2px}

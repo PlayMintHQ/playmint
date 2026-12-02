@@ -1,0 +1,176 @@
+{
+  "gameType": "platformer",
+  "themeKey": "forest",
+  "worldWidth": 3400,
+  "sourcePrompt": "A knight exploring a medieval forest with rivers, mossy stone platforms, and an ancient gate.",
+  "encounterRoster": {
+    "version": 1,
+    "artworkId": "medieval-quest"
+  },
+  "visualFixture": "medieval-quest-v1",
+  "assetMeta": {
+    "visualQuality": {
+      "version": 1,
+      "direction": {
+        "version": 1,
+        "mode": "platformer",
+        "view": "side",
+        "theme": "forest",
+        "style": "retro game aesthetic, natural, organic, mysterious mood, clear pixel definition, vibrant colors",
+        "palette": "greens, browns, earth tones (#228B22, #32CD32, #8FBC8F, #654321)",
+        "accent": "warm crimson, orange and gold accents",
+        "material": "ground terrain surface matching \"A knight exploring a medieval forest with rivers, mossy stone platforms, and an ancient gate.\", grass and dirt ground, forest f",
+        "lighting": "dappled canopy light",
+        "density": "fine side-view clusters"
+      }
+    }
+  },
+  "layoutSeed": "quality-review-quest",
+  "gameName": "Ruins of the River Gate",
+  "difficulty": 5,
+  "actionEnemyCount": 6,
+  "actionJumpHeight": 650,
+  "actionWalkSpeed": 420,
+  "actionGravity": 1500,
+  "actionProjectileEnabled": true,
+  "layoutArray": [
+    {
+      "x": 435,
+      "y": 935,
+      "scaleX": 1.11,
+      "hasEnemy": false
+    },
+    {
+      "x": 715,
+      "y": 921,
+      "scaleX": 1.56,
+      "hasEnemy": false
+    },
+    {
+      "x": 1031,
+      "y": 911,
+      "scaleX": 1.87,
+      "hasEnemy": false
+    },
+    {
+      "x": 1376,
+      "y": 910,
+      "scaleX": 1.71,
+      "hasEnemy": false
+    },
+    {
+      "x": 1734,
+      "y": 910,
+      "scaleX": 1.8,
+      "hasEnemy": false
+    },
+    {
+      "x": 2071,
+      "y": 915,
+      "scaleX": 1.29,
+      "hasEnemy": false
+    },
+    {
+      "x": 2372,
+      "y": 940,
+      "scaleX": 1.65,
+      "hasEnemy": false
+    },
+    {
+      "x": 2717,
+      "y": 939,
+      "scaleX": 1.66,
+      "hasEnemy": true
+    },
+    {
+      "x": 3066,
+      "y": 906,
+      "scaleX": 3,
+      "hasEnemy": false
+    }
+  ],
+  "progression": {
+    "levels": 3
+  },
+  "loot": {
+    "version": 1
+  },
+  "contextualBoss": {
+    "version": 1,
+    "gameType": "platformer",
+    "requested": {
+      "id": "sorcerer",
+      "label": "sorcerer",
+      "origin": "inferred"
+    },
+    "artDirection": {
+      "theme": "medieval",
+      "style": "pixel-art",
+      "perspective": "side",
+      "palette": "greens, browns, earth tones (#228B22, #32CD32, #8FBC8F, #654321)"
+    },
+    "fallback": {
+      "name": "Guardian",
+      "behavior": "classic"
+    },
+    "verified": {
+      "id": "sorcerer",
+      "name": "The Hollow Magus",
+      "source": "local-fixture",
+      "assetVersion": 1
+    },
+    "category": "caster",
+    "movement": "ground-retreat",
+    "attacks": [
+      "arcane-rune"
+    ],
+    "collision": {
+      "width": 37,
+      "height": 69
+    },
+    "animation": {
+      "version": 1,
+      "states": [
+        "idle",
+        "move",
+        "prepare",
+        "attack",
+        "hurt",
+        "defeat"
+      ],
+      "facing": "mirror",
+      "anchor": [
+        23,
+        -58
+      ]
+    },
+    "asset": {
+      "key": "context-boss-sorcerer",
+      "url": "/assets/bosses/sorcerer.png",
+      "width": 70,
+      "height": 87
+    },
+    "balance": {
+      "health": 11,
+      "cooldown": 2130,
+      "windup": 900,
+      "projectileSpeed": 235,
+      "spread": 2,
+      "color": 14521599,
+      "projectile": {
+        "width": 14,
+        "height": 14,
+        "maximumLive": 8,
+        "type": "energy"
+      }
+    }
+  },
+  "terrain": {
+    "version": 1,
+    "kind": "water"
+  },
+  "questEncounters": {
+    "version": 1
+  },
+  "autoSaveExempt": true
+}

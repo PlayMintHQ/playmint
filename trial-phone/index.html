@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><title>Action Quest · Essai privé</title>
+</head><body>
+<div id="game"></div>
+<header hidden id="hud">
+ <div role="group" aria-label="Apparence des ennemis"><button id="current" aria-pressed="true">Actuels</button><button id="trial" aria-pressed="false">Variante A</button></div>
+ <span id="health"></span>
+</header>
+<div id="controls"></div>
+<main id="entry"><section>
+<h1>Action Quest</h1>
+<p>Avance dans la forêt. Pendant le combat, touche <strong>Actuels</strong> ou <strong>Variante A</strong> pour comparer les ennemis.</p>
+<button id="play" disabled>Chargement…</button><small id="keys">← → Déplacer · Espace Sauter · E Frapper · F Tirer</small>
+</section></main>
+<div id="result" hidden><section><h2 id="outcome"></h2><button id="restart">Rejouer</button></section></div>
+<script type="module" src="/play.jsx"></script></body></html>

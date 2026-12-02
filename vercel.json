@@ -1,15 +1,23 @@
 {
-  "rewrites": [
-    { "source": "/g/:id", "destination": "/api/game-preview?id=:id" },
-    { "source": "/g/:id/", "destination": "/api/game-preview?id=:id" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
-  ],
-  "functions": {
-    "api/game-preview.js": {
-      "includeFiles": "dist/index.html"
+  "buildCommand": "node trial-phone/build.mjs",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
     }
-  },
-  "crons": [
-    { "path": "/api/keepalive", "schedule": "0 7 * * *" }
   ]
 }

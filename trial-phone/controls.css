@@ -1,0 +1,222 @@
+.pm-mobile-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  box-sizing: border-box;
+  /* Button geometry lives in these three custom properties so every rule below
+     scales together — and so the footprint MobileControls measures for the
+     camera gutter stays truthful when the sizes change. vmin (not vw/vh) keeps
+     a button the same size in both orientations. */
+  --pm-btn: clamp(56px, 12vmin, 62px);
+  --pm-btn-jump: clamp(60px, 14vmin, 70px);
+  --pm-btn-gap: clamp(8px, 2.5vmin, 14px);
+  /* env(x, fallback) only uses the fallback where env() is UNSUPPORTED, so the
+     old `env(safe-area-inset-left, 20px)` resolved to 0 on every ordinary phone
+     and the buttons sat flush against the screen edge. max() is a real minimum. */
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-left: max(12px, env(safe-area-inset-left));
+  width: 100%;
+  height: 100%;
+}
+
+/* Landscape phones are the worst case — full-size buttons against a ~390px
+   tall viewport. Same breakpoint the HUD header already compacts at. */
+@media (max-height: 480px) {
+  .pm-mobile-overlay {
+    /* Still ≥56px: landscape shortens the screen, never the touch target. */
+    --pm-btn: 56px;
+    --pm-btn-jump: 60px;
+    --pm-btn-gap: 6px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+.pm-mobile-dpad {
+  pointer-events: auto;
+  display: flex;
+  gap: var(--pm-btn-gap);
+  align-items: center;
+}
+
+.pm-mobile-actions {
+  pointer-events: auto;
+  display: flex;
+  gap: var(--pm-btn-gap);
+  align-items: center;
+}
+
+/* Shooter Arena's 4-direction movement cross — up/down/left/right around an
+   empty center cell, reusing .pm-touch-btn styling for visual consistency
+   with the other modes' buttons. */
+.pm-mobile-dpad-cross {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(3, var(--pm-btn));
+  grid-template-rows: repeat(3, var(--pm-btn));
+  gap: calc(var(--pm-btn-gap) * 0.5);
+}
+
+.pm-mobile-dpad-cross .pm-touch-btn--up { grid-column: 2; grid-row: 1; }
+.pm-mobile-dpad-cross .pm-touch-btn--left { grid-column: 1; grid-row: 2; }
+.pm-mobile-dpad-cross .pm-touch-btn--right { grid-column: 3; grid-row: 2; }
+.pm-mobile-dpad-cross .pm-touch-btn--down { grid-column: 2; grid-row: 3; }
+
+/* Twin-stick joysticks (shooter, 2026-09-23): a larger glassmorphic base with
+   a theme-accent knob. The base is the touch target — bigger than the buttons
+   because a stick is a continuous gesture, not a tap. touch-action: none so
+   the browser never steals the gesture for scrolling/zooming. */
+.pm-joystick {
+  pointer-events: auto;
+  position: relative;
+  width: calc(var(--pm-btn-jump) * 1.9);
+  height: calc(var(--pm-btn-jump) * 1.9);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(18, 24, 37, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  opacity: 0.6;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: opacity 0.12s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.pm-joystick:active {
+  opacity: 1;
+  border-color: var(--joystick-accent, #00E599);
+  box-shadow: 0 0 16px var(--joystick-accent, #00E599), inset 0 1px 2px rgba(255, 255, 255, 0.1);
+}
+
+.pm-joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 42%;
+  height: 42%;
+  margin: -21%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 60%),
+    var(--joystick-accent, #00E599);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Glassmorphic touch buttons, sized from the custom properties above. */
+.pm-touch-btn {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: manipulation;
+  width: var(--pm-btn);
+  height: var(--pm-btn);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(18, 24, 37, 0.6);
+  color: #ffffff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  /* Resting translucency is the direct lever on "the controls hide gameplay".
+     No backdrop-filter here any more: a per-frame GPU blur over an animating
+     canvas costs real frames on exactly the phones this is meant to help, and
+     at this opacity the blur was invisible anyway. */
+  opacity: 0.6;
+  transition: transform 0.05s ease, opacity 0.12s ease, background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+  padding: 0;
+  margin: 0;
+  outline: none;
+}
+
+/* Pressed: full opacity + theme glow, so touch feedback is unmistakable. */
+.pm-touch-btn:active {
+  opacity: 1;
+  transform: scale(0.9);
+  background: var(--theme-accent-semi, rgba(0, 229, 153, 0.25));
+  border-color: var(--theme-accent, #00E599);
+  box-shadow: 0 0 16px var(--theme-accent, #00E599), inset 0 1px 2px rgba(255, 255, 255, 0.1);
+}
+
+.pm-touch-btn svg {
+  width: calc(var(--pm-btn) * 0.44);
+  height: calc(var(--pm-btn) * 0.44);
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* The primary action stays the largest and least transparent target. */
+.pm-touch-btn--jump {
+  width: var(--pm-btn-jump);
+  height: var(--pm-btn-jump);
+  border-color: rgba(255, 255, 255, 0.28);
+  opacity: 0.68;
+}
+
+.pm-touch-btn--jump svg {
+  width: calc(var(--pm-btn-jump) * 0.44);
+  height: calc(var(--pm-btn-jump) * 0.44);
+}
+
+/* Shooter fire button (2026-09-28): the trigger the player is meant to press,
+   so it takes the largest size, its own warm palette (the theme accent is the
+   movement stick's job — a green-on-green fire button is easy to miss) and a
+   visible FIRE label. Sized from the same custom properties as every other
+   control, so the footprint MobileControls measures stays truthful. */
+.pm-shooter-actions {
+  display: flex;
+  gap: var(--pm-btn-gap);
+  align-items: flex-end;
+}
+
+.pm-touch-btn--fire {
+  flex-direction: column;
+  gap: 2px;
+  background: rgba(46, 20, 16, 0.62);
+  border-color: rgba(255, 146, 92, 0.55);
+}
+
+.pm-touch-btn--fire:active {
+  background: rgba(255, 107, 61, 0.34);
+  border-color: #ff8a4c;
+  box-shadow: 0 0 18px rgba(255, 107, 61, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.12);
+}
+
+.pm-touch-btn--fire svg {
+  width: calc(var(--pm-btn-jump) * 0.4);
+  height: calc(var(--pm-btn-jump) * 0.4);
+}
+
+.pm-fire-label {
+  pointer-events: none;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: #ffd9c7;
+}
+
+/* Combat cluster: ONE row (shoot · melee · jump), never a stack. A stacked
+   cluster is ~130px tall and its top sits ABOVE the floor line — that is the
+   exact overlap the "enemies under the buttons" complaint was about, and the
+   reason the ground once had to be lifted. One row keeps the tallest control
+   at the jump button's height, so the floor's top edge clears it everywhere. */
+.pm-mobile-actions-stack {
+  display: flex;
+  flex-direction: row;
+  gap: var(--pm-btn-gap);
+  align-items: flex-end;
+}
+
+.pm-mobile-actions-row {
+  display: flex;
+  gap: var(--pm-btn-gap);
+  align-items: flex-end;
+}
