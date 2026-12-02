@@ -1,3 +1,4 @@
+import { artTrial } from '../game/artTrial/session';
 import { items } from '../game/loot/rules';
 import React, { useState } from 'react';
 import { hasQuestSkins, usingGemini, selectGemini } from '../game/questPreview/skins.js';
@@ -27,6 +28,13 @@ const HudHeader = ({
   onAudioSettingsChange,
 }) => {
   const [gemini, setGemini] = useState(usingGemini);
+  const [style, setStyle] = useState(() => artTrial?.selected);
+  const styles = { current: 'Actuel', illustrated: 'Illustré', realistic: 'Semi-réaliste' };
+  function cycleStyle() {
+    const names = Object.keys(styles);
+    artTrial.selected = names[(names.indexOf(artTrial.selected) + 1) % names.length];
+    setStyle(artTrial.selected);
+  }
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
       {/* Top row: Logo + Controls (always single line) */}
@@ -54,6 +62,11 @@ const HudHeader = ({
             <span className="hud-header__score-label">SCORE: </span>
             <span style={{ color: 'var(--pm-accent-teal)' }}>{score}</span>
           </div>
+
+          {artTrial && <button type="button" className="pm-btn pm-btn-outline hud-header__icon-btn"
+            aria-label={`Direction artistique · ${styles[style]}`} onClick={cycleStyle}>
+            {styles[style]} ↻
+          </button>}
 
           {liveParams.visualFixture === 'medieval-quest-v1' && hasQuestSkins() && (
             <button type="button" className={`pm-btn ${gemini ? 'pm-btn-primary' : 'pm-btn-outline'} hud-header__icon-btn`}

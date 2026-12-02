@@ -1,5 +1,9 @@
 {
   "headers": [
+    { "source": "/art-play/:path*", "headers": [
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+    ] },
     { "source": "/beta-play/:path*", "headers": [
       { "key": "Referrer-Policy", "value": "no-referrer" },
       { "key": "X-Robots-Tag", "value": "noindex, nofollow" }

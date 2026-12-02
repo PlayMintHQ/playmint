@@ -68,6 +68,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), devBlobApi(env)],
     define: {
+      'import.meta.env.PLAYMINT_PRIVATE_ART_BUILD': JSON.stringify(process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview/art-directions-v1'),
       'import.meta.env.PLAYMINT_REVIEW_ROUTES': JSON.stringify(process.env.VERCEL_ENV === 'preview'),
     },
   }

@@ -13,6 +13,23 @@ import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 // if the auth chunk or the network hangs.
 async function boot() {
   const reviewBuild = import.meta.env.DEV || import.meta.env.PLAYMINT_REVIEW_ROUTES
+  const artRoute = reviewBuild && /^\/art-play\/(quest|runner|arena)\/?$/.exec(location.pathname)
+  if (artRoute || import.meta.env.PLAYMINT_PRIVATE_ART_BUILD) {
+    const root = createRoot(document.getElementById('root'))
+    if (artRoute) {
+      try {
+        const { loadArtTrial } = await import('./game/artTrial/load.js')
+        await loadArtTrial(artRoute[1], location.hash.slice(1))
+        const { default: VisualQualityReview } = await import('./devtools/VisualQualityReview.jsx')
+        root.render(<AuthProvider><VisualQualityReview playMode={artRoute[1]} /></AuthProvider>)
+        return
+      } catch {
+        // Only a valid private link can open this comparison.
+      }
+    }
+    root.render(<main className="pm-game-entry">Ouvre le lien privé complet de cette Preview.</main>)
+    return
+  }
   const betaPlay = reviewBuild && /^\/beta-play\/(runner|quest|arena)(?:\/([0-9a-f]{64}))?\/?$/.exec(location.pathname)
   if (betaPlay) {
     const [, mode, secret] = betaPlay

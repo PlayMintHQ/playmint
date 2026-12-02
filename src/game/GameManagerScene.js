@@ -1,3 +1,4 @@
+import { artTrial } from './artTrial/session';
 import Loot from './loot/Loot';
 import { lootRules } from './loot/rules';
 import Phaser from 'phaser';
@@ -603,6 +604,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.loot = policy ? new Loot(this, policy, this.carriedLoot) : null;
     this.carriedLoot = null;
     this.gameModeManager.create();
+    artTrial?.install(this, artTrial);
     this.loot?.startReview(this.gameModeManager.activeMode);
     if (this.loot) this.publishProgress();
 
