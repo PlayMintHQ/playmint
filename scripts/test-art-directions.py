@@ -52,13 +52,32 @@ def snapshot_probe(page):
         }
         return snapshots;
       };
-      window.resumeTestScene = () => scene.scene.resume();
+      window.resumeTestScene = () => { scene.scene.resume(); };
       scene.scene.pause();
     }""")
     page.wait_for_function('window.__PHASER_GAME.scene.getScenes(false).some(s => s.scene.isPaused())')
 
 
+def move_with_touch(page, mode):
+    target = page.locator('[aria-label="Move"]') if mode == 'arena' else page.get_by_role('button', name='Move Right', exact=True)
+    box = target.bounding_box()
+    point = {'x': box['x'] + box['width'] * .5, 'y': box['y'] + box['height'] * .5, 'id': 0}
+    start = page.evaluate('playMintScene().player.x')
+    session = page.context.new_cdp_session(page)
+    session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [point]})
+    try:
+        if mode == 'arena':
+            point['x'] += box['width'] * .38
+            session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [point]})
+        page.wait_for_function('x => playMintScene().player.x > x + 5', arg=start)
+    finally:
+        session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        session.detach()
+
+
 def take_inputs(page, mode):
+    if mode != 'runner':
+        move_with_touch(page, mode)
     if mode == 'arena':
         page.get_by_role('button', name='Fire', exact=True).tap()
         audio['hear'](page, 'arenaShot')
@@ -66,9 +85,23 @@ def take_inputs(page, mode):
         audio['grounded'](page)
         if mode == 'quest':
             page.get_by_role('button', name='Melee Attack', exact=True).tap()
+            audio['wait'](page, 'playMintScene().gameModeManager.activeMode.meleeAttacks.getLength() > 0')
             page.get_by_role('button', name='Shoot', exact=True).tap()
+            audio['wait'](page, 'playMintScene().gameModeManager.activeMode.projectiles.getLength() > 0')
         page.get_by_role('button', name='Jump', exact=True).tap()
         audio['hear'](page, 'jump')
+
+
+def check_quest_equipment(page):
+    page.evaluate("""()=>{const s=playMintScene(),m=s.gameModeManager.activeMode,l=s.loot;
+ const take=id=>l.collect(l.spawn(id,s.player.x,s.player.y));take('axe');take('wand');take('triple');
+ const live=()=>m.projectiles.countActive(true);m.shoot();if(live()!==3)throw Error('triple');
+ for(const p of m.projectiles.getChildren())p.deactivate();l.state.effects.weapon.ms=1;l.tick(16,false);m.shoot();
+ if(live()!==1 || l.state.gear.launcher!=='wand'||l.state.gear.blade!=='axe'||l.has('triple'))throw Error('restore');
+ const boxes=m.gearBoxes.getChildren();if(boxes.length!==2)throw Error('containers');
+ s.gameConfig.actionProjectileEnabled=false;m.projectilesEnabled=false;for(const p of m.projectiles.getChildren())p.deactivate();m.shoot();
+ if(live() || ['rapid','triple','fire','bow','ice','boomerang','pierce','explosive','lightning'].some(id=>l.spawn(id,120,100)))throw Error('disabled');
+ return 'PASS equipped axe/wand, triple, expiry, restored shot, containers and disabled projectiles';}""")
 
 
 def exercise(browser, origin, key, slug, landscape):
@@ -100,6 +133,9 @@ def exercise(browser, origin, key, slug, landscape):
         take_inputs(page, slug)
         selector.tap()
         assert page.evaluate('sameGame()')
+        if slug == 'quest':
+            page.evaluate('playMintScene().gameModeManager.activeMode.projectiles.getChildren().forEach(p => p.deactivate())')
+            check_quest_equipment(page)
         assert page.evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('/art-trial/')).length") == 1
         assert not errors and not blocked, (errors, blocked)
         print('PASS', slug, 'landscape' if landscape else 'portrait', len(images[0]), 'actors, three styles, exact restoration, input and audio', flush=True)

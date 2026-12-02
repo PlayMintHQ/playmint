@@ -1,3 +1,6 @@
+import { launchers, powers } from '../loot/questGear';
+import { gearArt } from '../loot/gearArt';
+import { containers, hitWithShot } from './QuestEquipment';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
 import { paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import Phaser from 'phaser';
@@ -113,6 +116,7 @@ export default class PlatformerMode extends BaseMode {
     this.floorTarget = this.terrain?.group || this.scene.floor;
     this.floorBodies = this.terrain?.bodies() || [this.scene.floor.body];
     if (this.terrain) this.scene.physics.add.collider(this.scene.player, this.floorTarget);
+    if(this.scene.loot?.state.gear){this.gearBoxes=containers(this);this.scene.loot.updateHud(true);}
     this.solidBodies = [...this.floorBodies, ...this.platforms.getChildren().map((block) => block.body)];
 
     this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig, this.scene.textures);
@@ -164,9 +168,7 @@ export default class PlatformerMode extends BaseMode {
 
     // Projectile hits enemy -> Kill Enemy
     this.scene.physics.add.overlap(this.projectiles, this.enemies, (proj, enemy) => {
-      this.scene.fx?.projectileImpact(proj.x, proj.y);
-      if (proj.deactivate) proj.deactivate();
-      this.damageEnemy(enemy);
+      hitWithShot(this,proj,enemy);
     });
 
     // Melee hits enemy -> Kill Enemy (only once per swing via hasHit flag)
@@ -347,6 +349,8 @@ export default class PlatformerMode extends BaseMode {
     const frameWidth = frame ? frame.width : TILE_W;
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
+    this.rapidBurst?.remove();
+    this.gearBoxes?.destroy(true);
     this.platformLips?.destroy();
     this.platformLips = this.scene.visualDirection ? this.scene.add.graphics().setDepth(0.1) : null;
     layout.forEach((p, index) => {
@@ -482,6 +486,7 @@ export default class PlatformerMode extends BaseMode {
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active) return;
       
+      if (enemy.questFrozenUntil > this.scene.time.now) { enemy.setVelocityX(0); return; }
       if (enemy.pursuit) {
         this.questPursuit.update(enemy, delta);
         return;
@@ -578,20 +583,22 @@ export default class PlatformerMode extends BaseMode {
     if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete) return;
     if (this.meleeCooldown > 0) return;   // Respect cooldown
 
-    this.meleeCooldown = this.MELEE_COOLDOWN_MS;
+    const blade = this.scene.loot?.state.gear?.blade;
+    this.meleeCooldown = this.MELEE_COOLDOWN_MS * (blade === 'axe' ? 1.4 : 1);
 
     // Retrieve an inactive MeleeAttack from the pool
     const atk = this.meleeAttacks.get();
     if (atk) {
       const isFacingLeft = this.scene.player.flipX;
-      atk.damage = this.scene.loot?.has('melee') ? 2 : 1;
+      atk.damage = (this.scene.loot?.has('melee') ? 2 : 1) + Number(blade === 'axe');
       // Dynamic players are anchored at the feet. Use the body center for the hitbox.
-      const offsetX = isFacingLeft ? -72 : 72;
+      const offsetX = (isFacingLeft ? -1 : 1) * (blade === 'spear' ? 92 : 72);
       atk.swing(
         this.scene.player.x + offsetX,
         this.scene.player.body.center.y,
         isFacingLeft
       );
+      if(blade)gearArt(atk,()=>this.scene.loot?.state.gear?.blade,'swing');
       if (this.meleePlayback?.start(isFacingLeft)) {
         // Its animation still runs to release the original hitbox back to the pool.
         atk.setVisible(false);
@@ -609,26 +616,35 @@ export default class PlatformerMode extends BaseMode {
   shoot() {
     if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete || !this.projectilesEnabled) return;
     
-    // Retrieve an inactive projectile from the pool
-    const projectile = this.projectiles.get();
-    
-    if (projectile) {
-      const isFacingLeft = this.scene.player.flipX;
-      const offsetX = isFacingLeft ? -20 : 20;
-
-      // Prefer the AI-generated projectile; themed SVG bolt otherwise
-      const useDynamic = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_projectile');
-      const textureKey = useDynamic
-        ? 'dyn_projectile'
-        : (this.scene.gameConfig.actionProjectileType || 'projectile');
-      projectile.setTexture(textureKey);
-      // Generated textures come content-cropped at arbitrary sizes — normalize to the
-      // SVG bolt's on-screen width (~44px); arcade bodies follow the sprite scale
-      projectile.setScale(useDynamic ? 44 / projectile.frame.width : 1);
-
-      // Fire from the body center — player.y is the feet on the dynamic path (origin 0.5,1)
-      projectile.fire(this.scene.player.x + offsetX, this.scene.player.body.center.y, isFacingLeft);
-      this.scene.audio?.play('questShot');
+    const gear = this.scene.loot?.state.gear;
+    const activePower = this.scene.loot?.state.effects.weapon?.type;
+    const effect = activePower === 'melee' ? gear?.projectile : activePower || gear?.projectile;
+    for (const vertical of effect === 'triple' ? [-130, 0, 130] : [0]) {
+      const shot = this.projectiles.get();
+      if (!shot) break;
+      const left = this.scene.player.flipX;
+      const dynamic = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_projectile');
+      const original = dynamic ? 'dyn_projectile' : this.scene.gameConfig.actionProjectileType || 'projectile';
+      const textures = { fire: 'fireball', ice: 'laser', lightning: 'laser', boomerang: 'shuriken' };
+      const launcherTexture = { thrower: 'shuriken', wand: 'fireball' };
+      shot.setTexture(textures[effect] || launcherTexture[gear?.launcher] || original);
+      shot.questPower = effect;
+      shot.questHits = new Set();
+      shot.questAppearance = textures[effect] || effect === 'explosive' ? effect :
+        gear?.launcher === 'bow' ? 'arrow' : gear?.launcher;
+      if (gear) gearArt(shot, () => shot.questAppearance, 'shot');
+      shot.clearTint();
+      if (effect === 'ice') shot.setTint(0x91e7ff);
+      shot.setScale(dynamic ? 44 / shot.frame.width : 1);
+      shot.fire(this.scene.player.x + (left ? -20 : 20), this.scene.player.body.center.y, left);
+      shot.body.setVelocityY(vertical);
+      if (vertical === 0) this.scene.audio?.play('questShot');
+    }
+    if (effect === 'rapid' && !this.rapidBurst) {
+      this.rapidBurst = this.scene.time.delayedCall(105, () => {
+        if (this.scene.loot?.has('rapid')) this.shoot();
+        this.rapidBurst = null;
+      });
     }
   }
 
@@ -825,6 +841,17 @@ export default class PlatformerMode extends BaseMode {
     this.jumpForce = newConfig.actionJumpHeight || 600;
     this.enemyCount = newConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = !!newConfig.actionProjectileEnabled;
+    if (this.scene.loot?.state.gear && oldConfig.actionProjectileEnabled !== newConfig.actionProjectileEnabled) {
+      if (!this.projectilesEnabled) {
+        const state = this.scene.loot.state;
+        if (state.effects.weapon?.type !== 'melee') delete state.effects.weapon;
+        for (const shot of this.projectiles.getChildren()) shot.deactivate();
+        for (const item of this.scene.loot.group.getChildren()) {
+          if (item.active && [...launchers, ...powers].includes(item.lootType)) item.disableBody(true, true);
+        }
+      }
+      this.scene.loot.updateHud(true);
+    }
     this.moveSpeed = newConfig.actionWalkSpeed || ACTION_WALK_SPEED_DEFAULT;
     
     if (newConfig.actionGravity !== oldConfig.actionGravity) {

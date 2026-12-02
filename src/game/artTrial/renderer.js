@@ -126,7 +126,7 @@ export function installArtRenderer(scene, trial) {
     bindGroup(mode.platforms, 'ground', 'tile');
     bindGroup(mode.obstacles, 'obstacle', 'image');
     bindGroup(mode.cover, 'obstacle', 'image');
-    bindGroup(mode.projectiles, 'bolt', 'image');
+    if (!scene.loot?.state.gear) bindGroup(mode.projectiles, 'bolt', 'image');
   }
   bindScene();
   scene.events.on('postupdate', bindScene);

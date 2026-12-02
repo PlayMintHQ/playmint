@@ -85,6 +85,10 @@ export function applyNewGameSettings(config, overrides) {
   if (config.progression?.bossEnabled === false || overrides?.bossEnabled === false) progression.bossEnabled = false;
   const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };
   const final = { ...applyCreationSettings(initial, overrides), progression };
+  if (final.gameType === 'platformer') {
+    final.questEquipment ??= 1;
+    if (/sans (?:aucun )?projectiles?|no projectiles?|melee only|mêlée uniquement/i.test(final.sourcePrompt || '')) final.actionProjectileEnabled = false;
+  }
   if (['runner', 'platformer', 'shooter'].includes(final.gameType)) final.loot ??= { version: 1 };
   const boss = planBoss(final);
   if (boss) final.contextualBoss = boss;

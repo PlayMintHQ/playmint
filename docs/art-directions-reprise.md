@@ -1,0 +1,9 @@
+# Reprise de la comparaison privée
+
+La branche `preview/art-directions-v1` descend de `d3f030b` (18 PR consolidées). Le point de comparaison initial est `c7bc36b`. Les fichiers chiffrés sous `public/art-trial` contiennent les textures optimisées par mode. L’archive `artifacts/art-directions-v1/masters.zip.aes` conserve les sources, les poses, les références et le manifeste de correspondance. Les deux directions sont des études locales, en illustration vectorielle et en rendu orthographique de modèles avec matériaux. Le bouton du HUD change le rendu sur les acteurs de la même partie.
+
+L’autorisation cumulée est de 3,67 € sur les 4,17 € annoncés. Le registre de l’essai contient uniquement deux appels historiques du 1er décembre, soldés à 0,191502 USD. Aucun appel ni aucune réservation ouverte pour la nouvelle campagne 4K. L’API de facturation a rejeté le jeton OAuth en lecture seule (401). Avant toute génération Flash ou Pro, vérifier de nouveau le taux EUR applicable, les engagements cumulés et les réservations du registre. Garder les références initiales, les priorités, le plafond et la réserve de 0,50 €.
+
+Quest utilise la configuration versionnée des nouvelles parties. Les armes persistent entre niveaux via l’état Loot du Stage 3. Les pouvoirs temporaires utilisent son minuteur, les caisses s’ouvrent à la frappe ou au tir, les coffres au contact. La table de récompenses exclut les équipements à distance quand le tir est désactivé. Les assets de ces objets utilisent des tracés locaux dans le moteur. Les trois parcours se vérifient avec le test tactile `scripts/test-art-directions.py` et le fichier de clé privé de la Preview.
+
+La décision graphique appartient au joueur après le test sur téléphone. L’accès depuis Safari/iOS, le temps de téléchargement sur réseau mobile et la conversion de facturation restent à vérifier.

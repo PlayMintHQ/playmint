@@ -101,6 +101,12 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
 
     if (this.lifespan > 0) {
       this.lifespan -= delta;
+      if(this.questPower==='boomerang' && this.lifespan<1650 && this.scene.player){
+        const dx=this.scene.player.x-this.x,dy=this.scene.player.body.center.y-this.y;
+        const distance=Math.hypot(dx,dy);
+        if(distance<18){this.deactivate();return;}
+        this.body.setVelocity(600*dx/distance,600*dy/distance);
+      }
 
       if (this.lifespan <= 0) {
         this.deactivate();
@@ -112,6 +118,8 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
    * Deactivates the projectile and hides its physics body, returning it to the pool.
    */
   deactivate() {
+    this.questPower=null;
+    this.questHits=null;
     this.lootShot = null;
     this.setActive(false);
     this.setVisible(false);

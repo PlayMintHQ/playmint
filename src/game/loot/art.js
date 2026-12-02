@@ -40,7 +40,7 @@ export function pickupTexture(scene, skin, type) {
   ctx.strokeStyle = color;
   ctx.globalAlpha = 0.85;
   ctx.strokeRect(4.5, 4.5, 19, 19);
-  const rows = icons[type];
+  const rows = icons[type] || icons.melee;
   ctx.globalAlpha = 1;
   rows.forEach((row, y) => [...row].forEach((pixel, x) => {
     if (pixel === '.') return;

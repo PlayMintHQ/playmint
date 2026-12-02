@@ -189,8 +189,8 @@ const HudHeader = ({
           {runProgress.loot.map(({ type, seconds }) => (
             <span key={type} title={items[type].label}
               aria-label={seconds == null ? items[type].label : `${items[type].label} ${seconds} seconds`}>
-              <b aria-hidden="true">{items[type].glyph}</b>
-              {seconds == null ? <span>Shield</span> : <span>{seconds}s</span>}
+              <b aria-hidden="true">{items[type].glyph}</b> {liveParams.questEquipment === 1 && items[type].label}
+              {seconds == null ? (!liveParams.questEquipment && <span>{items[type].label}</span>) : <span>{seconds}s</span>}
             </span>
           ))}
         </div>

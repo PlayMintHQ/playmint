@@ -1,12 +1,14 @@
+import { blades, launchers, powers, equipmentRewards, gearLabels } from './questGear.js';
 import { healthPreset } from '../progression.js';
 
 export const items = Object.freeze({
+  ...Object.fromEntries([...blades,...launchers,...powers].map(id => [id, {label:gearLabels[id] || id, glyph:'✦',slot:'weapon',ms:12000,modes:['platformer']}])),
   heart: { label: 'Heal', glyph: '♥', modes: ['platformer', 'shooter'] },
   shield: { label: 'Shield', glyph: '◇', modes: ['platformer', 'shooter', 'runner'] },
   melee: { label: 'Empowered Strike', glyph: '↑', slot: 'weapon', ms: 15000, modes: ['platformer'] },
-  triple: { label: 'Triple Shot', glyph: 'Ⅲ', slot: 'weapon', ms: 12000, modes: ['shooter'] },
-  rapid: { label: 'Rapid Fire', glyph: '»', slot: 'weapon', ms: 15000, modes: ['shooter'] },
-  pierce: { label: 'Piercing Shot', glyph: '➤', slot: 'weapon', ms: 10000, modes: ['shooter'] },
+  triple: { label: 'Triple Shot', glyph: 'Ⅲ', slot: 'weapon', ms: 12000, modes: ['shooter','platformer'] },
+  rapid: { label: 'Rapid Fire', glyph: '»', slot: 'weapon', ms: 15000, modes: ['shooter','platformer'] },
+  pierce: { label: 'Piercing Shot', glyph: '➤', slot: 'weapon', ms: 10000, modes: ['shooter','platformer'] },
   gem: { label: 'Gem', glyph: '♦', modes: ['runner'] },
   magnet: { label: 'Magnet', glyph: '∪', slot: 'magnet', ms: 8000, modes: ['runner'] },
   double: { label: 'Double Score', glyph: '×', slot: 'double', ms: 10000, modes: ['runner'] },
@@ -43,6 +45,10 @@ export function enemyReward({ config, progress, shield, policy, elite, random })
   if (sample < heal) return 'heart';
   if (sample < heal + ward) return 'shield';
   if (sample >= heal + ward + weapon) return null;
+  if(config.gameType==='platformer' && config.questEquipment===1){
+    const pool=equipmentRewards(config);
+    return pool[Math.floor(random()*pool.length)];
+  }
   return config.gameType === 'platformer' ? 'melee' : arenaWeapons[Math.floor(random() * arenaWeapons.length)];
 }
 

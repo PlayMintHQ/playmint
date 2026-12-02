@@ -1,3 +1,5 @@
+import { gearArt } from '../loot/gearArt';
+import { blades,launchers,powers,questGear } from './questGear';
 import { stageRandom } from '../progression';
 import { lootSkin, pickupTexture } from './art';
 import { ageEffects, enemyReward, items, lootHud, runnerReward, setEffect } from './rules';
@@ -10,6 +12,7 @@ export default class Loot {
     this.scene = scene;
     this.policy = policy;
     this.state = carried || { shield: false, effects: {}, drops: 0 };
+    if(scene.gameConfig.questEquipment===1) this.state.gear ??= questGear(scene.gameConfig);
     this.group = scene.physics.add.group({ maxSize: MAX_PICKUPS, allowGravity: false });
     this.ward = scene.add.graphics().setDepth(5).setVisible(false);
     this.collider = scene.physics.add.overlap(scene.player, this.group, (_player, pickup) => this.collect(pickup));
@@ -59,12 +62,14 @@ export default class Loot {
 
   spawn(type, x, y, lifetime = this.policy.lifetime) {
     if (!items[type]?.modes.includes(this.scene.gameConfig.gameType) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    if(!this.scene.gameConfig.actionProjectileEnabled && this.scene.gameConfig.gameType==='platformer' && [...launchers,...powers].includes(type))return null;
     const texture = pickupTexture(this.scene, this.skin, type);
     const pickup = this.group.get(x, y, texture);
     if (!pickup) return null;
     pickup.setTexture(texture).setDepth(3).enableBody(true, x, y, true, true);
     pickup.body.setAllowGravity(false).setSize(23, 23, true);
     pickup.lootType = type;
+    if(this.state.gear)gearArt(pickup,()=>pickup.lootType,'pickup');
     pickup.lootMs = lifetime;
     return pickup;
   }
@@ -100,7 +105,10 @@ export default class Loot {
       pickup.disableBody(true, true);
       return;
     } else {
-      setEffect(this.state, type);
+      if(this.state.gear && blades.includes(type))this.state.gear.blade=type;
+      else if(this.state.gear && launchers.includes(type)){this.state.gear.launcher=type;this.state.gear.projectile=null;}
+      else setEffect(this.state, type);
+      scene.audio?.play('pickup');
     }
     scene.fx?.pickup(pickup.x, pickup.y, 0);
     scene.fx?.popText(pickup.x, pickup.y - 16, type === 'heart' ? '+1 heart' : items[type].label, '#adffda');
@@ -165,6 +173,11 @@ export default class Loot {
 
   updateHud(force = false) {
     const next = lootHud(this.state);
+    if(this.state.gear){
+      const {blade,launcher}=this.state.gear;
+      next.unshift({type:blade,seconds:null});
+      if(this.scene.gameConfig.actionProjectileEnabled)next.unshift({type:launcher,seconds:null});
+    }
     if (!force && next.length === this.hud.length && next.every((effect, i) =>
       effect.type === this.hud[i].type && effect.seconds === this.hud[i].seconds)) return;
     this.hud = next;
