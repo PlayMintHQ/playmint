@@ -34,6 +34,9 @@ def quest(page, look, touch):
     open_review(page, 'quest', look)
     expect = 'vq-quest-hero' if look == 'after' else 'fox'
     assert page.evaluate('vqScene().player.texture.key') == expect
+    audio['grounded'](page)
+    # Sample resting geometry after the native landing squash has finished.
+    wait(page, '!vqScene().tweens.isTweening(vqScene().player)')
     state = page.evaluate("""() => {
       const s = vqScene(), m = vqMode();
       const p = s.player, feet = p.body.bottom - p.y;

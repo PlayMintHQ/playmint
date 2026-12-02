@@ -133,16 +133,16 @@ def move_right(page, touch, held):
     if not touch:
         (page.keyboard.down if held else page.keyboard.up)('KeyD')
         return
-    session = page.context.new_cdp_session(page)
-    button = page.get_by_role('button', name='Move Right', exact=True).bounding_box()
-    points = [{'x': round(button['x'] + button['width']/2), 'y': round(button['y'] + button['height']/2)}] if held else []
-    # Keep one CDP session for the down/up pair.
-    if held:
-        setattr(page, 'movement_session', session)
-    else:
-        session.detach()
+    if not held:
         session = page.movement_session
-    session.send('Input.dispatchTouchEvent', {'type': 'touchStart' if held else 'touchEnd', 'touchPoints': points})
+        session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        session.detach()
+        return
+    session = page.context.new_cdp_session(page)
+    page.movement_session = session
+    button = page.get_by_role('button', name='Move Right', exact=True).bounding_box()
+    point = {'x': round(button['x'] + button['width']/2), 'y': round(button['y'] + button['height']/2), 'id': 0}
+    session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [point]})
 
 
 def touch_jump_while_moving(page):
@@ -199,8 +199,10 @@ def quest(page, scenario, kind, tier, touch):
           for (const e of [...m.requiredEnemies]) while (e.health > 0) m.damageEnemy(e);
           s.player.body.reset(m.winZone.x, m.winZone.y);
         }""")
-    page.get_by_role('progressbar', name='Guardian').wait_for()
-    print(f'PASS {scenario} {tier} physical elevated landing, required enemies and a safe Guardian lane', flush=True)
+    wait(page, 'playMintScene().gameModeManager.activeMode.boss?.active')
+    boss_name = page.evaluate("playMintScene().gameModeManager.activeMode.contextBoss?.profile.verified.name ?? 'Guardian'")
+    page.get_by_role('progressbar', name=boss_name, exact=True).wait_for()
+    print(f'PASS {scenario} {tier} physical elevated landing, required enemies and a safe {boss_name} lane', flush=True)
 
 
 def endless(page):

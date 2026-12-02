@@ -13,6 +13,21 @@ import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 // if the auth chunk or the network hangs.
 async function boot() {
   const reviewBuild = import.meta.env.DEV || import.meta.env.PLAYMINT_REVIEW_ROUTES
+  const betaPlay = reviewBuild && /^\/beta-play\/(runner|quest|arena)(?:\/([0-9a-f]{64}))?\/?$/.exec(location.pathname)
+  if (betaPlay) {
+    const [, mode, secret] = betaPlay
+    if (mode === 'quest' && secret) {
+      try {
+        const { loadQuestSkins } = await import('./game/questPreview/skins.js')
+        await loadQuestSkins(secret)
+      } catch {
+        console.warn('Using built-in Quest artwork')
+      }
+    }
+    const { default: VisualQualityReview } = await import('./devtools/VisualQualityReview.jsx')
+    createRoot(document.getElementById('root')).render(<AuthProvider><VisualQualityReview playMode={mode} /></AuthProvider>)
+    return
+  }
   if (reviewBuild && /^\/victory-audio-review\/?$/.test(window.location.pathname)) {
     const { default: VictoryAudioReview } = await import('./devtools/VictoryAudioReview.jsx')
     createRoot(document.getElementById('root')).render(<VictoryAudioReview />)

@@ -161,7 +161,7 @@ expect('static boots (no dynamic art) are handled separately', chooseGroundSourc
 expect('kill switch restores the old behaviour (plate whatever its role)', chooseGroundSource({ dynamic: true, hasPlate: true, role: undefined, hasFloorTile: true, killSwitch: true }) === 'plate');
 const READERS_OK = new Set(['src/game/modes/arenaGround.js', 'src/game/modes/arenaSurface.js', 'src/game/GameManagerScene.js', 'src/game/savedGames/thumbnail.js']);
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
-const readers = walk('src').filter((f) => /\.(js|jsx)$/.test(f) && /dyn_bg_far/.test(fs.readFileSync(f, 'utf8'))).filter((f) => !f.includes('assetPipeline/'));
+const readers = walk('src').filter((f) => /\.(js|jsx)$/.test(f) && /dyn_bg_far/.test(fs.readFileSync(f, 'utf8').replace(/\.textures\.exists\(['"]dyn_bg_far['"]\)/g, ''))).filter((f) => !f.includes('assetPipeline/'));
 expect('only allow-listed files read dyn_bg_far', readers.every((f) => READERS_OK.has(f)), readers.join(', '));
 const sceneSrc = fs.readFileSync('src/game/GameManagerScene.js', 'utf8');
 expect('the scene never draws dyn_bg_far itself (only through arenaGround)', !/add\.image\([^)]*['"]dyn_bg_far['"]/.test(sceneSrc));

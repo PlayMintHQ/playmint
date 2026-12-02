@@ -1,6 +1,7 @@
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
 import { paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import Phaser from 'phaser';
+import { attachQuestSkin } from '../questPreview/skins.js';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import MeleeAttack from '../objects/MeleeAttack';
@@ -954,6 +955,7 @@ export default class PlatformerMode extends BaseMode {
       return enemy;
     }
     if (role) {
+      attachQuestSkin(enemy, role);
       enemy.body.setSize(enemy.width * 0.68, enemy.height * 0.92, true);
     } else if (texture === 'fox') {
       const animation = this.scene.activeTheme?.enemyAnim || 'slug_walk';

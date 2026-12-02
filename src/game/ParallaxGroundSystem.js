@@ -1,3 +1,5 @@
+import Phaser from 'phaser';
+
 /**
  * ParallaxGroundSystem - Advanced multi-layer parallax background and ground rendering
  * Replaces the repeating tile system with continuous, smooth scrolling backgrounds

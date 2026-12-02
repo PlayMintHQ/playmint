@@ -30,10 +30,10 @@ const demos = {
   },
 };
 
-export default function VisualQualityReview() {
+export default function VisualQualityReview({ playMode = null }) {
   const params = new URLSearchParams(location.search);
-  const name = params.get('mode');
-  const look = params.get('look');
+  const name = playMode || params.get('mode');
+  const look = playMode ? 'after' : params.get('look');
   if (!Object.hasOwn(demos, name) || !['before', 'after'].includes(look)) {
     return (
       <main className="pm-game-entry vq-review">
@@ -56,5 +56,5 @@ export default function VisualQualityReview() {
   const art = look === 'after' ? { visualFixture: kit, assetMeta: { visualQuality: { version: 1, direction } } } : {};
   const config = applyNewGameSettings({ ...game, ...art, layoutSeed: `quality-review-${name}`, gameName: title },
     { ...settings, difficulty: 5, levelCount: 3 });
-  return <App storedReview={config} reviewInstructions={`${look === 'after' ? 'After' : 'Before'}. ${focus}`} />;
+  return <App storedReview={config} reviewInstructions={playMode ? null : `${look === 'after' ? 'After' : 'Before'}. ${focus}`} />;
 }
