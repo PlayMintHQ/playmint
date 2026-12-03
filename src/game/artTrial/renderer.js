@@ -36,10 +36,10 @@ function pose(actor, scene, role, count) {
   return moving ? Math.floor(scene.time.now / 120) % 4 : 0;
 }
 
-function positionActor(proxy, actor, mode, slot) {
+function positionActor(proxy, actor, mode, slot, retro) {
   const body = actor.body;
   if (mode === 'arena') {
-    proxy.setOrigin(.5).setPosition(actor.x, actor.y).setDisplaySize(actor.displayWidth * 1.24, actor.displayHeight * 1.24);
+    proxy.setOrigin(.5).setPosition(actor.x, actor.y).setDisplaySize(actor.displayWidth * (retro ? 1.55 : 1.24), actor.displayHeight * (retro ? 1.55 : 1.24));
     return;
   }
   // Source-space foot anchor from the original Arcade body. Phaser retains
@@ -47,7 +47,7 @@ function positionActor(proxy, actor, mode, slot) {
   const runner = mode === 'runner';
   const foot = body.offset.y + body.sourceHeight;
   const middle = body.offset.x + body.sourceWidth / 2;
-  const height = 1.88 * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
+  const height = (retro ? 2.10 : 1.88) * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
   proxy.setOrigin(.5, slot.rig.anchorY).setPosition(
     actor.x + (middle - actor.displayOriginX) * actor.scaleX,
     actor.y + (foot - actor.displayOriginY) * actor.scaleY,
@@ -148,7 +148,7 @@ export function installArtRenderer(scene, trial) {
           proxy.tintFill = sprite.tintFill;
         } else proxy.clearTint();
         if (kind === 'actor') {
-          positionActor(proxy, sprite, trial.mode, slot);
+          positionActor(proxy, sprite, trial.mode, slot, trial.selected === 'retro');
           if (['illustrated','retro'].includes(trial.selected) && trial.mode === 'arena' && ['hero','chaser'].includes(id)) {
             proxy.setRotation(0).setFlipX(Math.cos(sprite.rotation) < 0);
           }
@@ -214,7 +214,7 @@ export function installArtRenderer(scene, trial) {
           const file = slot.files[0];
           const index = slot.rig.names.indexOf(sprite.frame.name);
           const frame = index >= 0 ? index : slot.frames - 1;
-          const height = sprite.body.height * 2;
+          const height = sprite.body.height * 2.65;
           proxy.setTexture(textureKey('retro', 'hero', file.width), frame)
             .setOrigin(.5,slot.rig.anchorY).setDisplaySize(height,height)
             .setPosition(sprite.body.center.x,sprite.body.bottom).setFlip(sprite.flipX,sprite.flipY)

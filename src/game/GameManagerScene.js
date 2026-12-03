@@ -1,3 +1,4 @@
+import { updateArcadeWorld } from './visualQuality/arcadeWorld.js';
 import { arcadeRevision } from './visualQuality/families.js';
 import { arcadeFinish } from './visualQuality/arcadeFinish.js';
 import { paintedDirection } from './visualQuality/families.js';
@@ -1341,6 +1342,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.gameModeManager.update(time, delta);
+    updateArcadeWorld(this, scrollX);
     if (this.loot && !this.isGameOver && !this.stageComplete) {
       this.loot.tick(delta, this.gameConfig.gameType === 'runner' ? this.gameModeManager.activeMode : null);
     }

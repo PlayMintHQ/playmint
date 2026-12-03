@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 # Shared shade ramps keep the cast, masonry and light sources in the same world.
@@ -26,7 +26,15 @@ def finish(image, mode, size):
     rgb = ImageEnhance.Contrast(im.convert('RGB')).enhance(1.18)
     rgb = rgb.filter(ImageFilter.UnsharpMask(1, 150, 2))
     palette = Image.new('P', (1, 1))
-    colors = bytes.fromhex(RAMPS[mode].replace(' ', ''))
+    stops = [tuple(bytes.fromhex(value)) for value in RAMPS[mode].split()]
+    # Interpolate within each rising material ramp. Never blend across the
+    # reset from its highlight to the next material's shadow.
+    colors = bytearray()
+    for i, stop in enumerate(stops):
+        colors.extend(stop)
+        if i and sum(stop) > sum(stops[i-1]):
+            for weight in (.25, .5, .75):
+                colors.extend(round(a*(1-weight)+b*weight) for a,b in zip(stops[i-1],stop))
     palette.putpalette(colors + colors[:3] * (256 - len(colors)//3))
     ink = rgb.quantize(palette=palette, dither=Image.Dither.NONE).convert('RGBA')
     ink.putalpha(alpha)
