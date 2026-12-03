@@ -1,3 +1,4 @@
+import { cue } from '../visualQuality/arcadeMotion.js';
 import { launchers, powers } from '../loot/questGear';
 import { gearArt } from '../loot/gearArt';
 import { containers, hitWithShot } from './QuestEquipment';
@@ -599,6 +600,7 @@ export default class PlatformerMode extends BaseMode {
         isFacingLeft
       );
       atk.weapon = blade || 'sword';
+      cue(this.scene.player, blade === 'axe' || blade === 'spear' ? blade : 'melee');
       if (this.meleePlayback?.start(isFacingLeft)) {
         // Its animation still runs to release the original hitbox back to the pool.
         atk.setVisible(false);
@@ -639,6 +641,7 @@ export default class PlatformerMode extends BaseMode {
       shot.setScale(dynamic ? 44 / shot.frame.width : 1);
       shot.fire(this.scene.player.x + (left ? -20 : 20), this.scene.player.body.center.y, left);
       shot.body.setVelocityY(vertical);
+      cue(this.scene.player, gear?.launcher==='bow' ? 'bow' : gear?.launcher==='wand' ? 'wand' : 'throw');
       if (vertical === 0) this.scene.audio?.play('questShot');
     }
     if (effect === 'rapid' && !this.rapidBurst) {

@@ -1,3 +1,4 @@
+import { cue } from '../visualQuality/arcadeMotion.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -905,7 +906,7 @@ export default class ShooterMode extends BaseMode {
       projectile.lootShot = piercing ? { targets: new WeakSet(), remaining: 3 } : volley ? { volley } : null;
       fired = true;
     }
-    if (fired) scene.audio?.play('arenaShot');
+    if (fired) { cue(player,'fire'); scene.audio?.play('arenaShot'); }
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.

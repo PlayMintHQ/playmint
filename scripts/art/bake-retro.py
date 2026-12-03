@@ -68,7 +68,7 @@ def runner_sheet():
     atlas = ROOT/'public/assets/atlas'
     frames = {f['filename']: f for f in json.loads((atlas/'atlas.json').read_text())['frames']}
     source = Image.open(atlas/'atlas.png').convert('RGBA')
-    names = [f'{act}-{i+1}' for act,n in [('run',8),('jump',5),('crouch',3),('idle',1)] for i in range(n)]
+    names = [f'{act}-{i+1}' for act,n in [('run',8),('jump',5),('crouch',3),('idle',4),('shot',4),('hurt',2)] for i in range(n)]
     strip = Image.new('RGBA', (80*len(names), 80))
     for i, name in enumerate(names):
         f = frames[name]['frame']

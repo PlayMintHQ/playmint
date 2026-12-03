@@ -1,3 +1,4 @@
+import { requestedMotionKit } from '../visualQuality/arcadeMotion.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { auditGeneratedSprites } from '../visualQuality/audit.js';
 /**
@@ -2277,6 +2278,17 @@ export function generateGameAssets(options) {
   return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
 }
 
+// A named library hero participates in the ordinary cache/save pipeline. Resolve
+// the local image before dispatching any providers so a missing file cannot
+// silently consume an extra generation.
+async function namedArcadeHero(direction, mode, text, slots) {
+  if (direction.family !== 'retro' || !slots.some(s => s === 'player' || s === 'player_sheet')) return null;
+  const role = requestedMotionKit(mode,text || '');
+  if (!role) return null;
+  const image = await loadImage('/assets/arcade-motion/'+role+'-idle.png');
+  return {image, meta:{provider:'playmint', source:'library', attempts:0, motionKit:role}};
+}
+
 async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — AI asset generation requires a key.');
@@ -2360,10 +2372,16 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   }
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
 
+  const localHero = await namedArcadeHero(direction,config.gameType,userPrompt || config.sourcePrompt,slots);
+  if (localHero) slots = slots.filter(s => s !== 'player' && s !== 'player_sheet');
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
     artFamily: direction.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
   });
+  if (localHero) {
+    preloadedImages.player = localHero.image;
+    meta.player = localHero.meta;
+  }
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
   // Which surface the hazard texture shows — the scene only uses it for that kind.
@@ -2545,6 +2563,8 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
   if (config.gameType === 'shooter' && slots.includes('background_far') && !finalPrompts.floor) {
     finalPrompts.floor = buildFinalPrompt('floor', subjectsFor, design.styleGuide, { gameType: config.gameType });
   }
+  const localHero = await namedArcadeHero(direction,config.gameType,instruction,slots);
+  if (localHero) slots = slots.filter(s => s !== 'player' && s !== 'player_sheet');
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
     artFamily: direction.family,
@@ -2560,6 +2580,10 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
     initialPreloadedImages: reuseStaticBase ? (config.preloadedImages || {}) : {},
     playerSubject: design.subjects?.player || ''
   });
+  if (localHero) {
+    preloadedImages.player = localHero.image;
+    meta.player = localHero.meta;
+  }
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
   if (redrawSurface && meta.hazard) meta.hazard.kind = redrawSurface;

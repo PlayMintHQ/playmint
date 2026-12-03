@@ -1043,7 +1043,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
   for (const m of Object.values(assetMeta.slots || {})) {
-    if (m && !m.dropped) m.source = 'generated';
+    if (m && !m.dropped && m.source !== 'library') m.source = 'generated';
   }
   const cost = mergeCosts(extraCost, assetMeta.cost);
   assetMeta.cost = cost;

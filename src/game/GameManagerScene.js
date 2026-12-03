@@ -1,3 +1,4 @@
+import { preloadMotion, bindGeneratedMotion, cue } from './visualQuality/arcadeMotion.js';
 import { updateArcadeWorld } from './visualQuality/arcadeWorld.js';
 import { arcadeRevision } from './visualQuality/families.js';
 import { arcadeFinish } from './visualQuality/arcadeFinish.js';
@@ -43,6 +44,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // relative '#config=' replaceState.
     this.load.setPath('/');
     preloadVisualFixture(this);
+    preloadMotion(this, artTrial);
     const bossAsset = this.contextualBoss?.asset;
     if (bossAsset && !this.textures.exists(bossAsset.key)) this.load.image(bossAsset.key, bossAsset.url.slice(1));
 
@@ -607,7 +609,8 @@ export default class GameManagerScene extends Phaser.Scene {
     this.loot = policy ? new Loot(this, policy, this.carriedLoot) : null;
     this.carriedLoot = null;
     this.gameModeManager.create();
-    artTrial?.install(this, artTrial);
+    if (artTrial) artTrial.install(this, artTrial);
+    else bindGeneratedMotion(this);
     this.loot?.startReview(this.gameModeManager.activeMode);
     if (this.loot) this.publishProgress();
 
@@ -1241,6 +1244,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }
     this.damageImmune = true;
     this.time.delayedCall(900, () => { this.damageImmune = false; });
+    cue(this.player,'hurt');
     this.audio?.play('playerDamage');
     this.fx?.playerHit(this.player);
   }
@@ -1251,6 +1255,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
     this.isGameOver = true;
     this.deathCause = cause;
+    this.player.arcadeDeathAt = this.time.now;
     const mode = this.gameModeManager?.activeMode;
     (mode?.contextBoss || mode?.boss?.context)?.clearAttacks();
     this.loot?.ward.setVisible(false);

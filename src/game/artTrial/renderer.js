@@ -1,3 +1,4 @@
+import { drawMotion, previewMotionKit } from '../visualQuality/arcadeMotion.js';
 import { registerGameTexture } from '../assetPipeline/registerTexture.js';
 import { paintCoverSlab, planArenaArt, relLum, tonemapCover } from '../assetPipeline/arenaArt.js';
 import { samplePalette, tileCanvas } from '../assetPipeline/tiling.js';
@@ -132,6 +133,7 @@ export function installArtRenderer(scene, trial) {
       actor[method] = function (renderer, sprite, camera, parentMatrix) {
         if (trial.selected === 'current') return original.call(this, renderer, sprite, camera, parentMatrix);
         const id = binding.role;
+        if (trial.selected==='retro' && kind==='actor' && drawMotion(proxy,scene,sprite,previewMotionKit(trial.mode,id),method,renderer,camera,parentMatrix)) return;
         const slot = styles[trial.selected][id];
         if (!slot) return original.call(this, renderer, sprite, camera, parentMatrix);
         const target = Math.abs(sprite.displayWidth * camera.zoom) * (window.devicePixelRatio || 1);
@@ -153,7 +155,7 @@ export function installArtRenderer(scene, trial) {
           if (['illustrated','retro'].includes(trial.selected) && trial.mode === 'arena' && ['hero','chaser'].includes(id)) {
             proxy.setRotation(0).setFlipX(Math.cos(sprite.rotation) < 0);
           }
-          if (trial.mode === 'quest' && Math.abs(sprite.body.velocity.x) > 5 && sprite.body.blocked.down) {
+          if (trial.selected !== 'retro' && trial.mode === 'quest' && Math.abs(sprite.body.velocity.x) > 5 && sprite.body.blocked.down) {
             const stride = scene.time.now / 95;
             proxy.y -= 2 * Math.abs(Math.sin(stride));
             proxy.rotation += .035 * Math.sin(stride);
@@ -213,7 +215,17 @@ export function installArtRenderer(scene, trial) {
         if (trial.selected === 'retro') {
           const slot = styles.retro.hero;
           const file = slot.files[0];
-          const index = slot.rig.names.indexOf(sprite.frame.name);
+          const event = sprite.arcadeCue;
+          const dt = scene.time.now-(event?.start ?? -1000);
+          let name=sprite.frame.name;
+          if (scene.isGameOver && scene.progress.hearts===0 || event?.action==='hurt' && dt<160) name=dt<75?'hurt-1':'hurt-2';
+          else if (event?.action==='collect' && dt<200) name='shot-'+(1+Math.floor(dt/50));
+          else if (event?.action==='land' && dt<120) name='crouch-'+(3-Math.floor(dt/40));
+          else if (!(sprite.body.blocked.down || sprite.body.touching.down)) {
+            const vy=sprite.body.velocity.y;
+            name='jump-'+(vy < -450 ? 1 : vy < -110 ? 2 : vy < 110 ? 3 : vy < 400 ? 4 : 5);
+          }
+          const index = slot.rig.names.indexOf(name);
           const frame = index >= 0 ? index : slot.frames - 1;
           const height = sprite.body.height * 2.65;
           proxy.setTexture(textureKey('retro', 'hero', file.width), frame)
