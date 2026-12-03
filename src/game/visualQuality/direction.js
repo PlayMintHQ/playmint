@@ -1,3 +1,4 @@
+import { resolveFamily } from './families.js';
 const VERSION = 1;
 const perspectives = { runner: 'side', platformer: 'side', shooter: 'topdown' };
 const materials = {
@@ -18,13 +19,15 @@ export function makeArtDirection(config, design = {}) {
   const [material, lighting] = materials[theme];
   const { styleSummary, colorPalette, accentPalette } = design.styleGuide || {};
   const request = config.sourcePrompt || config.userPrompt || '';
-  const painted = /non[- ]?pix[eé]l|non[- ]?pixel|hand[- ]painted|painterly|illustr[ée].{0,12}premium|premium.{0,12}illustr|semi[- ]r[ée]alist/i.test(request);
+  const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
+  const painted = family !== 'retro';
   return {
     version: VERSION,
     mode: gameType,
+    family,
     view: perspectives[gameType],
     theme,
-    style: painted ? 'premium painted illustration' : brief(styleSummary, 240) || 'detailed pixel art',
+    style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : brief(styleSummary, 240) || 'detailed pixel art',
     palette: brief(colorPalette, 160) || null,
     accent: brief(accentPalette, 100) || null,
     material: brief(design.subjects?.floor, 160) || material,

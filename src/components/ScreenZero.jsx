@@ -1,3 +1,4 @@
+import ArtFamilySelect from './ArtFamilySelect';
 import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
@@ -56,6 +57,7 @@ const getRandomDifficulty = () => {
 };
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
+  const [artFamilyChoice, setArtFamilyChoice] = useState(currentConfig?.artFamilyChoice || 'auto');
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [transitionPhase, setTransitionPhase] = useState('idle');
@@ -540,6 +542,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
         }, modeOptions);
+        result.config.artFamilyChoice = artFamilyChoice;
         overlayConfig = result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
@@ -611,6 +614,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
       }, modeOptions);
+      result.config.artFamilyChoice = artFamilyChoice;
       generatedConfig = result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
@@ -809,6 +813,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
+                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">

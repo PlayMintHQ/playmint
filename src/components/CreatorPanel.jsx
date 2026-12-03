@@ -1,3 +1,4 @@
+import ArtFamilySelect from './ArtFamilySelect';
 import React, { memo, useCallback, useState } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { IconShare, IconExport, IconImport, IconReset, IconHome } from './Icons';
@@ -335,6 +336,7 @@ const CreatorPanel = ({
       <div className="pm-beta-settings-body">
 
         <SettingsGroup title="General">
+          <ArtFamilySelect value={liveParams.artFamilyChoice} onChange={artFamilyChoice => setLiveParams(prev => ({ ...prev, artFamilyChoice }))} />
           <div>
             <label className="pm-label" htmlFor="pm-settings-name">Game name</label>
             <GameNameInput key={liveParams.gameName || ''} value={liveParams.gameName || ''} onCommit={commitGameName} />

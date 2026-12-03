@@ -1,3 +1,4 @@
+import { paintedDirection } from '../visualQuality/families.js';
 import { directionPrompt } from '../visualQuality/direction.js';
 /**
  * Asset prompt designer.
@@ -630,7 +631,7 @@ export function chromaFromPrompt(prompt) {
 // vs collectible gold vs terrain palette) on every path.
 function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = null } = {}) {
   const accent = styleGuide.accentPalette || DEFAULT_ACCENT;
-  if (styleGuide.artDirection?.style === 'premium painted illustration') {
+  if (paintedDirection(styleGuide.artDirection)) {
     const distant = ['background_far', 'background_mid', 'surround'].includes(slotKey);
     return distant ? 'Layered atmosphere, restrained contrast and readable silhouettes.' :
       'Detailed painted surfaces, a legible contour, consistent light direction and clear contact edges.';
@@ -703,8 +704,8 @@ function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = n
 // the palette/edge constraints are what actually carry the look. The real pixel
 // guarantee stays programmatic (supersample + downscale).
 const styleBase = (styleGuide) =>
-  styleGuide.artDirection?.style === 'premium painted illustration'
-    ? `Detailed hand-painted illustration, antialiased contours, sculpted materials. ` +
+  paintedDirection(styleGuide.artDirection)
+    ? `${styleGuide.artDirection.family === 'cinematic' ? 'Cinematic stylized realism, believable anatomy, atmospheric depth, directional film lighting' : 'Detailed painted illustration, expressive forms and layered color'}, antialiased contours, sculpted materials. ` +
       `Shared palette: ${styleGuide.colorPalette}. Match ${styleGuide.artDirection.lighting} and ` +
       `${styleGuide.artDirection.material}. Preserve the named character's species, outfit and equipment.`
     : `${styleGuide.styleSummary}, rendered as a SNES-era 16-bit video game sprite: ` +
