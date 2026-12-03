@@ -53,18 +53,22 @@ for mode in ('quest', 'runner', 'arena'):
             slot = json.loads(json.dumps(slots.get(role, slots['heavy'])))
             poses = []
             for row in (0, 1):
-                cell = image.crop((round((col+.015)*image.width/5), round((row+.015)*image.height/2),
-                                   round((col+.985)*image.width/5), round((row+.985)*image.height/2)))
+                # The foundry cast has three narrow infantry columns and two wide vehicles.
+                if mode == 'arena':
+                    bounds = [0, 110, 220, 330, 506, 660]
+                    left, right = [(edge * image.width / 660) for edge in bounds[col:col+2]]
+                else:
+                    left, right = col * image.width / 5, (col+1) * image.width / 5
+                cell = image.crop((round(left+10), round(row*image.height/2+12),
+                                   round(right-10), round((row+1)*image.height/2-12)))
                 rgb = np.asarray(cell, dtype=np.int16)
                 r,g,b = rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
-                mask = ~((r-g>42)&(b-g>42)&(r>85)&(b>85))
-                labels, _ = ndimage.label(mask)
-                areas = np.bincount(labels.ravel())
-                areas[0] = 0
-                # Discard grid dividers and neighbouring cells before measuring
-                # the silhouette. An opaque hairline shrank an entire operative.
-                body = labels == np.argmax(areas)
-                cell.putalpha(Image.fromarray((body*255).astype('uint8')))
+                mask = ~((r-g>60)&(b-g>60)&(r>145)&(b>145))
+                labels, count = ndimage.label(mask)
+                areas = np.bincount(labels.ravel(), minlength=count+1)
+                keep = areas > cell.width*cell.height*.0008
+                keep[0] = False
+                cell.putalpha(Image.fromarray((keep[labels]*255).astype('uint8')))
                 poses.append(cell.crop(cell.getbbox()))
             for file in slot['files']:
                 w,h = file['width'],file['height']
