@@ -1,3 +1,4 @@
+import { arcadeStructure } from './visualQuality/arcadeMaterials.js';
 import { preloadMotion, bindGeneratedMotion, cue } from './visualQuality/arcadeMotion.js';
 import { updateArcadeWorld } from './visualQuality/arcadeWorld.js';
 import { arcadeRevision } from './visualQuality/families.js';
@@ -180,7 +181,12 @@ export default class GameManagerScene extends Phaser.Scene {
         // Action Quest validates its optional hero-matched clip before installing it.
         if (key === MELEE_CLIP_SLOT) return;
         const textureKey = textureMap[key] || key;
-        if (this.visualDirection?.revision === arcadeRevision) img = arcadeFinish(img);
+        if (this.visualDirection?.revision === arcadeRevision) {
+          img = arcadeFinish(img);
+          if (key==='cover' || (['floor','platform'].includes(key) && this.gameConfig.gameType!=='shooter')) {
+            img=arcadeStructure(img,key==='cover'?'cover':'ground',this.visualDirection.theme);
+          }
+        }
         if (this.textures.exists(textureKey)) {
           this.textures.remove(textureKey);
         }

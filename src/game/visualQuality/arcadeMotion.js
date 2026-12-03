@@ -66,7 +66,8 @@ export function drawMotion(proxy,scene,actor,role,method,renderer,camera,parent)
   const arena=clips[role].directions===8;
   const size=arena ? actor.body.height*2.35 : actor.body.height*2.55;
   proxy.setTexture(key,motionFrame(scene,actor,role)).setOrigin(.47,arena ? .53 : .875)
-    .setDisplaySize(size,size).setPosition(actor.body.center.x,arena?actor.body.center.y:actor.body.bottom)
+    .setDisplaySize(size,size).setPosition(arena ? actor.x : actor.x+(actor.body.offset.x+actor.body.sourceWidth/2-actor.displayOriginX)*actor.scaleX,
+      arena ? actor.y : actor.y+(actor.body.offset.y+actor.body.sourceHeight-actor.displayOriginY)*actor.scaleY)
     .setRotation(0).setFlipX(!arena && actor.flipX).setAlpha(actor.alpha);
   if (actor.isTinted) proxy.setTint(actor.tintTopLeft,actor.tintTopRight,actor.tintBottomLeft,actor.tintBottomRight);
   else proxy.clearTint();

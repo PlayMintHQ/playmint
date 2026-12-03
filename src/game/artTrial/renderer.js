@@ -1,3 +1,4 @@
+import { arcadeStructure } from '../visualQuality/arcadeMaterials.js';
 import { drawMotion, previewMotionKit } from '../visualQuality/arcadeMotion.js';
 import { registerGameTexture } from '../assetPipeline/registerTexture.js';
 import { paintCoverSlab, planArenaArt, relLum, tonemapCover } from '../assetPipeline/arenaArt.js';
@@ -88,7 +89,7 @@ export function installArtRenderer(scene, trial) {
             tile.height = file.height;
             tile.getContext('2d').drawImage(source, 0, 0);
             tileCanvas(tile, 'x');
-            source = tile;
+            source = style==='retro' ? arcadeStructure(tile,'ground',scene.gameConfig.themeKey) : tile;
           }
           registerGameTexture(scene.textures, key, source, { frameWidth: file.width, frameHeight: file.height }, style !== 'retro');
         }
@@ -110,7 +111,7 @@ export function installArtRenderer(scene, trial) {
     const slab = paintCoverSlab(size, cover, { data, w: size, h: size });
     ctx.putImageData(new ImageData(slab, size, size), 0, 0);
     const key = textureKey(style, 'cover', size);
-    if (!scene.textures.exists(key)) registerGameTexture(scene.textures, key, c, { frameWidth: size, frameHeight: size }, true);
+    if (!scene.textures.exists(key)) registerGameTexture(scene.textures, key, style==='retro'?arcadeStructure(c,'cover',scene.gameConfig.themeKey):c, { frameWidth: size, frameHeight: size }, true);
     slots.cover = { frames: 1, files: [{ image: c, width: size, height: size }] };
   }
 

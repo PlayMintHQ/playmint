@@ -143,9 +143,9 @@ def exercise(browser, origin, key, slug, landscape):
         if slug == 'arena':
             counts = page.evaluate("""async () => {
               const mode = window.pausedMode;
-              const old = mode.fireCooldown, sizes = [];
-              for (const cooldown of [0, mode.fireRate]) {
-                mode.fireCooldown = cooldown;
+              const scene=mode.scene, old=scene.player.arcadeCue, sizes=[];
+              for (const cue of [null,{action:'fire',start:scene.time.now}]) {
+                scene.player.arcadeCue=cue;
                 const im = new Image(); im.src = (await actorImages())[0]; await im.decode();
                 const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
                 const ctx = c.getContext('2d'); ctx.drawImage(im,0,0);
@@ -154,11 +154,12 @@ def exercise(browser, origin, key, slug, landscape):
                 for(let i=3;i<rgba.length;i+=4) if (rgba[i]>96) visible++;
                 sizes.push(visible);
               }
-              mode.fireCooldown = old;
+              scene.player.arcadeCue=old;
               return sizes;
             }""")
             assert min(counts) > 40 and min(counts) / max(counts) > .35, counts
         page.evaluate('resumeTestScene()')
+        page.wait_for_function('playMintScene()?.player?.body')
         assert 'Retro Enhanced' in selector.inner_text()
         take_inputs(page, slug)
         selector.tap()

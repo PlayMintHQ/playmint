@@ -1,3 +1,4 @@
+import { shotTexture, paintFittings } from './arcadeGear.js';
 import { renderFamily } from '../visualQuality/families.js';
 import { arcadeFinish } from '../visualQuality/arcadeFinish.js';
 import { artTrial } from '../artTrial/session';
@@ -54,6 +55,7 @@ function texture(scene,id,style) {
     c.font='bold 34px sans-serif';c.fillStyle=color;c.textAlign='center';c.fillText(items[id]?.glyph || '✦',32,44);
   }
   if (style === 'retro') {
+    paintFittings(c,id);
     c.resetTransform();
     c.globalCompositeOperation = 'copy';
     c.drawImage(arcadeFinish(tex.canvas),0,0);
@@ -72,12 +74,13 @@ export function gearArt(sprite, identify, kind) {
       if(!id)draw.call(this,renderer,actor,camera,parent);
       if(!id)return;
       const family = renderFamily(actor.scene);
-      const key=texture(actor.scene,id,family);
+      const arcadeShot=family==='retro' && kind==='shot';
+      const key=arcadeShot?shotTexture(actor.scene,id,actor.questPower):texture(actor.scene,id,family);
       if(proxy.texture.key!==key)proxy.setTexture(key);
       const phase = actor.scene.time.now / 240;
       const size=kind==='pickup'?52+2*Math.sin(phase):kind==='shot'?48:Math.min(42,Math.abs(actor.displayWidth));
-      proxy.setDisplaySize(size,size).setPosition(actor.x,actor.y-(kind==='pickup'?4+3*Math.sin(phase):0)).setFlipX(actor.flipX).setAlpha(actor.alpha);
-      proxy.rotation=kind==='pickup'? .09*Math.sin(phase):actor.rotation;
+      proxy.setDisplaySize(size,arcadeShot?size*40/64:size).setPosition(actor.x,actor.y-(kind==='pickup'?4+3*Math.sin(phase):0)).setFlipX(actor.flipX).setAlpha(actor.alpha);
+      proxy.rotation=arcadeShot?0:kind==='pickup'? .09*Math.sin(phase):actor.rotation;
       proxy[method](renderer,proxy,camera,parent);
     };
   }
