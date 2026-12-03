@@ -1,3 +1,4 @@
+import { families } from '../game/visualQuality/families';
 import { artTrial } from '../game/artTrial/session';
 import { items } from '../game/loot/rules';
 import React, { useEffect, useRef, useState } from 'react';
@@ -30,7 +31,7 @@ const HudHeader = ({
 }) => {
   const [gemini, setGemini] = useState(usingGemini);
   const [style, setStyle] = useState(() => artTrial?.selected);
-  const styles = { current: 'Actuel', premium: 'Gemini' };
+  const styles = { current: families.retro, illustrated: families.illustrated, premium: families.cinematic };
   function cycleStyle() {
     const names = Object.keys(styles);
     artTrial.selected = names[(names.indexOf(artTrial.selected) + 1) % names.length];

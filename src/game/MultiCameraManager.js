@@ -119,6 +119,13 @@ export default class MultiCameraManager {
     camera.setBounds(-pad, -pad, worldWidth + pad * 2, worldHeight + pad * 2);
   }
 
+  applyArenaZoom(camera, width, height, worldWidth, worldHeight) {
+    const zoom = arenaZoom(width, height, worldWidth, worldHeight);
+    const family = this.scene.visualDirection?.family;
+    if (family === 'illustrated' || family === 'cinematic') camera.setZoom(zoom * 1.48, zoom * 1.08);
+    else camera.setZoom(zoom);
+  }
+
   configureFixedArena() {
     const camera = this.scene.cameras.main;
     const width = this.scene.scale.width;
@@ -141,7 +148,7 @@ export default class MultiCameraManager {
     // region wider/taller than the arena, and Phaser's bounds clamp then shows
     // raw background beyond the world edge. The 0.5 floor keeps huge arenas
     // readable on small screens (the camera follows the player instead).
-    camera.setZoom(arenaZoom(width, height, worldWidth, worldHeight));
+    this.applyArenaZoom(camera, width, height, worldWidth, worldHeight);
   }
 
   /**
@@ -175,7 +182,7 @@ export default class MultiCameraManager {
       this.applyArenaBounds();
       
       // Cover zoom — must match configureFixedArena (see comment there).
-      camera.setZoom(arenaZoom(width, height, worldWidth, worldHeight));
+      this.applyArenaZoom(camera, width, height, worldWidth, worldHeight);
 
       if (this.target) {
         camera.centerOn(this.target.x, this.target.y);

@@ -1,7 +1,8 @@
 // One seamless texture per liquid. Tile scrolling animates all visible gaps
 // without repainting a canvas or creating particles during play.
 export function liquidTexture(scene, kind) {
-  const key = 'surface-flow-' + kind;
+  const family = scene.activeArtFamily?.() || scene.visualDirection?.family || 'retro';
+  const key = 'surface-flow-' + kind + '-' + family;
   if (scene.textures.exists(key)) return key;
   const lava = kind === 'lava';
   const tex = scene.textures.createCanvas(key, 256, 128);
@@ -9,6 +10,13 @@ export function liquidTexture(scene, kind) {
   const gradient = c.createLinearGradient(0, 0, 0, 128);
   const colors = lava ? ['#fff0a0', '#ed812d', '#a33218', '#401922'] :
     ['#b2ece3', '#3dabb0', '#206a7b', '#113644'];
+  if (family === 'cinematic') {
+    colors[0] = lava ? '#fff7b2' : '#ccf3f5';
+    colors[3] = lava ? '#25131c' : '#071d2c';
+  } else if (family === 'illustrated') {
+    colors[1] = lava ? '#ff9d52' : '#65c9bc';
+    colors[2] = lava ? '#be4634' : '#368893';
+  }
   [0,.08,.42,1].forEach((stop,i) => gradient.addColorStop(stop, colors[i]));
   c.fillStyle = gradient;
   c.fillRect(0,0,256,128);

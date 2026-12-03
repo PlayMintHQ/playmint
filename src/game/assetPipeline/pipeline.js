@@ -1296,7 +1296,7 @@ async function generateAssetsInRun({
           return null;
         }
         let keptCells = verdict.keptCells;
-        if (baseCanvas) keptCells = lockPalette(keptCells, baseCanvas);
+        if (baseCanvas && (!artFamily || artFamily === 'retro')) keptCells = lockPalette(keptCells, baseCanvas);
         // Numbered-strip vision check: facing (client-side mirror) + identity. The
         // frames are individually choreographed, so legsAlternate pressure doesn't
         // apply — but "different character per frame" is still terminal here.
@@ -1746,7 +1746,7 @@ async function generateAssetsInRun({
         }
         // Shared-palette lock against the static reference — kills per-frame color
         // flicker; its internal guard skips frames whose colors genuinely diverged.
-        if (baseCanvas) keptCells = lockPalette(keptCells, baseCanvas);
+        if (baseCanvas && (!artFamily || artFamily === 'retro')) keptCells = lockPalette(keptCells, baseCanvas);
         mirrored = !!(review && review.facingRight === false);
         sheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: mirrored, framesMeta: shipMeta });
         // Run-cycle gate on the strip that will actually ship (2026-11-05): a

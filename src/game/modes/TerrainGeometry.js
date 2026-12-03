@@ -22,7 +22,10 @@ export default class TerrainGeometry {
     this.animateLiquids = (_time, delta) => {
       if (scene.isGamePaused || scene.isGameOver) return;
       for (const tile of this.liquids) {
-        if (tile.visible) tile.tilePositionX += Math.min(delta, 67) * tile.flowRate;
+        if (!tile.visible) continue;
+        const key = liquidTexture(scene, tile.liquidKind);
+        if (tile.displayTexture.key !== key) tile.setTexture(key);
+        tile.tilePositionX += Math.min(delta, 67) * tile.flowRate;
       }
     };
     scene.events.on('postupdate', this.animateLiquids);
@@ -83,6 +86,7 @@ export default class TerrainGeometry {
       if (tile.displayTexture.key !== key) tile.setTexture(key);
       if (tile.width !== width) tile.setSize(width,128);
       tile.setPosition(gap.left+offset,gap.top).setVisible(true);
+      tile.liquidKind = gap.kind;
       tile.flowRate = gap.kind === 'lava' ? .016 : .036;
       index++;
     }

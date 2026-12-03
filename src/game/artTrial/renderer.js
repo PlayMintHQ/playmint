@@ -51,6 +51,7 @@ function positionActor(proxy, actor, mode, slot) {
 
 export function installArtRenderer(scene, trial) {
   const { styles } = trial;
+  scene.activeArtFamily = () => ({current:'retro', illustrated:'illustrated', premium:'cinematic'})[trial.selected];
   for (const [style, slots] of Object.entries(styles)) {
     for (const [role, slot] of Object.entries(slots)) {
       for (const file of slot.files) {
@@ -89,21 +90,22 @@ export function installArtRenderer(scene, trial) {
     }
   }
 
-  if (trial.mode === 'arena') {
+  for (const [style, slots] of Object.entries(styles)) {
+    if (trial.mode !== 'arena') continue;
     // Use the generator's cover painter, sampled from this foundry's material.
     const size = 128;
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const ctx = c.getContext('2d');
-    ctx.drawImage(styles.premium.floor.files[0].image, 0, 0, size, size);
+    ctx.drawImage(slots.floor.files[0].image, 0, 0, size, size);
     const pixels = ctx.getImageData(0, 0, size, size).data;
     const { cover } = planArenaArt({ ground: samplePalette(pixels, size, size).avg });
     const data = tonemapCover(pixels, size, size, relLum(cover.top));
     const slab = paintCoverSlab(size, cover, { data, w: size, h: size });
     ctx.putImageData(new ImageData(slab, size, size), 0, 0);
-    const key = textureKey('premium', 'cover', size);
+    const key = textureKey(style, 'cover', size);
     if (!scene.textures.exists(key)) registerGameTexture(scene.textures, key, c, { frameWidth: size, frameHeight: size }, true);
-    styles.premium.cover = { frames: 1, files: [{ image: c, width: size, height: size }] };
+    slots.cover = { frames: 1, files: [{ image: c, width: size, height: size }] };
   }
 
   const bindings = new WeakMap();
@@ -142,6 +144,9 @@ export function installArtRenderer(scene, trial) {
         } else proxy.clearTint();
         if (kind === 'actor') {
           positionActor(proxy, sprite, trial.mode, slot);
+          if (trial.selected === 'illustrated' && trial.mode === 'arena' && ['hero','chaser'].includes(id)) {
+            proxy.setRotation(0).setFlipX(Math.cos(sprite.rotation) < 0);
+          }
           if (trial.mode === 'quest' && Math.abs(sprite.body.velocity.x) > 5 && sprite.body.blocked.down) {
             const stride = scene.time.now / 95;
             proxy.y -= 2 * Math.abs(Math.sin(stride));
@@ -217,27 +222,30 @@ export function installArtRenderer(scene, trial) {
     const normal = arenaZoom(camera.width, camera.height, cfg.worldWidth, cfg.worldHeight);
     // Orthographic pitch across the whole playfield. Input uses Phaser's
     // inverse camera transform; simulation and obstacle footprints stay planar.
-    const premium = trial.selected === 'premium';
+    const premium = trial.selected !== 'current';
     const x = normal * (premium ? 1.48 : 1), y = normal * (premium ? 1.08 : 1);
     if (camera.zoomX !== x || camera.zoomY !== y) camera.setZoom(x, y);
   }
 
   const landmarks = [];
   function updateLandmarks(field) {
-    const source = styles.premium.obstacle?.files[0];
+    const family = trial.selected === 'current' ? 'premium' : trial.selected;
+    const source = styles[family].obstacle?.files[0];
     if (!source || !field?.pool) return;
     // The painted stonework sits behind each continuous stretch of terrain.
     // Reuse markers as the Runner recycles its floor segments.
     field.pool.forEach(({ tile }, i) => {
       let landmark = landmarks[i];
       if (!landmark) {
-        landmark = scene.add.image(0, 0, textureKey('premium', 'obstacle', source.width), 0)
+        landmark = scene.add.image(0, 0, textureKey(family, 'obstacle', source.width), 0)
           .setOrigin(.5, 1).setDepth(-.5).setTint(0x9891a3).setAlpha(.48);
         landmarks[i] = landmark;
       }
-      const show = trial.selected === 'premium' && tile.visible && tile.displayWidth > 185;
+      const show = trial.selected !== 'current' && tile.visible && tile.displayWidth > 185;
       landmark.setVisible(show);
       if (show) {
+        const key = textureKey(family, 'obstacle', source.width);
+        if (landmark.texture.key !== key) landmark.setTexture(key, 0);
         const height = trial.mode === 'runner' ? 77 : 122;
         landmark.setDisplaySize(height * source.width / source.height, height)
           .setPosition(tile.x + tile.displayWidth * .66, tile.y + 3);

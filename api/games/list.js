@@ -25,6 +25,8 @@ const toCard = (id, meta) => ({
   sourcePrompt: meta.sourcePrompt || '',
   createdAt: meta.createdAt || null,
   config: {
+    artFamily: meta.assetMeta?.visualQuality?.direction?.family || meta.config?.artFamily ||
+      (meta.assetMeta?.visualQuality?.direction?.style === 'premium painted illustration' ? 'illustrated' : 'retro'),
     gameName: meta.config?.gameName ?? null,
     gameType: meta.config?.gameType ?? null,
     themeKey: meta.config?.themeKey ?? null

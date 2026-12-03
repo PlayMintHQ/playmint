@@ -346,7 +346,7 @@ function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = nul
     `- floor: the ground/terrain surface material (max 15 words)\n` +
     `- platform: a floating platform block (max 15 words)\n` +
     (gameType === 'runner'
-      ? `- player: the hero of an endless RUNNER — a lean, agile sprinter in light gear that suits the world, no held weapon and no long cape (max 20 words)\n`
+      ? `- player: the hero of an endless RUNNER — preserve the requested identity, species, build and equipment; describe this hero in a running pose (max 20 words)\n`
       : `- player: the hero character (max 20 words)\n`) +
     `- enemy: a patrolling enemy creature${must(entities.enemy)} (max 20 words)\n` +
     (gameType === 'shooter'

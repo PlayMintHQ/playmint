@@ -567,11 +567,9 @@ export const PROPS_GRID_SPEC = {
 // adventurer the Action Quest cast reads as. Appended to the static player and the
 // sheet only for gameType 'runner'; the world's own look still comes from the subject.
 export const RUNNER_HERO_CLAUSE =
-  'This is the hero of an endless runner: a lean, agile sprinter with a streamlined ' +
-  'athletic silhouette leaning forward into the run, light gear that suits the world, ' +
-  'hands empty or lightly gloved. No sword, shield, bow, gun, staff or other held ' +
-  'weapon, and no long flowing cape or trailing cloak that hides the legs, so the ' +
-  'arms and legs read clearly in every running pose.';
+  'Preserve the requested species, body plan, proportions, clothing and named equipment. ' +
+  'Pose this same hero in a dynamic running stride, with a clear leg silhouette. ' +
+  'If equipment is unspecified, use lightweight gear that belongs to the setting.';
 
 // Rigged run cycle (2026-11-19): the hero redrawn ONCE as six separate parts, which
 // rig.js poses in code so the near/far arms and legs genuinely swap. An image-EDIT of

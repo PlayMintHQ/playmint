@@ -7,6 +7,9 @@ export const families = {
 export function resolveFamily(choice, prompt = '') {
   if (Object.hasOwn(families, choice)) return choice;
   const text = prompt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  for (const [family, label] of Object.entries(families)) {
+    if (text.includes(label.toLowerCase())) return family;
+  }
   if (/cinematic premium|cinematique|semi[- ]?realis|photorealis/.test(text)) return 'cinematic';
   if (/illustrated premium|illustr[ae]|non[- ]?pixel|hand[- ]?paint|peint a la main|aquarelle/.test(text)) return 'illustrated';
   if (/retro|16[- ]?bit|snes|pixel/.test(text)) return 'retro';

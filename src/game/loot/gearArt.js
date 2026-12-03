@@ -19,7 +19,7 @@ const paths = {
 const colors={heart:'#e94264',arcane:'#ad84ff',fire:'#ff824a',ice:'#a1eeff',lightning:'#ffe16a',chest:'#daa759',crate:'#b77e56',wand:'#bc9bff'};
 function texture(scene,id,style) {
   const container = id === 'chest' || id === 'crate';
-  const material = container && (style === 'premium' ? artTrial?.styles.premium.ground?.files[0].image :
+  const material = container && (artTrial && artTrial.selected !== 'current' ? artTrial.styles[artTrial.selected]?.ground?.files[0].image :
     scene.textures.exists('dyn_floor') ? scene.textures.get('dyn_floor').getSourceImage() : null);
   const key='gear-'+style+'-'+id;
   if(scene.textures.exists(key))return key;
@@ -27,7 +27,7 @@ function texture(scene,id,style) {
   const color=colors[id] || '#e6d5aa';
   const grad=c.createLinearGradient(9,8,52,55);
   grad.addColorStop(0,'#fff2cd');grad.addColorStop(.4,color);grad.addColorStop(.55,'#8e8879');grad.addColorStop(1,'#514650');
-  c.fillStyle=grad;c.strokeStyle='#322e40';c.lineWidth=style==='illustrated'?3:1.6;
+  c.fillStyle=style==='retro'?color:grad;c.strokeStyle=style==='cinematic'?'#514348':'#322e40';c.lineWidth=style==='illustrated'?3:1.6;
   if(paths[id]){
     const path=new Path2D(paths[id]);c.fill(path);
     if (material) {
@@ -64,7 +64,8 @@ export function gearArt(sprite, identify, kind) {
       const id=identify();
       if(!id)draw.call(this,renderer,actor,camera,parent);
       if(!id)return;
-      const key=texture(actor.scene,id,artTrial?.selected || 'current');
+      const family = actor.scene.activeArtFamily?.() || actor.scene.visualDirection?.family || 'retro';
+      const key=texture(actor.scene,id,family);
       if(proxy.texture.key!==key)proxy.setTexture(key);
       const phase = actor.scene.time.now / 240;
       const size=kind==='pickup'?52+2*Math.sin(phase):kind==='shot'?48:Math.min(42,Math.abs(actor.displayWidth));

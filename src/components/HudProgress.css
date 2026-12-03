@@ -31,3 +31,7 @@
 }
 .hud-options__panel button:is(:hover, :focus-visible) { background: #303746; }
 .hud-options__panel .pm-game-audio__panel { position: static; width: 100%; }
+
+.hud-header__controls button[aria-label^="Direction artistique"] {
+  width: auto; max-width: 12em; padding-inline: 8px; white-space: nowrap;
+}

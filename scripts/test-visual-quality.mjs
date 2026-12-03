@@ -55,3 +55,11 @@ for (const role of ['quest-chaser', 'quest-ranged', 'quest-heavy', 'quest-hero',
   assert.equal(png[25], 6);
 }
 console.log('PASS directional contracts, camera/identity/geometry cache gates, sprite measurements, and approved fixture dimensions');
+
+const { resolveFamily, cachedFamily } = await import('../src/game/visualQuality/families.js');
+assert.equal(resolveFamily('retro', 'cinematic lighting'), 'retro');
+assert.equal(resolveFamily('auto', 'Illustrated Premium avec un éclairage cinématique'), 'illustrated');
+assert.equal(resolveFamily('auto', 'renard dans une ville semi-réaliste'), 'cinematic');
+assert.equal(resolveFamily('auto', 'monde 16-bit amélioré'), 'retro');
+assert.equal(cachedFamily({}), 'retro');
+assert.equal(cachedFamily({assetMeta:{visualQuality:{direction:{family:'cinematic'}}}}), 'cinematic');
