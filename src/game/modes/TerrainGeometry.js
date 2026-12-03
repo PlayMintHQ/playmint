@@ -80,7 +80,7 @@ export default class TerrainGeometry {
         tile = scene.add.tileSprite(0,0,width,128,key).setOrigin(0).setDepth(-.23);
         this.liquids[index] = tile;
       }
-      if (tile.texture.key !== key) tile.setTexture(key);
+      if (tile.displayTexture.key !== key) tile.setTexture(key);
       if (tile.width !== width) tile.setSize(width,128);
       tile.setPosition(gap.left+offset,gap.top).setVisible(true);
       tile.flowRate = gap.kind === 'lava' ? .016 : .036;

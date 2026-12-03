@@ -130,7 +130,8 @@ export function installArtRenderer(scene, trial) {
         const file = slot.files.find(f => f.width >= target) || slot.files.at(-1);
         const key = textureKey(trial.selected, id, file.width);
         const frame = pose(sprite, scene, id, slot.frames);
-        if (proxy.texture.key !== key || proxy.frame.name !== frame) proxy.setTexture(key, frame);
+        const displayed = tiled ? proxy.displayFrame : proxy.frame;
+        if (displayed.texture.key !== key || displayed.name !== frame) proxy.setTexture(key, frame);
         proxy.setPosition(sprite.x, sprite.y).setOrigin(sprite.originX, sprite.originY)
           .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY).setRotation(sprite.rotation)
           .setFlip(sprite.flipX, sprite.flipY).setAlpha(sprite.alpha);
