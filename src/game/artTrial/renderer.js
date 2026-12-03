@@ -1,3 +1,6 @@
+import { paintCoverSlab, planArenaArt, relLum, tonemapCover } from '../assetPipeline/arenaArt.js';
+import { samplePalette, tileCanvas } from '../assetPipeline/tiling.js';
+import { arenaZoom } from '../modes/arenaHazards.js';
 import { questAttackCooldown } from '../combat/questAttackTiming.js';
 
 const textureKey = (style, role, width) => `trial-${style}-${role}-${width}`;
@@ -30,7 +33,7 @@ function pose(actor, scene, role, count) {
 function positionActor(proxy, actor, mode, slot) {
   const body = actor.body;
   if (mode === 'arena') {
-    proxy.setOrigin(.5).setPosition(actor.x, actor.y).setDisplaySize(actor.displayWidth, actor.displayHeight);
+    proxy.setOrigin(.5).setPosition(actor.x, actor.y).setDisplaySize(actor.displayWidth * 1.24, actor.displayHeight * 1.24);
     return;
   }
   // Source-space foot anchor from the original Arcade body. Phaser retains
@@ -38,7 +41,7 @@ function positionActor(proxy, actor, mode, slot) {
   const runner = mode === 'runner';
   const foot = body.offset.y + body.sourceHeight;
   const middle = body.offset.x + body.sourceWidth / 2;
-  const height = body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
+  const height = 1.36 * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
   proxy.setOrigin(.5, slot.rig.anchorY).setPosition(
     actor.x + (middle - actor.displayOriginX) * actor.scaleX,
     actor.y + (foot - actor.displayOriginY) * actor.scaleY,
@@ -52,11 +55,37 @@ export function installArtRenderer(scene, trial) {
       for (const file of slot.files) {
         const key = textureKey(style, role, file.width);
         if (!scene.textures.exists(key)) {
-          const texture = scene.textures.addSpriteSheet(key, file.image, { frameWidth: file.width, frameHeight: file.height });
+          let source = file.image;
+          if (role === 'ground') {
+            const tile = document.createElement('canvas');
+            tile.width = file.width;
+            tile.height = file.height;
+            tile.getContext('2d').drawImage(source, 0, 0);
+            tileCanvas(tile, 'x');
+            source = tile;
+          }
+          const texture = scene.textures.addSpriteSheet(key, source, { frameWidth: file.width, frameHeight: file.height });
           texture.setFilter(0); // Phaser.Textures.FilterMode.LINEAR
         }
       }
     }
+  }
+
+  if (trial.mode === 'arena') {
+    // Use the generator's cover painter, sampled from this foundry's material.
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(styles.premium.floor.files[0].image, 0, 0, size, size);
+    const pixels = ctx.getImageData(0, 0, size, size).data;
+    const { cover } = planArenaArt({ ground: samplePalette(pixels, size, size).avg });
+    const data = tonemapCover(pixels, size, size, relLum(cover.top));
+    const slab = paintCoverSlab(size, cover, { data, w: size, h: size });
+    ctx.putImageData(new ImageData(slab, size, size), 0, 0);
+    const key = textureKey('premium', 'cover', size);
+    if (!scene.textures.exists(key)) scene.textures.addSpriteSheet(key, c, { frameWidth: size, frameHeight: size });
+    styles.premium.cover = { frames: 1, files: [{ image: c, width: size, height: size }] };
   }
 
   const bindings = new WeakMap();
@@ -97,11 +126,18 @@ export function installArtRenderer(scene, trial) {
           const w = Math.max(1, Math.round(sprite.width)), h = Math.max(1, Math.round(sprite.height));
           if (w !== proxy.width || h !== proxy.height) proxy.setSize(w, h);
           proxy.setScale(sprite.scaleX, sprite.scaleY);
-          const factor = (id === 'ground' ? 115 : 80) / (file.width * Math.abs(sprite.scaleX || 1));
+          const factor = (id === 'ground' ? 230 : 80) / (file.width * Math.abs(sprite.scaleX || 1));
           proxy.setTileScale(factor);
           proxy.tilePositionX = (sprite.tilePositionX || 0) * (sprite.tileScaleX || 1) / factor;
           proxy.tilePositionY = (sprite.tilePositionY || 0) * (sprite.tileScaleY || 1) / factor;
         } else proxy.setDisplaySize(sprite.displayWidth, sprite.displayHeight);
+        if (kind === 'cover') {
+          // The lit top sits above the shaded front wall. Its base and shadow
+          // meet the actual collidable rectangle.
+          proxy.setTint(0x656779);
+          proxy[method](renderer, proxy, camera, parentMatrix);
+          proxy.clearTint().setY(sprite.y - sprite.displayHeight * .24);
+        }
         return proxy[method](renderer, proxy, camera, parentMatrix);
       };
     }
@@ -123,10 +159,45 @@ export function installArtRenderer(scene, trial) {
       };
     }
   }
+  // The Runner keeps the native atlas and animation, including its biped gait.
+  // Position the larger rendering around the same foot contact.
+  function bindRunner(actor) {
+    if (!actor || bindings.has(actor)) return;
+    bindings.set(actor, { role: 'hero' });
+    const proxy = scene.make.image({ add: false });
+    actor.once('destroy', () => proxy.destroy());
+    for (const method of ['renderCanvas', 'renderWebGL']) {
+      const original = actor[method];
+      actor[method] = function (renderer, sprite, camera, parent) {
+        if (trial.selected === 'current') return original.call(this, renderer, sprite, camera, parent);
+        const foot = sprite.body.bottom;
+        proxy.setTexture(sprite.texture.key, sprite.frame.name).setOrigin(sprite.originX, sprite.originY)
+          .setScale(sprite.scaleX * 1.36, sprite.scaleY * 1.36)
+          .setPosition(sprite.x, foot + (sprite.y - foot) * 1.36)
+          .setFlip(sprite.flipX, sprite.flipY).setRotation(sprite.rotation).setAlpha(sprite.alpha);
+        proxy.setTint(sprite.tintTopLeft, sprite.tintTopRight, sprite.tintBottomLeft, sprite.tintBottomRight);
+        proxy.tintFill = sprite.tintFill;
+        proxy[method](renderer, proxy, camera, parent);
+      };
+    }
+  }
+
+  function projectArena() {
+    const camera = scene.cameras.main;
+    const cfg = scene.gameConfig;
+    const normal = arenaZoom(camera.width, camera.height, cfg.worldWidth, cfg.worldHeight);
+    // Orthographic pitch across the whole playfield. Input uses Phaser's
+    // inverse camera transform; simulation and obstacle footprints stay planar.
+    const premium = trial.selected === 'premium';
+    camera.setZoom(normal * (premium ? 1.6 : 1), normal * (premium ? 1.08 : 1));
+  }
+
   function bindScene() {
     const mode = scene.gameModeManager.activeMode;
     if (!mode) return;
-    bind(scene.player, 'hero');
+    if (trial.mode === 'arena') projectArena();
+    if (trial.mode === 'runner') bindRunner(scene.player);
+    else bind(scene.player, 'hero');
     for (const e of mode.enemies?.getChildren() || []) {
       if (e === mode.boss?.fighter) bind(e, 'boss');
       else if (e === mode.boss) bind(e, mode.contextBoss?.profile?.verified?.id || 'champion');
@@ -136,9 +207,11 @@ export function installArtRenderer(scene, trial) {
     bind(scene.arenaFloor, 'floor', 'backdrop');
     const field = mode.terrain?.field || mode.terrain;
     for (const slot of field?.pool || []) bind(slot.tile, 'ground', 'tile');
+    bind(scene.floor, 'ground', 'tile');
+    for (const tile of scene.floorSegments || []) bind(tile, 'ground', 'tile');
     bindGroup(mode.platforms, 'ground', 'tile');
     bindGroup(mode.obstacles, 'obstacle', 'image');
-    bindGroup(mode.cover, 'obstacle', 'image');
+    bindGroup(mode.cover, 'cover', 'cover');
     if (!scene.loot?.state.gear) bindGroup(mode.projectiles, 'bolt', 'image');
   }
   bindScene();

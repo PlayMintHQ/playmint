@@ -2288,7 +2288,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     themeKey: config.themeKey,
     assetDesignDirections: config.assetDesignDirections
   });
-  const direction = makeArtDirection(config, design);
+  const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
   design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 

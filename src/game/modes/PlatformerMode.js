@@ -598,7 +598,7 @@ export default class PlatformerMode extends BaseMode {
         this.scene.player.body.center.y,
         isFacingLeft
       );
-      if(blade)gearArt(atk,()=>this.scene.loot?.state.gear?.blade,'swing');
+      atk.weapon = blade || 'sword';
       if (this.meleePlayback?.start(isFacingLeft)) {
         // Its animation still runs to release the original hitbox back to the pool.
         atk.setVisible(false);
@@ -630,8 +630,9 @@ export default class PlatformerMode extends BaseMode {
       shot.setTexture(textures[effect] || launcherTexture[gear?.launcher] || original);
       shot.questPower = effect;
       shot.questHits = new Set();
-      shot.questAppearance = textures[effect] || effect === 'explosive' ? effect :
-        gear?.launcher === 'bow' ? 'arrow' : gear?.launcher;
+      const powerArt = textures[effect] || effect === 'explosive';
+      shot.questAppearance = powerArt ? effect : dynamic ? null :
+        gear?.launcher === 'wand' ? 'arcane' : gear?.launcher === 'thrower' ? 'thrower' : 'arrow';
       if (gear) gearArt(shot, () => shot.questAppearance, 'shot');
       shot.clearTint();
       if (effect === 'ice') shot.setTint(0x91e7ff);

@@ -2,6 +2,7 @@ import { items } from './rules';
 
 // Vector silhouettes share the same logical frame across the three finishes.
 const paths = {
+  arcane:'M4 35Q20 14 43 23Q59 26 59 32Q53 44 31 39L14 47L24 36Z',
   sword:'M11 53l7-12-5-5 3-3 6 4L47 9l8-5-3 12-27 26 4 5-3 3-5-5-7 12z',
   axe:'M14 56l25-42 5 3-25 43z M35 13l16-7-2 12 9 10-18 4-6-9z',
   spear:'M9 55l31-35 3 3-31 35z M36 22L57 5l-9 24z',
@@ -13,7 +14,7 @@ const paths = {
   ice:'M32 4l18 26-18 29L15 30z',lightning:'M33 4h16L36 24h15L18 60l9-27H14z',
   boomerang:'M8 12l18 17 29-8-4 9-28 15L5 18z',explosive:'M31 3l8 18 17-8-8 17 13 9-20 1-8 19-9-18-20 2 11-14-6-15 15 8z',
 };
-const colors={fire:'#ff824a',ice:'#a1eeff',lightning:'#ffe16a',chest:'#daa759',crate:'#b77e56',wand:'#bc9bff'};
+const colors={arcane:'#ad84ff',fire:'#ff824a',ice:'#a1eeff',lightning:'#ffe16a',chest:'#daa759',crate:'#b77e56',wand:'#bc9bff'};
 function texture(scene,id,style) {
   const key='gear-'+style+'-'+id;
   if(scene.textures.exists(key))return key;
@@ -44,13 +45,13 @@ export function gearArt(sprite, identify, kind) {
     const draw=sprite[method];
     sprite[method]=function(renderer,actor,camera,parent){
       const id=identify();
-      if(!id || kind==='swing')draw.call(this,renderer,actor,camera,parent);
+      if(!id)draw.call(this,renderer,actor,camera,parent);
       if(!id)return;
       const key=texture(actor.scene,id,'current');
       if(proxy.texture.key!==key)proxy.setTexture(key);
-      const size=kind==='swing'?55:kind==='shot'?39:Math.min(42,Math.abs(actor.displayWidth));
+      const size=kind==='shot'?39:Math.min(42,Math.abs(actor.displayWidth));
       proxy.setDisplaySize(size,size).setPosition(actor.x,actor.y).setFlipX(actor.flipX).setAlpha(actor.alpha);
-      proxy.rotation=kind==='swing'?(actor.anims?.currentFrame?.index || 0)*.20-.6:actor.rotation;
+      proxy.rotation=actor.rotation;
       proxy[method](renderer,proxy,camera,parent);
     };
   }

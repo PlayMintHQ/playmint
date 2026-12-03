@@ -64,6 +64,32 @@ export default class MeleeAttack extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
+  // Stretch the animated slash around the impact point. Only the render proxy
+  // changes shape; the pooled Arcade hitbox keeps its reach and lifetime.
+  renderWeapon(renderer, camera, parent, method) {
+    const proxy = this.trail || (this.trail = this.scene.make.image({ add: false }));
+    const thrust = this.weapon === 'spear';
+    const heavy = this.weapon === 'axe';
+    proxy.setTexture(this.texture.key, this.frame.name).setFlipX(this.flipX)
+      .setPosition(this.x, this.y).setAlpha(this.alpha)
+      .setDisplaySize(thrust ? 108 : heavy ? 96 : 82, thrust ? 18 : heavy ? 80 : 64)
+      .setTint(thrust ? 0xbfe9fc : heavy ? 0xffc583 : 0xe9f9ff);
+    proxy[method](renderer, proxy, camera, parent);
+  }
+
+  renderCanvas(renderer, sprite, camera, parent) {
+    this.renderWeapon(renderer, camera, parent, 'renderCanvas');
+  }
+
+  renderWebGL(renderer, sprite, camera, parent) {
+    this.renderWeapon(renderer, camera, parent, 'renderWebGL');
+  }
+
+  preDestroy() {
+    this.trail?.destroy();
+    super.preDestroy();
+  }
+
   /**
    * Returns the sprite to the pool.
    */

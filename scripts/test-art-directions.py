@@ -131,7 +131,7 @@ def exercise(browser, origin, key, slug, landscape):
             if len(images) <= len(STYLES):
                 selector.tap()
         assert images[0] == images[2] and images[0][-1] != images[1][-1], slug
-        assert (images[0][0] == images[1][0]) == (slug == 'runner'), slug
+        assert images[0][0] != images[1][0], slug
         page.evaluate('resumeTestScene()')
         selector.tap()
         take_inputs(page, slug)

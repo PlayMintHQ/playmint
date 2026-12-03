@@ -226,7 +226,7 @@ export default class ShooterMode extends BaseMode {
         const mag = Math.hypot(this.aimInput.x, this.aimInput.y);
         if (mag > 0.2) {
           this.stickAiming = true;
-          this.lastAimAngle = Math.atan2(this.aimInput.y, this.aimInput.x);
+          this.lastAimAngle = Math.atan2(this.aimInput.y / scene.cameras.main.zoomY, this.aimInput.x / scene.cameras.main.zoomX);
         } else if (state === 'up') {
           this.stickAiming = false;
         }
@@ -609,6 +609,8 @@ export default class ShooterMode extends BaseMode {
 
     const moving = vx !== 0 || vy !== 0;
     if (moving) {
+      vx /= scene.cameras.main.zoomX;
+      vy /= scene.cameras.main.zoomY;
       const len = Math.hypot(vx, vy);
       vx /= len; vy /= len;
       const speed = this.moveSpeed * (surfaceRule?.slow || 1);
@@ -877,7 +879,7 @@ export default class ShooterMode extends BaseMode {
     const { scene } = this;
     const player = scene.player;
     const useDynamic = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_projectile');
-    const textureKey = useDynamic ? 'dyn_projectile' : 'projectile';
+    const textureKey = useDynamic ? 'dyn_projectile' : 'laser';
     const center = Phaser.Math.Angle.Between(player.x, player.y, targetX, targetY);
     const volley = scene.loot?.has('triple') ? { hitBoss: false } : null;
     const piercing = scene.loot?.has('pierce');
