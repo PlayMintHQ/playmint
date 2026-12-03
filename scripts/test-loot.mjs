@@ -37,7 +37,8 @@ assert.deepEqual(ageEffects(state, 10000), ['pierce']);
 assert.deepEqual(lootHud(state), [{ type: 'shield', seconds: null }]);
 for (const gameType of ['runner', 'platformer', 'shooter']) {
   const config = applyNewGameSettings({ gameType, lootReview: true }, {});
-  assert.deepEqual(stripForShare(config).loot, { version: 1 });
+  assert.equal(config.loot.regularDrops, true);
+  assert.deepEqual(stripForShare(config).loot, config.loot);
   assert.equal(stripForShare(config).lootReview, undefined);
 }
 console.log('PASS loot odds, four tiers, effect slots, timers, reward metadata and legacy opt-out');

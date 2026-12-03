@@ -89,7 +89,7 @@ export function applyNewGameSettings(config, overrides) {
     final.questEquipment ??= 1;
     if (/sans (?:aucun )?projectiles?|no projectiles?|melee only|mêlée uniquement/i.test(final.sourcePrompt || '')) final.actionProjectileEnabled = false;
   }
-  if (['runner', 'platformer', 'shooter'].includes(final.gameType)) final.loot ??= { version: 1 };
+  if (['runner', 'platformer', 'shooter'].includes(final.gameType)) final.loot ??= { version: 1, healthChance: .20, weaponChance: .32, shieldChance: .12, runnerChance: .54, regularDrops: true };
   const boss = planBoss(final);
   if (boss) final.contextualBoss = boss;
   const terrain = selectTerrain(final);

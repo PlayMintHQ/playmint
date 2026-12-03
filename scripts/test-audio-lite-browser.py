@@ -119,6 +119,17 @@ def loops(page):
     return page.evaluate("audioProbe.sounds.filter((sound) => sound.loop && sound.active).length")
 
 
+def toggle_audio(page, touch=False):
+    menu = page.get_by_role('button', name='Game menu', exact=True)
+    audio = page.get_by_role('button', name='Audio settings', exact=True)
+    activate = lambda button: button.tap() if touch else button.click()
+    if menu.get_attribute('aria-expanded') == 'true':
+        activate(menu)
+    else:
+        activate(menu)
+        activate(audio)
+
+
 def music(page):
     wait(page, "() => audioProbe.sounds.filter((sound) => sound.loop && sound.active).length === 1")
 
@@ -154,8 +165,7 @@ def runner(page, files):
     }""")
     hear(page, "pickup")
 
-    picker = page.get_by_role("button", name="Audio settings")
-    picker.click()
+    toggle_audio(page)
     wait(page, "playMintScene().isGamePaused")
     assert loops(page) == 0
     music_range = page.get_by_role("slider", name="Music volume")
@@ -165,16 +175,16 @@ def runner(page, files):
     assert page.evaluate("audioProbe.gains.map((node) => node.gain.value).map(v => Math.round(v*100))") == [22, 81]
     mute = page.get_by_role("checkbox", name="Mute all audio")
     mute.check()
-    picker.click()
+    toggle_audio(page)
     wait(page, "!playMintScene().isGamePaused")
     assert loops(page) == 0
     jumps = count(page, "jump")
     page.keyboard.press("Space")
     grounded(page)
     assert count(page, "jump") == jumps
-    picker.click()
+    toggle_audio(page)
     mute.uncheck()
-    picker.click()
+    toggle_audio(page)
     music(page)
     assert len(files) == 2
     grounded(page)
@@ -197,7 +207,7 @@ def runner(page, files):
     launch(page, "platformer", "ice", actionEnemyCount=0, actionProjectileEnabled=True)
     music(page)
     assert any("/ice" in item for item in files)
-    page.get_by_role("button", name="Audio settings").click()
+    toggle_audio(page)
     assert page.get_by_role("slider", name="Music volume").input_value() == "22"
     assert page.get_by_role("slider", name="Sound effects volume").input_value() == "81"
     print("PASS Runner music, jump, landing, pickup, collision, result, restart, settings, navigation and persistence")
@@ -239,20 +249,19 @@ def mobile_shooter(page, files):
     launch(page, "shooter", "city", worldWidth=1100, worldHeight=850,
            shooterEnemiesPerWave=1, shooterWaveCount=2, shooterEnemySpeed=8,
            shooterEdge="wall", shooterHazardCount=0)
-    audio = page.get_by_role("button", name="Audio settings")
-    audio.tap()
+    toggle_audio(page, touch=True)
     wait(page, "playMintScene().isGamePaused")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     page.get_by_role("slider", name="Music volume").fill("24")
     page.get_by_role("slider", name="Sound effects volume").fill("73")
     mute = page.get_by_role("checkbox", name="Mute all audio")
     mute.check()
-    audio.tap()
+    toggle_audio(page, touch=True)
     wait(page, "!playMintScene().isGamePaused")
     assert loops(page) == 0
-    audio.tap()
+    toggle_audio(page, touch=True)
     mute.uncheck()
-    audio.tap()
+    toggle_audio(page, touch=True)
     combat_music(page, files)
     assert page.evaluate("audioProbe.gains.map(({ gain }) => Math.round(gain.value * 100))") == [24, 73]
     assert count(page, "arenaShot") == 0
@@ -353,7 +362,6 @@ def runner_resume(page, cached, mobile):
       };
     }"""
     baseline = page.evaluate(counts)
-    audio = page.get_by_role("button", name="Audio settings")
     page.keyboard.press("KeyG")
     music(page)
     for run in range(4):
@@ -365,7 +373,7 @@ def runner_resume(page, cached, mobile):
         else:
             page.keyboard.press("Space")
         wait(page, "playMintScene().player.body.velocity.y < -50")
-        audio.click()
+        toggle_audio(page)
         wait(page, "playMintScene().isGamePaused")
         assert loops(page) == 0
         if run:
@@ -374,7 +382,7 @@ def runner_resume(page, cached, mobile):
         if mobile and run == 2:
             page.set_viewport_size({"width": 780, "height": 393})
             wait(page, "playMintScene().cameras.main.width > 700")
-        audio.click()
+        toggle_audio(page)
         wait(page, "!playMintScene().isGamePaused")
         if mobile and run == 2:
             page.set_viewport_size({"width": 393, "height": 850})

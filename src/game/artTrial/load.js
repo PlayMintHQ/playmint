@@ -24,5 +24,5 @@ export async function loadArtTrial(mode, secret) {
       style[id] = { frames: slot.frames, rig: slot.rig, files: await Promise.all(slot.files.map(file => decodeFile(file, slot.frames))) };
     }));
   }
-  openArtTrial({ mode, styles: pack.styles, selected: 'current', install: installArtRenderer });
+  openArtTrial({ mode, styles: pack.styles, selected: 'premium', install: installArtRenderer });
 }

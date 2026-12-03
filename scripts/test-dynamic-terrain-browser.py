@@ -111,7 +111,7 @@ def pursuit_across_gap(page):
 
 def pause_and_fall(page):
     start(page, 'endless', 'easy')
-    audio_button = page.get_by_role('button', name='Audio settings')
+    audio_button = page.get_by_role('button', name='Game menu')
     audio_button.click()
     wait(page, 'playMintScene().isGamePaused')
     before = page.evaluate('playMintScene().gameModeManager.activeMode.distance')

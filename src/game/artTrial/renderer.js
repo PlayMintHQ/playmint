@@ -57,6 +57,24 @@ export function installArtRenderer(scene, trial) {
         const key = textureKey(style, role, file.width);
         if (!scene.textures.exists(key)) {
           let source = file.image;
+          if (role === 'obstacle' && trial.mode === 'runner') {
+            const rock = document.createElement('canvas');
+            rock.width = file.width;
+            rock.height = file.height;
+            const ctx = rock.getContext('2d');
+            ctx.shadowColor = '#ffc66b';
+            ctx.shadowBlur = 7;
+            ctx.drawImage(source, 0, 0);
+            ctx.shadowBlur = 0;
+            ctx.globalCompositeOperation = 'source-atop';
+            const light = ctx.createLinearGradient(0, 0, rock.width, rock.height);
+            light.addColorStop(0, 'rgba(255,201,125,.55)');
+            light.addColorStop(.55, 'rgba(254,138,52,.16)');
+            light.addColorStop(1, 'rgba(66,22,25,.22)');
+            ctx.fillStyle = light;
+            ctx.fillRect(0, 0, rock.width, rock.height);
+            source = rock;
+          }
           if (role === 'ground') {
             const tile = document.createElement('canvas');
             tile.width = file.width;

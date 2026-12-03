@@ -38,7 +38,7 @@ def carry_and_pause(page, touch):
     def effect():
         return page.evaluate('playMintScene().loot.state.effects.weapon.ms')
     initial = effect()
-    audio_button = page.get_by_role('button', name='Audio settings', exact=True)
+    audio_button = page.get_by_role('button', name='Game menu', exact=True)
     toggle = audio_button.tap if touch else audio_button.click
     toggle()
     wait(page, 'playMintScene().isGamePaused')

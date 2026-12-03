@@ -41,6 +41,7 @@ def phone(browser, origin, landscape):
 def snapshot_probe(page):
     page.evaluate("""() => {
       const scene = playMintScene(), mode = scene.gameModeManager.activeMode;
+      window.pausedMode = mode;
       window.sameGame = () => playMintScene() === scene;
       const actors = [scene.player,...(mode.enemies?.getChildren() || []).filter(e => e.active)];
       const target = scene.textures.addDynamicTexture('trial-test-snapshot', 180, 180);
@@ -116,11 +117,19 @@ def exercise(browser, origin, key, slug, landscape):
         assert page.evaluate('playMintScene().gameConfig.gameType') == MODES[slug]
         audio['music'](page)
         selector = page.get_by_role('button', name='Direction artistique')
-        assert selector.is_visible()
+        assert 'Gemini' in selector.inner_text()
+        selector.tap()
         if slug == 'arena':
             audio['wait'](page, 'playMintScene().gameModeManager.activeMode.enemies.countActive(true) >= 3')
         else:
             audio['grounded'](page)
+        menu = page.get_by_role('button', name='Game menu', exact=True)
+        menu.tap()
+        assert page.get_by_role('button', name='Quick Edit', exact=True).is_visible()
+        page.get_by_role('button', name='Audio settings', exact=True).tap()
+        assert page.get_by_role('slider', name='Music volume').is_visible()
+        page.get_by_role('button', name='Audio settings', exact=True).tap()
+        menu.tap()
         snapshot_probe(page)
         state = page.evaluate('actorState()')
         images = []
@@ -132,6 +141,26 @@ def exercise(browser, origin, key, slug, landscape):
                 selector.tap()
         assert images[0] == images[2] and images[0][-1] != images[1][-1], slug
         assert images[0][0] != images[1][0], slug
+        if slug == 'arena':
+            selector.tap()
+            counts = page.evaluate("""async () => {
+              const mode = window.pausedMode;
+              const old = mode.fireCooldown, sizes = [];
+              for (const cooldown of [0, mode.fireRate]) {
+                mode.fireCooldown = cooldown;
+                const im = new Image(); im.src = (await actorImages())[0]; await im.decode();
+                const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+                const ctx = c.getContext('2d'); ctx.drawImage(im,0,0);
+                const rgba = ctx.getImageData(0,0,c.width,c.height).data;
+                let visible = 0;
+                for(let i=3;i<rgba.length;i+=4) if (rgba[i]>96) visible++;
+                sizes.push(visible);
+              }
+              mode.fireCooldown = old;
+              return sizes;
+            }""")
+            assert min(counts) > 40 and min(counts) / max(counts) > .35, counts
+            selector.tap()
         page.evaluate('resumeTestScene()')
         selector.tap()
         take_inputs(page, slug)

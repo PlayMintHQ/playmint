@@ -12,10 +12,9 @@ def victory(page, mode, touch):
                 'actionEnemyCount': 0, 'shooterWaveCount': 1, 'shooterEnemiesPerWave': 1,
                 'shooterEdge': 'wall', 'shooterHazard': 'none', 'worldWidth': 1700}
     audio['launch'](page, mode, 'ice', **settings)
-    audio_button = page.get_by_role('button', name='Audio settings')
-    (audio_button.tap if touch else audio_button.click)()
+    audio['toggle_audio'](page,touch)
     page.get_by_role('slider', name='Sound effects volume').fill('41')
-    (audio_button.tap if touch else audio_button.click)()
+    audio['toggle_audio'](page,touch)
     audio['music'](page)
     if mode == 'runner':
         finish = """() => {

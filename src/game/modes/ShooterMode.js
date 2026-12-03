@@ -482,6 +482,14 @@ export default class ShooterMode extends BaseMode {
   // camera's current framing, clamped inside the world bounds.
   spawnWave() {
     const { scene } = this;
+    if (scene.loot && scene.gameConfig.loot?.regularDrops && !scene.gameConfig.lootReview) {
+      this.refreshNav(scene.player, scene.time.now);
+      const supplies = ['shield','rapid','triple','pierce'];
+      for (const [dx,dy] of [[82,-48],[-82,48],[0,92],[0,-92]]) {
+        const spot = this.lootLandingAt(scene.player.x+dx,scene.player.y+dy);
+        if (spot && scene.loot.spawn(supplies[this.currentWave % supplies.length],spot.x,spot.y)) break;
+      }
+    }
     if (this.encounterRoster) {
       this.spawnEncounterWave();
       this.currentWave += 1;
@@ -944,7 +952,10 @@ export default class ShooterMode extends BaseMode {
   }
 
   lootLanding(enemy) {
-    const { x, y } = enemy.body.center;
+    return this.lootLandingAt(enemy.body.center.x, enemy.body.center.y);
+  }
+
+  lootLandingAt(x, y) {
     for (const [dx, dy] of [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]]) {
       const px = x + dx, py = y + dy;
       if (px < 22 || py < 22 || px > this.worldWidth - 22 || py > this.worldHeight - 22) continue;

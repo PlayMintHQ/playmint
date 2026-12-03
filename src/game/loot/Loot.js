@@ -7,6 +7,10 @@ import { ageEffects, enemyReward, items, lootHud, runnerReward, setEffect } from
 const MAX_PICKUPS = 10;
 const MAGNET_RADIUS = 155;
 
+function sceneHeartFeedback(scene, x, y) {
+  scene.fx?.burst(x, y, { color: 0xff627c, count: 8, speed: 70 });
+}
+
 export default class Loot {
   constructor(scene, policy, carried) {
     this.scene = scene;
@@ -70,6 +74,7 @@ export default class Loot {
     pickup.body.setAllowGravity(false).setSize(23, 23, true);
     pickup.lootType = type;
     if(this.state.gear)gearArt(pickup,()=>pickup.lootType,'pickup');
+    if (type === 'heart') sceneHeartFeedback(this.scene, x, y);
     pickup.lootMs = lifetime;
     return pickup;
   }
@@ -78,11 +83,17 @@ export default class Loot {
     if (!position || this.group.countActive(true) >= 5) return;
     const { gameConfig, progress } = this.scene;
     const random = this.roll();
-    const reward = enemyReward({
+    this.state.defeated = (this.state.defeated || 0) + 1;
+    const supplies = gameConfig.loot?.regularDrops;
+    const questHeart = supplies && gameConfig.gameType === 'platformer' && progress.maxHearts > 0 &&
+      (this.state.defeated - 1) % 3 === 0;
+    const arenaSupply = supplies && gameConfig.gameType === 'shooter' && this.state.defeated % 2 === 1;
+    const reward = questHeart ? 'heart' : enemyReward({
       config: gameConfig, progress, shield: this.state.shield, policy: this.policy,
       elite: enemy.encounter?.role === 'heavy', random,
     });
-    if (reward) this.spawn(reward, position.x, position.y);
+    const type = reward || (arenaSupply && ['rapid','pierce','triple'][Math.floor(this.state.defeated / 2) % 3]);
+    if (type) this.spawn(type, position.x, position.y);
   }
 
   rewardRunner(x, y, lifetime, reviewType) {
@@ -97,6 +108,8 @@ export default class Loot {
     if (type === 'heart') {
       if (scene.progress.hearts >= scene.progress.maxHearts) return;
       scene.progress.hearts++;
+      scene.audio?.play('pickup');
+      sceneHeartFeedback(scene, pickup.x, pickup.y);
     } else if (type === 'gem') {
       const points = this.score(Math.max(100, (scene.gameConfig.coinValue ?? 25) * 4));
       scene.score += points;

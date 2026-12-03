@@ -98,7 +98,7 @@ def check_encounter(page, mode, tier, hearts, touch):
     open_encounter(page, mode, tier)
     page.get_by_label(f'Health {hearts} of {hearts}', exact=True).wait_for()
     verify_cast(page)
-    audio_button = page.get_by_role('button', name='Audio settings')
+    audio_button = page.get_by_role('button', name='Game menu')
     activate = audio_button.tap if touch else audio_button.click
     activate()
     activate()

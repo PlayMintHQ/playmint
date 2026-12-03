@@ -61,7 +61,7 @@ def set_quest_distance(page, distance):
 
 
 def pause_test(page, touch):
-    button = page.get_by_role('button', name='Audio settings', exact=True)
+    button = page.get_by_role('button', name='Game menu', exact=True)
     (button.tap if touch else button.click)()
     wait(page, 'playMintScene().isGamePaused')
     before = page.evaluate('bossCombat().remaining')

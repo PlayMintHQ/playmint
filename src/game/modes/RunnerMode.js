@@ -312,7 +312,7 @@ export default class RunnerMode extends BaseMode {
     if (this.scene.loot) this.spawnLootArc(spawnX, targetSize * scale);
   }
 
-  // A 3-coin arc traced over the obstacle so collecting rewards the jump the
+  // A coin arc traced over the obstacle so collecting rewards the jump the
   // obstacle forces anyway. Piggybacks on the obstacle spawn — no second timer,
   // so pause handling (which reaches into obstacleTimer by name) needs no changes
   // and physics.pause() freezes coins like everything else.
