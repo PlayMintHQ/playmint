@@ -79,6 +79,18 @@ def runner_sheet():
     return dict(frames=len(names), rig=dict(anchorY=75/80, names=names), files=[pack_file(strip,80)])
 
 
+def boss_sheet(role):
+    # Preserve the named encounter's original equipment and silhouette.
+    source = Image.open(ROOT/f'public/assets/bosses/{role}.png').convert('RGBA')
+    picture = finish(source, 'quest', source.size)
+    w,h = picture.size
+    strip = Image.new('RGBA', ((w+12)*8,h+8))
+    for i in range(8):
+        pose = stride(picture, i%4, i>=4)
+        strip.alpha_composite(pose,(i*(w+12)+6,4))
+    return dict(frames=8, rig=dict(identity=role,anchorY=(h+4)/(h+8)), files=[pack_file(strip,w+12)])
+
+
 def bake(mode, slots):
     result = {}
     for role, slot in slots.items():
@@ -103,6 +115,9 @@ def bake(mode, slots):
                     draw.line((x,y,x+3,y), fill='#c6b47a')
             sheet.alpha_composite(img,(i*width,0))
         result[role] = dict(frames=frames, files=[pack_file(sheet,width)], rig=slot.get('rig'))
+    if mode == 'quest':
+        for role in ('dragon','champion'):
+            result[role] = boss_sheet(role)
     if mode == 'runner':
         result['hero'] = runner_sheet()
     return result
@@ -116,7 +131,10 @@ if __name__ == '__main__':
         path = ROOT/f'public/art-trial/{mode}.bin'
         data = path.read_bytes()
         pack = json.loads(aes.decrypt(data[:12],data[12:],None))
-        pack['styles']['retro'] = bake(mode,pack['styles']['illustrated'])
+        retro = bake(mode,pack['styles']['illustrated'])
+        if pack['styles'].get('retro') == retro:
+            continue
+        pack['styles']['retro'] = retro
         iv = os.urandom(12)
         tmp = path.with_suffix('.tmp')
         tmp.write_bytes(iv + aes.encrypt(iv,json.dumps(pack,separators=(',',':')).encode(),None))

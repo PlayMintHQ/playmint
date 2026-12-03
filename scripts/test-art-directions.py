@@ -141,7 +141,6 @@ def exercise(browser, origin, key, slug, landscape):
         assert images[0] == images[4] and len({sample[-1] for sample in images[:4]}) == 4, slug
         assert images[0][0] != images[3][0], slug
         if slug == 'arena':
-            selector.tap()
             counts = page.evaluate("""async () => {
               const mode = window.pausedMode;
               const old = mode.fireCooldown, sizes = [];
@@ -159,9 +158,8 @@ def exercise(browser, origin, key, slug, landscape):
               return sizes;
             }""")
             assert min(counts) > 40 and min(counts) / max(counts) > .35, counts
-            selector.tap()
         page.evaluate('resumeTestScene()')
-        selector.tap()
+        assert 'Retro Enhanced' in selector.inner_text()
         take_inputs(page, slug)
         selector.tap()
         assert page.evaluate('sameGame()')

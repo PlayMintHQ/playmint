@@ -51,7 +51,7 @@ function positionActor(proxy, actor, mode, slot, retro) {
   proxy.setOrigin(.5, slot.rig.anchorY).setPosition(
     actor.x + (middle - actor.displayOriginX) * actor.scaleX,
     actor.y + (foot - actor.displayOriginY) * actor.scaleY,
-  ).setDisplaySize(height * (runner ? 1.65 : 1.07), height);
+  ).setDisplaySize(height * (retro ? slot.files[0].width / slot.files[0].height : runner ? 1.65 : 1.07), height);
 }
 
 export function installArtRenderer(scene, trial) {
@@ -116,7 +116,7 @@ export function installArtRenderer(scene, trial) {
   const bindings = new WeakMap();
   const proxies = new Set();
   function bind(actor, role, kind = 'actor') {
-    if (!actor?.texture || !styles.premium[role]) return;
+    if (!actor?.texture || (!styles.premium[role] && !styles.retro[role])) return;
     if (bindings.has(actor)) {
       bindings.get(actor).role = role;
       return;
@@ -133,6 +133,7 @@ export function installArtRenderer(scene, trial) {
         if (trial.selected === 'current') return original.call(this, renderer, sprite, camera, parentMatrix);
         const id = binding.role;
         const slot = styles[trial.selected][id];
+        if (!slot) return original.call(this, renderer, sprite, camera, parentMatrix);
         const target = Math.abs(sprite.displayWidth * camera.zoom) * (window.devicePixelRatio || 1);
         const file = slot.files.find(f => f.width >= target) || slot.files.at(-1);
         const key = textureKey(trial.selected, id, file.width);
