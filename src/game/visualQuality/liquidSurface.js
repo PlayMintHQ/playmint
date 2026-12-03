@@ -1,7 +1,9 @@
+import { renderFamily } from '../visualQuality/families.js';
+import { arcadeFinish } from '../visualQuality/arcadeFinish.js';
 // One seamless texture per liquid. Tile scrolling animates all visible gaps
 // without repainting a canvas or creating particles during play.
 export function liquidTexture(scene, kind) {
-  const family = scene.activeArtFamily?.() || scene.visualDirection?.family || 'retro';
+  const family = renderFamily(scene);
   const key = 'surface-flow-' + kind + '-' + family;
   if (scene.textures.exists(key)) return key;
   const lava = kind === 'lava';
@@ -32,6 +34,10 @@ export function liquidTexture(scene, kind) {
     c.lineWidth = lava ? 2 + band*.35 : 1.5;
     c.stroke();
   }
-  tex.refresh();tex.setFilter(0);
+  if (family === 'retro') {
+    c.globalAlpha = 1;
+    c.drawImage(arcadeFinish(tex.canvas),0,0);
+  }
+  tex.refresh();tex.setFilter(family === 'retro' ? 1 : 0);
   return key;
 }

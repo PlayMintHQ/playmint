@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 audio = runpy.run_path(str(Path(__file__).with_name('test-audio-lite-browser.py')))
-STYLES = ['Retro Enhanced', 'Illustrated Premium', 'Cinematic Premium']
+STYLES = ['Retro Enhanced', 'Illustrated Premium', 'Cinematic Premium', 'Historique']
 MODES = {'quest': 'platformer', 'runner': 'runner', 'arena': 'shooter'}
 
 
@@ -117,8 +117,7 @@ def exercise(browser, origin, key, slug, landscape):
         assert page.evaluate('playMintScene().gameConfig.gameType') == MODES[slug]
         audio['music'](page)
         selector = page.get_by_role('button', name='Direction artistique')
-        assert 'Cinematic Premium' in selector.inner_text()
-        selector.tap()
+        assert 'Retro Enhanced' in selector.inner_text()
         if slug == 'arena':
             audio['wait'](page, 'playMintScene().gameModeManager.activeMode.enemies.countActive(true) >= 3')
         else:
@@ -139,8 +138,8 @@ def exercise(browser, origin, key, slug, landscape):
             assert page.evaluate('actorState()') == state
             if len(images) <= len(STYLES):
                 selector.tap()
-        assert images[0] == images[3] and len({sample[-1] for sample in images[:3]}) == 3, slug
-        assert images[0][0] != images[1][0], slug
+        assert images[0] == images[4] and len({sample[-1] for sample in images[:4]}) == 4, slug
+        assert images[0][0] != images[3][0], slug
         if slug == 'arena':
             selector.tap()
             counts = page.evaluate("""async () => {
@@ -171,7 +170,7 @@ def exercise(browser, origin, key, slug, landscape):
             check_quest_equipment(page)
         assert page.evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('/art-trial/')).length") == 1
         assert not errors and not blocked, (errors, blocked)
-        print('PASS', slug, 'landscape' if landscape else 'portrait', len(images[0]), 'objects, three styles, exact restoration, input and audio', flush=True)
+        print('PASS', slug, 'landscape' if landscape else 'portrait', len(images[0]), 'objects, four styles, exact restoration, input and audio', flush=True)
     finally:
         ctx.close()
 

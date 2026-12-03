@@ -1,3 +1,10 @@
+export const arcadeRevision = 'arcade-v1';
+
+export function renderFamily(scene) {
+  const d = scene.visualDirection;
+  return scene.activeArtFamily?.() || (d?.family === 'retro' && d.revision !== arcadeRevision ? 'historical' : d?.family) || 'historical';
+}
+
 export const families = {
   retro: 'Retro Enhanced',
   illustrated: 'Illustrated Premium',
@@ -19,7 +26,9 @@ export function resolveFamily(choice, prompt = '') {
 
 export function cachedFamily(entry) {
   const d = entry.assetMeta?.visualQuality?.direction;
-  return d?.family || (d?.style === 'premium painted illustration' ? 'illustrated' : entry.config?.artFamily || 'retro');
+  const family = d?.family || (d?.style === 'premium painted illustration' ? 'illustrated' : entry.config?.artFamily || 'historical');
+  if (family === 'retro' && (d?.revision || entry.config?.artRevision) !== arcadeRevision) return 'historical';
+  return family;
 }
 
 export function paintedDirection(direction) {

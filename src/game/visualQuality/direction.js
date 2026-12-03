@@ -1,4 +1,4 @@
-import { resolveFamily } from './families.js';
+import { arcadeRevision, resolveFamily } from './families.js';
 const VERSION = 1;
 const perspectives = { runner: 'side', platformer: 'side', shooter: 'topdown' };
 const materials = {
@@ -17,7 +17,7 @@ export function makeArtDirection(config, design = {}) {
   if (!Object.hasOwn(perspectives, gameType)) return null;
   const theme = Object.hasOwn(materials, themeKey) ? themeKey : 'default';
   const [material, lighting] = materials[theme];
-  const { styleSummary, colorPalette, accentPalette } = design.styleGuide || {};
+  const { colorPalette, accentPalette } = design.styleGuide || {};
   const request = config.sourcePrompt || config.userPrompt || '';
   const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
   const painted = family !== 'retro';
@@ -25,9 +25,10 @@ export function makeArtDirection(config, design = {}) {
     version: VERSION,
     mode: gameType,
     family,
+    ...(!painted && { revision: arcadeRevision }),
     view: perspectives[gameType],
     theme,
-    style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : brief(styleSummary, 240) || 'detailed pixel art',
+    style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : 'sculpted arcade pixel art, selective outlines and hue-shifted shade ramps',
     palette: brief(colorPalette, 160) || null,
     accent: brief(accentPalette, 100) || null,
     material: brief(design.subjects?.floor, 160) || material,
@@ -66,7 +67,12 @@ export function directionPrompt(direction) {
   const view = direction.view === 'topdown'
     ? 'Keep every playable object in directly overhead orthographic view; keep floor materials flat.'
     : 'Keep gameplay in orthographic side view with a stable foot baseline and a clearly lit walkable lip.';
-  return `Shared world art direction: ${view} Use ${direction.density}, consistent pixel cluster size, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
+  const arcade = direction.revision === arcadeRevision ? {
+    platformer: 'Gothic arcade staging adapted to the requested world. Articulate capes, armor joints and attack anticipation. Separate distant silhouettes from chipped playable ledges.',
+    runner: 'Model volumes with warm key light and cool reflected shadows. Show compression and extension of the same runner. Stage obstacles against quieter layers and pick out the landing edge.',
+    shooter: 'Give upright figures and cover visible side faces under a consistent high-angle light. Separate weapon recoil, muzzle flare and dropped loot from the floor pattern.',
+  }[direction.mode] : '';
+  return `Shared world art direction: ${arcade} ${view} Use ${direction.density}, consistent pixel cluster size, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
 }
 
 const effects = {

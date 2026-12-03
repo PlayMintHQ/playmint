@@ -708,7 +708,9 @@ const styleBase = (styleGuide) =>
     ? `${styleGuide.artDirection.family === 'cinematic' ? 'Cinematic stylized realism, believable anatomy, atmospheric depth, directional film lighting' : 'Detailed painted illustration, expressive forms and layered color'}, antialiased contours, sculpted materials. ` +
       `Shared palette: ${styleGuide.colorPalette}. Match ${styleGuide.artDirection.lighting} and ` +
       `${styleGuide.artDirection.material}. Preserve the named character's species, outfit and equipment.`
-    : `${styleGuide.styleSummary}, rendered as a SNES-era 16-bit video game sprite: ` +
+    : styleGuide.artDirection?.revision
+      ? `${styleGuide.artDirection.style}. Use three to five sculpted shades per material, hand-placed specular clusters, expressive key poses and strong contact shadows. ${directionPrompt(styleGuide.artDirection)}`
+      : `${styleGuide.styleSummary}, rendered as a SNES-era 16-bit video game sprite: ` +
   `limited color palette, hard pixel edges, no anti-aliasing, flat shading, bold readable shapes. ` +
   directionPrompt(styleGuide.artDirection);
 

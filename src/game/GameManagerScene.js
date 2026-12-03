@@ -1,3 +1,5 @@
+import { arcadeRevision } from './visualQuality/families.js';
+import { arcadeFinish } from './visualQuality/arcadeFinish.js';
 import { paintedDirection } from './visualQuality/families.js';
 import { registerGameTexture } from './assetPipeline/registerTexture.js';
 import { artTrial } from './artTrial/session';
@@ -175,6 +177,7 @@ export default class GameManagerScene extends Phaser.Scene {
         // Action Quest validates its optional hero-matched clip before installing it.
         if (key === MELEE_CLIP_SLOT) return;
         const textureKey = textureMap[key] || key;
+        if (this.visualDirection?.revision === arcadeRevision) img = arcadeFinish(img);
         if (this.textures.exists(textureKey)) {
           this.textures.remove(textureKey);
         }

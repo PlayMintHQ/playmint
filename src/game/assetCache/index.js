@@ -1,4 +1,4 @@
-import { cachedFamily, resolveFamily } from '../visualQuality/families.js';
+import { arcadeRevision, cachedFamily, resolveFamily } from '../visualQuality/families.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -757,7 +757,7 @@ export function generateOrRestoreAssets(options) {
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily };
-  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily;
+  if (promptKey) promptKey += '|art:' + (artFamily === 'retro' ? arcadeRevision : artFamily);
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 
@@ -826,7 +826,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         if (err?.cancelled) throw err;
         backend.deleteGame(entry.id); // corrupt entry — regenerate below
       }
-    } else if (entry) {
+    } else if (entry && !isRestorable(entry)) {
       backend.deleteGame(entry.id); // schema mismatch — drop
     }
   }

@@ -10,8 +10,13 @@ function pose(actor, scene, role, count) {
   if (count === 1) return 0;
   const mode = scene.gameModeManager.activeMode;
   if (scene.gameConfig.gameType === 'shooter') {
-    return Number(Boolean(actor.encounter?.aim || (actor === scene.player && mode.fireCooldown > mode.fireRate - 90) ||
-      (mode.boss?.fighter === actor && mode.boss.context?.phase === 'attack')));
+    const firing = Boolean(actor.encounter?.aim || (actor === scene.player && mode.fireCooldown > mode.fireRate - 90) ||
+      (mode.boss?.fighter === actor && mode.boss.context?.phase === 'attack'));
+    if (count === 8) {
+      const beat = Math.floor(scene.time.now / 90) % 4;
+      return firing ? 4 + beat : actor.body?.speed > 5 ? beat : 0;
+    }
+    return Number(firing);
   }
   const moving = Math.abs(actor.body?.velocity.x || 0) > 5;
   const nativeFrame = Math.max(0, (actor.anims?.currentFrame?.index || 1) - 1);
@@ -51,7 +56,7 @@ function positionActor(proxy, actor, mode, slot) {
 
 export function installArtRenderer(scene, trial) {
   const { styles } = trial;
-  scene.activeArtFamily = () => ({current:'retro', illustrated:'illustrated', premium:'cinematic'})[trial.selected];
+  scene.activeArtFamily = () => ({current:'historical', retro:'retro', illustrated:'illustrated', premium:'cinematic'})[trial.selected];
   for (const [style, slots] of Object.entries(styles)) {
     for (const [role, slot] of Object.entries(slots)) {
       for (const file of slot.files) {
@@ -84,7 +89,7 @@ export function installArtRenderer(scene, trial) {
             tileCanvas(tile, 'x');
             source = tile;
           }
-          registerGameTexture(scene.textures, key, source, { frameWidth: file.width, frameHeight: file.height }, true);
+          registerGameTexture(scene.textures, key, source, { frameWidth: file.width, frameHeight: file.height }, style !== 'retro');
         }
       }
     }
@@ -144,7 +149,7 @@ export function installArtRenderer(scene, trial) {
         } else proxy.clearTint();
         if (kind === 'actor') {
           positionActor(proxy, sprite, trial.mode, slot);
-          if (trial.selected === 'illustrated' && trial.mode === 'arena' && ['hero','chaser'].includes(id)) {
+          if (['illustrated','retro'].includes(trial.selected) && trial.mode === 'arena' && ['hero','chaser'].includes(id)) {
             proxy.setRotation(0).setFlipX(Math.cos(sprite.rotation) < 0);
           }
           if (trial.mode === 'quest' && Math.abs(sprite.body.velocity.x) > 5 && sprite.body.blocked.down) {
@@ -204,6 +209,20 @@ export function installArtRenderer(scene, trial) {
       const original = actor[method];
       actor[method] = function (renderer, sprite, camera, parent) {
         if (trial.selected === 'current') return original.call(this, renderer, sprite, camera, parent);
+        if (trial.selected === 'retro') {
+          const slot = styles.retro.hero;
+          const file = slot.files[0];
+          const index = slot.rig.names.indexOf(sprite.frame.name);
+          const frame = index >= 0 ? index : slot.frames - 1;
+          const height = sprite.body.height * 2;
+          proxy.setTexture(textureKey('retro', 'hero', file.width), frame)
+            .setOrigin(.5,slot.rig.anchorY).setDisplaySize(height,height)
+            .setPosition(sprite.body.center.x,sprite.body.bottom).setFlip(sprite.flipX,sprite.flipY)
+            .setRotation(sprite.rotation).setAlpha(sprite.alpha);
+          proxy.setTint(sprite.tintTopLeft, sprite.tintTopRight, sprite.tintBottomLeft, sprite.tintBottomRight);
+          proxy.tintFill = sprite.tintFill;
+          return proxy[method](renderer,proxy,camera,parent);
+        }
         const foot = sprite.body.bottom;
         proxy.setTexture(sprite.texture.key, sprite.frame.name).setOrigin(sprite.originX, sprite.originY)
           .setScale(sprite.scaleX * 1.36, sprite.scaleY * 1.36)

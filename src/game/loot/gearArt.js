@@ -1,3 +1,5 @@
+import { renderFamily } from '../visualQuality/families.js';
+import { arcadeFinish } from '../visualQuality/arcadeFinish.js';
 import { artTrial } from '../artTrial/session';
 import { items } from './rules';
 
@@ -27,7 +29,7 @@ function texture(scene,id,style) {
   const color=colors[id] || '#e6d5aa';
   const grad=c.createLinearGradient(9,8,52,55);
   grad.addColorStop(0,'#fff2cd');grad.addColorStop(.4,color);grad.addColorStop(.55,'#8e8879');grad.addColorStop(1,'#514650');
-  c.fillStyle=style==='retro'?color:grad;c.strokeStyle=style==='cinematic'?'#514348':'#322e40';c.lineWidth=style==='illustrated'?3:1.6;
+  c.fillStyle=style==='historical'?color:grad;c.strokeStyle=style==='cinematic'?'#514348':'#322e40';c.lineWidth=style==='illustrated'?3:1.6;
   if(paths[id]){
     const path=new Path2D(paths[id]);c.fill(path);
     if (material) {
@@ -51,7 +53,12 @@ function texture(scene,id,style) {
     c.fillStyle='#403749';c.beginPath();c.arc(32,32,25,0,Math.PI*2);c.fill();c.strokeStyle=color;c.stroke();
     c.font='bold 34px sans-serif';c.fillStyle=color;c.textAlign='center';c.fillText(items[id]?.glyph || '✦',32,44);
   }
-  tex.refresh();tex.setFilter(0);return key;
+  if (style === 'retro') {
+    c.resetTransform();
+    c.globalCompositeOperation = 'copy';
+    c.drawImage(arcadeFinish(tex.canvas),0,0);
+  }
+  tex.refresh();tex.setFilter(style === 'retro' ? 1 : 0);return key;
 }
 export function gearArt(sprite, identify, kind) {
   if(sprite.questArtBound)return;
@@ -64,7 +71,7 @@ export function gearArt(sprite, identify, kind) {
       const id=identify();
       if(!id)draw.call(this,renderer,actor,camera,parent);
       if(!id)return;
-      const family = actor.scene.activeArtFamily?.() || actor.scene.visualDirection?.family || 'retro';
+      const family = renderFamily(actor.scene);
       const key=texture(actor.scene,id,family);
       if(proxy.texture.key!==key)proxy.setTexture(key);
       const phase = actor.scene.time.now / 240;

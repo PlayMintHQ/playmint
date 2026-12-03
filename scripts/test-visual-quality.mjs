@@ -61,5 +61,8 @@ assert.equal(resolveFamily('retro', 'cinematic lighting'), 'retro');
 assert.equal(resolveFamily('auto', 'Illustrated Premium avec un éclairage cinématique'), 'illustrated');
 assert.equal(resolveFamily('auto', 'renard dans une ville semi-réaliste'), 'cinematic');
 assert.equal(resolveFamily('auto', 'monde 16-bit amélioré'), 'retro');
-assert.equal(cachedFamily({}), 'retro');
+assert.equal(cachedFamily({}), 'historical');
 assert.equal(cachedFamily({assetMeta:{visualQuality:{direction:{family:'cinematic'}}}}), 'cinematic');
+
+assert.equal(cachedFamily({assetMeta:{visualQuality:{direction}}}), 'retro');
+assert.equal(cachedFamily({config:{artFamily:'retro'}}), 'historical');
