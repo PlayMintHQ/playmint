@@ -273,7 +273,11 @@ export default class RunnerMode extends BaseMode {
 
     const scale = Phaser.Math.FloatBetween(this.scene.gameConfig.obstacleScaleMin || 0.8, this.scene.gameConfig.obstacleScaleMax || 1.2);
     const spawnX = this.nextSpawnX();
-    if (this.terrain && !this.terrain.allowsObstacle(spawnX)) return;
+    if (this.terrain && !this.terrain.allowsObstacle(spawnX)) {
+      // Supply an airborne coin trail when a gap replaces a solid obstacle.
+      this.spawnCoinArc(spawnX);
+      return;
+    }
     this._spawnedAny = true;
 
     const useDynObstacle = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_obstacle');
@@ -313,7 +317,7 @@ export default class RunnerMode extends BaseMode {
   // so pause handling (which reaches into obstacleTimer by name) needs no changes
   // and physics.pause() freezes coins like everything else.
   spawnCoinArc(obstacleX) {
-    if (!this.coins || Math.random() > 0.7) return; // ~70% of obstacles carry coins
+    if (!this.coins) return;
     const useDyn = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_collectible');
     const textureKey = useDyn ? 'dyn_collectible' : 'coin';
     const frame = this.scene.textures.get(textureKey)?.get(0);
@@ -321,7 +325,7 @@ export default class RunnerMode extends BaseMode {
     // any aspect; the static coin.svg is square. Target ~28px either way.
     const coinScale = 28 / Math.max(frame?.width || 28, frame?.height || 28);
     const floorY = this.scene.LOGICAL_FLOOR_Y;
-    [[-70, -110], [0, -150], [70, -110]].forEach(([dx, dy]) => {
+    [[-96,-80],[-50,-113],[0,-133],[50,-113],[96,-80]].forEach(([dx, dy]) => {
       const coin = this.coins.create(obstacleX + dx, floorY + dy, textureKey);
       coin.setScale(coinScale);
       coin.body.setAllowGravity(false);

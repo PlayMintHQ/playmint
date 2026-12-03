@@ -192,6 +192,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // portrait). Self-clearing: it is guidance, not a modal.
   const [fullscreenHint, setFullscreenHint] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [isAudioSettingsOpen, setIsAudioSettingsOpen] = useState(false);
   const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
@@ -509,7 +510,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // progress screen is visible — the game must STAY paused until the edit is
   // applied or cancelled (client report 2026-11-04: typed edits let the run end
   // in Game Over behind the progress screen).
-  const shouldPause = isMenuOpen || isAudioSettingsOpen || isSignInOpen || isQuickEditOpen || !!regenState;
+  const shouldPause = optionsOpen || isMenuOpen || isAudioSettingsOpen || isSignInOpen || isQuickEditOpen || !!regenState;
   useEffect(() => {
     window.__PM_SHOULD_PAUSE = shouldPause;
     window.dispatchEvent(new CustomEvent('toggle-pause-game', { detail: { isPaused: shouldPause } }));
@@ -1588,6 +1589,8 @@ function App({ storedReview = null, reviewInstructions = null }) {
               onFullscreen={handleFullscreen}
               onExitFullscreen={handleExitFullscreen}
               onMenuOpen={() => setIsMenuOpen(true)}
+              optionsOpen={optionsOpen}
+              setOptionsOpen={setOptionsOpen}
               audioSettingsOpen={isAudioSettingsOpen}
               onAudioSettingsChange={setIsAudioSettingsOpen}
               onEditPrompt={() => setIsQuickEditOpen(true)}

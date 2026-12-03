@@ -1,8 +1,8 @@
 import { artTrial } from '../game/artTrial/session';
 import { items } from '../game/loot/rules';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { hasQuestSkins, usingGemini, selectGemini } from '../game/questPreview/skins.js';
-import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
+import { IconFullscreen, IconFullscreenExit, IconMenu } from './Icons';
 import AccountButton from '../auth/AccountButton';
 import AudioSettings from './AudioSettings';
 import './HudProgress.css';
@@ -12,10 +12,11 @@ const HudHeader = ({
   score,
   runProgress,
   isFullscreen,
-  isFullscreenSupported,
   onFullscreen,
   onExitFullscreen,
   onMenuOpen,
+  optionsOpen,
+  setOptionsOpen,
   onLogoClick,
   onMyGames,
   onSave,
@@ -34,6 +35,30 @@ const HudHeader = ({
     const names = Object.keys(styles);
     artTrial.selected = names[(names.indexOf(artTrial.selected) + 1) % names.length];
     setStyle(artTrial.selected);
+  }
+  const options = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const dismiss = e => {
+      if (!options.current?.contains(e.target)) setOptionsOpen(false);
+    };
+    const escape = e => {
+      if (e.key === 'Escape' && !audioSettingsOpen) {
+        setOptionsOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    window.addEventListener('pointerdown', dismiss, true);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('pointerdown', dismiss, true);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [optionsOpen, setOptionsOpen, audioSettingsOpen]);
+  function choose(action) {
+    setOptionsOpen(false);
+    action();
   }
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
@@ -76,78 +101,23 @@ const HudHeader = ({
             </button>
           )}
 
-          {/* Always rendered. The old code hid this on narrow screens and when
-              the browser reported no Fullscreen API, which on iOS Safari left a
-              portrait phone with a letterboxed game and NO way to fix it. When
-              native fullscreen is genuinely unavailable the button explains the
-              manual route (landscape / add to Home Screen) rather than doing
-              nothing. */}
-          {!isFullscreen && (
-            <button
-              className="pm-btn pm-btn-outline hud-header__icon-btn hud-header__fullscreen-btn"
-              onClick={onFullscreen}
-              title={isFullscreenSupported ? 'Fullscreen' : 'Fullscreen — rotate to landscape, or add this page to your Home Screen for fullscreen'}
-              aria-label="Fullscreen"
-            >
-              <IconFullscreen />
-            </button>
-          )}
-          {isFullscreen && (
-            <button className="pm-btn pm-btn-danger hud-header__icon-btn hud-header__fullscreen-btn" onClick={onExitFullscreen} title="Exit Fullscreen">
-              <IconFullscreenExit />
-            </button>
-          )}
-
-          {/* Renders nothing when accounts are not configured. */}
           <AccountButton compact onMyGames={onMyGames} />
-
-          {/* Save to My Games. Hidden entirely when the deployment has no
-              accounts, so a keyless build shows no dead control. */}
-          {canSave && (
-            <button
-              className="pm-btn pm-btn-outline hud-header__icon-btn"
-              onClick={onSave}
-              disabled={saveState === 'saving'}
-              title={saveState === 'error' ? 'Could not save — press to try again' : 'Save to My Games'}
-              aria-label="Save to My Games"
-            >
-              {saveState === 'saving' && '…'}
-              {saveState === 'saved' && <span aria-hidden="true">✓</span>}
-              {saveState === 'error' && <span aria-hidden="true">!</span>}
-              {saveState === 'idle' && <IconSave />}
+          <div className="hud-options" ref={options}>
+            <button type="button" ref={trigger} className="pm-btn pm-btn-primary hud-header__icon-btn"
+              aria-expanded={optionsOpen} aria-label="Game menu" onClick={() => setOptionsOpen(!optionsOpen)}>
+              <IconMenu />
             </button>
-          )}
-
-          {/* Quick edit: a prompt box over the running game, without the full
-              Creator Panel. */}
-          {onEditPrompt && (
-            <button
-              className="pm-btn pm-btn-outline hud-header__icon-btn"
-              onClick={onEditPrompt}
-              title="Quick edit this game with a prompt"
-              aria-label="Quick edit game"
-            >
-              <IconEdit />
-            </button>
-          )}
-
-          {/* Remix button (available on public / shared games) */}
-          {onRemix && (
-            <button
-              className="pm-btn pm-btn-outline hud-header__icon-btn"
-              onClick={onRemix}
-              title="Remix this game with your own custom prompts or settings"
-              aria-label="Remix game"
-              style={{ color: 'var(--pm-accent-amber, #f59e0b)', borderColor: 'rgba(245, 158, 11, 0.4)' }}
-            >
-              <IconRemix />
-            </button>
-          )}
-
-          <AudioSettings open={audioSettingsOpen} onOpenChange={onAudioSettingsChange} />
-          <button className="pm-btn pm-btn-primary hud-header__icon-btn" onClick={onMenuOpen} aria-label="Game settings">
-            <IconMenu />
-          </button>
+            {optionsOpen && <div className="hud-options__panel" role="group" aria-label="Game options">
+              {onEditPrompt && <button onClick={() => choose(onEditPrompt)}>Quick Edit</button>}
+              <AudioSettings open={audioSettingsOpen} onOpenChange={onAudioSettingsChange} />
+              <button onClick={() => choose(onMenuOpen)}>Game settings</button>
+              <button onClick={() => choose(isFullscreen ? onExitFullscreen : onFullscreen)}>
+                {isFullscreen ? <IconFullscreenExit /> : <IconFullscreen />} {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              </button>
+              {canSave && <button disabled={saveState === 'saving'} onClick={() => choose(onSave)}>Save to My Games</button>}
+              {onRemix && <button onClick={() => choose(onRemix)}>Remix game</button>}
+            </div>}
+          </div>
         </div>
       </div>
 

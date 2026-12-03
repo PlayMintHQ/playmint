@@ -16,3 +16,18 @@
 .hud-progress__hearts { display: flex; gap: 3px; color: var(--pm-text-muted); font-size: 1.125rem; }
 .hud-progress__heart--full { color: #ff7eaa; }
 .hud-progress__boss progress { width: min(30vw, 160px); accent-color: #ff8f97; }
+
+.hud-options { position: relative; }
+.hud-options__panel {
+  position: absolute; z-index: 20; right: 0; top: calc(100% + 5px);
+  display: grid; width: min(250px, 85vw); max-height: 65dvh; overflow-y: auto;
+  padding: 6px; border: 1px solid var(--pm-border); border-radius: 12px;
+  background: #171b25; box-shadow: var(--pm-shadow-panel); pointer-events: auto;
+}
+.hud-options__panel button {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  width: 100%; min-height: 42px; color: var(--pm-text-primary); font: inherit;
+  background: transparent; border: 0; border-radius: 6px; text-align: left;
+}
+.hud-options__panel button:is(:hover, :focus-visible) { background: #303746; }
+.hud-options__panel .pm-game-audio__panel { position: static; width: 100%; }

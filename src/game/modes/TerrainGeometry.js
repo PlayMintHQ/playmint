@@ -1,3 +1,4 @@
+import { liquidTexture } from '../visualQuality/liquidSurface.js';
 import { paintHazard, paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import { groundRect, runnerGapSpacing, runnerGapWidth } from './terrainPlan';
 
@@ -17,6 +18,14 @@ export default class TerrainGeometry {
     this.graphics = scene.add.graphics().setDepth(-0.3);
     this.lips = scene.visualDirection ? scene.add.graphics().setDepth(-0.15) : null;
     this.pool = [];
+    this.liquids = [];
+    this.animateLiquids = (_time, delta) => {
+      if (scene.isGamePaused || scene.isGameOver) return;
+      for (const tile of this.liquids) {
+        if (tile.visible) tile.tilePositionX += Math.min(delta, 67) * tile.flowRate;
+      }
+    };
+    scene.events.on('postupdate', this.animateLiquids);
     if (plan) this.render(plan.ground, plan.gaps);
   }
 
@@ -60,7 +69,24 @@ export default class TerrainGeometry {
       solid.body.enable = false;
       tile.setVisible(false);
     }
-    for (const gap of gaps) this.drawGap(gap, offset);
+    let index = 0;
+    for (const gap of gaps) {
+      this.drawGap(gap, offset);
+      if (gap.kind === 'void') continue;
+      const key = liquidTexture(scene, gap.kind);
+      const width = gap.right - gap.left;
+      let tile = this.liquids[index];
+      if (!tile) {
+        tile = scene.add.tileSprite(0,0,width,128,key).setOrigin(0).setDepth(-.23);
+        this.liquids[index] = tile;
+      }
+      if (tile.texture.key !== key) tile.setTexture(key);
+      if (tile.width !== width) tile.setSize(width,128);
+      tile.setPosition(gap.left+offset,gap.top).setVisible(true);
+      tile.flowRate = gap.kind === 'lava' ? .016 : .036;
+      index++;
+    }
+    for (;index<this.liquids.length;index++) this.liquids[index].setVisible(false);
   }
 
   drawGap(gap, offset) {
@@ -92,6 +118,8 @@ export default class TerrainGeometry {
   }
 
   destroy() {
+    this.scene.events.off('postupdate', this.animateLiquids);
+    for (const tile of this.liquids) tile.destroy();
     for (const { tile } of this.pool) if (tile.scene) tile.destroy();
     if (this.group.scene) this.group.destroy(true, true);
     if (this.graphics.scene) this.graphics.destroy();

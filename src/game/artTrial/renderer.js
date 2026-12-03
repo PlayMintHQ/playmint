@@ -42,7 +42,7 @@ function positionActor(proxy, actor, mode, slot) {
   const runner = mode === 'runner';
   const foot = body.offset.y + body.sourceHeight;
   const middle = body.offset.x + body.sourceWidth / 2;
-  const height = 1.36 * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
+  const height = 1.88 * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
   proxy.setOrigin(.5, slot.rig.anchorY).setPosition(
     actor.x + (middle - actor.displayOriginX) * actor.scaleX,
     actor.y + (foot - actor.displayOriginY) * actor.scaleY,
@@ -199,7 +199,8 @@ export function installArtRenderer(scene, trial) {
     // Orthographic pitch across the whole playfield. Input uses Phaser's
     // inverse camera transform; simulation and obstacle footprints stay planar.
     const premium = trial.selected === 'premium';
-    camera.setZoom(normal * (premium ? 1.6 : 1), normal * (premium ? 1.08 : 1));
+    const x = normal * (premium ? 1.48 : 1), y = normal * (premium ? 1.08 : 1);
+    if (camera.zoomX !== x || camera.zoomY !== y) camera.setZoom(x, y);
   }
 
   const landmarks = [];
@@ -212,7 +213,7 @@ export function installArtRenderer(scene, trial) {
       let landmark = landmarks[i];
       if (!landmark) {
         landmark = scene.add.image(0, 0, textureKey('premium', 'obstacle', source.width), 0)
-          .setOrigin(.5, 1).setDepth(-.5).setTint(0xb7afac).setAlpha(.8);
+          .setOrigin(.5, 1).setDepth(-.5).setTint(0x9891a3).setAlpha(.48);
         landmarks[i] = landmark;
       }
       const show = trial.selected === 'premium' && tile.visible && tile.displayWidth > 185;
