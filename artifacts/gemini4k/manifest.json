@@ -1,0 +1,188 @@
+[
+  {
+    "id": "quest-realistic-environment-flash",
+    "model": "gemini-3.1-flash-image",
+    "seconds": 26.231,
+    "usd": 0.175076,
+    "usage": {
+      "promptTokenCount": 351,
+      "candidatesTokenCount": 2915,
+      "totalTokenCount": 3266,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 93
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2520
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "size": [
+      5504,
+      3072
+    ],
+    "sha256": "e0f68cbbfc1daff777ced2a19b85989a8f9078ffd68558cd2e2ee12159db7ca9",
+    "roles": [
+      "sky"
+    ]
+  },
+  {
+    "id": "quest-realistic-cast-flash",
+    "model": "gemini-3.1-flash-image",
+    "seconds": 22.491,
+    "usd": 0.190467,
+    "usage": {
+      "promptTokenCount": 413,
+      "candidatesTokenCount": 3171,
+      "totalTokenCount": 3584,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 155
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2520
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "size": [
+      5504,
+      3072
+    ],
+    "sha256": "18f8c380136fd14799fa2c921c5446ef970d1f4e97e114d494e8cd94f64b39d7",
+    "roles": [
+      "hero",
+      "chaser",
+      "ranged",
+      "heavy"
+    ]
+  },
+  {
+    "id": "runner-realistic-environment-flash",
+    "model": "gemini-3.1-flash-image",
+    "seconds": 28.253,
+    "usd": 0.17009,
+    "usage": {
+      "promptTokenCount": 340,
+      "candidatesTokenCount": 2832,
+      "totalTokenCount": 3172,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 82
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2520
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "size": [
+      5504,
+      3072
+    ],
+    "sha256": "b1e2bbd4b0c9606c32baf6f11bca0b24b90ff4d1435e29805a243820d72ff607",
+    "roles": [
+      "sky"
+    ]
+  },
+  {
+    "id": "arena-realistic-environment-flash",
+    "model": "gemini-3.1-flash-image",
+    "seconds": 21.886,
+    "usd": 0.165358,
+    "usage": {
+      "promptTokenCount": 355,
+      "candidatesTokenCount": 2753,
+      "totalTokenCount": 3108,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 97
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2520
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "size": [
+      5504,
+      3072
+    ],
+    "sha256": "00b05e93308250f9310a1419b4d57c260c642ebbf7cdb95a582676068f938a0a",
+    "roles": [
+      "floor"
+    ]
+  },
+  {
+    "id": "arena-realistic-cast-flash",
+    "model": "gemini-3.1-flash-image",
+    "seconds": 26.357,
+    "usd": 0.192629,
+    "usage": {
+      "promptTokenCount": 417,
+      "candidatesTokenCount": 3207,
+      "totalTokenCount": 3624,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 159
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2520
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "size": [
+      5504,
+      3072
+    ],
+    "sha256": "4909a0c8db85fe8a89a7165b6d0b4b75e70712136b2f1ae2d63d29c91fd801ac",
+    "roles": [
+      "hero",
+      "chaser",
+      "ranged",
+      "heavy"
+    ]
+  }
+]

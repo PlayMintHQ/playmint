@@ -9,16 +9,19 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 audio = runpy.run_path(str(Path(__file__).with_name('test-audio-lite-browser.py')))
-STYLES = ['Actuel', 'Illustré', 'Semi-réaliste']
+STYLES = ['Actuel', 'Gemini']
 MODES = {'quest': 'platformer', 'runner': 'runner', 'arena': 'shooter'}
 
 
 def phone(browser, origin, landscape):
     ctx = browser.new_context(viewport={'width': 844 if landscape else 393, 'height': 390 if landscape else 850},
                               is_mobile=True, has_touch=True, device_scale_factor=2)
+    ctx.add_cookies([dict(name="preview_probe", value="yes", url=origin)])
     blocked, errors = [], []
     def isolate(route):
         req = route.request
+        if '/art-trial/' in req.url and 'preview_probe=yes' not in (req.header_value('cookie') or ''):
+            errors.append('Missing same-origin cookie on artwork request')
         if req.method != 'GET' or urlsplit(req.url).path in ['/api/generate', '/api/animate']:
             blocked.append(urlsplit(req.url).path)
             route.abort()
@@ -46,7 +49,7 @@ def snapshot_probe(page):
           a.body.velocity.y,a.health,a.frame.name,a.anims?.currentFrame?.index])]);
       window.actorImages = async () => {
         const snapshots = [];
-        for (const actor of actors) {
+        for (const actor of [...actors, scene.arenaFloor || scene.bgLayers[0]]) {
           target.clear().draw(actor, 90, 90);
           snapshots.push(await new Promise(resolve => target.snapshot(im => resolve(im.src))));
         }
@@ -125,9 +128,10 @@ def exercise(browser, origin, key, slug, landscape):
             assert style in selector.inner_text()
             images.append([hashlib.sha256(im.encode()).hexdigest() for im in page.evaluate('actorImages()')])
             assert page.evaluate('actorState()') == state
-            if len(images) < 4:
+            if len(images) <= len(STYLES):
                 selector.tap()
-        assert images[0] == images[3] and all(len(set(sample)) == 3 for sample in zip(*images[:3])), slug
+        assert images[0] == images[2] and images[0][-1] != images[1][-1], slug
+        assert (images[0][0] == images[1][0]) == (slug == 'runner'), slug
         page.evaluate('resumeTestScene()')
         selector.tap()
         take_inputs(page, slug)
@@ -138,7 +142,7 @@ def exercise(browser, origin, key, slug, landscape):
             check_quest_equipment(page)
         assert page.evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('/art-trial/')).length") == 1
         assert not errors and not blocked, (errors, blocked)
-        print('PASS', slug, 'landscape' if landscape else 'portrait', len(images[0]), 'actors, three styles, exact restoration, input and audio', flush=True)
+        print('PASS', slug, 'landscape' if landscape else 'portrait', len(images[0]), 'objects, two styles, exact restoration, input and audio', flush=True)
     finally:
         ctx.close()
 

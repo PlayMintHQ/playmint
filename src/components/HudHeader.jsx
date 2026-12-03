@@ -29,7 +29,7 @@ const HudHeader = ({
 }) => {
   const [gemini, setGemini] = useState(usingGemini);
   const [style, setStyle] = useState(() => artTrial?.selected);
-  const styles = { current: 'Actuel', illustrated: 'Illustré', realistic: 'Semi-réaliste' };
+  const styles = { current: 'Actuel', premium: 'Gemini' };
   function cycleStyle() {
     const names = Object.keys(styles);
     artTrial.selected = names[(names.indexOf(artTrial.selected) + 1) % names.length];

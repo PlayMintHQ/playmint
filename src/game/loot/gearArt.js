@@ -1,4 +1,3 @@
-import { artTrial } from '../artTrial/session';
 import { items } from './rules';
 
 // Vector silhouettes share the same logical frame across the three finishes.
@@ -47,7 +46,7 @@ export function gearArt(sprite, identify, kind) {
       const id=identify();
       if(!id || kind==='swing')draw.call(this,renderer,actor,camera,parent);
       if(!id)return;
-      const key=texture(actor.scene,id,artTrial?.selected || 'current');
+      const key=texture(actor.scene,id,'current');
       if(proxy.texture.key!==key)proxy.setTexture(key);
       const size=kind==='swing'?55:kind==='shot'?39:Math.min(42,Math.abs(actor.displayWidth));
       proxy.setDisplaySize(size,size).setPosition(actor.x,actor.y).setFlipX(actor.flipX).setAlpha(actor.alpha);

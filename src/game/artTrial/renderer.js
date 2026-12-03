@@ -62,7 +62,7 @@ export function installArtRenderer(scene, trial) {
   const bindings = new WeakMap();
   const proxies = new Set();
   function bind(actor, role, kind = 'actor') {
-    if (!actor?.texture || !styles.illustrated[role]) return;
+    if (!actor?.texture || !styles.premium[role]) return;
     if (bindings.has(actor)) {
       bindings.get(actor).role = role;
       return;
@@ -110,6 +110,19 @@ export function installArtRenderer(scene, trial) {
   function bindGroup(group, role, kind) {
     for (const child of group?.getChildren?.() || []) bind(child, role, kind);
   }
+  const overlayLayers = new WeakSet();
+  function bindBackdrop(layer, index) {
+    if (!index) return bind(layer, 'sky', 'backdrop');
+    if (!styles.premium.sky || overlayLayers.has(layer)) return;
+    overlayLayers.add(layer);
+    // The generated panorama contains its own sky, mountains and atmosphere.
+    for (const method of ['renderCanvas', 'renderWebGL']) {
+      const original = layer[method];
+      layer[method] = function (...args) {
+        if (trial.selected === 'current') return original.apply(this, args);
+      };
+    }
+  }
   function bindScene() {
     const mode = scene.gameModeManager.activeMode;
     if (!mode) return;
@@ -119,8 +132,8 @@ export function installArtRenderer(scene, trial) {
       else if (e === mode.boss) bind(e, mode.contextBoss?.profile?.verified?.id || 'champion');
       else if (e.encounter) bind(e, e.encounter.role);
     }
-    scene.bgLayers?.forEach((layer, i) => bind(layer, i ? 'mist' : 'sky', 'backdrop'));
-    bind(scene.arenaFloor, 'ground', 'tile');
+    scene.bgLayers?.forEach(bindBackdrop);
+    bind(scene.arenaFloor, 'floor', 'backdrop');
     const field = mode.terrain?.field || mode.terrain;
     for (const slot of field?.pool || []) bind(slot.tile, 'ground', 'tile');
     bindGroup(mode.platforms, 'ground', 'tile');
