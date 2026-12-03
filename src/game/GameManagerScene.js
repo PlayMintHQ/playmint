@@ -1,3 +1,4 @@
+import { registerGameTexture } from './assetPipeline/registerTexture.js';
 import { artTrial } from './artTrial/session';
 import Loot from './loot/Loot';
 import { lootRules } from './loot/rules';
@@ -178,10 +179,7 @@ export default class GameManagerScene extends Phaser.Scene {
         }
         const frames = this.gameConfig.assetMeta?.slots?.[key]?.frames;
         if (frames) {
-          this.textures.addSpriteSheet(textureKey, img, {
-            frameWidth: frames.frameWidth,
-            frameHeight: frames.frameHeight
-          });
+          registerGameTexture(this.textures, textureKey, img, frames, this.gameConfig.assetMeta?.visualQuality?.direction?.style === 'premium painted illustration');
           console.log(`[Phaser GameManagerScene] Registered preloaded SPRITESHEET: "${textureKey}" (${frames.cols}x${frames.rows} @ ${frames.frameWidth}x${frames.frameHeight})`);
         } else if (key === 'collectible' && (img.naturalWidth || img.width) > 48) {
           // The pickup renders ~28px from 128px art. Under the game's NEAREST
@@ -198,7 +196,7 @@ export default class GameManagerScene extends Phaser.Scene {
           cctx.drawImage(img, 0, 0, c.width, c.height);
           this.textures.addCanvas(textureKey, c);
         } else {
-          this.textures.addImage(textureKey, img);
+          registerGameTexture(this.textures, textureKey, img, null, this.gameConfig.assetMeta?.visualQuality?.direction?.style === 'premium painted illustration');
           console.log(`[Phaser GameManagerScene] Successfully registered preloaded texture: "${textureKey}"`);
         }
       });

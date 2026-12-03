@@ -1,3 +1,4 @@
+import { artTrial } from '../artTrial/session';
 import { items } from './rules';
 
 // Vector silhouettes share the same logical frame across the three finishes.
@@ -16,6 +17,9 @@ const paths = {
 };
 const colors={arcane:'#ad84ff',fire:'#ff824a',ice:'#a1eeff',lightning:'#ffe16a',chest:'#daa759',crate:'#b77e56',wand:'#bc9bff'};
 function texture(scene,id,style) {
+  const container = id === 'chest' || id === 'crate';
+  const material = container && (style === 'premium' ? artTrial?.styles.premium.ground?.files[0].image :
+    scene.textures.exists('dyn_floor') ? scene.textures.get('dyn_floor').getSourceImage() : null);
   const key='gear-'+style+'-'+id;
   if(scene.textures.exists(key))return key;
   const tex=scene.textures.createCanvas(key,128,128),c=tex.context;c.scale(2,2);
@@ -24,7 +28,11 @@ function texture(scene,id,style) {
   grad.addColorStop(0,'#fff2cd');grad.addColorStop(.4,color);grad.addColorStop(.55,'#8e8879');grad.addColorStop(1,'#514650');
   c.fillStyle=style==='realistic'?grad:color;c.strokeStyle='#322e40';c.lineWidth=style==='illustrated'?3:1.6;
   if(paths[id]){
-    const path=new Path2D(paths[id]);c.fill(path);c.stroke(path);
+    const path=new Path2D(paths[id]);c.fill(path);
+    if (material) {
+      c.save();c.clip(path);c.globalAlpha=.72;c.drawImage(material,5,7,54,49);c.restore();
+    }
+    c.stroke(path);
     if(id==='chest'||id==='crate'){
       c.strokeStyle='#583b35';c.lineWidth=4;c.strokeRect(9,16,46,34);
       c.beginPath();c.moveTo(10,id==='crate'?50:31);c.lineTo(54,id==='crate'?16:31);c.stroke();
@@ -47,7 +55,7 @@ export function gearArt(sprite, identify, kind) {
       const id=identify();
       if(!id)draw.call(this,renderer,actor,camera,parent);
       if(!id)return;
-      const key=texture(actor.scene,id,'current');
+      const key=texture(actor.scene,id,artTrial?.selected || 'current');
       if(proxy.texture.key!==key)proxy.setTexture(key);
       const size=kind==='shot'?39:Math.min(42,Math.abs(actor.displayWidth));
       proxy.setDisplaySize(size,size).setPosition(actor.x,actor.y).setFlipX(actor.flipX).setAlpha(actor.alpha);

@@ -1,3 +1,4 @@
+import { registerGameTexture } from '../assetPipeline/registerTexture.js';
 import { paintCoverSlab, planArenaArt, relLum, tonemapCover } from '../assetPipeline/arenaArt.js';
 import { samplePalette, tileCanvas } from '../assetPipeline/tiling.js';
 import { arenaZoom } from '../modes/arenaHazards.js';
@@ -64,8 +65,7 @@ export function installArtRenderer(scene, trial) {
             tileCanvas(tile, 'x');
             source = tile;
           }
-          const texture = scene.textures.addSpriteSheet(key, source, { frameWidth: file.width, frameHeight: file.height });
-          texture.setFilter(0); // Phaser.Textures.FilterMode.LINEAR
+          registerGameTexture(scene.textures, key, source, { frameWidth: file.width, frameHeight: file.height }, true);
         }
       }
     }
@@ -84,7 +84,7 @@ export function installArtRenderer(scene, trial) {
     const slab = paintCoverSlab(size, cover, { data, w: size, h: size });
     ctx.putImageData(new ImageData(slab, size, size), 0, 0);
     const key = textureKey('premium', 'cover', size);
-    if (!scene.textures.exists(key)) scene.textures.addSpriteSheet(key, c, { frameWidth: size, frameHeight: size });
+    if (!scene.textures.exists(key)) registerGameTexture(scene.textures, key, c, { frameWidth: size, frameHeight: size }, true);
     styles.premium.cover = { frames: 1, files: [{ image: c, width: size, height: size }] };
   }
 
@@ -121,7 +121,14 @@ export function installArtRenderer(scene, trial) {
           proxy.setTint(sprite.tintTopLeft, sprite.tintTopRight, sprite.tintBottomLeft, sprite.tintBottomRight);
           proxy.tintFill = sprite.tintFill;
         } else proxy.clearTint();
-        if (kind === 'actor') positionActor(proxy, sprite, trial.mode, slot);
+        if (kind === 'actor') {
+          positionActor(proxy, sprite, trial.mode, slot);
+          if (trial.mode === 'quest' && Math.abs(sprite.body.velocity.x) > 5 && sprite.body.blocked.down) {
+            const stride = scene.time.now / 95;
+            proxy.y -= 2 * Math.abs(Math.sin(stride));
+            proxy.rotation += .035 * Math.sin(stride);
+          }
+        }
         else if (tiled) {
           const w = Math.max(1, Math.round(sprite.width)), h = Math.max(1, Math.round(sprite.height));
           if (w !== proxy.width || h !== proxy.height) proxy.setSize(w, h);
@@ -130,6 +137,9 @@ export function installArtRenderer(scene, trial) {
           proxy.setTileScale(factor);
           proxy.tilePositionX = (sprite.tilePositionX || 0) * (sprite.tileScaleX || 1) / factor;
           proxy.tilePositionY = (sprite.tilePositionY || 0) * (sprite.tileScaleY || 1) / factor;
+        } else if (id === 'sky') {
+          const scale = Math.max(sprite.displayWidth / file.width, sprite.displayHeight / file.height);
+          proxy.setScale(scale);
         } else proxy.setDisplaySize(sprite.displayWidth, sprite.displayHeight);
         if (kind === 'cover') {
           // The lit top sits above the shaded front wall. Its base and shadow
@@ -192,6 +202,29 @@ export function installArtRenderer(scene, trial) {
     camera.setZoom(normal * (premium ? 1.6 : 1), normal * (premium ? 1.08 : 1));
   }
 
+  const landmarks = [];
+  function updateLandmarks(field) {
+    const source = styles.premium.obstacle?.files[0];
+    if (!source || !field?.pool) return;
+    // The painted stonework sits behind each continuous stretch of terrain.
+    // Reuse markers as the Runner recycles its floor segments.
+    field.pool.forEach(({ tile }, i) => {
+      let landmark = landmarks[i];
+      if (!landmark) {
+        landmark = scene.add.image(0, 0, textureKey('premium', 'obstacle', source.width), 0)
+          .setOrigin(.5, 1).setDepth(-.5).setTint(0xb7afac).setAlpha(.8);
+        landmarks[i] = landmark;
+      }
+      const show = trial.selected === 'premium' && tile.visible && tile.displayWidth > 185;
+      landmark.setVisible(show);
+      if (show) {
+        const height = trial.mode === 'runner' ? 77 : 122;
+        landmark.setDisplaySize(height * source.width / source.height, height)
+          .setPosition(tile.x + tile.displayWidth * .66, tile.y + 3);
+      }
+    });
+  }
+
   function bindScene() {
     const mode = scene.gameModeManager.activeMode;
     if (!mode) return;
@@ -206,6 +239,7 @@ export function installArtRenderer(scene, trial) {
     scene.bgLayers?.forEach(bindBackdrop);
     bind(scene.arenaFloor, 'floor', 'backdrop');
     const field = mode.terrain?.field || mode.terrain;
+    updateLandmarks(field);
     for (const slot of field?.pool || []) bind(slot.tile, 'ground', 'tile');
     bind(scene.floor, 'ground', 'tile');
     for (const tile of scene.floorSegments || []) bind(tile, 'ground', 'tile');

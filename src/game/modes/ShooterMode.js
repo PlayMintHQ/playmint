@@ -887,7 +887,9 @@ export default class ShooterMode extends BaseMode {
     for (const offset of volley ? [0, -0.17, 0.17] : [0]) {
       const projectile = this.projectiles.get();
       if (!projectile) break;
-      projectile.setTexture(textureKey);
+      projectile.setTexture(textureKey).clearTint();
+      if (piercing) projectile.setTint(0xd0a6ff);
+      else if (volley) projectile.setTint(0xffcc89);
       projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
       const angle = center + offset;
       projectile.fireAt(player.x, player.y,
