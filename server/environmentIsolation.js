@@ -6,6 +6,9 @@ const foundationBranches = new Set([
   'feat/game-modes-foundation', 'feat/game-modes-visual-foundation', 'feature/rpg-lite', 'feature/football-lite',
   'feature/fighting-arena', 'feature/racing-rush',
 ]);
+export const isVisualFixturePreview = (env = process.env) =>
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'feat/game-modes-visual-foundation';
+
 export const isIsolatedEnvironment = (env = process.env) =>
   env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || foundationBranches.has(env.VERCEL_GIT_COMMIT_REF);
 
@@ -20,7 +23,7 @@ export function unsafeServiceSetting(env = process.env) {
 }
 
 export function rejectUnsafeServices(res) {
-  if (!unsafeServiceSetting()) return false;
+  if (!isVisualFixturePreview() && !unsafeServiceSetting()) return false;
   res.setHeader('Cache-Control', 'no-store');
   res.status(503).json({ error: 'Isolated services are unavailable.' });
   return true;

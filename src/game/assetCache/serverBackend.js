@@ -31,6 +31,7 @@ const warnOnce = (err) => {
 const ENV_BASE = (import.meta.env.VITE_BLOB_BASE_URL || '').replace(/\/+$/, '');
 let basePromise = null;
 const resolveBase = () => {
+  if (import.meta.env.PLAYMINT_FIXTURE_PREVIEW) return Promise.resolve('');
   if (ENV_BASE) return Promise.resolve(ENV_BASE);
   if (!basePromise) {
     timeMark('blob-base-discovery-start');
@@ -226,6 +227,7 @@ export const publicUrl = async (path) => {
 // Matcher candidate cards for the WHOLE shared population (entry-shaped, no
 // images) via /api/games/list. [] on any failure — reads as "no candidates".
 export const listGames = async () => {
+  if (import.meta.env.PLAYMINT_FIXTURE_PREVIEW) return [];
   try {
     const res = await fetch('/api/games/list');
     if (!res.ok) return [];

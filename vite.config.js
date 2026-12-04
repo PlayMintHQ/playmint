@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import process from 'node:process'
-import { unsafeServiceSetting } from './server/environmentIsolation.js'
+import { isVisualFixturePreview, unsafeServiceSetting } from './server/environmentIsolation.js'
 import { Buffer } from 'node:buffer'
 
 // Dev-only Blob endpoints (2026-11-07). Plain `npm run dev` has no /api, so the
@@ -65,12 +65,22 @@ function devBlobApi(env) {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
+  const fixture = isVisualFixturePreview()
+  const env = fixture ? {} : loadEnv(mode, process.cwd(), '')
   const unsafe = unsafeServiceSetting({ ...env, ...process.env })
   if (unsafe) throw new Error(`Isolated builds cannot use ${unsafe}. Configure local test services.`)
   return {
-    plugins: [react(), devBlobApi(env)],
+    envDir: fixture ? false : undefined,
+    plugins: [react(), fixture ? {
+      name: 'isolated-visual-preview',
+      transformIndexHtml(html) {
+        const csp = "default-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'";
+        return html.replace(/<link[^>]+https:\/\/fonts\.g(?:oogleapis|static)\.com[^>]*>/g, '')
+          .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + csp + '">');
+      },
+    } : devBlobApi(env)],
     define: {
+      'import.meta.env.PLAYMINT_FIXTURE_PREVIEW': JSON.stringify(fixture),
       'import.meta.env.PLAYMINT_REVIEW_ROUTES': JSON.stringify(process.env.VERCEL_ENV === 'preview'),
     },
   }

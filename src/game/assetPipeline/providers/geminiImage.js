@@ -58,6 +58,7 @@ async function getAuthHeader() {
 }
 
 export function isGeminiConfigured() {
+  if (import.meta.env.PLAYMINT_FIXTURE_PREVIEW) return false;
   if (usesProtectedGateway()) {
     // In production, serverGenerateAvailable is the sole determinant of whether Gemini is active.
     return typeof window !== 'undefined' && serverGenerateAvailable !== false;
