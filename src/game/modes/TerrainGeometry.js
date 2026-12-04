@@ -1,3 +1,5 @@
+import { renderFamily } from '../visualQuality/families.js';
+import { bankTexture } from '../visualQuality/worldTiles.js';
 import { liquidTexture } from '../visualQuality/liquidSurface.js';
 import { paintHazard, paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import { groundRect, runnerGapSpacing, runnerGapWidth } from './terrainPlan';
@@ -21,6 +23,16 @@ export default class TerrainGeometry {
     this.liquids = [];
     this.animateLiquids = (_time, delta) => {
       if (scene.isGamePaused || scene.isGameOver) return;
+      const family=renderFamily(scene);
+      for(const slot of this.pool){
+        const show=slot.tile.visible && family!=='historical' && slot.bankHeight>0;
+        if(!show){slot.bank?.setVisible(false);continue;}
+        const key=bankTexture(scene,family,artwork);
+        const bank=slot.bank ||= scene.add.tileSprite(0,0,32,32,key).setOrigin(0).setDepth(-.24);
+        if(bank.displayTexture.key!==key)bank.setTexture(key);
+        if(bank.width!==slot.tile.width || bank.height!==slot.bankHeight)bank.setSize(slot.tile.width,slot.bankHeight);
+        bank.setPosition(slot.tile.x,slot.tile.y+slot.tile.height).setVisible(true);
+      }
       for (const tile of this.liquids) {
         if (!tile.visible) continue;
         const key = liquidTexture(scene, tile.liquidKind);
@@ -53,6 +65,7 @@ export default class TerrainGeometry {
         this.pool.push(slot);
       }
       const { solid, tile } = slot;
+      slot.bankHeight=Math.max(0,record.bottom-record.top-cap);
       if (solid.width !== width || solid.height !== record.bottom - record.top) solid.setSize(width, record.bottom - record.top);
       solid.setPosition(x, record.top);
       solid.body.enable = true;
@@ -124,7 +137,7 @@ export default class TerrainGeometry {
   destroy() {
     this.scene.events.off('postupdate', this.animateLiquids);
     for (const tile of this.liquids) tile.destroy();
-    for (const { tile } of this.pool) if (tile.scene) tile.destroy();
+    for (const { tile,bank } of this.pool) { if (tile.scene) tile.destroy(); bank?.destroy(); }
     if (this.group.scene) this.group.destroy(true, true);
     if (this.graphics.scene) this.graphics.destroy();
     if (this.lips?.scene) this.lips.destroy();

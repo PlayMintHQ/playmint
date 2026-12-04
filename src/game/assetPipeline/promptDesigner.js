@@ -1,3 +1,4 @@
+import { familyBrief, worldMaterials } from '../visualQuality/artLibrary.js';
 import { paintedDirection } from '../visualQuality/families.js';
 import { directionPrompt } from '../visualQuality/direction.js';
 /**
@@ -204,6 +205,14 @@ export function generateAssetDirections(theme, secondaryTheme, promptText, gameT
   if (promptText?.trim()) {
     const custom = customDirectionsFromPrompt(promptText, gameType);
     const themeData = THEMES[theme];
+    const world=worldMaterials(promptText);
+    if (world) {
+      custom.backgrounds += ', structures and depth using '+world.material;
+      custom.levelElements += ', '+world.material;
+      custom.platforms += ', edges and supports using '+world.material;
+      custom.colorPalette = world.palette;
+      return custom;
+    }
     if (themeData) {
       // Palette alone was not enough: a prompt like "inferno circuit" matched
       // the lava palette but its own subject text ("circuit") still steered the
@@ -308,7 +317,7 @@ const DESIGNER_RESPONSE_SCHEMA = {
   required: ['styleSummary', 'colorPalette', 'accentPalette', 'background_far', 'floor', 'platform', 'player', 'enemy', 'obstacle', 'collectible', 'projectile', 'entityNouns', 'tags']
 };
 
-function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = null) {
+function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = null, family = null) {
   const modeDesc = gameType === 'platformer'
     ? 'a 2D side-scrolling action platformer'
     : gameType === 'shooter'
@@ -332,7 +341,7 @@ function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = nul
     : '';
   return (
     `You are the art director for ${modeDesc} generated from this player request: "${userPrompt}".\n` +
-    worldCue + `\n` +
+    familyBrief(family) + worldCue + `\n` +
     `Design one cohesive visual identity and describe six game assets. Return JSON with:\n` +
     `- styleSummary: the shared art direction (max 12 words)\n` +
     `- colorPalette: the ENVIRONMENT palette (max 10 words)\n` +
@@ -531,7 +540,7 @@ function designerSchemaFor(gameType) {
   };
 }
 
-export async function designAssetPrompts({ userPrompt, gameType, themeKey, assetDesignDirections, timeoutMs = 12000, admission }) {
+export async function designAssetPrompts({ userPrompt, gameType, themeKey, assetDesignDirections, family = null, timeoutMs = 12000, admission }) {
   const fallback = () => localDesign({ gameType, themeKey, userPrompt, assetDesignDirections });
 
   if (!userPrompt?.trim() || !isGeminiConfigured()) {
@@ -541,7 +550,7 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, asset
   const entities = extractEntities(userPrompt);
   try {
     const result = await generateJson({
-      prompt: buildDesignerPrompt(userPrompt, gameType, entities, themeKey),
+      prompt: buildDesignerPrompt(userPrompt, gameType, entities, themeKey, family),
       responseSchema: designerSchemaFor(gameType),
       timeoutMs,
       admission,
@@ -707,7 +716,7 @@ const styleBase = (styleGuide) =>
   paintedDirection(styleGuide.artDirection)
     ? `${styleGuide.artDirection.family === 'cinematic' ? 'Cinematic stylized realism, believable anatomy, atmospheric depth, directional film lighting' : 'Detailed painted illustration, expressive forms and layered color'}, antialiased contours, sculpted materials. ` +
       `Shared palette: ${styleGuide.colorPalette}. Match ${styleGuide.artDirection.lighting} and ` +
-      `${styleGuide.artDirection.material}. Preserve the named character's species, outfit and equipment.`
+      `${styleGuide.artDirection.material}. ${directionPrompt(styleGuide.artDirection)} Preserve the named character's species, outfit and equipment.`
     : styleGuide.artDirection?.revision
       ? `${styleGuide.artDirection.style}. Use three to five sculpted shades per material, hand-placed specular clusters, expressive key poses and strong contact shadows. ${directionPrompt(styleGuide.artDirection)}`
       : `${styleGuide.styleSummary}, rendered as a SNES-era 16-bit video game sprite: ` +

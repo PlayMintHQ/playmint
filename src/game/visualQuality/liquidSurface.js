@@ -5,7 +5,10 @@ import { renderFamily } from '../visualQuality/families.js';
 export function liquidTexture(scene, kind) {
   const family = renderFamily(scene);
   if (family==='retro') return arcadeLiquid(scene,kind);
-  const key = 'surface-flow-' + kind + '-' + family;
+  const animated=family==='illustrated'||family==='cinematic';
+  const frame=animated ? Math.floor(scene.time.now/(kind==='lava'?105:72))%24 : 0;
+  const t=frame*Math.PI/12;
+  const key = 'surface-flow-' + kind + '-' + family+'-'+frame;
   if (scene.textures.exists(key)) return key;
   const lava = kind === 'lava';
   const tex = scene.textures.createCanvas(key, 256, 128);
@@ -27,13 +30,28 @@ export function liquidTexture(scene, kind) {
     c.beginPath();
     for (let x=0; x<=256; x+=2) {
       const phase = x * Math.PI / 128;
-      const y = 3 + band * 9 + Math.sin(phase*2+band)*2 + Math.cos(phase*3+band*.7)*1.5;
+      const y = 3 + band * 9 + Math.sin(phase*2+band+t)*3 + Math.cos(phase*3+band*.7-t)*(animated?3:1.5);
       if (x===0) c.moveTo(x,y); else c.lineTo(x,y);
     }
     c.strokeStyle = lava ? (band%2 ? '#ffb84e' : '#481d27') : '#9ee5df';
     c.globalAlpha = .68 / (1 + band*.22);
     c.lineWidth = lava ? 2 + band*.35 : 1.5;
     c.stroke();
+  }
+  if(animated){
+    const film=family==='cinematic';
+    for(let j=0;j<20;j++){
+      const x=(j*83+frame*(lava?1:2))%256;
+      const pulse=(1+Math.sin(j*2.7+t))*.5;
+      const y=8+(j*19)%89+Math.sin(t+j)*3;
+      c.globalAlpha=.12+.48*pulse;
+      c.fillStyle=lava?(film?'#ffca65':'#ffa456'):(film?'#c2fff8':'#8de1e0');
+      c.beginPath();c.ellipse(x,y,2+(film?20:12)*pulse,lava?1+3*pulse:1.4,0,0,Math.PI*2);c.fill();
+      if(lava && pulse>.65){
+        c.beginPath();c.ellipse(x,y-2,3+pulse*3,2+pulse*2,0,Math.PI,2*Math.PI);
+        c.strokeStyle='#ffe2a6';c.lineWidth=1.3;c.stroke();
+      }
+    }
   }
   tex.refresh();tex.setFilter(0);
   return key;

@@ -59,6 +59,7 @@ function positionActor(proxy, actor, mode, slot, retro) {
 
 export function installArtRenderer(scene, trial) {
   const { styles } = trial;
+  scene.comparisonGround = () => styles[trial.selected]?.ground?.files[0].image;
   scene.activeArtFamily = () => ({current:'historical', retro:'retro', illustrated:'illustrated', premium:'cinematic'})[trial.selected];
   for (const [style, slots] of Object.entries(styles)) {
     for (const [role, slot] of Object.entries(slots)) {

@@ -1,3 +1,5 @@
+import { animationBrief } from '../visualQuality/artLibrary.js';
+import { resolveFamily } from '../visualQuality/families.js';
 import { requestedMotionKit } from '../visualQuality/arcadeMotion.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { auditGeneratedSprites } from '../visualQuality/audit.js';
@@ -1359,7 +1361,7 @@ async function generateAssetsInRun({
           try {
             res = await animateHeroRun(baseCanvas || baseSrc, {
               admission,
-              description: runState.playerSubject || 'game hero character',
+              description: animationBrief(artFamily,runState.playerSubject || 'game hero character'),
               seed: attemptNo === 1 ? 0 : Math.floor(Math.random() * 1e6),
               onProgress: (text) => report(text),
               isCancelled: () => !!runState.cancelToken?.cancelled
@@ -2299,6 +2301,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     userPrompt,
     gameType: config.gameType,
     themeKey: config.themeKey,
+    family: resolveFamily(config.artFamilyChoice || config.artFamily,userPrompt || config.sourcePrompt),
     assetDesignDirections: config.assetDesignDirections
   });
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);

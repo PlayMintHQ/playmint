@@ -1,3 +1,4 @@
+import { familyRules, familyBrief, worldMaterials } from './artLibrary.js';
 import { arcadeRevision, resolveFamily } from './families.js';
 const VERSION = 1;
 const perspectives = { runner: 'side', platformer: 'side', shooter: 'topdown' };
@@ -20,18 +21,24 @@ export function makeArtDirection(config, design = {}) {
   const { colorPalette, accentPalette } = design.styleGuide || {};
   const request = config.sourcePrompt || config.userPrompt || '';
   const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
+  const world = worldMaterials(request);
   const painted = family !== 'retro';
   return {
     version: VERSION,
     mode: gameType,
+    world: world?.id || theme,
+    requestedWorld: brief(request,320),
+    identity: brief(design.subjects?.player,160),
+    equipment: brief(design.subjects?.projectile,120),
+    tiles: world?.tiles || theme,
     family,
     ...(!painted && { revision: arcadeRevision }),
     view: perspectives[gameType],
     theme,
-    style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : 'sculpted arcade pixel art, selective outlines and hue-shifted shade ramps',
-    palette: brief(colorPalette, 160) || null,
+    style: familyRules[family].medium,
+    palette: brief(colorPalette, 160) || world?.palette || null,
     accent: brief(accentPalette, 100) || null,
-    material: brief(design.subjects?.floor, 160) || material,
+    material: brief(design.subjects?.floor, 160) || world?.material || material,
     lighting,
     // Source detail guides. Gameplay dimensions still come from Phaser.
     density: painted ? 'fine painted material detail' : gameType === 'shooter' ? 'compact top-down clusters' : 'fine side-view clusters',
@@ -49,7 +56,7 @@ export function readArtDirection(config) {
 export function artDirectionKey(direction) {
   if (direction?.version !== VERSION) return null;
   const { mode, view, theme, style, palette, accent, material, lighting, density } = direction;
-  return JSON.stringify([VERSION, mode, view, theme, style, palette, accent, material, lighting, density]);
+  return JSON.stringify([VERSION, mode, view, theme, style, palette, accent, material, lighting, density, direction.world, direction.identity, direction.equipment]);
 }
 
 // Only an asset with an explicit identity and technical acceptance can serve as
@@ -67,12 +74,8 @@ export function directionPrompt(direction) {
   const view = direction.view === 'topdown'
     ? 'Keep every playable object in directly overhead orthographic view; keep floor materials flat.'
     : 'Keep gameplay in orthographic side view with a stable foot baseline and a clearly lit walkable lip.';
-  const arcade = direction.revision === arcadeRevision ? {
-    platformer: 'Gothic arcade staging adapted to the requested world. Articulate capes, armor joints and attack anticipation. Separate distant silhouettes from chipped playable ledges.',
-    runner: 'Model volumes with warm key light and cool reflected shadows. Show compression and extension of the same runner. Stage obstacles against quieter layers and pick out the landing edge.',
-    shooter: 'Give upright figures and cover visible side faces under a consistent high-angle light. Separate weapon recoil, muzzle flare and dropped loot from the floor pattern.',
-  }[direction.mode] : '';
-  return `Shared world art direction: ${arcade} ${view} Use ${direction.density}, consistent pixel cluster size, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
+  return `${view} ${familyBrief(direction.family)} Use ${direction.lighting}. Ground, ledges and platforms share ${direction.material}. Scene palette: ${direction.palette || 'derive from the requested world'}. Preserve the world in this brief: ${direction.requestedWorld || direction.world || direction.theme}.`;
+
 }
 
 const effects = {

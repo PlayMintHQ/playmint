@@ -1,3 +1,4 @@
+import { rpgTerrain, tileMaterial } from './worldTiles.js';
 import { paintArenaCover } from './arcadeArchitecture.js';
 // Fixed-size seamless pixel tiles. The cycle closes in space and time so
 // adjacent stretches of the same river share reflections and flowing crust.
@@ -34,6 +35,14 @@ export function arcadeLiquid(scene,kind) {
 // Relief belongs on the exposed surface only. The underlying generated
 // material remains visible between the mortar joints and metal fittings.
 export function arcadeStructure(source,role,theme) {
+  if (role==='ground') {
+    const tile=rpgTerrain(tileMaterial({tiles:theme}));
+    if (tile) {
+      const out=document.createElement('canvas');out.width=source.width;out.height=source.height;
+      const c=out.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(tile,0,0,out.width,out.height);
+      c.globalCompositeOperation='destination-in';c.drawImage(source,0,0);return out;
+    }
+  }
   const stone=theme==='forest', basalt=theme==='lava', steel=theme==='city'||theme==='space';
   if (!(stone||basalt||steel)) return source;
   const out=document.createElement('canvas');

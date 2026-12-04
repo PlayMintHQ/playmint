@@ -184,7 +184,7 @@ export default class GameManagerScene extends Phaser.Scene {
         if (this.visualDirection?.revision === arcadeRevision) {
           img = arcadeFinish(img);
           if (key==='cover' || (['floor','platform'].includes(key) && this.gameConfig.gameType!=='shooter')) {
-            img=arcadeStructure(img,key==='cover'?'cover':'ground',this.visualDirection.theme);
+            img=arcadeStructure(img,key==='cover'?'cover':'ground',this.visualDirection.tiles || this.visualDirection.theme);
           }
         }
         if (this.textures.exists(textureKey)) {
