@@ -14,6 +14,7 @@
 //   start    -> POST /animate-with-skeleton-v3     (hero + skeletons)       -> { jobId }
 //   poll     -> GET  /background-jobs/{id}                                  -> { status, images? }
 
+import { isIsolatedEnvironment } from '../server/environmentIsolation.js';
 import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
@@ -121,7 +122,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   const { action } = req.body || {};
-  if ((action === 'estimate' || action === 'start') && paidAiIsPaused()) return respondPaidAiPaused(res);
+  if (isIsolatedEnvironment() || ((action === 'estimate' || action === 'start') && paidAiIsPaused())) return respondPaidAiPaused(res);
 
   if (!(process.env.PIXELLAB_API_KEY || '').trim()) {
     return res.status(503).json({ error: 'PIXELLAB_API_KEY is not configured on the server.', kind: 'unconfigured' });

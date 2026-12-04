@@ -1,3 +1,4 @@
+import { modeLabel } from '../game/modes/catalog.js';
 // Play requests the exact saved row through the public game loader.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/authContext';
@@ -10,16 +11,6 @@ import { FEATURED_GAME_IDS, REJECTED_THUMBNAILS } from '../game/savedGames/featu
 import { inspectCommunityThumbnail } from '../game/savedGames/thumbnailQuality';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
 import { THEME_ART_URLS } from '../game/themes';
-
-// games.mode holds the internal gameType; the UI has always called the
-// platformer "Action Quest" (ScreenZero's AVAILABLE_MODES is the source).
-const MODE_LABELS = {
-  runner: 'Runner',
-  platformer: 'Action Quest',
-  shooter: 'Shooter Arena',
-};
-
-const modeLabel = (mode) => MODE_LABELS[mode] || 'Game';
 
 const formatDate = (iso) => {
   if (!iso) return '';

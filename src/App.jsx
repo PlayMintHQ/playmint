@@ -1,3 +1,4 @@
+import { findGameMode, requirePlayableMode } from './game/modes/catalog.js';
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
 import { gameAudio } from './game/audio';
@@ -69,8 +70,6 @@ const withRunId = (config) => ({ ...(config || {}), saveRunId: newRunId() });
 // play are never "created" by the viewer (client report 2026-11-04: a stray
 // "PlayMint Core" row appeared in a library whose owner had generated nothing).
 const withNewGame = (config) => ({ ...withRunId(config), createdInSession: true });
-// gameType → the preset key generateGameConfig takes as its mode hint.
-const MODE_FOR_TYPE = { runner: 'standard', platformer: 'action_quest', shooter: 'shooter_arena' };
 
 /**
  * Fold a boot-time player-animation repair's spend into the game's existing
@@ -617,9 +616,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
   };
 
   const applyPreset = (key) => {
-    const mode = key === 'action_quest' ? 'action_quest'
-      : key === 'shooter_arena' ? 'shooter_arena'
-      : 'standard';
+    const mode = requirePlayableMode(key).key;
     const theme = 'ice';
 
     setPresetKey(key);
@@ -1468,7 +1465,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
         console.log(`[App.jsx Config Progress] ${progressVal}% - ${logText}`);
         // Config is the fast local phase — cap it so asset progress (73+) takes over
         pushProgress(logText, Math.min(progressVal ?? 0, 70));
-      }, { mode: hasStarted ? (MODE_FOR_TYPE[liveParams.gameType] || null) : null });
+      }, { mode: hasStarted ? (findGameMode(liveParams.gameType)?.key || null) : null });
       const updatedConfig = result.config;
       metrics.mark('config');
       metrics.annotate({ gameType: updatedConfig.gameType });

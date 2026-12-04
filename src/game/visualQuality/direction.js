@@ -1,5 +1,6 @@
+import { playableModes } from '../modes/catalog.js';
 const VERSION = 1;
-const perspectives = { runner: 'side', platformer: 'side', shooter: 'topdown' };
+const perspectives = Object.fromEntries(playableModes.map(mode => [mode.gameType, mode.view]));
 const materials = {
   forest: ['moss-covered stone and dark soil', 'dappled canopy light'],
   city: ['dark alloy, asphalt and neon trim', 'cool light with controlled neon reflections'],

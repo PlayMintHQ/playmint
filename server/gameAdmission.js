@@ -35,7 +35,7 @@ export function guestNetwork(address) {
   return `${parts.slice(0, 4).join(':')}::/64`;
 }
 
-function actor(req, identity) {
+export function creationActor(req, identity) {
   const run = req.headers[ADMISSION_HEADER];
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const id = identity.isAuth ? identity.userId : guestNetwork(identity.admissionIp);
@@ -63,12 +63,12 @@ export function respondGameAdmissionError(res, error) {
 }
 
 export function closeGameAdmission(req, identity) {
-  return admissionRpc('game_admission_close', actor(req, identity));
+  return admissionRpc('game_admission_close', creationActor(req, identity));
 }
 
 export async function runGameAdmission({ req, res, identity, operation, invoke, hasArt }) {
   if (!isGameAdmissionEnabled()) return invoke();
-  const owner = actor(req, identity);
+  const owner = creationActor(req, identity);
   const ids = { ...owner, p_call_id: randomUUID() };
   const decision = await admissionRpc('game_admission_claim', { ...ids, p_registered: identity.isAuth, p_operation: operation });
   if (decision !== 'claimed') throw new GameAdmissionError(decision);

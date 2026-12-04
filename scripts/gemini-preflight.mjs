@@ -16,6 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 
+import { paidAiIsPaused } from '../server/paidAiPolicy.js';
+
+if (paidAiIsPaused()) throw new Error('Paid preflight is disabled for this environment.');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // CLI args parser

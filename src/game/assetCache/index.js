@@ -770,7 +770,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   if (promptKey) {
     const entry = await backend.findByPromptKey(promptKey);
     timeMark('cache-lookup');
-    if (entry && entry.schemaVersion === SCHEMA_VERSION) {
+    if (entry && entry.schemaVersion === SCHEMA_VERSION && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
         timeMark('rehydrate');
@@ -791,7 +791,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
             reason: 'exact hit with characters drawn before today\'s checks'
           });
           return {
-            config: { ...artOnlyConfig(entry.config), gameId: redrawn.gameId, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+            config: { ...artOnlyConfig(entry.config), gameType: config.gameType, gameId: redrawn.gameId, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
             preloadedImages: redrawn.preloadedImages,
             assetMeta: redrawn.assetMeta,
             fromCache: true
@@ -813,7 +813,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         };
         bumpStats('exact');
         return {
-          config: { ...artOnlyConfig(entry.config), gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+          config: { ...artOnlyConfig(entry.config), gameType: config.gameType, gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
           preloadedImages,
           assetMeta,
           fromCache: true
@@ -822,7 +822,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         if (err?.cancelled) throw err;
         backend.deleteGame(entry.id); // corrupt entry — regenerate below
       }
-    } else if (entry) {
+    } else if (entry && entry.schemaVersion !== SCHEMA_VERSION) {
       backend.deleteGame(entry.id); // schema mismatch — drop
     }
   }

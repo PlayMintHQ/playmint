@@ -195,6 +195,7 @@ async function request(handler, body, auth = false) {
 }
 
 try {
+  Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production' }); // Mock deployment with isolated transport.
   delete process.env.PLAYMINT_PAID_AI_DISABLED;
   const image = { action:'image', prompt:'Synthetic landscape' };
   const json = { action:'json', prompt:'Synthetic design' };

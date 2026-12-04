@@ -1,3 +1,4 @@
+import { findGameMode } from '../modes/catalog.js';
 // Saved games / My Games library (2026-09-27, contract §2B).
 //
 // One table, `public.games`, RLS owner-only (supabase/migrations/20260927000000_games.sql).
@@ -24,15 +25,11 @@ import { ensureUploaded, ensureArtStored } from '../assetCache/index.js';
 import * as server from '../assetCache/serverBackend.js';
 import { composeThumbnail } from './thumbnail.js';
 
-// games.mode CHECK (games.sql:40) allows exactly these. gameType values that
-// are not playable modes yet — 'dodge' is a GameModeManager placeholder that
-// falls back to RunnerMode — are stored as 'runner' rather than failing the
-// INSERT with a raw Postgres check violation the UI cannot explain. Revisit
-// when dodge actually ships; a mode rename then needs a migration.
-const ALLOWED_MODES = ['runner', 'platformer', 'shooter'];
-
-export const normalizeMode = (gameType) =>
-  (ALLOWED_MODES.includes(gameType) ? gameType : 'runner');
+// Keep the legacy Runner fallback for old unknown types (including dodge).
+export function normalizeMode(gameType) {
+  const mode = findGameMode(gameType);
+  return mode ? mode.gameType ?? null : 'runner';
+}
 
 const TITLE_MAX = 80;   // games.sql:39
 const PROMPT_MAX = 2000; // games.sql:41
@@ -108,6 +105,7 @@ export const saveGame = async ({ liveParams, preloadedImages, frameBlob = null }
   if (!liveParams) return fail('Nothing to save yet.');
 
   const mode = normalizeMode(liveParams.gameType);
+  if (!mode) return fail('This game mode is unavailable.');
   const artId = liveParams.gameId || null;
   const config = stripForShare(liveParams, { forRow: true });
   const assetMeta = buildSaveMeta(liveParams.assetMeta);

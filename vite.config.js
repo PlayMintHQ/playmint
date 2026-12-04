@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import process from 'node:process'
+import { unsafeServiceSetting } from './server/environmentIsolation.js'
 import { Buffer } from 'node:buffer'
 
 // Dev-only Blob endpoints (2026-11-07). Plain `npm run dev` has no /api, so the
@@ -65,6 +66,8 @@ function devBlobApi(env) {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const unsafe = unsafeServiceSetting({ ...env, ...process.env })
+  if (unsafe) throw new Error(`Isolated builds cannot use ${unsafe}. Configure local test services.`)
   return {
     plugins: [react(), devBlobApi(env)],
     define: {

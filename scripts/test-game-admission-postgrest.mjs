@@ -46,6 +46,32 @@ const { access_token: signed } = await realUser.json();
 assert.equal(typeof signed, 'string');
 assert.ok((await http('auth', '/user', { token: signed, method: 'GET' })).ok);
 
+// Normal database permissions and share visibility with real local JWTs.
+const secondSignup = await http('auth', '/signup', { body: { email: `fixture-${randomUUID()}@example.test`, password: 'local-password-2' } });
+assert.ok(secondSignup.ok);
+const { access_token: viewer } = await secondSignup.json();
+for (const mode of ['runner','platformer','shooter']) {
+  const title = 'Fixture-' + mode;
+  const body = { title, mode, config: { gameType:mode, gameName:title }, allow_remix:true };
+  assert.ok(!(await http('rest','/games',{ token:anon, body })).ok);
+  assert.ok((await http('rest','/games',{ token:signed, body })).ok);
+  const ownRows = await http('rest','/games?title=eq.' + title,{ token:signed, method:'GET' });
+  const [row] = await ownRows.json();
+  const path = '/games?id=eq.' + row.id;
+  const read = async token => (await http('rest',path,{ token, method:'GET' })).json();
+  assert.equal((await read(viewer)).length,0);
+  assert.equal((await read(anon)).length,0);
+  for (const visibility of ['public','unlisted','private']) {
+    assert.ok((await http('rest',path,{ token:signed, method:'PATCH', body:{ visibility } })).ok);
+    assert.equal((await read(anon)).length, visibility === 'private' ? 0 : 1);
+    if (visibility === 'public') {
+      assert.ok((await http('rest','/games',{ token:viewer, body:{ ...body, title:'Remix-' + mode, remix_parent_id:row.id } })).ok);
+    }
+  }
+  assert.equal((await read(signed))[0].config.gameType,mode);
+}
+console.log('PASS three-mode account saves, authenticated remix, guest save denial, private isolation, public and unlisted sharing, unpublishing.');
+
 const ns = `local-${randomUUID().slice(0, 8)}`;
 const quote = {
   p_namespace: ns, p_id: randomUUID(), p_provider: 'gemini', p_operation: 'image', p_model: 'fixture',
@@ -97,7 +123,8 @@ Object.assign(process.env, {
   PLAYMINT_GAME_ADMISSION_NAMESPACE: ns, PLAYMINT_AI_BUDGET_NAMESPACE: ns,
   GEMINI_API_KEY: 'mock-image-service', PIXELLAB_API_KEY: 'mock-animation-service',
 });
-delete process.env.VERCEL;
+Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production' }); // Mock deployment with isolated transport.
+
 delete process.env.PLAYMINT_PAID_AI_DISABLED;
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jT44AAAAASUVORK5CYII=';
 let imageFailure = null;
@@ -154,6 +181,7 @@ const image = { action: 'image', prompt: 'A synthetic landscape' };
 const json = { action: 'json', prompt: 'Synthetic design response' };
 async function gateway(handler, run, body = image, { token, ip = '192.0.2.20', forwarded } = {}) {
   const headers = {
+    'x-vercel-forwarded-for': ip,
     ...(run && { 'x-playmint-game-run': run }),
     ...(token && { authorization: `Bearer ${token}` }),
     ...(forwarded && { 'x-forwarded-for': forwarded }),

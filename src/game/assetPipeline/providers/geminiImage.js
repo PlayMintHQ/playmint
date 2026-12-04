@@ -21,8 +21,9 @@ export class ProviderError extends Error {
   }
 }
 
-export function isProduction() {
-  if (import.meta.env?.PROD) return true;
+function usesProtectedGateway() {
+  // Both Vite development and built clients use the same guarded same-origin API.
+  if (import.meta.env?.DEV || import.meta.env?.PROD) return true;
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.local')) {
@@ -33,7 +34,7 @@ export function isProduction() {
 }
 
 export function getGeminiKey() {
-  if (isProduction()) {
+  if (usesProtectedGateway()) {
     // In production, Gemini is strictly executed server-side via /api/generate.
     // Client keys are never read from env or localStorage to prevent key leaks and quota bypasses.
     return '';
@@ -57,7 +58,7 @@ async function getAuthHeader() {
 }
 
 export function isGeminiConfigured() {
-  if (isProduction()) {
+  if (usesProtectedGateway()) {
     // In production, serverGenerateAvailable is the sole determinant of whether Gemini is active.
     return typeof window !== 'undefined' && serverGenerateAvailable !== false;
   }
@@ -71,7 +72,7 @@ let cachedClient = null;
 let cachedKey = null;
 
 function getClient() {
-  if (isProduction()) {
+  if (usesProtectedGateway()) {
     throw new ProviderError('Client-side Gemini API execution is strictly disabled in production.', 'auth');
   }
   const key = getGeminiKey();
@@ -103,7 +104,7 @@ async function readGatewayJson(response) {
   }
   // Missing Vite proxy and a provider's JSON 404 are separate outcomes.
   if (response.status === 404 && !data?.kind) {
-    if (isProduction()) throw new ProviderError('Server generation endpoint /api/generate was not found.', 'network');
+    if (usesProtectedGateway()) throw new ProviderError('Server generation endpoint /api/generate was not found.', 'network');
     serverGenerateAvailable = false;
     return null;
   }
@@ -325,7 +326,7 @@ export async function generateImage({
   let activeModel = unavailableImageModels.has(requested) ? GEMINI_IMAGE_FALLBACK_MODEL : requested;
 
   // 1. Server-Side Protected Gateway (Production & Preview)
-  const useServerGateway = typeof window !== 'undefined' && (isProduction() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
+  const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
   if (useServerGateway) {
     try {
       const authHeaders = await getAuthHeader();
@@ -360,7 +361,7 @@ export async function generateImage({
         return { dataUrl, provider: 'gemini', model: resData.model || activeModel, width: served?.w, height: served?.h };
       }
     } catch (err) {
-      if (isProduction()) {
+      if (usesProtectedGateway()) {
         const failure = toProviderError(err);
         recordFailure('image', {
           label, model: activeModel, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
@@ -374,7 +375,7 @@ export async function generateImage({
   }
 
   // In production, execution must NEVER proceed to client-side SDK
-  if (isProduction()) {
+  if (usesProtectedGateway()) {
     throw new ProviderError('Server generation endpoint is unavailable and client fallback is disabled in production.', 'network');
   }
 
@@ -481,7 +482,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
   const t0 = performance.now();
 
   // 1. Server-Side Protected Gateway
-  const useServerGateway = typeof window !== 'undefined' && (isProduction() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
+  const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
   if (useServerGateway) {
     try {
       const authHeaders = await getAuthHeader();
@@ -505,7 +506,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
         return resData.data;
       }
     } catch (err) {
-      if (isProduction()) {
+      if (usesProtectedGateway()) {
         const failure = toProviderError(err);
         recordFailure('vision', {
           label, model: GEMINI_TEXT_MODEL, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
@@ -519,7 +520,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
   }
 
   // In production, execution must NEVER proceed to client-side SDK
-  if (isProduction()) {
+  if (usesProtectedGateway()) {
     throw new ProviderError('Server generation endpoint is unavailable and client fallback is disabled in production.', 'network');
   }
 

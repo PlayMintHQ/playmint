@@ -1,3 +1,4 @@
+import { findGameMode, modeLabel, playableModes } from '../game/modes/catalog.js';
 import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
@@ -20,14 +21,8 @@ import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
 
-const AVAILABLE_MODES = [
-  { key: 'standard', label: 'Runner', desc: 'Dodge obstacles and keep moving.', art: '/assets/beta/mode-art-runner.webp' },
-  { key: 'action_quest', label: 'Action Quest', desc: 'Explore platforms and fight enemies.', art: '/assets/beta/mode-art-action-quest.webp' },
-  { key: 'shooter_arena', label: 'Shooter Arena', desc: 'Survive waves in a top-down arena.', art: '/assets/beta/mode-art-shooter-arena.webp' },
-];
-
 const COMING_SOON_MODES = [
-  { label: 'RPG Adventure', art: '/assets/beta/soon-rpg.webp' },
+  { label: 'RPG Lite', art: '/assets/beta/soon-rpg.webp' },
   { label: 'Empire Builder', art: '/assets/beta/soon-empire.webp' },
   { label: 'Fighting Arena', art: '/assets/beta/soon-fighting.webp' },
   { label: 'Racing Rush', art: '/assets/beta/soon-racing.webp' },
@@ -41,14 +36,12 @@ const PROMPT_EXAMPLES = [
   { label: 'Space station', prompt: 'A Shooter Arena in an abandoned space station.' },
 ];
 
-const MODE_FOR_TYPE = { runner: 'standard', platformer: 'action_quest', shooter: 'shooter_arena' };
 const DEV_TOOLS = import.meta.env.DEV;
 const HAS_ENV_GEMINI_KEY = !!import.meta.env.VITE_GEMINI_API_KEY;
 
 const getRandomMode = (selectedMode) => {
   if (selectedMode) return selectedMode;
-  const modes = ['action_quest', 'standard', 'shooter_arena'];
-  return modes[Math.floor(Math.random() * modes.length)];
+  return playableModes[Math.floor(Math.random() * playableModes.length)].key;
 };
 
 const getRandomDifficulty = () => {
@@ -56,11 +49,18 @@ const getRandomDifficulty = () => {
 };
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
-  const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
+  const [handoff] = useState(() => {
+    if (isOverlay || currentConfig?.remixParentTitle || window.location.hash) return null;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('mode')) return null;
+    return { mode: findGameMode(params.get('mode')), prompt: params.get('prompt')?.slice(0, 600) };
+  });
+  const [prompt, setPrompt] = useState(() => handoff?.prompt ?? currentConfig?.sourcePrompt ?? '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [transitionPhase, setTransitionPhase] = useState('idle');
-  const [initialMode] = useState(() => MODE_FOR_TYPE[currentConfig?.gameType] ?? null);
-  const [modeChoice, setModeChoice] = useState(undefined);
+  const [initialMode] = useState(() => findGameMode(currentConfig?.gameType)?.key ?? null);
+  const [modeChoice, setModeChoice] = useState(handoff?.mode?.key ?? (handoff ? null : undefined));
+  const [needsMode, setNeedsMode] = useState(Boolean(handoff && !handoff.mode?.playable));
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
   const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
   const [settingsByMode, setSettingsByMode] = useState({});
@@ -368,9 +368,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
 
     const displayPrompt = promptText ? `"${promptText.substring(0, 32)}"` : "Quick Start Preset";
     const themeName = (newConfig.themeKey || 'default').toUpperCase();
-    const modeName = newConfig.gameType === 'platformer' ? 'ACTION QUEST'
-      : newConfig.gameType === 'shooter' ? 'SHOOTER ARENA'
-      : 'RUNNER';
+    const modeName = modeLabel(newConfig.gameType).toUpperCase();
     const difficulty = newConfig.difficulty || 5;
 
     // Shooter has no gravity/jump concept — report move speed + wave count instead.
@@ -498,7 +496,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       // remix is a copy of the parent.
       const isUnsafeRemix = text && BANNED_WORDS.some(word => new RegExp(`\\b${word}\\b`, 'i').test(text));
       if (!isUnsafeRemix) {
-        if (modeChoice && modeChoice !== MODE_FOR_TYPE[remixBase.config?.gameType]) {
+        if (modeChoice && modeChoice !== findGameMode(remixBase.config?.gameType)?.key) {
           await generateFromPrompt(remixPromptFallback(remixBase, text) || text);
         } else {
           await runRemix(text);
@@ -685,7 +683,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   const quickStartBusyRef = useRef(false);
   const generateRandom = async (worldId, event) => {
     // The pool lookup runs before the compile screen appears — ignore repeat clicks.
-    if (quickStartBusyRef.current) return;
+    if (needsMode || quickStartBusyRef.current) return;
     gameAudio.prepare(event?.nativeEvent);
     quickStartBusyRef.current = true;
     const token = beginRun();
@@ -809,18 +807,19 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
-                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating}><IconRemix /> Generate</button>
+                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
                 <div className="pm-beta-section-heading">
                   <h2 id="pm-beta-modes"><IconGamepad /> Select game mode</h2>
                   <button type="button" className="pm-beta-auto" aria-pressed={selectedMode === null}
-                    onClick={() => setModeChoice(null)}>Use prompt</button>
+                    onClick={() => { setNeedsMode(false); setModeChoice(null); }}>Use prompt</button>
                 </div>
+                {needsMode && <p role="status">This game mode is unavailable. Select a mode to continue.</p>}
                 <div className="pm-beta-mode-grid">
-                  {AVAILABLE_MODES.map(({ key, label, desc, art }) => (
+                  {playableModes.map(({ key, label, desc, art }) => (
                     <button key={key} type="button" className="pm-beta-mode-card" aria-pressed={selectedMode === key}
-                      onClick={() => setModeChoice(key)}>
+                      onClick={() => { setNeedsMode(false); setModeChoice(key); }}>
                       <img src={art} alt="" width="704" height="440" />
                       {selectedMode === key && <span className="pm-beta-mode-check"><IconCheck /></span>}
                       <span className="pm-beta-mode-copy"><strong>{label}</strong><span>{desc}</span></span>
@@ -853,12 +852,12 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   </section>
                   <div className="pm-beta-guest">
                     <p>No account needed to generate and play.</p>
-                    <button type="button" className="pm-btn pm-btn-muted" onClick={(event) => generateRandom(undefined, event)}>Quick Start</button>
+                    <button type="button" className="pm-btn pm-btn-muted" disabled={needsMode} onClick={(event) => generateRandom(undefined, event)}>Quick Start</button>
                   </div>
                 </>
               ) : (
                 <>
-                  <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />
+                  {!needsMode && <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />}
                   {showCreationSettings && (
                     <CreateGameSettings gameType={GAME_PRESETS[modeChoice]?.gameType} overrides={creationOverrides || {}}
                       onSetValue={(name, value) => setSettingsByMode(previous => ({

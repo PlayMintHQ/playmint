@@ -9,7 +9,7 @@ import { GEMINI_SHEET_MODEL } from '../src/game/assetPipeline/slotSpecs.js';
 import { makeArtDirection } from '../src/game/visualQuality/direction.js';
 import { budgetEnabled, budgetNamespace, budgetRpc, isVisualTrialLedger, runBudgetedAttempt } from './aiBudget.js';
 import { geminiBudgetProfile, geminiBudgetSettlement } from './geminiBudgetPricing.js';
-import { paidAiIsPaused } from './paidAiPolicy.js';
+import { operatorPausedAi, paidAiIsPaused } from './paidAiPolicy.js';
 import { verifyVisualTrialBilling } from './visualTrialBilling.js';
 
 class TrialPreflightError extends Error {
@@ -100,7 +100,7 @@ export function previewFullSceneQuote() {
 export async function visualTrialPreflight(plan) {
   const namespace = budgetNamespace();
   if (process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production' ||
-      !budgetEnabled() || !/^visual-trial-[a-z0-9][a-z0-9_-]{0,42}$/.test(namespace) || paidAiIsPaused()) {
+      !budgetEnabled() || !/^visual-trial-[a-z0-9][a-z0-9_-]{0,42}$/.test(namespace) || operatorPausedAi()) {
     throw new TrialPreflightError('The trial needs an isolated, unpaused budget namespace and a non-production operator environment.');
   }
   const ledger = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
@@ -165,6 +165,7 @@ export async function dispatchVisualTrial({ approvedPlanId, reportRoot, createCl
       reportRoot !== process.env.PLAYMINT_VISUAL_TRIAL_OUTPUT_ROOT) {
     throw new TrialPreflightError('A matching approval and designated absolute output root are required.');
   }
+  if (!createClient && paidAiIsPaused()) throw new TrialPreflightError('Paid trial dispatch is disabled for this environment.');
   const { namespace, apiKey } = await verifyVisualTrialReadiness(plan, reportRoot);
   const client = createClient ? createClient() : new GoogleGenAI({
     apiKey,

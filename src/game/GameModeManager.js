@@ -1,7 +1,9 @@
 import RunnerMode from './modes/RunnerMode';
 import PlatformerMode from './modes/PlatformerMode';
 import ShooterMode from './modes/ShooterMode';
-// import DodgeMode from './modes/DodgeMode'; // For later
+import { findGameMode, requirePlayableMode } from './modes/catalog.js';
+
+const implementations = new Map([['runner', RunnerMode], ['platformer', PlatformerMode], ['shooter', ShooterMode]]);
 
 export default class GameModeManager {
   constructor(scene) {
@@ -10,26 +12,13 @@ export default class GameModeManager {
   }
 
   setMode(gameType) {
-    if (this.activeMode) {
-      this.activeMode.cleanup();
-    }
-
-    switch (gameType) {
-      case 'platformer':
-        this.activeMode = new PlatformerMode(this.scene);
-        break;
-      case 'shooter':
-        this.activeMode = new ShooterMode(this.scene);
-        break;
-      case 'dodge': // placeholder
-        this.activeMode = new RunnerMode(this.scene); // fallback for now
-        break;
-      case 'runner':
-      default:
-        this.activeMode = new RunnerMode(this.scene);
-        break;
-    }
-
+    // Older unrecognized saves (including dodge) historically opened as Runner.
+    const mode = findGameMode(gameType);
+    const type = mode ? requirePlayableMode(gameType).gameType : 'runner';
+    const Mode = implementations.get(type);
+    if (!Mode) throw new Error('Missing game mode implementation.');
+    this.cleanup();
+    this.activeMode = new Mode(this.scene);
     this.activeMode.init();
   }
 

@@ -46,12 +46,14 @@ export async function budgetRpc(name, args = {}, namespace = budgetNamespace()) 
 // With enforcement off, the legacy gateway and its quota still run. With an
 // opted-in namespace, every paid dispatch needs an acknowledged reservation
 // and transition. Ambiguous authorization is never retried against a provider.
-export async function runBudgetedAttempt({ provider, operation, model, ceiling, retry = false, authorize, invoke, settlement }) {
+export async function runBudgetedAttempt({ provider, operation, model, ceiling, retry = false, authorize, invoke, settlement, creation }) {
   const namespace = budgetNamespace();
   let transition;
+  if (creation && !budgetEnabled()) throw new AiBudgetError('budget-unavailable');
   if (budgetEnabled()) {
     const attemptId = randomUUID();
-    const reserved = await budgetRpc('ai_budget_reserve', {
+    const reserved = await budgetRpc(creation ? 'creation_budget_reserve' : 'ai_budget_reserve', {
+      ...creation,
       p_id: attemptId, p_provider: provider, p_operation: operation, p_model: model,
       p_version: BUDGET_PRICING_VERSION, p_ceiling: ceiling, p_retry: retry,
     }, namespace);

@@ -1,3 +1,4 @@
+import { rejectUnsafeServices } from '../../server/environmentIsolation.js';
 // Candidate index for the asset-cache matcher (added 2026-08-14): lists every
 // cached game in the Blob store as an entry-shaped "card" (no images), so the
 // matcher can reuse the shared population on ANY device — not just the browser
@@ -45,6 +46,7 @@ const toCard = (id, meta) => ({
 });
 
 export default async function handler(req, res) {
+  if (rejectUnsafeServices(res)) return;
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;

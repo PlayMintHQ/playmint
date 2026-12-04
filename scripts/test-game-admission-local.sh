@@ -57,4 +57,10 @@ start playmint-quota-auth \
 start playmint-quota-http --entrypoint sleep curlimages/curl:8.12.1 infinity
 ready docker exec playmint-quota-http curl -fsS --noproxy '*' http://playmint-quota-auth:9999/health
 ready docker exec playmint-quota-http curl -fsS --noproxy '*' http://playmint-quota-rest:3000/
+# GoTrue has initialized auth.users and auth.uid() at this point.
+for file in 20260919120000_profiles 20260927000000_games 20260929120000_games_update_grant 20261031000000_games_public_read 20261103000000_games_remix_guard; do
+  docker exec -i playmint-quota-db psql -U postgres -v ON_ERROR_STOP=1 < "supabase/migrations/$file.sql"
+done
+docker exec playmint-quota-db psql -U postgres -c "grant usage on schema auth to anon, authenticated; notify pgrst, 'reload schema';"
+ready docker exec playmint-quota-http curl -fsS --noproxy '*' 'http://playmint-quota-rest:3000/games?limit=0'
 node scripts/test-game-admission-postgrest.mjs --local

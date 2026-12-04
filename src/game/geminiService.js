@@ -1,3 +1,4 @@
+import { requirePlayableMode } from './modes/catalog.js';
 import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils';
 import { generateAssetDirections } from './assetPipeline/promptDesigner';
 import { isGeminiConfigured } from './assetPipeline/providers/geminiImage';
@@ -31,10 +32,8 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
 
     // A selected mode is authoritative. An inherited mode is only a hint
     // when the player has not picked a mode for this generation.
-    const resolvedMode = options.mode || (parsed.modeExplicit ? parsed.mode : options.suggestedMode || parsed.mode);
-    const gameType = resolvedMode === 'action_quest' ? 'platformer'
-      : resolvedMode === 'shooter_arena' ? 'shooter'
-      : 'runner';
+    const requested = options.mode ?? (parsed.modeExplicit ? parsed.mode : options.suggestedMode || parsed.mode);
+    const { key: resolvedMode, gameType } = requirePlayableMode(requested ?? 'standard');
 
     // Theme may be null: prompts matching none of the predefined themes get their
     // art direction and title derived from the prompt text itself (no more

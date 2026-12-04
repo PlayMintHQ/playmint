@@ -1,3 +1,4 @@
+import { modeLabel } from '../game/modes/catalog.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { getPublicGame, setGameVisibility } from '../game/savedGames';
 import ConfirmDialog from './ConfirmDialog';
@@ -5,14 +6,6 @@ import { THEME_ART_URLS } from '../game/themes';
 import { IconPlay, IconShare, IconRemix, IconGlobe } from './Icons';
 import { navigate } from '../router';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
-
-const MODE_LABELS = {
-  runner: 'Runner',
-  platformer: 'Action Quest',
-  shooter: 'Shooter Arena',
-};
-
-const modeLabel = (mode) => MODE_LABELS[mode] || 'Game';
 
 const formatDate = (iso) => {
   if (!iso) return '';

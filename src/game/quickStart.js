@@ -1,3 +1,4 @@
+import { requirePlayableMode } from './modes/catalog.js';
 // Quick Start world pool (2026-11-07).
 //
 // Client report: "Quick Start / random generation always returns the same Runner",
@@ -111,7 +112,7 @@ export const QUICK_START_WORLDS = {
 // heroes (RUNNER_HERO_CLAUSE). Action Quest keeps the 'side' pool.
 QUICK_START_WORLDS.runner = QUICK_START_WORLDS.side;
 
-export const viewForMode = (mode) => (mode === 'shooter_arena' ? 'topdown' : mode === 'standard' ? 'runner' : 'side');
+export const viewForMode = (mode) => (mode == null ? 'side' : requirePlayableMode(mode).quickStartView);
 
 // One key per world and view; mode-agnostic within a view (a side-view set
 // serves Runner AND Action Quest). Normal quality tier only: a Quick Start is

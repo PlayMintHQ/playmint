@@ -1,3 +1,4 @@
+import { rejectUnsafeServices } from '../../server/environmentIsolation.js';
 // Client-upload token endpoint for the asset cache's server backend (Vercel Blob).
 // The browser asks this route for a scoped one-time token, then uploads DIRECTLY
 // to Blob storage (no function body-size limit, no double bandwidth). The read
@@ -29,6 +30,7 @@ const publicBaseUrl = () => {
 };
 
 export default async function handler(req, res) {
+  if (rejectUnsafeServices(res)) return;
   // GET = discovery: tell the client where the public store lives. The value is
   // public by design (it appears in every asset URL).
   if (req.method === 'GET') {

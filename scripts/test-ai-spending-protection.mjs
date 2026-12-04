@@ -70,6 +70,7 @@ globalThis.fetch = async (raw, options) => {
   throw new Error(`Unexpected mock URL ${url.origin}${url.pathname}`);
 };
 
+Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production' }); // Mock deployment with isolated transport.
 try {
   const estimate = { action: 'estimate', image: 'AA==' };
   for (const value of ['true', '1']) {

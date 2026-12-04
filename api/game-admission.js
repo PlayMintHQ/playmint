@@ -1,7 +1,9 @@
+import { rejectUnsafeServices } from '../server/environmentIsolation.js';
 import { closeGameAdmission, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError } from '../server/gameAdmission.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 
 export default async function handler(req, res) {
+  if (rejectUnsafeServices(res)) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

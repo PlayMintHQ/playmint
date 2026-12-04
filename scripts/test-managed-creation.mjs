@@ -1,0 +1,101 @@
+// Exercise the server worker and use real PostgreSQL locks, roles and transactions.
+// The supplied container must be disposable, network=none, with the two
+// foundation migrations and their budget/admission prerequisites applied.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import { runManagedCreation } from '../server/managedCreation.js';
+import { creationActor } from '../server/gameAdmission.js';
+import { creationReport } from './report-creations.mjs';
+
+const exec = promisify(execFile);
+const container = process.argv[2];
+const database = process.argv[3] || 'postgres';
+if (!container) throw new Error('Pass the isolated Postgres container name.');
+const docker = async (...args) => (await exec('docker', args)).stdout.trim();
+assert.equal(await docker('inspect','--format','{{.HostConfig.NetworkMode}}',container),'none');
+const sql = query => docker('exec',container,'psql','-U','postgres','-d',database,'-XqAt','-v','ON_ERROR_STOP=1','-c',query);
+const val = value => value == null ? 'null' : "'" + String(value).replaceAll("'","''") + "'";
+const ns = 'foundation-' + randomUUID().slice(0,8);
+const plans = 'playmint_creation_private.plans';
+const runs = 'playmint_creation_private.creations';
+const ledger = 'playmint_ai_private.ai_provider_attempts';
+await sql(`insert into playmint_creation_private.policy(namespace) values ('${ns}');
+  insert into playmint_creation_private.reporting_policy(namespace) values ('${ns}');
+  insert into playmint_ai_private.ai_spend_policy(namespace,paused,gemini_paused) values ('${ns}',false,false);`);
+Object.assign(process.env, { SUPABASE_URL:'http://127.0.0.1:4899', SUPABASE_SERVICE_ROLE_KEY:'fixture-service', SUPABASE_ANON_KEY:'fixture-anon',
+  VERCEL_ENV:'preview', PLAYMINT_GAME_ADMISSION_NAMESPACE:ns, PLAYMINT_AI_BUDGET_NAMESPACE:ns });
+delete process.env.VERCEL;
+globalThis.fetch = async (url, opts) => {
+  const { origin, pathname } = new URL(url);
+  assert.equal(origin,'http://127.0.0.1:4899');
+  if (pathname === '/auth/v1/user') return Response.json({ id: 'test-account' });
+  assert.match(pathname,/^\/rest\/v1\/rpc\/[a-z_]+$/);
+  const fields = Object.entries(JSON.parse(opts.body)).map(([key,v]) => {
+    assert.match(key,/^p_[a-z_]+$/);
+    return key + ' => ' + val(v);
+  });
+  const result = await sql(`set role service_role; select public.${pathname.split('/').at(-1)}(${fields.join(',')});`);
+  return Response.json(result.startsWith('{') ? JSON.parse(result) : result);
+};
+const req = (id = randomUUID(), signed = false) => ({ headers: { 'x-playmint-game-run':id, ...(signed && { authorization:'Bearer fixture' }) },
+  socket:{ remoteAddress:'192.0.2.1' } });
+const fresh = () => ({ artifactId:randomUUID(), reusedSlots:8, generatedSlots:1 });
+const create = async () => fresh();
+const run = (request, mode, worker = create, mockProvider) => runManagedCreation({ req:request, mode, create:worker, mockProvider });
+assert.equal((await run(req(),'runner')).status,'unconfigured');
+await sql(`insert into ${plans} values ('${ns}','free',1,0,null),('${ns}','creator',2,900,9000)`);
+await sql(`insert into ${plans} values ('${ns}','founder',50,500,null);
+  insert into playmint_creation_private.founder_seats(namespace,seat) values ('${ns}',1);
+  insert into playmint_creation_private.entitlements values ('${ns}','${'f'.repeat(64)}','founder',1)`);
+await assert.rejects(sql(`insert into playmint_creation_private.entitlements values ('${ns}','${'e'.repeat(64)}','founder',1)`), /duplicate/);
+await assert.rejects(sql(`insert into playmint_creation_private.entitlements values ('${ns}','${'e'.repeat(64)}','founder',2)`), /foreign key/);
+const signed = req(randomUUID(),true);
+const user = creationActor(signed,{ isAuth:true,userId:'test-account' }).p_subject;
+await sql(`insert into playmint_creation_private.entitlements values ('${ns}','${user}','creator')`);
+let dispatches = 0;
+const denied = () => { throw new Error('real provider dispatch attempted'); };
+const simulate = async () => { dispatches++; throw new Error('simulated failed request'); };
+const failed = req();
+const failedJob = async job => {
+  await job.attempt({ provider:'gemini',operation:'image',model:'fixture',ceiling:50000,invoke:denied,settlement:() => ({}) });
+  return fresh();
+};
+await assert.rejects(run(failed,'runner',failedJob,simulate),/simulated failed request/);
+assert.equal((await run(failed,'runner')).status,'failed');
+assert.equal(dispatches,1);
+const [record] = (await sql(`select id from ${ledger} where namespace='${ns}' and outcome='failed'`)).split('\n');
+assert.ok(record);
+const guestRequests = [req(),req(),req()];
+const modes = ['runner','action-quest','shooter-arena'];
+const races = await Promise.all(guestRequests.map((request,i) => run(request,modes[i])));
+assert.deepEqual(races.map(row => row.status).sort(),['completed','quota','quota']);
+const winner = races.findIndex(row => row.status === 'completed');
+assert.deepEqual(await run(guestRequests[winner],modes[winner],denied),races[winner]);
+assert.equal((await run(guestRequests[winner],modes[(winner+1)%3])).status,'conflict');
+const change = await Promise.all([run(signed,'runner'),run(req(randomUUID(),true),'action-quest'),run(req(randomUUID(),true),'shooter-arena')]);
+assert.equal(change.filter(row => row.status === 'completed').length,2);
+await sql(`update ${plans} set monthly_limit=3 where namespace='${ns}' and plan='creator'`);
+assert.equal((await run(req(randomUUID(),true),'shooter-arena')).status,'completed');
+const previous = await sql(`update ${runs} set month_start=(month_start - interval '1 month')::date where namespace='${ns}' and plan='free' and state='completed' returning id`);
+assert.ok(previous);
+const abandoned = req();
+const guest = creationActor(abandoned,{ isAuth:false,admissionIp:'192.0.2.1' }).p_subject;
+const id = abandoned.headers['x-playmint-game-run'];
+await sql(`select public.creation_reserve('${ns}','${guest}','${id}','runner');
+  update ${runs} set expires_at=now()-interval '1 second' where namespace='${ns}' and id='${id}'`);
+assert.equal((await run(abandoned,'runner')).status,'expired');
+assert.equal(await sql(`select public.creation_finish('${ns}','${guest}','${id}','${randomUUID()}',1,0)`),'expired');
+assert.equal((await run(req(),'runner')).status,'completed');
+await assert.rejects(sql(`set role anon; select public.creation_report('${ns}',current_date)`),/permission denied/);
+await assert.rejects(sql(`set role authenticated; select public.creation_finish('${ns}','${guest}','${id}',null,0,0)`),/permission denied/);
+await assert.rejects(sql(`set role service_role; update ${plans} set monthly_limit=99`),/permission denied/);
+await sql(`insert into playmint_creation_private.attempt_billing values ('${ns}','${record}','fixture-invoice',0.051)`);
+const data = JSON.parse(await sql(`select public.creation_report('${ns}',(now() at time zone 'UTC')::date)`));
+const report = creationReport(data);
+assert.equal(report.byPlan.free.failedRequests,1);
+assert.equal(report.byPlan.free.billedEur,.051);
+assert.equal(report.byPlan.free.missingEstimates,1);
+assert.equal(report.byPlan.creator.billedEur,0);
+console.log('PASS concurrent cross-mode quotas, actor/plan isolation, replay, month rollover, expiry, failure refund, attempt billing, report and role grants.');

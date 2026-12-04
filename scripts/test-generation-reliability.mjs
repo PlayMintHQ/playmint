@@ -38,6 +38,7 @@ for (const name of ['SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_ANON_KEY', 'V
 process.env.GEMINI_API_KEY = 'local-test-key';
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => null } });
 
+Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production' }); // Mock deployment with isolated transport.
 const logged = [];
 console.warn = (...args) => logged.push(args);
 try {

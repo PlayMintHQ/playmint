@@ -1,15 +1,11 @@
+import { rejectUnsafeServices } from '../server/environmentIsolation.js';
+import { modeLabel } from '../src/game/modes/catalog.js';
 // Social Crawler & Meta Tag Preview Endpoint for Public Games (October 2026 Milestone §2C).
 // Serves server-populated Open Graph & Twitter meta tags for /g/:id so shared links on
 // Discord, Twitter, WhatsApp, iMessage, and Facebook render rich rich preview cards.
 
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-
-const MODE_LABELS = {
-  runner: 'Runner',
-  platformer: 'Action Quest',
-  shooter: 'Shooter Arena'
-};
 
 // Meta values are HTML ATTRIBUTES. A title/description containing `"` (almost
 // every description does — it quotes the game title) would close the content
@@ -41,6 +37,7 @@ const publicBaseUrl = () => {
 };
 
 export default async function handler(req, res) {
+  if (rejectUnsafeServices(res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).send('Method not allowed');
     return;
@@ -139,7 +136,7 @@ export default async function handler(req, res) {
   // Construct meta content
   const origin = requestOrigin(req);
   const title = String(game.title || 'PlayMint Game').slice(0, 80);
-  const modeName = MODE_LABELS[game.mode] || 'Game';
+  const modeName = modeLabel(game.mode);
   const creator = game.creator_name || 'Community Creator';
   const desc = `Play "${title}", a procedural 2D ${modeName} created by ${creator} on PlayMint.`;
 

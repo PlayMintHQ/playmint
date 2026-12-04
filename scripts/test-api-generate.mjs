@@ -3,6 +3,10 @@
 
 import handler from '../api/generate.js';
 
+// Exercise production routing with no upstream credentials or network transport.
+for (const name of ['GEMINI_API_KEY', 'SUPABASE_URL', 'VITE_SUPABASE_URL']) delete process.env[name];
+globalThis.fetch = () => { throw new Error('Unexpected network request in gateway test'); };
+Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production' }); // Mock deployment with isolated transport.
 let passed = 0;
 let failed = 0;
 
