@@ -1,3 +1,4 @@
+import { laserTexture, refreshLaser } from '../visualQuality/laser.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
 import ContextBossCombat, { compatibleBossTexture } from '../bosses/Combat';
@@ -12,6 +13,7 @@ export default class ArenaBoss {
   constructor(mode) {
     this.mode = mode;
     const { scene } = mode;
+    this.nextLaser = mode.scene.time.now + 800;
     this.tuning = bossProfile('shooter', scene.gameConfig.difficulty);
     this.unobstructedGrid = buildNavGrid({ width: mode.worldWidth, height: mode.worldHeight });
     const profile = scene.contextualBoss;
@@ -97,8 +99,11 @@ export default class ArenaBoss {
   update(time, delta) {
     const { mode, fighter } = this;
     if (!fighter.active) return;
+    const shots=this.context?.shots || this.projectiles;
+    for(const shot of shots.getChildren()) refreshLaser(mode.scene,shot);
     if (this.context) {
       this.context.update(delta, (distance) => this.navigate(distance, true));
+      if (['move','idle','recover'].includes(this.context.phase)) this.fireWhileMoving(time,shots);
       return;
     }
     const { scene, navGrid, navDist, walkRects } = mode;
@@ -134,6 +139,26 @@ export default class ArenaBoss {
     }
 
     this.navigate(distance);
+    this.fireWhileMoving(time,shots);
+  }
+
+  fireWhileMoving(time,shots) {
+    const {mode,fighter}=this;
+    const target=mode.scene.player.body.center;
+    const distance=Math.hypot(target.x-fighter.x,target.y-fighter.y);
+    // Keep room in the shared pool for the next telegraphed volley.
+    if(time<this.nextLaser || distance<80 || distance>510 || shots.countActive(true)>=3 ||
+       !mode.hasLineOfSight(fighter.x,fighter.y,target.x,target.y)) return;
+    const dx=(target.x-fighter.x)/distance, dy=(target.y-fighter.y)/distance;
+    const x=fighter.x+dx*32, y=fighter.y+dy*32;
+    if(!segmentClear(fighter.x,fighter.y,x,y,mode.walkRects,5)) return;
+    const shot=shots.get();
+    if(!shot)return;
+    shot.isArenaLaser=true;
+    shot.setTexture(laserTexture(mode.scene)).setDepth(6);
+    shot.fireAt(x,y,target.x,target.y,Math.min(295,mode.moveSpeed*1.12));
+    shot.body.setSize(12,6,true);shot.lifespan=1450;
+    this.nextLaser=time+(fighter.health<=this.tuning.health/2?530:740);
   }
 
   navigate(distance, contextual = false) {
@@ -142,7 +167,7 @@ export default class ArenaBoss {
     const { player } = scene;
     const angle = Phaser.Math.Angle.Between(fighter.x, fighter.y, player.x, player.y);
     const inSight = mode.hasLineOfSight(fighter.x, fighter.y, player.x, player.y);
-    const attackRange = Phaser.Math.Clamp(mode.fireRange * 0.75, 140, 260);
+    const attackRange = 115;
     const speed = Phaser.Math.Clamp(mode.enemySpeed * 0.8, 68, 138);
     if (distance > attackRange || !inSight) {
       const target = navDist ? steerPoint(navGrid, navDist, walkRects,
@@ -177,6 +202,7 @@ export default class ArenaBoss {
       const dx = Math.cos(direction), dy = Math.sin(direction);
       const projectile = this.projectiles.get();
       if (!projectile) break;
+      projectile.isArenaLaser=false;
       projectile.setTexture(BOLT_TEXTURE).setDepth(6);
       projectile.fireAt(fighter.x + dx * 36, fighter.y + dy * 36, fighter.x + dx * 100, fighter.y + dy * 100,
         Phaser.Math.Clamp(mode.moveSpeed * 1.08, 180, 300));

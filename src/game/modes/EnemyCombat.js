@@ -1,3 +1,5 @@
+import { cue } from '../visualQuality/arcadeMotion.js';
+import { laserTexture, refreshLaser } from '../visualQuality/laser.js';
 import { questAttackCooldown } from '../combat/questAttackTiming.js';
 import { meleeSpacing } from '../combat/contact.js';
 import Projectile from '../objects/Projectile';
@@ -55,6 +57,7 @@ export default class EnemyCombat {
         if (enemy?.active && enemy.encounter?.aim) this.windingUp++;
       }
     }
+    if (!this.sideView) for (const shot of this.shots.getChildren()) refreshLaser(this.scene,shot);
     this.markers.clear();
   }
 
@@ -96,6 +99,7 @@ export default class EnemyCombat {
       } else {
         // Physics overlap already deals contact damage and respects shields.
         if (this.scene.physics.world.intersects(enemy.body, this.scene.player.body)) return false;
+        cue(enemy,'melee');
         state.swing = { angle: Math.atan2(to.y - from.y, to.x - from.x), time: 150 };
         this.scene.damagePlayer();
       }
@@ -150,7 +154,9 @@ export default class EnemyCombat {
     };
     const bolt = this.shots.get();
     if (!bolt) return false;
-    bolt.setTexture(this.bolt).setDepth(5);
+    bolt.isArenaLaser=!this.sideView;
+    bolt.setTexture(this.sideView?this.bolt:laserTexture(this.scene)).setDepth(5);
+    cue(enemy,this.sideView?'bow':'fire');
     const speed = Math.min(this.pressure.projectileSpeed, Math.max(120, this.playerSpeed() * 1.35));
     bolt.fireAt(muzzle.x, muzzle.y, aim.x, aim.y, speed);
     const { body } = bolt;

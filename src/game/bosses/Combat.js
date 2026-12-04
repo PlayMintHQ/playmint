@@ -107,7 +107,10 @@ export default class ContextBossCombat {
       return;
     }
     if (this.phase === 'recover') {
-      if (this.remaining > 0) return;
+      if (this.remaining > 0) {
+        if (!lane) { fighter.setRotation(Math.atan2(target.y-center.y,target.x-center.x)); navigate(distance); }
+        return;
+      }
       this.setPhase('idle');
     }
 
@@ -208,6 +211,7 @@ export default class ContextBossCombat {
         if (!segmentClear(from.x, from.y, x, y, this.solids(), 8)) continue;
         const shot = this.shots.get();
         if (!shot) break;
+        shot.isArenaLaser=false;
         shot.setTexture(this.shotTexture).setDepth(TELEGRAPH_DEPTH);
         shot.fireAt(x, y, x + dx, y + dy, speed);
         shot.body.setSize(this.tuning.projectile.width, this.tuning.projectile.height, true);

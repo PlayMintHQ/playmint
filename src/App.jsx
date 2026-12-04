@@ -1155,7 +1155,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
     //    fix (fewer than 4 run frames, a cycle that still stutters);
     //  - shooter: characters drawn before the overhead checks (the "lying down"
     //    Nov 3 sprites).
-    const needsSheet = !isShooter && (!playerMeta.frames || audit.needsRepair === true);
+    const needsSheet = !playerMeta.motionKit && !isShooter && (!playerMeta.frames || audit.needsRepair === true);
     const needsTopdown = isShooter && audit.staleCast === true;
     if (!needsSheet && !needsTopdown) return;
     if (!isGeminiConfigured()) return;

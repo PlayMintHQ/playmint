@@ -49,7 +49,8 @@ function positionActor(proxy, actor, mode, slot, retro) {
   const runner = mode === 'runner';
   const foot = body.offset.y + body.sourceHeight;
   const middle = body.offset.x + body.sourceWidth / 2;
-  const height = (retro ? 2.10 : 1.88) * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
+  const standard=mode==='quest' && actor!==actor.scene.gameModeManager.activeMode.boss;
+  const height = standard ? 96*90/79 : (retro ? 2.10 : 1.88) * body.sourceHeight * Math.abs(actor.scaleY) / (runner ? .70 : .85);
   proxy.setOrigin(.5, slot.rig.anchorY).setPosition(
     actor.x + (middle - actor.displayOriginX) * actor.scaleX,
     actor.y + (foot - actor.displayOriginY) * actor.scaleY,

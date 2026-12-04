@@ -64,7 +64,9 @@ export function drawMotion(proxy,scene,actor,role,method,renderer,camera,parent)
   const key='vq-motion-'+role;
   if (!role || !scene.textures.exists(key)) return false;
   const arena=clips[role].directions===8;
-  const size=arena ? actor.body.height*2.35 : actor.body.height*2.55;
+  // The largest saved standard fighter occupied 96 world pixels from head to foot.
+  const standard=actor!==scene.gameModeManager.activeMode.boss;
+  const size=arena ? actor.body.height*2.75 : standard ? 96*104/78 : Math.max(148,actor.body.height*2.9);
   proxy.setTexture(key,motionFrame(scene,actor,role)).setOrigin(.47,arena ? .53 : .875)
     .setDisplaySize(size,size).setPosition(arena ? actor.x : actor.x+(actor.body.offset.x+actor.body.sourceWidth/2-actor.displayOriginX)*actor.scaleX,
       arena ? actor.y : actor.y+(actor.body.offset.y+actor.body.sourceHeight-actor.displayOriginY)*actor.scaleY)

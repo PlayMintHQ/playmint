@@ -3,7 +3,7 @@ import { artTrial } from '../game/artTrial/session';
 import { items } from '../game/loot/rules';
 import React, { useEffect, useRef, useState } from 'react';
 import { hasQuestSkins, usingGemini, selectGemini } from '../game/questPreview/skins.js';
-import { IconFullscreen, IconFullscreenExit, IconMenu } from './Icons';
+import { IconEdit, IconFullscreen, IconFullscreenExit, IconMenu } from './Icons';
 import AccountButton from '../auth/AccountButton';
 import AudioSettings from './AudioSettings';
 import './HudProgress.css';
@@ -62,7 +62,7 @@ const HudHeader = ({
     action();
   }
   return (
-    <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
+    <div data-family={artTrial ? style : liveParams.artFamily} className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
       {/* Top row: Logo + Controls (always single line) */}
       <div className="hud-header__row">
         {/* LEFT: Logo (clickable) */}
@@ -102,6 +102,13 @@ const HudHeader = ({
             </button>
           )}
 
+          {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline hud-header__icon-btn"
+            title="Quick Edit" aria-label="Quick Edit" onClick={() => choose(onEditPrompt)}><IconEdit /></button>}
+          <button type="button" className="pm-btn pm-btn-outline hud-header__icon-btn"
+            title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            onClick={() => choose(isFullscreen ? onExitFullscreen : onFullscreen)}>
+            {isFullscreen ? <IconFullscreenExit /> : <IconFullscreen />}
+          </button>
           <AccountButton compact onMyGames={onMyGames} />
           <div className="hud-options" ref={options}>
             <button type="button" ref={trigger} className="pm-btn pm-btn-primary hud-header__icon-btn"
@@ -109,12 +116,8 @@ const HudHeader = ({
               <IconMenu />
             </button>
             {optionsOpen && <div className="hud-options__panel" role="group" aria-label="Game options">
-              {onEditPrompt && <button onClick={() => choose(onEditPrompt)}>Quick Edit</button>}
               <AudioSettings open={audioSettingsOpen} onOpenChange={onAudioSettingsChange} />
               <button onClick={() => choose(onMenuOpen)}>Game settings</button>
-              <button onClick={() => choose(isFullscreen ? onExitFullscreen : onFullscreen)}>
-                {isFullscreen ? <IconFullscreenExit /> : <IconFullscreen />} {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              </button>
               {canSave && <button disabled={saveState === 'saving'} onClick={() => choose(onSave)}>Save to My Games</button>}
               {onRemix && <button onClick={() => choose(onRemix)}>Remix game</button>}
             </div>}

@@ -1,3 +1,4 @@
+import { paintArcadeArchitecture } from './arcadeArchitecture.js';
 import { renderFamily } from './families.js';
 
 // These textures occupy the native fallback frames exactly. Generated props
@@ -79,6 +80,7 @@ function makeDepthStrip(scene, forest) {
       polygon('#97745f',[[x,top+8],[x+9,top],[x+23,top+3],[x+12,top+7]]);
     }
   }
+  paintArcadeArchitecture(c,forest);
   tex.refresh();
   tex.setFilter(1);
   return key;

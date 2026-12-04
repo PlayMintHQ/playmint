@@ -1,3 +1,4 @@
+import { paintArenaCover } from './arcadeArchitecture.js';
 // Fixed-size seamless pixel tiles. The cycle closes in space and time so
 // adjacent stretches of the same river share reflections and flowing crust.
 const water = ['#102e53','#184364','#205475','#266c89','#3390a2','#53b8ba','#91d5cb','#d1efdf'];
@@ -40,6 +41,7 @@ export function arcadeStructure(source,role,theme) {
   const c=out.getContext('2d');c.drawImage(source,0,0);
   c.save();c.globalCompositeOperation='source-atop';c.scale(out.width/192,out.height/96);
   if (role==='cover' && steel) {
+    paintArenaCover(c);
     for (const x of [17,143]) {
       c.fillStyle='#192532';c.fillRect(x,18,32,12);
       c.fillStyle='#7792a1';c.fillRect(x,17,32,2);
