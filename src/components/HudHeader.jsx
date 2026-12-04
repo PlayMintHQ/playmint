@@ -20,7 +20,6 @@ const HudHeader = ({
   onSave,
   saveState,
   canSave,
-  playerAnimState,
   onRemix,
   onEditPrompt,
   audioSettingsOpen,
@@ -190,18 +189,6 @@ const HudHeader = ({
         </div>
       )}
 
-      {/* Player-animation repair. This game's sprite sheet failed its quality
-          gates, so the player boots static; App is redrawing it in the
-          background. Honest, non-blocking, and it says so rather than leaving
-          the player to look frozen with no explanation. */}
-      {playerAnimState === 'running' && (
-        <p className="hud-note" role="status">Animating your character…</p>
-      )}
-      {playerAnimState === 'failed' && (
-        <p className="hud-note hud-note--warn" role="status">
-          This character came out static — generating a new one could not be completed.
-        </p>
-      )}
     </div>
   );
 };

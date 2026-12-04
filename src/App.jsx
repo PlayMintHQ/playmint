@@ -1288,8 +1288,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
     }
   };
 
-  // One in-flight edit at a time. Starting one also stops a background player
-  // repair: its result would otherwise land on top of the edited game.
+  // Only the most recent explicit edit may apply its result.
   function beginEdit() {
     editTokenRef.current?.cancel();
     const token = createCancelToken();

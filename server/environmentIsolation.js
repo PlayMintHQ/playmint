@@ -3,7 +3,7 @@ import process from 'node:process';
 // Preview builds can set NODE_ENV=production. Only the deployment environment
 // identifies a production gateway. Everything else uses local test resources.
 const foundationBranches = new Set([
-  'feat/game-modes-foundation', 'feature/rpg-lite', 'feature/football-lite',
+  'feat/game-modes-foundation', 'feat/game-modes-visual-foundation', 'feature/rpg-lite', 'feature/football-lite',
   'feature/fighting-arena', 'feature/racing-rush',
 ]);
 export const isIsolatedEnvironment = (env = process.env) =>

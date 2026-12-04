@@ -1,9 +1,10 @@
 """Verify the guest creator, including a handoff with a contradictory prompt."""
+import os
 import shutil
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
-ORIGIN = "http://127.0.0.1:4188"
+ORIGIN = os.environ.get("PLAYMINT_AUDIO_TEST_URL", "http://127.0.0.1:4188").rstrip("/")
 
 def check(browser, mobile):
     context = browser.new_context(viewport={"width": 393 if mobile else 1280, "height": 850},

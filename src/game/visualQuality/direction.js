@@ -1,7 +1,8 @@
+import { worldMaterials } from './worldMaterials.js';
 import { resolveFamily } from './families.js';
-import { playableModes } from '../modes/catalog.js';
+import { gameModes } from '../modes/catalog.js';
 const VERSION = 1;
-const perspectives = Object.fromEntries(playableModes.map(mode => [mode.gameType, mode.view]));
+const perspectives = Object.fromEntries(gameModes.map(mode => [mode.gameType || mode.id, mode.view]));
 const materials = {
   forest: ['moss-covered stone and dark soil', 'dappled canopy light'],
   city: ['dark alloy, asphalt and neon trim', 'cool light with controlled neon reflections'],
@@ -20,6 +21,7 @@ export function makeArtDirection(config, design = {}) {
   const [material, lighting] = materials[theme];
   const { styleSummary, colorPalette, accentPalette } = design.styleGuide || {};
   const request = config.sourcePrompt || config.userPrompt || '';
+  const world = worldMaterials(request);
   const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
   const painted = family !== 'retro';
   return {
@@ -29,9 +31,9 @@ export function makeArtDirection(config, design = {}) {
     view: perspectives[gameType],
     theme,
     style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : brief(styleSummary, 240) || 'detailed pixel art',
-    palette: brief(colorPalette, 160) || null,
+    palette: brief(colorPalette, 160) || world?.palette || null,
     accent: brief(accentPalette, 100) || null,
-    material: brief(design.subjects?.floor, 160) || material,
+    material: brief(design.subjects?.floor, 160) || world?.material || material,
     lighting,
     // Source detail guides. Gameplay dimensions still come from Phaser.
     density: painted ? 'fine painted material detail' : gameType === 'shooter' ? 'compact top-down clusters' : 'fine side-view clusters',

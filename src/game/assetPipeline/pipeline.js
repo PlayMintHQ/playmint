@@ -12,6 +12,7 @@ import { auditGeneratedSprites } from '../visualQuality/audit.js';
  */
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
+import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
@@ -1380,7 +1381,7 @@ async function generateAssetsInRun({
         }
         return null;
       };
-      if ((!artFamily || artFamily === 'retro') && !animOff && !pixellabUnavailable && runState.gameType === 'runner' && baseSrc) {
+      if (acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro') && !animOff && !pixellabUnavailable && baseSrc) {
         try {
           const r = await tryPixellabSheet();
           if (r) {
@@ -2362,7 +2363,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
 
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
-    artFamily: direction.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
+    artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
   });
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
@@ -2547,7 +2548,7 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
   }
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
-    artFamily: direction.family,
+    artFamily: direction?.family,
     admission,
     finalPrompts,
     slots,

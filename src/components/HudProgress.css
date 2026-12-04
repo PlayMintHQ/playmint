@@ -16,3 +16,8 @@
 .hud-progress__hearts { display: flex; gap: 3px; color: var(--pm-text-muted); font-size: 1.125rem; }
 .hud-progress__heart--full { color: #ff7eaa; }
 .hud-progress__boss progress { width: min(30vw, 160px); accent-color: #ff8f97; }
+
+@media (max-width: 560px) {
+  .hud-header__row { flex-wrap: wrap; row-gap: 2px; }
+  .hud-header__controls { flex: 1 1 auto; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+}

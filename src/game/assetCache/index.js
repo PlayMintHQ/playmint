@@ -791,11 +791,11 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
           const redrawn = await redrawOverEntry({
             entry, baseImages: rehydrated, slots: stale,
             config: { ...artOnlyConfig(entry.config), ...config, sourcePrompt: entry.sourcePrompt || userPrompt || '' },
-            userPrompt, promptKey, onProgress, cancelToken, t0, label, admission: false,
+            userPrompt, promptKey, onProgress, cancelToken, t0, label, admission,
             reason: 'exact hit with characters drawn before today\'s checks'
           });
           return {
-            config: { ...artOnlyConfig(entry.config), gameType: config.gameType, gameId: redrawn.gameId, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+            config: { ...artOnlyConfig(entry.config), artFamily, artFamilyChoice: config.artFamilyChoice, gameType: config.gameType, gameId: redrawn.gameId, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
             preloadedImages: redrawn.preloadedImages,
             assetMeta: redrawn.assetMeta,
             fromCache: true
@@ -817,7 +817,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         };
         bumpStats('exact');
         return {
-          config: { ...artOnlyConfig(entry.config), gameType: config.gameType, gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+          config: { ...artOnlyConfig(entry.config), artFamily, artFamilyChoice: config.artFamilyChoice, gameType: config.gameType, gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
           preloadedImages,
           assetMeta,
           fromCache: true

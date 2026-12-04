@@ -83,7 +83,22 @@ export default class HitFx {
 
   burst(x, y, { color = 0xffffff, count = 10, speed = 200, lifespan = 420, gravityY = 320, scale = 1 } = {}) {
     if (!this.scene.add) return;
-    const emitter = this.scene.add.particles(x, y, DOT_TEXTURE, {
+    const arcade = this.scene.visualDirection?.family === 'retro';
+    const texture = arcade ? 'arcade-impact-shard' : DOT_TEXTURE;
+    if (arcade && !this.scene.textures.exists(texture)) {
+      const spark = this.scene.textures.createCanvas(texture, 11, 7);
+      const c = spark.context;
+      c.fillStyle = '#777395';
+      c.fillRect(1, 3, 8, 3);
+      c.fillStyle = '#ffd8b0';
+      c.fillRect(3, 2, 7, 2);
+      c.fillStyle = '#ffffff';
+      c.fillRect(6, 1, 4, 2);
+      spark.refresh();
+      spark.setFilter(1);
+    }
+    const emitter = this.scene.add.particles(x, y, texture, {
+      ...(arcade && { rotate: { min: 0, max: 360 } }),
       speed: { min: speed * 0.3, max: speed },
       angle: { min: 0, max: 360 },
       scale: { start: scale, end: 0 },

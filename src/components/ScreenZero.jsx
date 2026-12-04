@@ -898,8 +898,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   }}>
                     <input className="pm-input" aria-label="Gemini API key" type="password" value={keyInput}
                       autoComplete="off" onChange={(e) => setKeyInput(e.target.value)} />
-                    {page === 'create' && !remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
-                <button type="submit" className="pm-btn pm-btn-muted">Save key</button>
+                    <button type="submit" className="pm-btn pm-btn-muted">Save key</button>
                   </form>
                 )}
               </details>

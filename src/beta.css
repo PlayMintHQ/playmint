@@ -654,6 +654,8 @@
 .pm-beta-settings-fields { display: grid; gap: .9rem; padding: .75rem 1rem 1rem; border-top: 1px solid var(--pm-border); }
 .pm-beta-settings-prompt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
 .pm-beta-settings-prompt .pm-input { min-width: 0; font-size: 1rem; }
+.pm-beta-art-style { display: grid; gap: .35rem; font-size: .875rem; }
+.pm-beta-art-style select,
 .pm-beta-settings-group select {
   width: 100%;
   min-height: 44px;
