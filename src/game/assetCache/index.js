@@ -1,3 +1,4 @@
+import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -464,7 +465,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     const localIds = new Set(local.map((e) => e.id));
     const remote = (await server.listGames())
       .filter((c) => c.schemaVersion === SCHEMA_VERSION && !localIds.has(c.id) && !c.derivedFrom && !c.assetMeta?.derivedFrom);
-    candidates = [...local, ...remote];
+    candidates = [...local, ...remote].filter(entry => cachedFamily(entry) === config.artFamily);
   } catch {
     return null;
   }
@@ -543,7 +544,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     entry = await server.getGame(verdict.matchId);
     fromServer = !!entry;
   }
-  if (!entry || entry.schemaVersion !== SCHEMA_VERSION) return null; // gone since listing
+  if (!entry || entry.schemaVersion !== SCHEMA_VERSION || cachedFamily(entry) !== config.artFamily) return null;
   let baseImages;
   try {
     baseImages = await rehydrateEntry(entry, cancelToken);
@@ -754,6 +755,9 @@ export function generateOrRestoreAssets(options) {
 }
 
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
+  const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
+  config = { ...config, artFamily };
+  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily;
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 
@@ -770,7 +774,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   if (promptKey) {
     const entry = await backend.findByPromptKey(promptKey);
     timeMark('cache-lookup');
-    if (entry && entry.schemaVersion === SCHEMA_VERSION && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
+    if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
         timeMark('rehydrate');

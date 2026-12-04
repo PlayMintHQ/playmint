@@ -1,3 +1,4 @@
+import { cachedFamily } from '../../src/game/visualQuality/families.js';
 import { rejectUnsafeServices } from '../../server/environmentIsolation.js';
 // Candidate index for the asset-cache matcher (added 2026-08-14): lists every
 // cached game in the Blob store as an entry-shaped "card" (no images), so the
@@ -26,6 +27,7 @@ const toCard = (id, meta) => ({
   sourcePrompt: meta.sourcePrompt || '',
   createdAt: meta.createdAt || null,
   config: {
+    artFamily: cachedFamily(meta),
     gameName: meta.config?.gameName ?? null,
     gameType: meta.config?.gameType ?? null,
     themeKey: meta.config?.themeKey ?? null

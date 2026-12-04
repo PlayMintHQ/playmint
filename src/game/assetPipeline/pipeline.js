@@ -704,6 +704,7 @@ async function generateAssetsInRun({
   // 'shooter' disables the side-view facing-QA mirror correction below — a
   // top-down sprite has no left/right facing for that heuristic to fix.
   gameType = null,
+  artFamily = null,
   // Overrides the per-run image-call backstop for THIS call only. Used by the
   // boot-time player-animation repair in App, which must stay cheap: it asks for
   // a single player_sheet (static base + one sheet attempt ≈ 3-4 calls) and must
@@ -1379,7 +1380,7 @@ async function generateAssetsInRun({
         }
         return null;
       };
-      if (!animOff && !pixellabUnavailable && runState.gameType === 'runner' && baseSrc) {
+      if ((!artFamily || artFamily === 'retro') && !animOff && !pixellabUnavailable && runState.gameType === 'runner' && baseSrc) {
         try {
           const r = await tryPixellabSheet();
           if (r) {
@@ -2288,7 +2289,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     themeKey: config.themeKey,
     assetDesignDirections: config.assetDesignDirections
   });
-  const direction = makeArtDirection(config, design);
+  const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
   design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
@@ -2361,7 +2362,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
 
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
-    admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
+    artFamily: direction.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
   });
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
@@ -2546,6 +2547,7 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
   }
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
+    artFamily: direction.family,
     admission,
     finalPrompts,
     slots,

@@ -8,7 +8,7 @@ import CreatorPanel from './components/CreatorPanel';
 import ScreenZero from './components/ScreenZero';
 import { GAME_PRESETS } from './gameConfig';
 import { generateGameConfig } from './game/geminiService';
-import { regenerateAssetSlots, createCancelToken, isGeminiConfigured } from './game/assetPipeline';
+import { regenerateAssetSlots, createCancelToken } from './game/assetPipeline';
 import { generateOrRestoreAssets, forkGameArt, makePromptKey, getGameById, THEME_KEYS, isGuestLimit } from './game/assetCache';
 import { frameImageFromSheet } from './game/assetPipeline/postprocess';
 import { encodeShareConfig, decodeShareConfig, hydrateAssetMetaLite, stripForShare } from './game/shareLink';
@@ -70,34 +70,6 @@ const withRunId = (config) => ({ ...(config || {}), saveRunId: newRunId() });
 // play are never "created" by the viewer (client report 2026-11-04: a stray
 // "PlayMint Core" row appeared in a library whose owner had generated nothing).
 const withNewGame = (config) => ({ ...withRunId(config), createdInSession: true });
-
-/**
- * Fold a boot-time player-animation repair's spend into the game's existing
- * cost block, so the cost report reflects what the game ACTUALLY cost instead
- * of the generation run alone. Per-call entries are concatenated (both runs
- * logged their own calls) and every total is re-summed from the merged list —
- * counting off `kind` rather than adding the two tallies, so the two runs can
- * never disagree with the call log the report prints.
- */
-const mergeRepairCost = (existing, repair) => {
-  if (!repair) return existing || { estUsd: 0, imageCalls: 0, visionCalls: 0, calls: [] };
-  const calls = [...(existing?.calls || []), ...(repair.calls || [])];
-  const sum = (key) => calls.reduce((n, c) => n + (Number(c?.[key]) || 0), 0);
-  const byKind = (kind) => calls.filter((c) => c?.kind === kind).length;
-  return {
-    ...(existing || {}),
-    ...repair,
-    calls,
-    imageCalls: byKind('image'),
-    visionCalls: byKind('vision'),
-    imageFailures: calls.filter((c) => c?.kind === 'image' && c?.failed).length,
-    visionFailures: calls.filter((c) => c?.kind === 'vision' && c?.failed).length,
-    promptTokens: sum('promptTokens'),
-    outputTokens: sum('outputTokens'),
-    thoughtsTokens: sum('thoughtsTokens'),
-    estUsd: Math.round(((existing?.estUsd || 0) + (repair.estUsd || 0)) * 1e6) / 1e6
-  };
-};
 
 const requestFullscreenOn = (el) => {
   if (!el) return Promise.resolve();
@@ -257,11 +229,6 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // My Games card art: an actual frame of the running game, not a reconstruction
   // from its assets and never a bare colour (game/frameCapture.js).
   const frameRef = useRef(null);
-  // Player-animation repair (one attempt per game) + its cancel token, so
-  // starting another game or unmounting stops an in-flight redraw.
-  const repairAttemptedRef = useRef(false);
-  const repairTokenRef = useRef(null);
-  const [repairState, setRepairState] = useState(null);
   // In-flight Quick Edit / Creator Panel redraw. Cancel drops its result, keeps
   // the current game and resumes it.
   const editTokenRef = useRef(null);
@@ -1091,199 +1058,6 @@ function App({ storedReview = null, reviewInstructions = null }) {
     };
   }, [liveParams.gameId, liveParams.savedGameId, liveParams.autoSaveExempt, liveParams.saveRunId, liveParams.createdInSession, authStatus, hasStarted]);
 
-  // ── Player-animation repair (added 2026-09-29) ────────────────────────────
-  // A game whose sprite sheet failed every rescue rung boots with a STATIC
-  // player: GameManagerScene creates 'dyn_player_run' only when
-  // assetMeta.slots.player.frames exists, so playPlayerAnim takes the
-  // anims.stop() branch and the runner "moves forward but never animates" —
-  // the client report. The pipeline logs that state loudly at generation time,
-  // where nobody is looking, and the tilt-bob that used to paper over it was
-  // removed at the client's direction (2026-08-23). So the game heals ITSELF
-  // here, in the background, and the user never sees the frozen player for more
-  // than the length of one redraw.
-  //
-  // COST IS THE WHOLE DESIGN CONSTRAINT, and every gate below exists to keep it
-  // at zero whenever the user has asked for zero:
-  //   · no Gemini key            → never. This is the "key off, no money" case.
-  //   · PM_FORCE_CACHE ('Cache only') → never. Hard no-spend mode.
-  //   · static-art boot          → never. There is no generated player to build a
-  //     sheet FROM, and this is the same population auto-save just learned to
-  //     save by hand; a keyless deployment must stay keyless.
-  //   · shooter                  → never. No sheet exists for a rotating sprite.
-  //   · instruction ''           → reuses config.assetDesignDirections, so the
-  //     prompt designer takes its LOCAL path: no LLM design call.
-  //   · maxImageCalls 4          → static base + ONE sheet attempt, never the
-  //     full rescue ladder (lite ×2 → 3.1-flash → per-frame escalation).
-  // It runs after a beat so the first frames are never competing with it, it is
-  // cancellable, it is capped to one attempt per game, and every failure is
-  // swallowed: a repair must never break play.
-  const hasLiveArt = !!liveParams.preloadedImages;
-  useEffect(() => {
-    const params = liveParamsRef.current;
-    if (!params || !hasStarted) return;
-    if (storedReview && params.gameId === storedReview.gameId) return;
-    // One attempt per GAME, keyed by the per-boot identity rather than a bare
-    // boolean: a boolean reset effect runs in the same commit as this one (and
-    // would clear a guard this effect had just set), while a keyed check
-    // self-invalidates the moment a genuinely new game boots.
-    // Keyed on the PLAYER IMAGE as well (2026-11-04): a Quick Edit that redraws
-    // the player can ship a new static sprite into the same game, and a key on
-    // saveRunId alone meant that game was never repaired again — "after the
-    // African city edit the player no longer ran".
-    const playerImg = params.preloadedImages?.player;
-    const gameKeyForRepair = params.saveRunId && playerImg
-      ? `${params.saveRunId}|${playerImg.src?.length || 0}|${playerImg.width}x${playerImg.height}|${playerImg.src?.slice(-48) || ''}`
-      : null;
-    if (!gameKeyForRepair || repairAttemptedRef.current === gameKeyForRepair) return;
-    // Only a game that HAS generated art.
-    if (!params.dynamicAssetUrls) return;
-    // Only the OWNER's game (or an unsaved game of this viewer): a visitor must
-    // never pay to change someone else's game. Visitors still get the free audit
-    // fixes (bad idle / stained frames dropped) from the asset cache.
-    const ownsGame = !params.ownerId || (authStatus === 'authed' && user?.id === params.ownerId);
-    if (!ownsGame) return;
-    const playerMeta = params.assetMeta?.slots?.player;
-    if (!playerMeta) return;
-    const audit = params.assetMeta?.audit || {};
-    const isShooter = params.gameType === 'shooter';
-    // What needs a redraw:
-    //  - side view: a static player, or a stored sheet the free audit could not
-    //    fix (fewer than 4 run frames, a cycle that still stutters);
-    //  - shooter: characters drawn before the overhead checks (the "lying down"
-    //    Nov 3 sprites).
-    const needsSheet = !isShooter && (!playerMeta.frames || audit.needsRepair === true);
-    const needsTopdown = isShooter && audit.staleCast === true;
-    if (!needsSheet && !needsTopdown) return;
-    if (!isGeminiConfigured()) return;
-    try {
-      if (localStorage.getItem('PM_FORCE_CACHE') === '1') return;
-    } catch { /* private mode: assume spend is allowed */ }
-
-    repairAttemptedRef.current = gameKeyForRepair;
-    const token = createCancelToken();
-    repairTokenRef.current = token;
-    // True once the redraw actually ran to a verdict (done/failed). A repair that is
-    // merely cancelled by a dependency change (restored art arriving) did NOT use up
-    // the one attempt, so its guard is released in the cleanup below.
-    let ranToVerdict = false;
-    const timer = setTimeout(async () => {
-      if (token.cancelled) return;
-      setRepairState('running');
-      const t0 = performance.now();
-      try {
-        let res;
-        if (needsTopdown) {
-          // Top-down cast drawn before the overhead checks: redraw player + enemy
-          // with today's scaffolds + top-down QA, designed from the game's world.
-          res = await regenerateAssetSlots({
-            config: params,
-            instruction: params.sourcePrompt || '',
-            slots: ['player', 'enemy'],
-            cancelToken: token,
-            admission: false,
-            maxImageCalls: 6
-          });
-        } else {
-          // A stored SHEET that failed the audit has no static base of its own:
-          // its first frame is the character reference for the new sheet.
-          let reference = params.preloadedImages?.player;
-          if (playerMeta.frames) reference = await frameImageFromSheet(reference, playerMeta.frames, 0);
-          if (token.cancelled) return;
-          // instruction '' → the game's own (or local) design, no new character.
-          res = await regenerateAssetSlots({
-            config: {
-              ...params,
-              preloadedImages: { ...(params.preloadedImages || {}), player: reference },
-              assetMeta: { ...(params.assetMeta || {}), slots: { ...(params.assetMeta?.slots || {}), player: { ...playerMeta, frames: undefined } } }
-            },
-            instruction: '',
-            slots: ['player_sheet'],
-            cancelToken: token,
-            admission: false,
-            maxImageCalls: 4,
-            reuseStaticBase: true
-          });
-        }
-        if (token.cancelled) return;
-        const newMeta = res?.meta || {};
-        const newImages = res?.preloadedImages || {};
-        ranToVerdict = true;
-        const usable = needsTopdown
-          ? !!(newImages.player || newImages.enemy)
-          : !!(newMeta.player?.frames && newImages.player);
-        if (!usable) {
-          setRepairState('failed');
-          console.warn('[PlayerRepair] the redraw did not produce usable characters; keeping the current ones.');
-          return;
-        }
-        // Merge into the CURRENT params, not the snapshot from when the repair began:
-        // a slider tweak or restyle made during the 20-60s redraw must survive.
-        const latest = liveParamsRef.current;
-        if (!latest || latest.saveRunId !== params.saveRunId) return; // a different game booted meanwhile
-        // The player was replaced meanwhile (an edit redrew it): this sheet is of
-        // the OLD character and must not be painted over the new one.
-        if (latest.preloadedImages?.player !== playerImg) return;
-        const replaced = needsTopdown ? ['player', 'enemy'].filter((k) => newImages[k] && !newMeta[k]?.dropped) : ['player'];
-        const mergedImages = { ...(latest.preloadedImages || {}) };
-        const mergedSlotMeta = { ...(latest.assetMeta?.slots || {}) };
-        for (const k of replaced) {
-          mergedImages[k] = newImages[k];
-          mergedSlotMeta[k] = { ...newMeta[k], source: 'generated' };
-        }
-        const { audit: _oldAudit, ...latestMeta } = latest.assetMeta || {};
-        const mergedParams = {
-          ...latest,
-          preloadedImages: mergedImages,
-          assetMeta: {
-            ...latestMeta,
-            slots: mergedSlotMeta,
-            // The repair's spend is part of THIS game's cost, or the report
-            // under-counts a game that quietly cost twice.
-            cost: mergeRepairCost(latest.assetMeta?.cost, res.cost),
-            run: { ...(latest.assetMeta?.run || {}), repairedPlayerAnim: true }
-          }
-        };
-        // New pixels → a NEW art id (art ids are immutable; the old in-place
-        // update rewrote art other games share). The owner's row follows it.
-        const fork = forkGameArt({
-          baseId: mergedParams.gameId,
-          config: mergedParams,
-          preloadedImages: mergedImages,
-          assetMeta: mergedParams.assetMeta
-        });
-        mergedParams.gameId = fork.gameId;
-        setRepairState('done');
-        window.__GAME_LIVE_CONFIG = mergedParams;
-        setLiveParams(mergedParams);
-        setGameKey(k => k + 1);
-        updateOwnRowAfterEdit(mergedParams.saveRunId, fork.persisted);
-        console.log(`[PlayerRepair] animated player installed in ${Math.round(performance.now() - t0)}ms`);
-      } catch (err) {
-        if (token.cancelled || err?.cancelled) return;
-        ranToVerdict = true;
-        setRepairState('failed');
-        console.warn('[PlayerRepair] failed, keeping the static player:', err?.message || err);
-      }
-    }, 1200);
-    return () => {
-      clearTimeout(timer);
-      token.cancel();
-      repairTokenRef.current = null;
-      if (!ranToVerdict && repairAttemptedRef.current === gameKeyForRepair) repairAttemptedRef.current = null;
-    };
-  // dynamicAssetUrls / hasArt: a restored game (share link, F5, My Games) boots on
-  // placeholders and gets its art one remount later — the effect must re-evaluate then.
-  }, [hasStarted, liveParams.gameId, liveParams.saveRunId, liveParams.dynamicAssetUrls, hasLiveArt, liveParams.preloadedImages?.player, authStatus, user?.id, storedReview]);
-
-  // A new game clears the visible repair state and cancels an in-flight redraw
-  // belonging to the previous one. The one-shot guard does NOT need resetting —
-  // it is keyed on saveRunId, so a new game simply does not match.
-  // (The in-flight token is cancelled by the repair effect's own cleanup. Cancelling
-  // it HERE too killed a repair that effect had just started in the same commit.)
-  useEffect(() => {
-    setRepairState(null);
-  }, [liveParams.saveRunId]);
-
   // ── In-game frame capture (the My Games card art) ─────────────────────────
   // The card must be a frame OF THE GAME, so it is one: the running canvas is
   // read back after boot, once the scene has settled. Keyed on the per-boot
@@ -1518,7 +1292,6 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // repair: its result would otherwise land on top of the edited game.
   function beginEdit() {
     editTokenRef.current?.cancel();
-    repairTokenRef.current?.cancel();
     const token = createCancelToken();
     editTokenRef.current = token;
     return token;
@@ -1593,7 +1366,6 @@ function App({ storedReview = null, reviewInstructions = null }) {
               onSave={requestSave}
               saveState={saveState}
               canSave={authStatus !== 'disabled' && isViewerOwner}
-              playerAnimState={repairState === 'done' ? null : repairState}
             />
 
             {captureMode && (

@@ -1,3 +1,4 @@
+import ArtFamilySelect from './ArtFamilySelect';
 import { findGameMode, modeLabel, playableModes } from '../game/modes/catalog.js';
 import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';
@@ -49,6 +50,7 @@ const getRandomDifficulty = () => {
 };
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
+  const [artFamilyChoice, setArtFamilyChoice] = useState(currentConfig?.artFamilyChoice || 'auto');
   const [handoff] = useState(() => {
     if (isOverlay || currentConfig?.remixParentTitle || window.location.hash) return null;
     const params = new URLSearchParams(window.location.search);
@@ -539,6 +541,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
         }, modeOptions);
         overlayConfig = result.config;
+        overlayConfig.artFamilyChoice = artFamilyChoice;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
         setProgress(75);
@@ -610,6 +613,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         setProgress(Math.min(progressVal, 70));
       }, modeOptions);
       generatedConfig = result.config;
+      generatedConfig.artFamilyChoice = artFamilyChoice;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
       metrics.mark('config');
@@ -807,6 +811,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
+                {page === 'create' && !remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
@@ -893,7 +898,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   }}>
                     <input className="pm-input" aria-label="Gemini API key" type="password" value={keyInput}
                       autoComplete="off" onChange={(e) => setKeyInput(e.target.value)} />
-                    <button type="submit" className="pm-btn pm-btn-muted">Save key</button>
+                    {page === 'create' && !remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
+                <button type="submit" className="pm-btn pm-btn-muted">Save key</button>
                   </form>
                 )}
               </details>
