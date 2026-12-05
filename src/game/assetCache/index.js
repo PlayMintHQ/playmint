@@ -833,7 +833,10 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         };
       } catch (err) {
         if (err?.cancelled) throw err;
-        backend.deleteGame(entry.id); // corrupt entry — regenerate below
+        // Premium compatibility failures are cache misses, not corruption. Keep
+        // the original local art available to saved games even when it cannot
+        // satisfy this new request.
+        if (!isPremiumFamily(artFamily)) backend.deleteGame(entry.id); // legacy corrupt entry recovery
       }
     } else if (entry && entry.schemaVersion !== SCHEMA_VERSION) {
       backend.deleteGame(entry.id); // schema mismatch — drop
