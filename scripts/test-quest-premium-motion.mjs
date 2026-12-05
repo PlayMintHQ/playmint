@@ -16,13 +16,16 @@ assert.deepEqual(questActorPose(actor,'attack',true,false),{frame:4});
 assert.deepEqual(questActorPose(actor,'idle',true,false),{run:true});
 assert.deepEqual(questActorPose(actor,'idle',true,true),{frame:5});
 assert.deepEqual(questActorPose(actor,'idle',false,false),{frame:3});
-assert.equal(premiumPackRevision('platformer'),3);
-assert.equal(premiumPackRevision('runner'),2);
-assert.equal(premiumPackRevision('shooter'),2);
+assert.equal(premiumPackRevision('platformer'),4);
+assert.equal(premiumPackRevision('runner'),4);
+assert.equal(premiumPackRevision('shooter'),4);
 const direction={family:'illustrated',mode:'platformer',view:'side',composition:'immersive'};
 const images=Object.fromEntries(premiumCoreSlots('platformer').map(s=>[s,{}]));
 const meta=Object.fromEntries(Object.keys(images).map(s=>[s,{provider:'gemini'}]));
 for(const s of ['player','enemy','boss'])Object.assign(meta[s],{motionVerified:true,frames:s==='player'?hero:actor});
+
+for(const slot of ['player','enemy','boss']){const m=meta[slot];m.actionMotionVerified=true;Object.assign(m.frames,{cols:4,rows:4,clips:{attack:[7,8,9],walk:[10,11,12],hurt:[13,14]}});}
+
 const good=premiumPackContract({direction,images,meta,backgroundAnchored:true});
 assert.equal(good.complete,true);
 assert.equal(canReusePremiumPack({assetMeta:{visualQuality:{coherence:good}}},'illustrated','platformer','immersive'),true);
