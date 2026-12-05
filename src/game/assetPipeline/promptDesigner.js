@@ -251,6 +251,15 @@ export function generateAssetDirections(theme, secondaryTheme, promptText, gameT
   };
 }
 
+// The standard creator populates assetDesignDirections on every request.
+ // Distinguish those deterministic defaults from a genuinely customized art brief.
+export function isDefaultAssetDirections(config,prompt=config?.sourcePrompt||''){
+ if(!config?.assetDesignDirections)return true;
+ if(typeof config.assetDesignDirections!=='object'||Array.isArray(config.assetDesignDirections))return false;
+ const expected=generateAssetDirections(config.themeKey,config.secondaryThemeKey||config.themeKey,prompt,config.gameType);
+ const actual=config.assetDesignDirections,keys=[...new Set([...Object.keys(expected),...Object.keys(actual)])];
+ return keys.every(k=>actual[k]===expected[k]);
+}
 const DEFAULT_SUBJECTS = {
   background_far: 'scenery landscape background backdrop',
   floor: 'ground surface tiling block texture',

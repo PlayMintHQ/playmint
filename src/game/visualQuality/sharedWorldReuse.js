@@ -47,8 +47,13 @@ export function sharedWorldPlan(bases,direction,finalPrompts,{slots=Object.keys(
    if(a){
     const [w,h]=dims(image);if(a.width!==w||a.height!==h)continue;
     if(neutral&&m.visualQuality?.status!=='pass')continue;
-    const source=makeNeed(d,s,a.identity,options,neutral);
-    if(role.kind==='actor')a={...a,states:verifiedStatesFor(m)};
+    let source=makeNeed(d,s,a.identity,options,neutral);
+    if(role.kind==='actor'){
+      const states=verifiedStatesFor(m).filter(state=>role.states.includes(state));
+      if(!states.length)continue;
+      a={...a,states};
+      source=makeNeed(d,s,a.identity,{...options,requiredStatesFor:()=>states},neutral);
+    }
     if(!assetFitsNeed(source,a))continue;
    }else{
     // Legacy static assets need their exact recorded request; grid cells and
@@ -65,11 +70,14 @@ export function sharedWorldPlan(bases,direction,finalPrompts,{slots=Object.keys(
 export function stampAssetReuseContracts(images,meta,direction,finalPrompts,options){
  for(const [s,image] of Object.entries(images||{})){
   const m=meta[s],role=reuseRole(direction?.mode,direction?.family,s);
+  if(m)delete m.reuseContract;
   if(!role||!acceptableAsset(m,image,role.kind))continue;
-  const identity=s==='player'&&finalPrompts.player_sheet?finalPrompts.player_sheet:finalPrompts[s];
-  const n=makeNeed(direction,s,identity,options);if(!n)continue;
+  const identity=s==='player'&&(options.slots?options.slots.includes('player_sheet'):!!finalPrompts.player_sheet)?finalPrompts.player_sheet:finalPrompts[s];
+  const states=(options.verifiedStatesFor||verifiedStates)(m).filter(state=>role.states.includes(state));
+  if(role.kind==='actor'&&!states.length)continue;
+  const n=makeNeed(direction,s,identity,role.kind==='actor'?{...options,requiredStatesFor:()=>states}:options);if(!n)continue;
   if(n.view==='neutral'&&m.visualQuality?.status!=='pass')continue;
-  const [width,height]=dims(image),a={...n,width,height,quality:'pass',states:(options.verifiedStatesFor||verifiedStates)(m),motionVerified:!!m.motionVerified,...(n.view==='neutral'?{neutralVerified:true}:{})};
+  const [width,height]=dims(image),a={...n,width,height,quality:'pass',states,motionVerified:!!m.motionVerified,...(n.view==='neutral'?{neutralVerified:true}:{})};
   if(assetFitsNeed(n,a))m.reuseContract=a;
  }
 }

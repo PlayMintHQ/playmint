@@ -1,4 +1,5 @@
 import { sharedWorldCandidate,neutralLibrarySlots } from '../visualQuality/sharedWorldReuse.js';
+import { isDefaultAssetDirections } from '../assetPipeline/promptDesigner.js';
 import { isCoherentFamily } from '../visualQuality/worldQuality.js';
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
 import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, premiumPackRevision, worldComposition } from '../visualQuality/coherence.js';
@@ -1116,13 +1117,13 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
           legacyReference = { id: match.id, image: loaded.images.background_far };
         }
       }
-      if(!readForceFresh()&&!readDemoMode()&&!config.assetDesignDirections){
+      if(!readForceFresh()&&!readDemoMode()&&isDefaultAssetDirections(config,userPrompt)){
         const candidates=[...new Map([...await server.listGames(),...local].filter(e=>sharedWorldCandidate(e,config,userPrompt)).map(e=>[e.id,e])).values()];
         const exact=e=>String(e.sourcePrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()===String(userPrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
         candidates.sort((a,b)=>Number(exact(b))-Number(exact(a))||neutralLibrarySlots(b).length-neutralLibrarySlots(a).length||(b.createdAt||0)-(a.createdAt||0));
         for(const candidate of candidates.slice(0,3)){
           const loaded=await loadEntryImages(candidate.id,cancelToken);
-          if(loaded&&!loaded.entry.config?.assetDesignDirections&&sharedWorldCandidate(loaded.entry,config,userPrompt))sharedWorldBases.push(loaded);
+          if(loaded&&isDefaultAssetDirections(loaded.entry.config,loaded.entry.sourcePrompt)&&sharedWorldCandidate(loaded.entry,config,userPrompt))sharedWorldBases.push(loaded);
         }
       }
       if(legacyReference) onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);

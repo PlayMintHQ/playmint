@@ -28,7 +28,7 @@ import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
 import * as gemini from './providers/geminiImage';
 import { isSharedSpendRestriction, isSpendRestriction, stopsImageRun, generationFailureCause } from './generationErrors';
-import { designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt } from './promptDesigner';
+import { designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt,isDefaultAssetDirections } from './promptDesigner';
 import { parsePromptKeywords } from '../promptUtils';
 import { resolveArenaRules, arenaSurfaceKind, HAZARD_SUBJECTS, arenaKitPlan, isStarryWorld, designedArenaSpec } from '../modes/arenaHazards';
 import { recordSheetAttempt, registerSheetReplayDeps } from './sheetDebug';
@@ -2409,7 +2409,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     assetDesignDirections: config.assetDesignDirections
   });
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
-  if(direction&&!config.assetDesignDirections){
+  if(direction&&isDefaultAssetDirections(config,userPrompt)){
     const normalize=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
     const paletteSource=sharedWorldBases.find(b=>{const d=b?.entry?.assetMeta?.visualQuality?.direction;return !!d&&d.family===direction.family&&d.theme===direction.theme&&d.style===direction.style&&normalize(b.entry.sourcePrompt)===normalize(userPrompt)&&!!b.entry.assetMeta?.design?.styleGuide;});
     if(paletteSource){const old=paletteSource.entry.assetMeta.visualQuality.direction,guide=paletteSource.entry.assetMeta.design.styleGuide;
@@ -2555,7 +2555,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   // generation (DevTools: window.__GAME_LIVE_CONFIG.assetMeta)
   attachEntityTags(meta, design);
   stampRev(meta);
-  if(premium)stampAssetReuseContracts(preloadedImages,meta,direction,finalPrompts,adapter);
+  if(premium)stampAssetReuseContracts(preloadedImages,meta,direction,finalPrompts,{...adapter,slots:allRequestedSlots});
   if (design.taxonomy?.tags?.length) {
     onProgress(`[DESIGN] Tags: ${design.taxonomy.tags.join(', ')}`, null);
   }
