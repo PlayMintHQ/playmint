@@ -16,7 +16,7 @@ function QuickStartArtwork({ world }) {
   return url ? <img src={url} alt="" loading="lazy" onError={() => setUrl('')} /> : null;
 }
 
-export default function QuickStartPicker({ mode, onPlay }) {
+export default function QuickStartPicker({ mode, onPlay, premium = false }) {
   const [choice, setChoice] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const worlds = (mode ? QUICK_START_WORLDS[viewForMode(mode)] : []).filter((world) => world.baseArtId);
@@ -51,9 +51,9 @@ export default function QuickStartPicker({ mode, onPlay }) {
       )}
       {worlds.length === 0 && <p>Choose a game mode to browse its worlds, or play a random world.</p>}
       <button className="pm-btn pm-btn-primary pm-beta-quick-play" type="button" onClick={(event) => onPlay(selected?.id, event)}>
-        <IconPlay /> {selected ? `Play ${selected.label}` : 'Play a Quick Start world'}
+        <IconPlay /> {premium ? (selected ? `Generate premium ${selected.label} (AI)` : 'Generate a premium world (AI)') : (selected ? `Play ${selected.label}` : 'Play a Quick Start world')}
       </button>
-      <p>You can tune gameplay, save, and publish from the in-game settings.</p>
+      <p>{premium ? 'Creates or reuses a matching premium art pack. New artwork uses your AI allowance; the thumbnails show the original world.' : 'Original preset artwork. You can tune gameplay, save, and publish from the in-game settings.'}</p>
     </section>
   );
 }

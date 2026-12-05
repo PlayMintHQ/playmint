@@ -1052,18 +1052,25 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   const started = t0 ?? performance.now();
   let legacyReference = null;
   if (isPremiumFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
-    // Use only an exact same-world and same-mode reference, never a loose theme match.
+    // A selected curated Quick Start world provides an explicit, same-view background reference.
+    // Otherwise use only an exact same-world and same-mode reference, never a loose theme match.
     try {
-      const local = (await backend.listGames()) || [];
+      const view = config.gameType === 'shooter' ? 'topdown' : 'side';
+      const world = QUICK_START_WORLDS[view]?.find(w=>w.id===config.quickStartWorld && w.prompt===userPrompt && w.baseArtId);
+      if (world) {
+        const loaded=await loadEntryImages(world.baseArtId,cancelToken);
+        if (loaded?.images?.background_far && (loaded.entry.assetMeta?.view || 'side')===view) legacyReference={id:world.baseArtId,image:loaded.images.background_far};
+      }
+      const local = legacyReference ? [] : (await backend.listGames()) || [];
       let match = local.find(e => isLegacyWorldReference(e,userPrompt,config.gameType));
-      if (!match) match = (await server.listGames()).find(e => isLegacyWorldReference(e,userPrompt,config.gameType));
+      if (!legacyReference && !match) match = (await server.listGames()).find(e => isLegacyWorldReference(e,userPrompt,config.gameType));
       if (match) {
         const loaded = await loadEntryImages(match.id,cancelToken);
         if (loaded?.images?.background_far && isLegacyWorldReference(loaded.entry,userPrompt,config.gameType)) {
           legacyReference = { id: match.id, image: loaded.images.background_far };
-          onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
         }
       }
+      if(legacyReference) onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
     } catch (error) { if (error?.cancelled) throw error; }
   }
   const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference });

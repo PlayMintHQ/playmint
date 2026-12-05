@@ -3,7 +3,7 @@ import { healthPreset } from '../progression.js';
 export const items = Object.freeze({
   heart: { label: 'Heal', glyph: '♥', modes: ['platformer', 'shooter'] },
   shield: { label: 'Shield', glyph: '◇', modes: ['platformer', 'shooter', 'runner'] },
-  melee: { label: 'Empowered Strike', glyph: '↑', slot: 'weapon', ms: 15000, modes: ['platformer'] },
+  melee: { label: 'Power Sword · double melee damage', glyph: '⚔', slot: 'weapon', ms: 15000, modes: ['platformer'] },
   triple: { label: 'Triple Shot', glyph: 'Ⅲ', slot: 'weapon', ms: 12000, modes: ['shooter'] },
   rapid: { label: 'Rapid Fire', glyph: '»', slot: 'weapon', ms: 15000, modes: ['shooter'] },
   pierce: { label: 'Piercing Shot', glyph: '➤', slot: 'weapon', ms: 10000, modes: ['shooter'] },

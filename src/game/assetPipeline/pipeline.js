@@ -96,7 +96,7 @@ registerLayerReplayDeps({
 function resolveGenSpec(spec, slot, runState) {
   const override = runState.modelOverrides?.[slot];
   if (override) return { ...spec, gen: { ...spec.gen, model: override } };
-  if (!runState.demoMode) return spec;
+  if (!runState.demoMode) return runState.premium && slot === 'background_far' ? {...spec,gen:{...spec.gen,imageSize:'2K'}} : spec;
   return {
     ...spec,
     gen: {
@@ -781,6 +781,7 @@ async function generateAssetsInRun({
     },
     cancelToken,
     gameType,
+    premium: anchorEnabled,
     playerSubject
   };
   let doneCount = 0;

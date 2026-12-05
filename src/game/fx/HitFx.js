@@ -236,8 +236,8 @@ export default class HitFx {
   }
 
   /** Highest-frequency feedback in the game, and it had none at all. */
-  pickup(x, y, points) {
-    this.scene.audio?.play('pickup');
+  pickup(x, y, points, cue = 'pickup') {
+    this.scene.audio?.play(cue);
     this.burst(x, y, { color: 0xffd54a, count: 8, speed: 130, lifespan: 340, gravityY: -40, scale: 0.7 });
     if (points) this.popText(x, y - 10, `+${points}`, '#FFD166');
   }

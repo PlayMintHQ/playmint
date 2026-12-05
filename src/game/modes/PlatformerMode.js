@@ -13,6 +13,7 @@ import { bossProfile } from '../progression';
 import ContextBossCombat, { compatibleBossTexture } from '../bosses/Combat';
 import { bossNotice, bossTuning } from '../bosses/profile';
 import { placeEnemy } from './platformerPlacement';
+import { planQuestRouteLoot } from '../loot/questRoute.js';
 import { createLevelMarker } from './levelMarker';
 import EnemyCombat from './EnemyCombat';
 import QuestPursuit from './QuestPursuit';
@@ -136,6 +137,11 @@ export default class PlatformerMode extends BaseMode {
       this.spawnEnemiesForPlatforms();
     }
     
+    if (this.scene.loot) {
+      const ground = this.questPursuit ? this.questPursuit.reachableLanes.filter(l=>this.floorBodies.includes(l.support)) : this.floorBodies.map(b=>({left:b.left,right:b.right,y:b.top}));
+      const rewards=planQuestRouteLoot({lanes:ground,solids:this.solidBodies,startX:spawnX,endX:this.winZone?.x ?? this.worldWidth-120,stage:this.scene.progress.stage});
+      for(const reward of rewards) this.scene.loot.spawn(reward.type,reward.x,reward.y,Infinity);
+    }
     // Enable collision
     this.scene.physics.add.collider(this.scene.player, this.platforms);
     this.scene.physics.add.collider(this.enemies, this.platforms);

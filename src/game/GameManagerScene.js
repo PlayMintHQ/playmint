@@ -14,6 +14,7 @@ import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
+import { effectProfile } from './audio/effectProfile.js';
 import { preloadVisualFixture, validatedFixtureTexture, visualFixture } from './visualQuality/fixtures.js';
 import { readArtDirection } from './visualQuality/direction.js';
 import { EnemyContacts } from './combat/contact.js';
@@ -257,9 +258,10 @@ export default class GameManagerScene extends Phaser.Scene {
     const usesGeneratedArt = !!this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_bg_far');
     // A missing theme on an older art set is different from the built-in ice preset.
     const audioConfig = usesGeneratedArt ? { ...this.gameConfig, themeKey: this.artThemeKey } : this.gameConfig;
-    this.audio = gameAudio.begin(selectMusic(audioConfig, usesGeneratedArt),
+    const musicTrack=selectMusic(audioConfig,usesGeneratedArt);
+    this.audio = gameAudio.begin(musicTrack,
       !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING),
-      this.continuingStage ? this.audio : null);
+      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack));
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
     if (window.__GAME_IS_TRANSITIONING) {
       window.addEventListener('transition-complete', onAudioTransitionEnd, { once: true });

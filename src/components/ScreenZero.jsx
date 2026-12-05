@@ -282,6 +282,13 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     const tried = new Set();
     let pick = qs.pick;
     let config = firstConfig;
+    if (isPremiumFamily(config.artFamilyChoice)) {
+      if (!pick?.world) throw new Error('Choose a world for premium artwork.');
+      const res = await generateOrRestoreAssets({config,userPrompt:pick.world.prompt,promptKey:makePromptKey(pick.world.prompt,config.gameType),onProgress:assetProgressHandler,cancelToken:token,admission});
+      if (res.staticBoot) throw new Error('Premium artwork is not ready.');
+      recordQuickStartPick(qs.view,pick.world.id);
+      return res;
+    }
     let fallback = null;
     for (let i = 0; i < 3 && pick; i++) {
       tried.add(pick.world.id);
@@ -354,8 +361,9 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         }
         metrics.mark('assets-failed');
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
-        setTransitionPhase('done');
-        onGenerate('custom', toStaticThemeConfig(newConfig));
+        if (isPremiumFamily(newConfig.artFamilyChoice)) {
+          failToStatic(err,newConfig,()=>startCompilationSequence(newConfig,promptText,cacheKey,qs),cfg=>{setTransitionPhase('done');onGenerate('custom',cfg);});
+        } else { setTransitionPhase('done'); onGenerate('custom', toStaticThemeConfig(newConfig)); }
       } finally {
         setIsGenerating(false); // the latch can never stick again
       }
@@ -428,6 +436,10 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       // Stay in the 'compiling' phase: the static boot fires phaser-load-complete,
       // which drives the normal 100% → fade sequence.
       console.error('[Compilation Error] Preset asset generation failed, using static theme:', err);
+      if (isPremiumFamily(newConfig.artFamilyChoice)) {
+        failToStatic(err,newConfig,()=>startCompilationSequence(newConfig,promptText,cacheKey,qs),cfg=>onStartTransition(applyNewGameSettings(cfg,creationOverrides)));
+        return;
+      }
       setTerminalLogs(prev => [...prev, `[ASSETS] ${describeFailure(err)} Launching with the built-in artwork.`]);
       onStartTransition({
         ...applyNewGameSettings(toStaticThemeConfig(newConfig), creationOverrides),
@@ -685,6 +697,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     config.sourcePrompt = world.prompt;
     config.layoutSeed = Math.random().toString(36).slice(2, 10);
     config.quickStartWorld = world.id;
+    config.artFamilyChoice = artFamilyChoice;
     return config;
   };
 
@@ -709,6 +722,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     } catch (err) {
       if (token.cancelled) return;
       console.error('[QuickStart] failed before compiling:', err);
+      if (isPremiumFamily(artFamilyChoice)) { resetToPrompt(); showToast('Premium world unavailable. Choose a world or enter a prompt.'); return; }
       const mode = getRandomMode(selectedMode);
       const config = applyDifficultyPreset({
         ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, themeKey: pickRandomTheme(),
@@ -731,6 +745,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     const choice = worldId && QUICK_START_WORLDS[view]?.find((world) => world.id === worldId && world.baseArtId);
     const pick = choice ? { world: choice, generate: false } : pickQuickStartWorld(view, { cachedIds, canSpend });
     if (!pick) {
+      if (isPremiumFamily(artFamilyChoice)) { resetToPrompt(); showToast('No premium world selected. Enter a game prompt.'); return; }
       // No pool art usable at all: the resolver boots a built-in world.
       const config = applyDifficultyPreset({
         ...GAME_PRESETS[mode], gameName: GAME_PRESETS[mode].name, themeKey: pickRandomTheme(),
@@ -865,12 +880,12 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   </section>
                   <div className="pm-beta-guest">
                     <p>No account needed to generate and play.</p>
-                    <button type="button" className="pm-btn pm-btn-muted" disabled={needsMode} onClick={(event) => generateRandom(undefined, event)}>Quick Start</button>
+                    <button type="button" className="pm-btn pm-btn-muted" disabled={needsMode} onClick={(event) => generateRandom(undefined, event)} >{isPremiumFamily(artFamilyChoice) ? 'Generate premium world (AI)' : 'Quick Start'}</button>
                   </div>
                 </>
               ) : (
                 <>
-                  {!needsMode && <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} />}
+                  {!needsMode && <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} premium={isPremiumFamily(artFamilyChoice)} />}
                   {showCreationSettings && (
                     <CreateGameSettings gameType={GAME_PRESETS[modeChoice]?.gameType} overrides={creationOverrides || {}}
                       onSetValue={(name, value) => setSettingsByMode(previous => ({

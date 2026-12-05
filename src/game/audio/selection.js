@@ -9,7 +9,14 @@ const quickStartTracks = new Map(Object.entries({
   'mushroom-village': 'forest',
   'jungle-temple': 'forest',
   'neon-city': 'futuristic',
-  'african-future': 'futuristic',
+  'african-future': 'desert',
+  'cherry-blossom': 'fantasy',
+  'pirate-cove': 'fantasy',
+  'haunted-graveyard': 'fantasy',
+  'steampunk-factory': 'fantasy',
+  'sunken-temple': 'fantasy',
+  'midnight-carnival': 'fantasy',
+  'candy-land': 'forest',
   'cyber-rooftop': 'futuristic',
   'deep-space': 'futuristic',
   'space-hangar': 'futuristic',
@@ -49,11 +56,18 @@ export function selectMusic({ themeKey, secondaryThemeKey, quickStartWorld, sour
   const tags = Array.isArray(assetMeta?.tags) ? assetMeta.tags : [];
   const categories = new Set(tags.map((tag) => environmentTags.get(tag)).filter(Boolean));
   if (categories.size > 1) categories.delete('fantasy');
+  if (gameType === 'platformer') {
+    const world=String(sourcePrompt||'').toLowerCase();
+    // The requested setting can disambiguate actual mixed world tags; never use it for static fallback artwork.
+    if (/\b(desert|dunes|sandstone|sahara|safari|oasis|marrakech|arabian)\b/.test(world) && (categories.has('desert') || categories.has('futuristic') || !categories.size)) return 'desert';
+    if (categories.size === 0 && /\b(samurai|feudal|castle|temple|medieval|pirate|ancient ruins)\b/.test(world)) return 'fantasy';
+    if (categories.size > 1 && categories.has('desert')) return 'desert';
+  }
   if (categories.size === 1) return categories.values().next().value;
-  if (categories.size > 1 || (secondaryThemeKey && secondaryThemeKey !== themeKey)) return 'neutral';
+  if (categories.size > 1 || (secondaryThemeKey && secondaryThemeKey !== themeKey)) return gameType==='platformer'?'combat':'neutral';
 
   // 'city' also describes ordinary modern cities. Use a sci-fi soundtrack
   // for generated city art only when the world or art metadata identifies it.
   if (themeKey !== 'city' && builtInTracks.has(themeKey)) return builtInTracks.get(themeKey);
-  return 'neutral';
+  return gameType === 'platformer' ? 'combat' : 'neutral';
 }

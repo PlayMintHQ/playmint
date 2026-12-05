@@ -1,3 +1,4 @@
+import { resolveEffectCue } from './effectProfile.js';
 const PREFS_KEY = 'playmint-audio-v1';
 const DEFAULTS = { music: 0.35, effects: 0.65, muted: false };
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
@@ -53,9 +54,9 @@ export class AudioManager {
       !(this.scope.AudioContext || this.scope.webkitAudioContext) || this.context?.state === 'running';
   }
 
-  begin(track, paused = false, previous = null) {
+  begin(track, paused = false, previous = null, profile = 'default') {
     track = this.tracks[track] ? track : 'neutral';
-    if (previous && this.session?.handle === previous && this.session.track === track && !this.session.ended) {
+    if (previous && this.session?.handle === previous && this.session.track === track && this.session.profile === profile && !this.session.ended) {
       this.scope.clearTimeout(this.session.retireTimer);
       previous.setPaused(paused);
       return previous;
@@ -66,7 +67,7 @@ export class AudioManager {
       this.effectLoad = null;
       this.effectLoadFailed = false;
     }
-    const session = { track, paused, offset: 0, lastCue: new Map() };
+    const session = { track, profile, paused, offset: 0, lastCue: new Map() };
     this.session = session;
     GESTURES.forEach((type) => this.scope.addEventListener(type, this.unlock, true));
     this.scope.document.addEventListener('visibilitychange', this.sync);
@@ -275,19 +276,20 @@ export class AudioManager {
   }
 
   play(session, cue, ending = false, startAt = 0) {
-    const clip = this.clips[cue];
+    const mapped=resolveEffectCue(cue,session.profile);
+    const clip = this.clips[mapped.cue];
     if (!clip || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
     const now = this.scope.performance.now();
     if (now - (session.lastCue.get(cue) ?? -Infinity) < CUE_INTERVAL) return;
     session.lastCue.set(cue, now);
-    if (this.effectBuffer) this.playClip(this.effectBuffer, clip, startAt);
+    if (this.effectBuffer) this.playClip(this.effectBuffer, clip, startAt, mapped.rate);
     else this.loadEffects().then((buffer) => {
       if (buffer && this.scope.performance.now() - now <= COLD_CUE_LIMIT &&
-          this.prefs.effects && this.canPlay(session) && !!session.ended === ending) this.playClip(buffer, clip, startAt);
+          this.prefs.effects && this.canPlay(session) && !!session.ended === ending) this.playClip(buffer, clip, startAt, mapped.rate);
     });
   }
 
-  playClip(buffer, [offset, duration], startAt) {
+  playClip(buffer, [offset, duration], startAt, rate = 1) {
     if (this.context.state !== 'running' || (this.voices.size >= MAX_VOICES && startAt <= this.context.currentTime)) return;
     try {
       const source = this.context.createBufferSource();
@@ -297,8 +299,9 @@ export class AudioManager {
         this.voices.delete(source);
         source.disconnect();
       };
+      if(source.playbackRate) source.playbackRate.value=rate;
       source.start(startAt, offset, duration);
-      this.voices.set(source, Math.max(startAt, this.context.currentTime) + duration);
+      this.voices.set(source, Math.max(startAt, this.context.currentTime) + duration/rate);
     } catch { /* A dropped cue is harmless. */ }
   }
 

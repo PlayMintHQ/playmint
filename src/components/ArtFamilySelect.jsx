@@ -11,7 +11,7 @@ export default function ArtFamilySelect({ value, onChange, disabled = false }) {
         <option value="auto">Auto · use prompt</option>
         {Object.entries(families).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
-      <small>Choose the artistic direction for your written game prompt. Quick Start uses its own preset artwork.</small>
+      <small>Choose the art style for a written prompt or a world below. Premium worlds require a matching premium pack; original artwork is never silently labeled premium.</small>
       {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <small>Test preview: new AI artwork is disabled, so the selected style may still display built-in artwork.</small>}
     </fieldset>
   );

@@ -30,5 +30,6 @@ export function isLegacyWorldReference(entry, prompt, mode) {
 export function referenceInstruction(slot, hasLegacy) {
   if (slot === 'background_far') return hasLegacy ?
     'Use Image 1 as the existing world reference. Repaint the same composition, horizon, landmark positions, world identity and material palette in the requested higher-detail art family. Preserve camera perspective. Do not copy old low-resolution pixels.' : '';
+  if (['floor','platform','rim','cover','hazard'].includes(slot)) return 'Image 1 is the visual palette reference only. Extract the material hues of its architecture or natural terrain. Draw only the requested physical surface, with coherent stone, soil, wood or metal coloration, subtle natural wear and the correct playable geometry. Never reproduce a miniature landscape, skyline, sunset, buildings, characters, sky or neon reflections as a floor tile. Match the reference lighting and finish; no unrelated fluorescent colors.';
   return 'Image 1 is the new world reference: match its material colors, light direction, brushwork, era and level of detail. Do not copy the scenery, horizon or background into the isolated gameplay asset. Preserve the requested slot geometry, transparency instructions and silhouette.';
 }

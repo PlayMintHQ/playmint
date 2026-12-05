@@ -62,7 +62,7 @@ export default class Loot {
     const texture = pickupTexture(this.scene, this.skin, type);
     const pickup = this.group.get(x, y, texture);
     if (!pickup) return null;
-    pickup.setTexture(texture).setDepth(3).enableBody(true, x, y, true, true);
+    pickup.setTexture(texture).setDepth(3).setScale(this.scene.gameConfig.gameType==='platformer'?1.3:1).enableBody(true, x, y, true, true);
     pickup.body.setAllowGravity(false).setSize(23, 23, true);
     pickup.lootType = type;
     pickup.lootMs = lifetime;
@@ -100,9 +100,10 @@ export default class Loot {
       pickup.disableBody(true, true);
       return;
     } else {
+      if (type === 'shield' && this.state.shield) return;
       setEffect(this.state, type);
     }
-    scene.fx?.pickup(pickup.x, pickup.y, 0);
+    scene.fx?.pickup(pickup.x, pickup.y, 0, type === 'heart' ? 'heal' : type === 'shield' ? 'ward' : 'upgrade');
     scene.fx?.popText(pickup.x, pickup.y - 16, type === 'heart' ? '+1 heart' : items[type].label, '#adffda');
     pickup.disableBody(true, true);
     this.updateHud(true);
