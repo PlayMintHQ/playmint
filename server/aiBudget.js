@@ -1,5 +1,6 @@
 import process from 'node:process';
 import { randomUUID } from 'node:crypto';
+import { budgetDatabaseUrl } from './budgetDatabaseUrl.js';
 import { classifyGenerationError, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
 
 export const BUDGET_PRICING_VERSION = 'gemini-standard-2026-11';
@@ -23,7 +24,7 @@ export class AiBudgetError extends Error {
 }
 
 export async function budgetRpc(name, args = {}, namespace = budgetNamespace()) {
-  const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const url = budgetDatabaseUrl(process.env);
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key || !NAMESPACE.test(namespace)) throw new AiBudgetError('budget-unavailable');
   const rpcPath = isVisualTrialLedger(url, namespace) ? '/rpc' : '/rest/v1/rpc';
