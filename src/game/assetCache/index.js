@@ -312,6 +312,14 @@ export function staleCharacterSlots(assetMeta, images, gameType) {
 export async function auditRestoredArt(preloadedImages, assetMeta) {
   const audit = { needsRepair: false, staleCast: false, notes: [] };
   const out = { preloadedImages, assetMeta: { ...(assetMeta || {}), audit } };
+  // New checked quest sheets are immutable, and must not be cropped as single props
+  // or culled again by the old restore-time animation audit.
+  const contract=assetMeta?.visualQuality?.coherence;
+  if(contract?.mode==='platformer'&&contract?.revision>=3&&contract?.complete===true){
+    const valid=['player','enemy','boss'].every(slot=>{const img=preloadedImages?.[slot],m=assetMeta.slots?.[slot],frames=m?.frames;return m?.motionVerified===true&&frames&&img&&(img.naturalWidth||img.width)===frames.cols*frames.frameWidth&&(img.naturalHeight||img.height)===frames.rows*frames.frameHeight;});
+    if(!valid)audit.notes.push('Stored quest animation dimensions do not match the manifest; no automatic paid repair.');
+    return out;
+  }
   // Props first (every view): grid-divider debris beside an enemy / obstacle /
   // coin is removed for free (2026-11-07 — the client's Runner obstacle).
   try {
@@ -393,7 +401,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
   if (bailOnFail && !regen) return null;
   // The new entry starts from CLEAN base props (divider debris stripped), so a
   // persisted redraw never re-uploads an old bar.
-  const cleanedProps = await cleanStoredProps(baseImages).catch(() => ({ images: {} }));
+  const cleanedProps = await cleanStoredProps(baseImages,['enemy','obstacle','collectible'].filter(slot=>!entry.assetMeta?.slots?.[slot]?.frames)).catch(() => ({ images: {} }));
   const mergedImages = { ...baseImages, ...cleanedProps.images };
   const baseMeta = restoredMeta(entry); // slots marked 'cache', cost → originalCost
   const mergedSlots = { ...baseMeta.slots };

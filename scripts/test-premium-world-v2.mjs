@@ -7,6 +7,9 @@ assert.match(compositionInstruction('immersive'),/Minimize empty sky/);
 const direction={family:'illustrated',mode:'platformer',view:'side',composition:'immersive'};
 const images=Object.fromEntries(premiumCoreSlots('platformer').map(s=>[s,{}]));
 const meta=Object.fromEntries(Object.keys(images).map(s=>[s,{}]));
+for(const slot of Object.keys(meta))meta[slot].provider='gemini';
+for(const slot of ['player','enemy','boss']){const hero=slot==='player';Object.assign(meta[slot],{motionVerified:true,frames:hero?{cols:7,rows:1,runFrameCount:5,idleFrameIndex:5,jumpFrameIndex:6,frameWidth:128,frameHeight:128}:{cols:3,rows:2,runFrameCount:3,idleFrameIndex:3,attackFrameIndex:4,hurtFrameIndex:5,frameWidth:128,frameHeight:128}});}
+
 const good=premiumPackContract({direction,images,meta,backgroundAnchored:true});
 assert.equal(good.complete,true);
 assert.equal(premiumPackContract({direction,images:{...images,boss:null},meta,backgroundAnchored:true}).complete,false);

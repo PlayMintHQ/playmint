@@ -2207,6 +2207,8 @@ async function generateAssetsInRun({
   await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
   if(anchorEnabled&&runState.gameType==='platformer'){
+    if(!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
+    for(const slot of QUEST_LOOT_SLOTS)if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
     // Two bounded, real image-edit calls at creation time (never during play).
     // No silent static substitute for a new premium quest pack.
     for(const slot of ['enemy','boss']){
