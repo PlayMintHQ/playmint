@@ -711,6 +711,7 @@ export default class PlatformerMode extends BaseMode {
     if (!enemy.active || enemy._dying || this.scene.isGameOver) return;
     const isBoss = enemy === this.boss;
     this.scene.enemyContacts.touch(enemy, isBoss ? 2 : 1);
+    if(this.scene.coherentWorld&&!isBoss&&this.scene.time.now>=(enemy._nextContactArt||0)){enemy._artAttackAt=this.scene.time.now;enemy._nextContactArt=this.scene.time.now+600;}
     const direction = player.body.center.x - enemy.body.center.x;
     if (enemy.body.velocity.x * direction > 0) enemy.setVelocityX(0);
     if (isBoss && this.contextBoss?.pattern === 'charge' && this.contextBoss.phase === 'attack') {

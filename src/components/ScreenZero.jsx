@@ -1,6 +1,6 @@
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
-import { isPremiumFamily } from '../game/visualQuality/coherence.js';
+import { isCoherentFamily as isPremiumFamily } from '../game/visualQuality/worldQuality.js';
 import { findGameMode, modeLabel, playableModes } from '../game/modes/catalog.js';
 import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';

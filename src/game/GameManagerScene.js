@@ -206,7 +206,7 @@ export default class GameManagerScene extends Phaser.Scene {
           c.width = Math.max(1, Math.round(w * k));
           c.height = Math.max(1, Math.round(h * k));
           const cctx = c.getContext('2d');
-          cctx.imageSmoothingEnabled = true;
+          cctx.imageSmoothingEnabled = this.visualDirection?.family!=='retro';
           cctx.imageSmoothingQuality = 'high';
           cctx.drawImage(img, 0, 0, c.width, c.height);
           this.textures.addCanvas(textureKey, c);
@@ -214,7 +214,7 @@ export default class GameManagerScene extends Phaser.Scene {
           this.textures.addImage(textureKey, img);
           console.log(`[Phaser GameManagerScene] Successfully registered preloaded texture: "${textureKey}"`);
         }
-        if(this.premiumWorld) this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        if(this.coherentWorld) this.textures.get(textureKey).setFilter(this.visualDirection?.family==='retro'?Phaser.Textures.FilterMode.NEAREST:Phaser.Textures.FilterMode.LINEAR);
         if(key==='boss' && this.contextualBoss?.asset?.key==='dyn_boss_context'){
           const {width,height}=this.contextualBoss.asset;
           const canvas=document.createElement('canvas');
@@ -414,10 +414,10 @@ export default class GameManagerScene extends Phaser.Scene {
       });
     }
 
-    for(const [texture,slot] of [['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
+    for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
       const key=texture+'-motion';if(this.anims.exists(key))this.anims.remove(key);
       const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames;
-      if(this.coherentWorld&&this.gameConfig.gameType==='platformer'&&frames?.runFrameCount>=3&&this.textures.exists(texture)&& (texture!=='dyn_boss_context'||this.contextualBoss?.asset?.key===texture))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:frames.runFrameCount-1}),frameRate:8,repeat:-1});
+      if(this.coherentWorld&&['platformer','shooter'].includes(this.gameConfig.gameType)&&frames?.runFrameCount>=3&&this.textures.exists(texture)&& (texture!=='dyn_boss_context'||this.contextualBoss?.asset?.key===texture))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:frames.runFrameCount-1}),frameRate:8,repeat:-1});
     }
     for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
       const key=texture+'-walk';if(this.anims.exists(key))this.anims.remove(key);
@@ -1118,17 +1118,17 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playQuestActor(actor,phase='idle'){
-    if(!this.coherentWorld||this.gameConfig.gameType!=='platformer'||!actor?.active||!actor.body)return;
+    if(!this.coherentWorld||!['platformer','shooter'].includes(this.gameConfig.gameType)||!actor?.active||!actor.body)return;
     const texture=actor.texture?.key;
-    if(!['dyn_enemy','dyn_boss','dyn_boss_context'].includes(texture))return;
-    const frames=this.gameConfig.assetMeta?.slots?.[texture==='dyn_enemy'?'enemy':'boss']?.frames;
+    if(!['dyn_player','dyn_enemy','dyn_boss','dyn_boss_context'].includes(texture))return;
+    const frames=this.gameConfig.assetMeta?.slots?.[texture==='dyn_player'?'player':texture==='dyn_enemy'?'enemy':'boss']?.frames;
     const key=texture+'-motion';if(!frames||!this.anims.exists(key))return;
     const now=this.time.now,attacking=['attack','charge','prepare','windup'].includes(phase);
     if((attacking&&!actor._artWasAttacking)||actor.encounter?.justAttacked)actor._artAttackAt=now;
     actor._artWasAttacking=attacking;
-    const speed=Math.abs(actor.body.velocity.x),hurt=(actor._premiumHurtUntil||0)>now;
+    const speed=this.gameConfig.gameType==='shooter'?Math.hypot(actor.body.velocity.x,actor.body.velocity.y):Math.abs(actor.body.velocity.x),hurt=(actor._premiumHurtUntil||0)>now;
     if(!frames.clips){const pose=questActorPose(frames,phase,speed>8,hurt);if(pose.run)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}return;}
-    const pose=actionPose(frames,{attackElapsed:actor._artAttackAt==null?null:now-actor._artAttackAt,hurt,moving:speed>8,walking:speed<110});
+    const pose=actionPose(frames,{attackElapsed:actor._artAttackAt==null?null:now-actor._artAttackAt,hurt,hurtElapsed:Math.max(0,160-((actor._premiumHurtUntil||0)-now)),moving:speed>8,walking:speed<110});
     if(pose.action==='walk'&&this.anims.exists(texture+'-walk'))actor.play(texture+'-walk',true);else if(pose.action)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}
   }
 
@@ -1149,10 +1149,10 @@ export default class GameManagerScene extends Phaser.Scene {
         const frames = this.gameConfig.assetMeta?.slots?.player?.frames;
         const elapsed=this.player._artAttackAt==null?null:this.time.now-this.player._artAttackAt;
         if(this.coherentWorld&&frames?.clips&&((elapsed!==null&&elapsed>=0&&elapsed<300)||(this.player._premiumHurtUntil||0)>this.time.now)){
-          const pose=actionPose(frames,{attackElapsed:elapsed,hurt:(this.player._premiumHurtUntil||0)>this.time.now});this.player.anims.stop();this.player.setFrame(pose.frame);return;
+          const pose=actionPose(frames,{attackElapsed:elapsed,hurt:(this.player._premiumHurtUntil||0)>this.time.now,hurtElapsed:Math.max(0,160-((this.player._premiumHurtUntil||0)-this.time.now))});this.player.anims.stop();this.player.setFrame(pose.frame);return;
         }
         if (animName === 'run') {
-          const walk=this.gameConfig.gameType==='platformer'&&Math.abs(this.player.body.velocity.x)<(this.gameModeManager?.currentMode?.moveSpeed||220)*.65&&this.anims.exists('dyn_player-walk');
+          const walk=this.gameConfig.gameType==='platformer'&&Math.abs(this.player.body.velocity.x)<(this.gameModeManager?.activeMode?.moveSpeed||220)*.65&&this.anims.exists('dyn_player-walk');
           this.player.play(walk?'dyn_player-walk':'dyn_player_run', true);
         } else if (animName === 'idle') {
           this.player.anims.stop();
@@ -1297,6 +1297,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }
     this.damageImmune = true;
     this.time.delayedCall(900, () => { this.damageImmune = false; });
+    if(this.player)this.player._premiumHurtUntil=this.time.now+160;
     this.audio?.play('playerDamage');
     this.fx?.playerHit(this.player);
   }

@@ -317,8 +317,8 @@ export async function auditRestoredArt(preloadedImages, assetMeta) {
   // New checked quest sheets are immutable, and must not be cropped as single props
   // or culled again by the old restore-time animation audit.
   const contract=assetMeta?.visualQuality?.coherence;
-  if(contract?.mode==='platformer'&&contract?.revision>=3&&contract?.complete===true){
-    const valid=['player','enemy','boss'].every(slot=>{const img=preloadedImages?.[slot],m=assetMeta.slots?.[slot],frames=m?.frames;return m?.motionVerified===true&&frames&&img&&(img.naturalWidth||img.width)===frames.cols*frames.frameWidth&&(img.naturalHeight||img.height)===frames.rows*frames.frameHeight;});
+  if(contract?.complete===true&&((contract.mode==='platformer'&&contract.revision>=3)||contract.revision>=4)){
+    const valid=(contract.mode==='runner'?['player']:['player','enemy','boss']).every(slot=>{const img=preloadedImages?.[slot],m=assetMeta.slots?.[slot],frames=m?.frames;return m?.motionVerified===true&&frames&&img&&(img.naturalWidth||img.width)===frames.cols*frames.frameWidth&&(img.naturalHeight||img.height)===frames.rows*frames.frameHeight;});
     if(!valid)audit.notes.push('Stored quest animation dimensions do not match the manifest; no automatic paid repair.');
     return out;
   }

@@ -168,7 +168,13 @@ export const putGame = async (entry) => {
     // success here.
     const put = (path, body, contentType) => upload(path, body, { ...opts, contentType })
       .catch((err) => { if (!/already exists/i.test(err?.message || '')) throw err; });
-    await Promise.all(slots.map(async (slot) => put(`games/${entry.id}/${slot}.png`, await fitForUpload(entry.images[slot]), 'image/png')));
+    await Promise.all(slots.map(async (slot) => {
+      const blob=entry.images[slot],frames=entry.assetMeta?.slots?.[slot]?.frames;
+      // Never resize an atlas without simultaneously changing its frame manifest.
+      // Keep oversized sheets local rather than publishing an unreadable animation.
+      if(frames&&blob.size>UPLOAD_BUDGET_BYTES)throw new Error('Animation atlas exceeds upload budget: '+slot);
+      return put(`games/${entry.id}/${slot}.png`,frames?blob:await fitForUpload(blob),'image/png');
+    }));
     // meta.json goes LAST: its presence is the "entry complete" marker the read
     // path and hasGame() key on, so a half-finished upload never looks whole.
     const meta = {

@@ -771,6 +771,7 @@ export default class ShooterMode extends BaseMode {
       }
       this.fireCooldown = scene.loot?.has('rapid') ? Math.max(90, this.fireRate * 0.60) : this.fireRate;
     }
+    if(scene.coherentWorld){scene.playQuestActor?.(player);for(const enemy of enemies)if(enemy?.active)scene.playQuestActor?.(enemy,enemy===this.boss?.fighter?(this.boss.context?.phase||(this.boss.releaseAt?'windup':'idle')):enemy.encounter?.aim?'windup':'idle');}
     if (scene.keyStates) scene.keyStates._shootTrigger = false;
     this.fireTrigger = false;
 
@@ -893,7 +894,7 @@ export default class ShooterMode extends BaseMode {
       projectile.lootShot = piercing ? { targets: new WeakSet(), remaining: 3 } : volley ? { volley } : null;
       fired = true;
     }
-    if (fired) scene.audio?.play('arenaShot');
+    if (fired) {player._artAttackAt=scene.time.now;scene.audio?.play('arenaShot');}
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.
@@ -928,12 +929,13 @@ export default class ShooterMode extends BaseMode {
       if (boss) scene.winGame();
     } else {
       if (boss) this.boss.context?.hurt();
+      enemy._premiumHurtUntil=scene.time.now+160;
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
         if (!enemy.active) return;
         if (boss && this.boss.context) this.boss.context.restoreTint();
-        else if (enemy.encounter) enemy.clearTint();
+        else if (enemy.encounter||scene.coherentWorld) enemy.clearTint();
         else enemy.setTint(boss ? 0xf3a1ff : 0xff0000);
       });
     }
@@ -955,6 +957,7 @@ export default class ShooterMode extends BaseMode {
   handlePlayerEnemyCollision(_player, enemy) {
     if (!enemy.active || enemy._dying || this.falling || this.scene.isGameOver) return;
     this.scene.enemyContacts.touch(enemy, enemy === this.boss?.fighter ? 2 : 1);
+    if(this.scene.coherentWorld&&enemy!==this.boss?.fighter&&this.scene.time.now>=(enemy._nextContactArt||0)){enemy._artAttackAt=this.scene.time.now;enemy._nextContactArt=this.scene.time.now+600;}
   }
 
   onConfigUpdate(newConfig) {

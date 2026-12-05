@@ -101,6 +101,7 @@ export default class EnemyCombat {
       }
       state.wait = questAttackCooldown(this.scene.gameConfig.difficulty, role);
       state.justAttacked = true;
+      enemy._artAttackAt=this.scene.time.now;
       return true;
     }
 
@@ -109,6 +110,7 @@ export default class EnemyCombat {
         const aim = state.aim;
         state.aim = null;
         state.justAttacked = true;
+        enemy._artAttackAt=this.scene.time.now;
         this.windingUp--;
         state.wait = this.pressure.cooldown + (role === 'heavy' ? 260 : 0);
         if (ranged) this.fire(enemy, aim);

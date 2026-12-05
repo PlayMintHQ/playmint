@@ -37,12 +37,12 @@ export default class ArenaBoss {
     }
     const { x, y } = this.spawnPoint();
     const boss = mode.createEnemy(x, y);
-    if(scene.premiumWorld && scene.gameConfig.assetMeta?.bossDesign && scene.textures.exists('dyn_boss')){
+    if(scene.coherentWorld && scene.gameConfig.assetMeta?.bossDesign && scene.textures.exists('dyn_boss')){
       const size=Math.max(boss.displayWidth,boss.displayHeight)*1.6;
       boss.setTexture('dyn_boss').setScale(size/Math.max(boss.width,boss.height));
       const radius=Math.min(boss.width,boss.height)*0.32;
       boss.body.setCircle(radius,(boss.width-radius*2)/2,(boss.height-radius*2)/2);
-    }else{boss.setScale(boss.scaleX*1.6);if(!scene.premiumWorld)boss.setTint(0xf3a1ff);}
+    }else{boss.setScale(boss.scaleX*1.6);if(!scene.coherentWorld)boss.setTint(0xf3a1ff);}
     boss.setDepth(3).setCollideWorldBounds(true);
     boss.health = this.tuning.health;
     this.fighter = boss;
@@ -67,7 +67,7 @@ export default class ArenaBoss {
 
   publish() {
     if (this.context) this.context.publish();
-    else this.mode.scene.setBossHealth((this.mode.scene.premiumWorld&&this.mode.scene.gameConfig.assetMeta?.bossDesign?.name)||NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
+    else this.mode.scene.setBossHealth((this.mode.scene.coherentWorld&&this.mode.scene.gameConfig.assetMeta?.bossDesign?.name)||NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
   }
 
   spawnPoint(contextual = false) {
@@ -176,7 +176,8 @@ export default class ArenaBoss {
     const { fighter, tuning, mode } = this;
     this.releaseAt = 0;
     this.nextAttack = time + tuning.cooldown;
-    fighter.setTint(0xf3a1ff);
+    fighter._artAttackAt=mode.scene.time.now;
+    if(mode.scene.coherentWorld)fighter.clearTint();else fighter.setTint(0xf3a1ff);
     this.tell.clear();
     for (let i = 0; i < tuning.spread; i++) {
       const direction = this.aim + (i - (tuning.spread - 1) / 2) * 0.24;
