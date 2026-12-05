@@ -247,12 +247,396 @@ function recordFailure(kind, extra = {}) {
 
 function recordUsage(kind, model, usage, extra = {}) {
   const prompt = usage?.promptTokenCount || 0;
-  // A missing usage payload on an image call still cost ~one image of tokens.
-  const out = usage?.candidatesTokenCount || (kind === 'image' ? 1200 : 0);
+  // Missing usage stays unknown; never invent a token count.
+  const out = usage?.candidatesTokenCount || 0;
   const thoughts = usage?.thoughtsTokenCount || 0;
   const measured=estimateGeminiUsageMicrousd(model,usage,kind==='image');
   const estUsd=measured===null?0:measured/1e6;
-  console.debug(`[GeminiCost] ${kind} ${model}${extra.label ? ` (${extra.label})` : ''}: in=${prompt} out=${out} thoughts=${thoughts} ≈$${estUsd.toFixed(4)}`);
+  console.debug(`[GeminiCost] ${kind} ${model}${extra.label ? ` (${extra.label})` : ''}: in=${prompt} out=${out} thoughts=${thoughts} ${measured===null?'cost unknown':'≈);
+  if(measured!==null)addToSessionSpend(kind, estUsd);
+  if (!usageTally) return;
+  if (kind === 'image') usageTally.imageCalls++; else usageTally.visionCalls++;
+  usageTally.promptTokens += prompt;
+  usageTally.outputTokens += out;
+  usageTally.thoughtsTokens += thoughts;
+  usageTally.estUsd += estUsd;
+  // Full per-call log — rides on assetMeta.cost so the UI can offer it as a
+  // downloadable report instead of sending testers to the DevTools console.
+  usageTally.calls.push({
+    at: new Date().toISOString(),
+    kind,
+    ...(measured===null?{costUnknown:true}:{}),
+    ...(extra.label ? { label: extra.label } : {}),
+    model,
+    ...(extra.requestedSize ? { requestedSize: extra.requestedSize } : {}),
+    ...(extra.served ? { servedW: extra.served.w, servedH: extra.served.h } : {}),
+    promptTokens: prompt,
+    outputTokens: out,
+    thoughtsTokens: thoughts,
+    ...(extra.elapsedMs != null ? { elapsedMs: extra.elapsedMs } : {}),
+    estUsd: Math.round(estUsd * 10000) / 10000
+  });
+}
+
+// Decode probe: the served resolution is the ground truth of whether the API
+// honored imageSize — billed tokens alone can't distinguish "0.5K ignored" from
+// "0.5K honored but billed with overhead".
+function imageDims(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => reject(new Error('decode failed'));
+    img.src = src;
+  });
+}
+
+/**
+ * Generate a single image. Returns { dataUrl, provider: 'gemini', model }.
+ * - `model`: which image model to use (spec-driven; defaults to the legacy fallback).
+ *   A model the key can't serve is remembered and transparently replaced by
+ *   GEMINI_IMAGE_FALLBACK_MODEL — new model IDs never hard-break a key without access.
+ * - `imageSize`: '1K'|'2K'|'4K' — forwarded only to 3.x models (2.5 rejects it).
+ * - `referenceImageDataUrls` (or legacy singular `referenceImageDataUrl`): image-editing
+ *   references that ride along as inlineData parts so the model redraws THAT character
+ *   instead of imagining a new one (the identity anchor for sprite-sheet generation).
+ */
+export async function generateImage({
+  prompt,
+  aspectRatio = '1:1',
+  timeoutMs = 45000,
+  referenceImageDataUrl = null,
+  referenceImageDataUrls = null,
+  model = null,
+  imageSize = null,
+  label = null,
+  admission,
+  recover = false
+}) {
+  const t0 = performance.now(); // wall time per call (incl. retries + decode probe)
+
+  const refs = referenceImageDataUrls || (referenceImageDataUrl ? [referenceImageDataUrl] : []);
+  let contents = prompt;
+  const refParts = [];
+  for (const ref of refs) {
+    const match = ref?.match(/^data:([^;]+);base64,(.*)$/s);
+    if (match) refParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+  }
+  if (refParts.length) {
+    contents = [{ parts: [{ text: prompt }, ...refParts] }];
+    timeoutMs = Math.max(timeoutMs, 60000);
+  }
+  // 2K/4K renders are slower end to end — don't let the default budget clip them.
+  if (imageSize && imageSize !== '1K') timeoutMs = Math.max(timeoutMs, 60000);
+
+  const requested = model || GEMINI_IMAGE_FALLBACK_MODEL;
+  let activeModel = unavailableImageModels.has(requested) ? GEMINI_IMAGE_FALLBACK_MODEL : requested;
+
+  // 1. Server-Side Protected Gateway (Production & Preview)
+  const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
+  if (useServerGateway) {
+    try {
+      const authHeaders = await getAuthHeader();
+      const body={action:'image',prompt,aspectRatio,referenceImageDataUrls:refs,model:activeModel,imageSize,label};
+      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recover);
+      const saved=await readRecovery(checkpoint,body);
+      if(saved&&typeof saved.dataUrl==='string'&&/^data:image\/[^;,]+;base64,[A-Za-z0-9+/]/i.test(saved.dataUrl)){
+        if(usageTally)usageTally.calls.push({kind:'recovered',label,model:saved.model,estUsd:0,at:new Date().toISOString()});
+        return {...saved,fromCheckpoint:true};
+      }
+      const serverRes = await fetchWithGameAdmission('/api/generate', {
+        method: 'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify(body)
+      }, admission);
+      const resData = await readGatewayJson(serverRes);
+      if (resData) {
+        const dataUrl = resData.dataUrl;
+        if (typeof dataUrl !== 'string' || !/^data:image\/[^;,]+;base64,[A-Za-z0-9+/]/i.test(dataUrl)) {
+          throw new ProviderError(generationFailureMessage('no-image'), 'no-image');
+        }
+        serverGenerateAvailable = true;
+        let served = null;
+        try { served = await imageDims(dataUrl); } catch { /* dimension probe is optional */ }
+        recordUsage('image', resData.model || activeModel, resData.usage, {
+          label,
+          requestedSize: imageSize || null,
+          served,
+          elapsedMs: Math.round(performance.now() - t0)
+        });
+        const result={dataUrl,provider:'gemini',model:resData.model||activeModel,width:served?.w,height:served?.h};
+        await writeRecovery(checkpoint,body,result);
+        return result;
+      }
+    } catch (err) {
+      if (usesProtectedGateway()) {
+        const failure = toProviderError(err);
+        recordFailure('image', {
+          label, model: activeModel, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
+          priorProviderAttempt: failure.priorProviderAttempt,
+        });
+        throw failure;
+      }
+      if (err instanceof ProviderError) throw err;
+      if (!getGeminiKey()) throw toProviderError(err);
+    }
+  }
+
+  // In production, execution must NEVER proceed to client-side SDK
+  if (usesProtectedGateway()) {
+    throw new ProviderError('Server generation endpoint is unavailable and client fallback is disabled in production.', 'network');
+  }
+
+  // 2. Client-Side SDK Fallback (Development Only)
+  const ai = getClient();
+
+  let response;
+  // Generic last-resort for a 400 the specific detectors don't recognize: drop the
+  // optional fields once and retry bare; only a SUCCESSFUL bare retry caches the
+  // rejection (a network 400 must never permanently disable suppression/sizing).
+  let strippedOptional = false;
+  for (;;) {
+    const sizeActive = !strippedOptional && imageSize && activeModel.startsWith('gemini-3') && !fieldRejected(activeModel, 'imageSize');
+    // Thinking is billed by default on 3.x models — ask for none. Models that
+    // can't disable it (e.g. pro) reject once, then the field is dropped.
+    // thinkingLevel MINIMAL rides along since 2026-08-28: budget-0 alone was
+    // accepted-but-ignored here too (cost reports kept showing billed thinking
+    // tokens on image calls) — the same shape the text path fixed on 2026-08-05.
+    const thinkActive = !strippedOptional && activeModel.startsWith('gemini-3') && !fieldRejected(activeModel, 'thinkingConfig');
+    // Not every model honors every aspect ratio (e.g. the 2.5 fallback hard-rejects
+    // an 8:1 sheet strip instead of silently ignoring it) — drop it and let the
+    // model serve its default; callers that slice a grid already tolerate that.
+    const aspectActive = !strippedOptional && aspectRatio && !fieldRejected(activeModel, 'aspectRatio');
+    try {
+      response = await withTimeout(
+        ai.models.generateContent({
+          model: activeModel,
+          contents,
+          config: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { ...(aspectActive ? { aspectRatio } : {}), ...(sizeActive ? { imageSize } : {}) },
+            ...(thinkActive ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+          }
+        }),
+        timeoutMs,
+        'Gemini image generation'
+      );
+      if (strippedOptional) {
+        // The bare retry worked, so the optional fields were the problem. Caching
+        // all three over-caches at worst (loses suppression/sizing/ratio, never a
+        // generation).
+        rememberRejectedField(activeModel, 'thinkingConfig');
+        rememberRejectedField(activeModel, 'imageSize');
+        rememberRejectedField(activeModel, 'aspectRatio');
+      }
+      break;
+    } catch (err) {
+      if (thinkActive && isFieldRejectionError(err, 'thinkingConfig')) {
+        rememberRejectedField(activeModel, 'thinkingConfig');
+        continue;
+      }
+      if (sizeActive && isFieldRejectionError(err, 'imageSize')) {
+        rememberRejectedField(activeModel, 'imageSize');
+        continue;
+      }
+      if (aspectActive && isFieldRejectionError(err, 'aspectRatio')) {
+        rememberRejectedField(activeModel, 'aspectRatio');
+        continue;
+      }
+      if ((err?.status ?? err?.code) === 400 && (thinkActive || sizeActive || aspectActive)) {
+        strippedOptional = true;
+        continue;
+      }
+      if (activeModel !== GEMINI_IMAGE_FALLBACK_MODEL && isModelUnavailableError(err)) {
+        console.warn(`[GeminiImage] Model "${activeModel}" unavailable for this key — falling back to ${GEMINI_IMAGE_FALLBACK_MODEL}.`);
+        unavailableImageModels.add(activeModel);
+        activeModel = GEMINI_IMAGE_FALLBACK_MODEL;
+        strippedOptional = false;
+        continue;
+      }
+      recordFailure('image', { label, model: activeModel, reason: err?.message?.slice(0, 120), elapsedMs: Math.round(performance.now() - t0) });
+      throw toProviderError(err);
+    }
+  }
+
+  const candidate = response?.candidates?.[0];
+  const imagePart = candidate?.content?.parts?.find(p => p.inlineData?.data);
+  if (!imagePart) {
+    const finishReason = candidate?.finishReason || 'unknown';
+    recordFailure('image', { label, model: activeModel, reason: `no-image:${finishReason}`, elapsedMs: Math.round(performance.now() - t0) });
+    const kind = /safety/i.test(finishReason) ? 'safety' : 'no-image';
+    throw new ProviderError(`Gemini returned no image (finishReason: ${finishReason}).`, kind);
+  }
+
+  const mimeType = imagePart.inlineData.mimeType || 'image/png';
+  const dataUrl = `data:${mimeType};base64,${imagePart.inlineData.data}`;
+  let served = null;
+  try { served = await imageDims(dataUrl); } catch { /* dimension probe is optional */ }
+  recordUsage('image', activeModel, response?.usageMetadata, {
+    label,
+    requestedSize: imageSize || null,
+    served,
+    elapsedMs: Math.round(performance.now() - t0)
+  });
+  return { dataUrl, provider: 'gemini', model: activeModel, width: served?.w, height: served?.h };
+}
+
+/**
+ * Generate structured JSON with the text model. Returns the parsed object.
+ * Pass `imageDataUrl` for vision calls (the QA reviewer) — the image rides along as an
+ * inlineData part. Any failure surfaces as a ProviderError so callers can fall back.
+ */
+export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null, admission }) {
+  const t0 = performance.now();
+
+  // 1. Server-Side Protected Gateway
+  const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
+  if (useServerGateway) {
+    try {
+      const authHeaders=await getAuthHeader();
+      const body={action:'json',prompt,responseSchema,imageDataUrl,model:GEMINI_TEXT_MODEL,label};
+      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,label==='design'&&!imageDataUrl);
+      const saved=await readRecovery(checkpoint,body);
+      if(saved!=null){if(usageTally)usageTally.calls.push({kind:'recovered',label,model:GEMINI_TEXT_MODEL,estUsd:0,at:new Date().toISOString()});return saved;}
+      const serverRes=await fetchWithGameAdmission('/api/generate',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify(body)},admission);
+      const resData = await readGatewayJson(serverRes);
+      if (resData) {
+        if (resData.data == null) throw new ProviderError(generationFailureMessage('bad-output'), 'bad-output');
+        serverGenerateAvailable = true;
+        recordUsage('vision', resData.model || GEMINI_TEXT_MODEL, resData.usage, { label, elapsedMs: Math.round(performance.now() - t0) });
+        await writeRecovery(checkpoint,body,resData.data);
+        return resData.data;
+      }
+    } catch (err) {
+      if (usesProtectedGateway()) {
+        const failure = toProviderError(err);
+        recordFailure('vision', {
+          label, model: GEMINI_TEXT_MODEL, failureKind: failure.kind, status: failure.status, elapsedMs: Math.round(performance.now() - t0),
+          priorProviderAttempt: failure.priorProviderAttempt,
+        });
+        throw failure;
+      }
+      if (err instanceof ProviderError) throw err;
+      if (!getGeminiKey()) throw toProviderError(err);
+    }
+  }
+
+  // In production, execution must NEVER proceed to client-side SDK
+  if (usesProtectedGateway()) {
+    throw new ProviderError('Server generation endpoint is unavailable and client fallback is disabled in production.', 'network');
+  }
+
+  // 2. Client-Side SDK Fallback (Development Only)
+  const ai = getClient();
+
+  let contents = prompt;
+  if (imageDataUrl) {
+    const match = imageDataUrl.match(/^data:([^;]+);base64,(.*)$/s);
+    if (!match) throw new ProviderError('QA image is not a base64 data URL.', 'no-image');
+    contents = [{
+      parts: [
+        { text: prompt },
+        { inlineData: { mimeType: match[1], data: match[2] } }
+      ]
+    }];
+    timeoutMs = Math.max(timeoutMs, 15000);
+  }
+
+  let response;
+  // Hard-learned 2026-08-05: the rolling text alias rejected thinkingBudget:0 in a
+  // shape the specific detector missed, and BOTH art direction and vision QA died
+  // silently for a whole run (design: 'local', 0 vision calls, qa: null — while
+  // image generation billed normally). Rule: the thinking field must NEVER take
+  // this path down — retry ANY first failure without it, and cache the rejection
+  // only when removing the field is what fixed the call.
+  let failedWithThinking = false;
+  for (;;) {
+    const thinkActive = !failedWithThinking && !fieldRejected(GEMINI_TEXT_MODEL, 'thinkingConfig');
+    try {
+      response = await withTimeout(
+        ai.models.generateContent({
+          model: GEMINI_TEXT_MODEL,
+          contents,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema,
+            // QA verdicts don't need reasoning depth — thinking tokens are billed.
+            // Both knobs on purpose: budget 0 is the 2.5-era switch, and the live
+            // report of 2026-08-05 proved the current alias ACCEPTS it while still
+            // billing ~850 thinking tokens/call — thinkingLevel MINIMAL is the
+            // 3.x-era switch. Models that reject the combo hit the defensive
+            // retry below and run without the field.
+            ...(thinkActive ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+          }
+        }),
+        timeoutMs,
+        'Gemini structured call'
+      );
+      if (failedWithThinking) rememberRejectedField(GEMINI_TEXT_MODEL, 'thinkingConfig');
+      break;
+    } catch (err) {
+      if (thinkActive) {
+        failedWithThinking = true;
+        continue;
+      }
+      recordFailure('vision', { label, model: GEMINI_TEXT_MODEL, reason: err?.message?.slice(0, 120), elapsedMs: Math.round(performance.now() - t0) });
+      throw toProviderError(err);
+    }
+  }
+  recordUsage('vision', GEMINI_TEXT_MODEL, response?.usageMetadata, { label, elapsedMs: Math.round(performance.now() - t0) });
+
+  try {
+    return JSON.parse(response.text);
+  } catch {
+    recordFailure('vision', { label, model: GEMINI_TEXT_MODEL, reason: 'unparseable-json', elapsedMs: Math.round(performance.now() - t0) });
+    throw new ProviderError('Gemini structured call returned unparseable JSON.', 'no-image');
+  }
+}
+
+/**
+ * Diagnostic preflight check callable from the browser console or health checks.
+ */
+export async function checkGeminiConnection() {
+  const t0 = performance.now();
+  const key = getGeminiKey();
+  if (!key) {
+    return { ok: false, kind: 'no-key', message: 'No Gemini API key configured.' };
+  }
+  try {
+    const res = await generateJson({
+      prompt: 'Respond with JSON: {"status": "ok"}',
+      responseSchema: { type: 'OBJECT', properties: { status: { type: 'STRING' } }, required: ['status'] },
+      timeoutMs: 10000,
+      label: 'diagnostic-check'
+    });
+    return {
+      ok: res?.status === 'ok',
+      latencyMs: Math.round(performance.now() - t0),
+      model: GEMINI_TEXT_MODEL,
+      keyMasked: key.length > 8 ? `${key.slice(0, 4)}...${key.slice(-4)}` : '****'
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      kind: err?.kind || 'unknown',
+      message: err?.message || String(err),
+      latencyMs: Math.round(performance.now() - t0)
+    };
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.__PM_GEMINI_CHECK = async () => {
+    console.log('%c[PlayMint] Running Gemini API Diagnostic Check...', 'color: #00E599; font-weight: bold;');
+    const result = await checkGeminiConnection();
+    console.table([result]);
+    if (result.ok) {
+      console.log('%c[PlayMint] Gemini connection OK!', 'color: #00E599; font-weight: bold;');
+    } else {
+      console.warn(`%c[PlayMint] Gemini diagnostic failed: [${result.kind}] ${result.message}`, 'color: #FF5555; font-weight: bold;');
+    }
+    return result;
+  };
+}
+
++estUsd.toFixed(4)}`);
   if(measured!==null)addToSessionSpend(kind, estUsd);
   if (!usageTally) return;
   if (kind === 'image') usageTally.imageCalls++; else usageTally.visionCalls++;

@@ -1,3 +1,4 @@
+import { sharedWorldCandidate } from '../visualQuality/sharedWorldReuse.js';
 import { isCoherentFamily } from '../visualQuality/worldQuality.js';
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
 import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, premiumPackRevision, worldComposition } from '../visualQuality/coherence.js';
@@ -1095,7 +1096,7 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
  */
 export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission }) {
   const started = t0 ?? performance.now();
-  let legacyReference = null;
+  let legacyReference = null, sharedWorldBase=null;
   if (isCoherentFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
     // A selected curated Quick Start world provides an explicit, same-view background reference.
     // Otherwise use only an exact same-world and same-mode reference, never a loose theme match.
@@ -1115,24 +1116,32 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
           legacyReference = { id: match.id, image: loaded.images.background_far };
         }
       }
+      if(!legacyReference&&!readForceFresh()&&!readDemoMode()&&['platformer','runner'].includes(config.gameType)){
+        const candidates=[...local,...await server.listGames()].filter(e=>sharedWorldCandidate(e,config,userPrompt));
+        for(const candidate of candidates.slice(0,3)){
+          const loaded=await loadEntryImages(candidate.id,cancelToken);
+          if(loaded&&sharedWorldCandidate(loaded.entry,config,userPrompt)){sharedWorldBase=loaded;break;}
+        }
+      }
       if(legacyReference) onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
     } catch (error) { if (error?.cancelled) throw error; }
   }
-  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference });
+  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBase });
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
   for (const m of Object.values(assetMeta.slots || {})) {
-    if (m && !m.dropped) m.source = 'generated';
+    if (m && !m.dropped && m.source!=='cache') m.source = 'generated';
   }
   const cost = mergeCosts(extraCost, assetMeta.cost);
   assetMeta.cost = cost;
-  assetMeta.run = runInfo('fresh', started, {
-    reusedSlots: [],
-    generatedSlots: Object.keys(preloadedImages),
-    estUsd: cost.estUsd
+  const reusedSlots=Object.keys(preloadedImages).filter(slot=>assetMeta.slots?.[slot]?.source==='cache');
+  const tier=reusedSlots.length?'reuse-partial':'fresh';
+  assetMeta.run = runInfo(tier, started, {
+    reusedSlots,generatedSlots:Object.keys(preloadedImages).filter(slot=>!reusedSlots.includes(slot)),
+    ...(reusedSlots.length?{matchedGameId:sharedWorldBase?.entry?.id}:{}),estUsd:cost.estUsd
   });
-  if (trackStats) bumpStats('fresh', cost.estUsd, extraCost?.estUsd || 0);
+  if (trackStats) bumpStats(reusedSlots.length?'reusePartial':'fresh', cost.estUsd, extraCost?.estUsd || 0);
   const gameId = newGameId();
   const stampedConfig = { ...config, gameId, sourcePrompt: config?.sourcePrompt ?? userPrompt ?? '' };
   const persist = persistRun(

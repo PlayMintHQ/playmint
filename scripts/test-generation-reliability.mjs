@@ -81,7 +81,7 @@ try {
       assert.equal(call.costUnknown, true);
     }
     const report = buildCostReport({ assetMeta: { cost: getUsageTally() } });
-    assert.match(report, /16 failed call\(s\) have unknown charges/);
+    assert.match(report, /16 call\(s\) have unknown charges/);
     globalThis.fetch = async () => new Response('Not Found', { status: 404 });
     await assert.rejects(generateImage({ prompt: 'Castle silhouette' }), { kind: 'network' });
     globalThis.fetch = async () => Response.json({ ok: true });
@@ -97,7 +97,7 @@ try {
     };
     const config = { gameType: 'platformer', actionEnemyCount: 0, themeKey: null, gameName: 'Castle' };
     await assert.rejects(generateOrRestoreAssets({ config, userPrompt: 'A medieval castle at night.' }), {
-      needsFallbackChoice: true, fallbackReason: generationFailureMessage('billing'),
+      needsFallbackChoice: true, fallbackReason: generationFailureMessage('billing')+' Coherent artwork is not ready.',
     });
     assert.deepEqual(issued, ['json'], 'terminal art-direction failure must stop before any image requests');
     const billing = new Error('required slot failed', { cause: { kind: 'billing', message: rawMarker } });

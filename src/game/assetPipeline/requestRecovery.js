@@ -6,9 +6,10 @@ const MAX_BYTES=48*1024*1024, MAX_ENTRIES=40, MAX_VALUE=8*1024*1024;
 export function recoveryEligible(row,run,now=Date.now()){
  return !!row&&row.run!==run&&row.expires>now&&row.uses<2&&row.value!=null;
 }
+export const recoveryKeyInput=(scope,payload)=>JSON.stringify(['playmint-recovery-v1',scope,payload]);
 export async function recoveryFingerprint(scope,payload){
  if(!scope||!globalThis.crypto?.subtle)return null;
- const bytes=new TextEncoder().encode(JSON.stringify(['playmint-recovery-v1',scope,payload]));
+ const bytes=new TextEncoder().encode(recoveryKeyInput(scope,payload));
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }
@@ -23,6 +24,8 @@ function open(){
  });
 }
 const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+// Keep only small metadata in memory while walking the potentially large image store.
+const listMetadata=store=>new Promise((resolve,reject)=>{const rows=[],r=store.openCursor();r.onerror=()=>reject(r.error);r.onsuccess=()=>{const c=r.result;if(!c)return resolve(rows);const {key,expires,created,size}=c.value;rows.push({key,expires,created,size});c.continue();};});
 async function txn(mode,work){
  try{const db=await open();if(!db)return null;
   const tx=db.transaction('results',mode),store=tx.objectStore('results');
@@ -58,7 +61,7 @@ export async function writeRecovery(context,payload,value){
  try{const key=await recoveryFingerprint(context.scope,payload),size=new TextEncoder().encode(JSON.stringify(value)).length;
   if(!key||size>MAX_VALUE)return;
   await txn('readwrite',async store=>{
-   const now=Date.now(),rows=await request(store.getAll());
+   const now=Date.now(),rows=await listMetadata(store);
    const kept=rows.filter(r=>r.key!==key&&r.expires>now).sort((a,b)=>a.created-b.created);
    for(const r of rows)if(r.expires<=now||r.key===key)await request(store.delete(r.key));
    let bytes=kept.reduce((n,r)=>n+r.size,0)+size;

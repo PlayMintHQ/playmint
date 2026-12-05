@@ -1,3 +1,4 @@
+import { sharedWorldPlan } from '../visualQuality/sharedWorldReuse.js';
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
@@ -751,7 +752,7 @@ async function generateAssetsInRun({
     } catch { return null; }
   };
   const legacyImage = anchorEnabled ? compactReference(legacyReference?.image) : null;
-  if(anchorEnabled&&boundedQuestUpgrade){worldReference=compactReference(preloadedImages.background_far);if(!worldReference)throw new Error('Stored premium world reference unavailable.');}
+  if(anchorEnabled&&preloadedImages.background_far){worldReference=compactReference(preloadedImages.background_far);if(!worldReference)throw new Error('Stored world reference unavailable.');}
   const meta = Object.fromEntries(Object.entries(initialMeta).map(([slot,m])=>[slot,{...m}]));
   // Cost controls (both read AT RUN START, like the provider toggle):
   // - qualityMode restores the expensive rescue rungs (pro sheet, per-frame
@@ -2393,7 +2394,7 @@ export function generateGameAssets(options) {
   return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
 }
 
-async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null }) {
+async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBase=null }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — AI asset generation requires a key.');
   }
@@ -2506,13 +2507,18 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
       if(config.gameType!=='platformer')design.subjects.platform=material+'; raised ledge of the same ground material';
     }
   }
+  // Share an exact compatible side-view world only; never share actors across modes.
+  const reusable=premium?sharedWorldPlan(sharedWorldBase,direction,finalPrompts).filter(s=>slots.includes(s)):[];
+  const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,sharedWorldBase.images[s]]));
+  const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...sharedWorldBase.entry.assetMeta.slots[s],source:'cache',reusedFrom:sharedWorldBase.entry.id}]));
+  if(reusable.length){slots=slots.filter(s=>!reusable.includes(s));onProgress('[CACHE] Compatible shared world: '+reusable.join(', ')+' reused without image requests.',null);}
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
-  const lootSlots=modeLootSlots(config.gameType);
-  const smallExtras=config.gameType==='platformer'?['collectible','projectile']:config.gameType==='runner'?['collectible']:[];
+  const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
+  const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:config.gameType==='runner'?['collectible']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
-    anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,
+    anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,
   });
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
@@ -2541,7 +2547,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(bossDesign?{bossDesign}:{}),
     designSource: design.source,
     design: compactDesign(design),
-    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:legacyReferenceUsed ? legacyReference?.id : null,requiredExtraSlots:slots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },
+    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reusable.length?sharedWorldBase.entry.id:legacyReferenceUsed ? legacyReference?.id : null,requiredExtraSlots:slots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),

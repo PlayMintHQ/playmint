@@ -13,7 +13,7 @@ import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
-import { AiBudgetError, budgetEnabled, runBudgetedAttempt } from '../server/aiBudget.js';
+import { AiBudgetError, budgetEnabled, budgetRpc, runBudgetedAttempt } from '../server/aiBudget.js';
 import { geminiBudgetProfile, geminiBudgetSettlement, PRICED_TEXT_MODEL } from '../server/geminiBudgetPricing.js';
 
 // Rate limiting in-memory store (sliding window, 24 hours)
@@ -345,7 +345,14 @@ export default async function handler(req, res) {
       });
     }
   } catch (err) {
-    if (err instanceof GameAdmissionError) return respondGameAdmissionError(res, err);
+    if (err instanceof GameAdmissionError) {
+      // Do not tell a player their allowance is the cause when the operator has
+      // suspended the provider. Read-only check only on a rejected admission.
+      if(budgetEnabled()&&err.kind==='game-quota'){
+        try{const r=await budgetRpc('ai_budget_report');if(r?.policy?.gemini_paused===true)return res.status(503).json({kind:'provider-paused',error:generationFailureMessage('provider-paused')});}catch{/* original admission error remains authoritative */}
+      }
+      return respondGameAdmissionError(res, err);
+    }
     if (err instanceof AiBudgetError) {
       res.setHeader('Cache-Control', 'no-store');
       return res.status(err.status).json({
