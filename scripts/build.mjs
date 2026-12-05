@@ -11,7 +11,7 @@ const env = fixture ? {
   NODE_ENV: 'production',
   VERCEL: '1',
   VERCEL_ENV: 'preview',
-  VERCEL_GIT_COMMIT_REF: 'feat/game-modes-visual-foundation',
+  VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
 } : process.env;
 const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const result = spawnSync(process.execPath, [vite, 'build', ...process.argv.slice(2)], { env, stdio: 'inherit' });
