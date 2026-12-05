@@ -34,6 +34,12 @@ def check(browser, mobile):
         picker.get_by_role("button",name="Remove bad.png").click()
     for path,surface in [("/", "home"),("/create","creator")]:
         page.goto(ORIGIN+path)
+        style=page.get_by_test_id("art-family-select").get_by_role("combobox",name="Art style")
+        assert style.is_visible()
+        assert style.locator("option").count()==4
+        for family in ("retro","illustrated","cinematic","auto"):
+            style.select_option(family)
+            assert style.input_value()==family
         attach(surface,page.get_by_role("textbox",name="Describe your game"))
     page.goto(ORIGIN+"/create?mode=runner&prompt=forest")
     page.get_by_role("button",name="Generate",exact=True).click()

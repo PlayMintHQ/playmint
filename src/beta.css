@@ -849,3 +849,10 @@
 .pm-attachment-audio { width: 100%; max-width: 320px; }
 .pm-attachment-text { display: grid; gap: .4rem; min-width: 0; }
 .pm-attachment-text p { max-height: 100px; overflow: auto; overflow-wrap: anywhere; margin: 0; padding: .5rem; border: 1px solid rgba(255,255,255,.15); border-radius: .4rem; }
+
+/* Explicit art direction controls shared by Home and Creator. */
+.pm-beta-art-style { display: grid; gap: .45rem; min-width: 0; margin: 0; padding: .65rem .8rem .8rem; border: 1px solid #55416c; border-radius: 12px; color: #f6efff; }
+.pm-beta-art-style legend { padding-inline: .35rem; font-weight: 700; font-size: .9rem; }
+.pm-beta-art-style select { display: block; min-width: 0; width: 100%; min-height: 44px; color: #f6efff; background-color: #171020; color-scheme: dark; }
+.pm-beta-art-style option { color: #f6efff; background: #171020; }
+.pm-beta-art-style small { color: #c7b7d6; line-height: 1.4; font-size: .75rem; }

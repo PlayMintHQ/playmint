@@ -43,3 +43,6 @@ The small pure quota and attachment helper rules were exercised during preparati
 
 ### Local reference review follow-up
 All fixture prompt surfaces share the same local preview UI. Files are never persisted or automatically interpreted. The only content passed to the existing creation path is text that the user explicitly copies into the visible prompt (which is subsequently subject to normal prompt persistence). The 1,200-character excerpt and 2,400-character combined insertion ceiling are provisional. Media previews are not integrated into gameplay sound or generated art. The quota review now includes a reset date, sold-out Founder scenario and provider-limit negative case. Added local-only browser smoke test and pure helper test; full browser execution remains pending.
+
+### Art style discoverability
+The written-prompt art family selector is now shared by Home and Creator, including non-remix generation overlays. It has an explicit accessible label, visible contrast and mobile-sized control. Quick Start retains preset art; in-game restyling and remix art-family changes require separate validation. The fixture preview warns that paid AI artwork is disabled and selected styles may display built-in artwork. Browser smoke test updated; physical/mobile gameplay verification remains pending.
