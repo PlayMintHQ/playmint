@@ -42,3 +42,16 @@ export const getSupabase = () => {
   }
   return clientPromise;
 };
+
+// In staging only: expose Google when the new project's public Auth settings
+// explicitly confirm the provider is enabled. Never consult production or a
+// secret API key. Fail closed if settings cannot be read.
+export async function stagingGoogleEnabled(signal) {
+  if (!import.meta.env.PLAYMINT_CONNECTED_STAGING || !isAuthConfigured()) return false;
+  try {
+    const response = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/auth/v1/settings', {
+      headers: { apikey: SUPABASE_ANON_KEY }, signal, cache: 'no-store', redirect: 'error',
+    });
+    return response.ok && (await response.json())?.external?.google === true;
+  } catch { return false; }
+}

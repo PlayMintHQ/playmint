@@ -7,7 +7,7 @@
 // Enter-to-submit needs no handler: these are real <form>s.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from './authContext';
-import { getSupabase } from './supabaseClient';
+import { getSupabase, stagingGoogleEnabled } from './supabaseClient';
 import { getAuthRedirectUrl, rememberReturnPath } from './authBoot';
 
 const MIN_PASSWORD = 8;
@@ -59,6 +59,13 @@ function AuthDialogBody({ dialog }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(dialog.error || '');
   const [info, setInfo] = useState('');
+  const [googleEnabled, setGoogleEnabled] = useState(!import.meta.env.PLAYMINT_CONNECTED_STAGING);
+  useEffect(() => {
+    if (!import.meta.env.PLAYMINT_CONNECTED_STAGING) return;
+    const controller = new AbortController();
+    stagingGoogleEnabled(controller.signal).then(enabled => { if (!controller.signal.aborted) setGoogleEnabled(enabled); });
+    return () => controller.abort();
+  }, []);
 
   // Focus in on open, restore to the opener on close.
   useEffect(() => {
@@ -275,7 +282,7 @@ function AuthDialogBody({ dialog }) {
     </>
   );
 
-  const googleBlock = import.meta.env.PLAYMINT_CONNECTED_STAGING ? <p className="pm-auth__sub">Test accounts: email and password only. Google sign-in is not configured in staging.</p> : (
+  const googleBlock = !googleEnabled ? <p className="pm-auth__sub">Google sign-in is not yet available on this test environment. You can use email and password.</p> : (
     <>
       <button type="button" className="pm-btn pm-auth__google" onClick={handleGoogle} disabled={busy}>
         <GoogleMark /> Continue with Google
