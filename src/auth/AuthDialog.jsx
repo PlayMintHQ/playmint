@@ -329,6 +329,7 @@ function AuthDialogBody({ dialog }) {
         {view === 'sign-up' && (
           <>
             <p className="pm-auth__sub">Free. We only use your email to sign you in.</p>
+            {dialog.reason === 'founder' && <p className="pm-auth__sub">You are creating a free account to explore the planned Badge Founder offer (€5/month at the lifetime rate, limited seats). Registration does not reserve a seat or start a subscription.</p>}
             {googleBlock}
             <form onSubmit={handleSignUp}>
               {emailField}

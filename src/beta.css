@@ -842,3 +842,10 @@
 .pm-attachment-preview .pm-attachment-list { margin: .25rem 0; }
 .pm-attachment-preview .pm-attachment-list span { min-width: 0; overflow-wrap: anywhere; }
 .pm-quick-edit .pm-attachment-preview { flex-shrink: 0; }
+
+.pm-attachment-preview .pm-attachment-review { display: grid; gap: .45rem; width: 100%; }
+.pm-attachment-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.pm-attachment-image { display: block; max-width: 100%; max-height: 120px; object-fit: contain; border-radius: .5rem; }
+.pm-attachment-audio { width: 100%; max-width: 320px; }
+.pm-attachment-text { display: grid; gap: .4rem; min-width: 0; }
+.pm-attachment-text p { max-height: 100px; overflow: auto; overflow-wrap: anywhere; margin: 0; padding: .5rem; border: 1px solid rgba(255,255,255,.15); border-radius: .4rem; }

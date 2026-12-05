@@ -14,6 +14,7 @@ import * as metrics from '../game/metrics';
 import AccountButton from '../auth/AccountButton';
 import { QuotaOffer } from './CommercialPreview';
 import AttachmentPreview from './AttachmentPreview';
+import { appendReferenceText } from '../game/localAttachment.js';
 import { useAuth } from '../auth/authContext';
 import { IconCheck, IconGamepad, IconLock, IconRemix } from './Icons';
 import { BetaHero, PlayMintLogo } from './BetaShell';
@@ -815,7 +816,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   </div>
                 )}
                 {page === 'create' && !remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
-                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} />}
+                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
