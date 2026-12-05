@@ -7,7 +7,7 @@ const foundationBranches = new Set([
   'feature/fighting-arena', 'feature/racing-rush',
 ]);
 export const isVisualFixturePreview = (env = process.env) =>
-  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep'].includes(env.VERCEL_GIT_COMMIT_REF);
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate'].includes(env.VERCEL_GIT_COMMIT_REF);
 
 export const isIsolatedEnvironment = (env = process.env) =>
   env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || foundationBranches.has(env.VERCEL_GIT_COMMIT_REF);
