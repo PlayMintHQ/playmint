@@ -1,5 +1,7 @@
+import { QUEST_LOOT_SLOTS, validQuestAnimation } from './questPremium.js';
 // A revisioned generation contract, not human visual-quality certification.
 export const PREMIUM_PACK_REV = 2;
+export const premiumPackRevision = mode => mode==='platformer'?3:PREMIUM_PACK_REV;
 export function worldComposition(mode,prompt='') {
   if(mode==='shooter') return 'overhead';
   return /\b(panorama|panoramic|wide vista|distant vista|vue panoramique|grand panorama)\b/i.test(prompt) ? 'panorama' : 'immersive';
@@ -14,18 +16,25 @@ export const normalizeWorldPrompt = prompt => String(prompt || '').normalize('NF
 export function premiumCoreSlots(mode) {
   return mode === 'shooter' ? ['background_far','player','enemy','projectile','boss'] :
     mode === 'runner' ? ['background_far','floor','platform','player','obstacle','collectible'] :
-    ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible','boss'];
+    ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible','boss',...QUEST_LOOT_SLOTS];
 }
 export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null,requiredExtraSlots=[]}) {
   if (!isPremiumFamily(direction?.family)) return null;
   const core = [...new Set([...premiumCoreSlots(direction.mode),...requiredExtraSlots])];
   const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || (slot==='player' && direction.mode!=='shooter' && meta[slot].animationFailed) || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || (['player','enemy','boss'].includes(slot) && meta[slot].visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue))) || meta[slot].fallback === 'procedural');
-  return { revision: PREMIUM_PACK_REV, family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
+  if(direction.mode==='platformer'){
+    for(const slot of ['player','enemy','boss']){
+      const m=meta?.[slot];
+      if(!m?.motionVerified||!validQuestAnimation(m.frames,slot==='player'?5:3)|| (slot==='player'&&(!Number.isInteger(m.frames?.jumpFrameIndex)||m.frames.jumpFrameIndex<m.frames.runFrameCount||m.frames.jumpFrameIndex>=m.frames.cols*m.frames.rows)) || (slot!=='player'&&(!Number.isInteger(m.frames?.attackFrameIndex)||!Number.isInteger(m.frames?.hurtFrameIndex)||m.frames.attackFrameIndex>=m.frames.cols*m.frames.rows||m.frames.hurtFrameIndex>=m.frames.cols*m.frames.rows)))if(!missing.includes(slot))missing.push(slot);
+    }
+    for(const slot of ['platform','obstacle'])if(meta?.[slot]?.provider!=='gemini'||meta?.[slot]?.materialFrom||meta?.[slot]?.via==='props_grid')if(!missing.includes(slot))missing.push(slot);
+  }
+  return { revision: premiumPackRevision(direction.mode), family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
 }
 export function canReusePremiumPack(entry, family, mode, composition = null) {
   if (!isPremiumFamily(family)) return true;
   const p = entry?.assetMeta?.visualQuality?.coherence;
-  return !!p && p.revision === PREMIUM_PACK_REV && p.family === family && p.mode === mode && p.view === (mode === 'shooter' ? 'topdown' : 'side') && ['immersive','panorama','overhead'].includes(p.composition) && (!composition || p.composition===composition) && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
+  return !!p && p.revision === premiumPackRevision(mode) && p.family === family && p.mode === mode && p.view === (mode === 'shooter' ? 'topdown' : 'side') && ['immersive','panorama','overhead'].includes(p.composition) && (!composition || p.composition===composition) && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
 }
 export function hasPremiumCoreImages(images, family, mode) {
   return !isPremiumFamily(family) || premiumCoreSlots(mode).every(slot => !!images?.[slot]);
@@ -46,7 +55,7 @@ export function referenceInstruction(slot, hasLegacy, composition='immersive') {
 export function artworkSourceNotice(config) {
   const p=config?.assetMeta?.visualQuality?.coherence;
   const tier=config?.assetMeta?.run?.tier;
-  if (config?.dynamicAssetUrls && p?.complete===true && p.revision===PREMIUM_PACK_REV && isPremiumFamily(p.family)) {
+  if (config?.dynamicAssetUrls && p?.complete===true && p.revision===premiumPackRevision(p.mode) && isPremiumFamily(p.family)) {
     const family=p.family==='illustrated'?'Illustrated Premium':'Cinematic Premium';
     if(tier==='fresh')return 'Artwork: new '+family+' pack generated.';
     if(tier==='exact'||tier==='reuse')return 'Artwork: '+family+' pack reused from cache.';

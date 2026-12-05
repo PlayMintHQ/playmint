@@ -1,5 +1,5 @@
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
-import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, PREMIUM_PACK_REV, worldComposition } from '../visualQuality/coherence.js';
+import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, premiumPackRevision, worldComposition } from '../visualQuality/coherence.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -765,7 +765,7 @@ export function generateOrRestoreAssets(options) {
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
-  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily + '|pack:' + PREMIUM_PACK_REV + '|view:' + config.worldComposition;
+  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType) + '|view:' + config.worldComposition;
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 

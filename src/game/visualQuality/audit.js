@@ -4,7 +4,7 @@ import { artDirectionKey, isVisualReplacementCompatible } from './direction.js';
 import { frameRects, inspectSpritePixels, reportSprite } from './spriteReport.js';
 import { isPremiumFamily } from './coherence.js';
 
-const spriteSlots = ['player', 'enemy', 'boss', 'projectile', 'collectible', 'obstacle'];
+const spriteSlots = ['player', 'enemy', 'boss', 'projectile', 'collectible', 'obstacle','loot_heart','loot_shield','loot_melee'];
 const MAX_SAMPLE = 192;
 
 function sample(image, rect, maximum = MAX_SAMPLE) {
@@ -26,7 +26,7 @@ export async function inspectVisualSlot(image, { slot, frames, direction, verifi
   const rects = frames ? frameRects(width, height, frames) : [{ x: 0, y: 0, width, height }];
   if (!rects) return { image, report: { status: 'review', issues: ['check-frame-layout'] } };
   // Clean every actual frame without recropping, so animation and hitboxes keep their dimensions.
-  if(isPremiumFamily(direction?.family)&&['player','enemy','boss'].includes(slot)) {
+  if(isPremiumFamily(direction?.family)&&['player','enemy','boss','obstacle','loot_heart','loot_shield','loot_melee'].includes(slot)) {
     const cleaned=document.createElement('canvas');cleaned.width=width;cleaned.height=height;
     const ctx=cleaned.getContext('2d');ctx.drawImage(image,0,0);
     const all=frames?frameRects(width,height,{...frames,runFrameCount:frames.cols*frames.rows}):rects;

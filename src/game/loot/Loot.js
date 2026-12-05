@@ -62,8 +62,11 @@ export default class Loot {
     const texture = pickupTexture(this.scene, this.skin, type);
     const pickup = this.group.get(x, y, texture);
     if (!pickup) return null;
-    pickup.setTexture(texture).setDepth(3).setScale(this.scene.gameConfig.gameType==='platformer'?1.3:1).enableBody(true, x, y, true, true);
-    pickup.body.setAllowGravity(false).setSize(23, 23, true);
+    pickup.setTexture(texture).setDepth(3);
+    const generated=texture.startsWith('loot_');
+    const scale=generated?38/Math.max(pickup.width,pickup.height):this.scene.gameConfig.gameType==='platformer'?1.3:1;
+    pickup.setScale(scale).enableBody(true,x,y,true,true);
+    pickup.body.setAllowGravity(false).setSize(generated?Math.min(pickup.width,26/scale):23,generated?Math.min(pickup.height,26/scale):23,true);
     pickup.lootType = type;
     pickup.lootMs = lifetime;
     return pickup;

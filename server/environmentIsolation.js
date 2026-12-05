@@ -4,10 +4,10 @@ import process from 'node:process';
 // identifies a production gateway. Everything else uses local test resources.
 const foundationBranches = new Set([
   'feat/game-modes-foundation', 'feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'feature/rpg-lite', 'feature/football-lite',
-  'feature/fighting-arena', 'feature/racing-rush', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2',
+  'feature/fighting-arena', 'feature/racing-rush', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props',
 ]);
 export const isVisualFixturePreview = (env = process.env) =>
-  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2'].includes(env.VERCEL_GIT_COMMIT_REF);
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props'].includes(env.VERCEL_GIT_COMMIT_REF);
 
 export const isIsolatedEnvironment = (env = process.env) =>
   env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || foundationBranches.has(env.VERCEL_GIT_COMMIT_REF);

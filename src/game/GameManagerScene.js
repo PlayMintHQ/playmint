@@ -1,3 +1,4 @@
+import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
 import { lootRules } from './loot/rules';
@@ -214,12 +215,16 @@ export default class GameManagerScene extends Phaser.Scene {
         if(this.premiumWorld) this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
         if(key==='boss' && this.contextualBoss?.asset?.key==='dyn_boss_context'){
           const {width,height}=this.contextualBoss.asset;
-          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+          const canvas=document.createElement('canvas');
+          const cols=frames?.cols||1,rows=frames?.rows||1;
+          canvas.width=width*cols;canvas.height=height*rows;
           const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;
-          const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,k=Math.min(width/w,height/h);
-          ctx.drawImage(img,(width-w*k)/2,height-h*k,w*k,h*k);
+          const w=frames?.frameWidth||img.naturalWidth||img.width,h=frames?.frameHeight||img.naturalHeight||img.height,k=Math.min(width/w,height/h);
+          for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)ctx.drawImage(img,col*w,row*h,w,h,col*width+(width-w*k)/2,row*height+height-h*k,w*k,h*k);
           if(this.textures.exists('dyn_boss_context'))this.textures.remove('dyn_boss_context');
-          this.textures.addCanvas('dyn_boss_context',canvas).setFilter(Phaser.Textures.FilterMode.LINEAR);
+          if(frames)this.textures.addSpriteSheet('dyn_boss_context',canvas,{frameWidth:width,frameHeight:height});
+          else this.textures.addCanvas('dyn_boss_context',canvas);
+          this.textures.get('dyn_boss_context').setFilter(Phaser.Textures.FilterMode.LINEAR);
         }
       });
     }
@@ -407,6 +412,11 @@ export default class GameManagerScene extends Phaser.Scene {
       });
     }
 
+    for(const [texture,slot] of [['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
+      const key=texture+'-motion';if(this.anims.exists(key))this.anims.remove(key);
+      const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames;
+      if(this.premiumWorld&&this.gameConfig.gameType==='platformer'&&frames?.runFrameCount>=3&&this.textures.exists(texture)&& (texture!=='dyn_boss_context'||this.contextualBoss?.asset?.key===texture))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:frames.runFrameCount-1}),frameRate:8,repeat:-1});
+    }
     if (!this.anims.exists('run')) {
       this.anims.create({
         key: 'run',
@@ -1098,6 +1108,17 @@ export default class GameManagerScene extends Phaser.Scene {
       }
 
     }, 150);
+  }
+
+  playQuestActor(actor,phase='idle'){
+    if(!this.premiumWorld||this.gameConfig.gameType!=='platformer'||!actor?.active||!actor.body)return;
+    const texture=actor.texture?.key;
+    if(!['dyn_enemy','dyn_boss','dyn_boss_context'].includes(texture))return;
+    const frames=this.gameConfig.assetMeta?.slots?.[texture==='dyn_enemy'?'enemy':'boss']?.frames;
+    const key=texture+'-motion';if(!frames||!this.anims.exists(key))return;
+    const pose=questActorPose(frames,phase,Math.abs(actor.body.velocity.x)>8,(actor._premiumHurtUntil||0)>this.time.now);
+    if(pose.run)actor.play(key,true);
+    else{if(actor.anims.isPlaying)actor.anims.stop();if(actor.frame?.name!==pose.frame)actor.setFrame(pose.frame);}
   }
 
   playPlayerAnim(animName) {

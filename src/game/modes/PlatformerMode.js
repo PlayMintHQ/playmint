@@ -487,6 +487,7 @@ export default class PlatformerMode extends BaseMode {
     this.enemyCombat?.beginFrame(this.enemies.getChildren());
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active) return;
+      this.scene.playQuestActor?.(enemy,enemy===this.boss?(this.contextBoss?.phase||this.bossPhase):'idle');
       
       if (enemy.pursuit) {
         this.questPursuit.update(enemy, delta);
@@ -669,6 +670,7 @@ export default class PlatformerMode extends BaseMode {
       // (targets/duration/yoyo only), so it animated nothing and merely served
       // as a 60ms timer — the hit had no visible response whatsoever.
       if (boss) this.contextBoss?.hurt();
+      enemy._premiumHurtUntil=this.scene.time.now+160;
       this.scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => {
@@ -809,7 +811,8 @@ export default class PlatformerMode extends BaseMode {
       if (this.bossPhase === 'windup') {
         this.bossPhase = 'charge';
         this.bossAt = time + 400;
-        boss.setTint(0xe38cff).setVelocityX(this.bossDirection * Phaser.Math.Clamp(this.moveSpeed * 1.3, 320, 380));
+        if(scene.premiumWorld)boss.clearTint();else boss.setTint(0xe38cff);
+        boss.setVelocityX(this.bossDirection * Phaser.Math.Clamp(this.moveSpeed * 1.3, 320, 380));
         scene.audio?.play('melee');
       } else if (this.bossPhase === 'charge') {
         this.bossPhase = 'recover';
