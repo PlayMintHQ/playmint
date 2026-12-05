@@ -59,6 +59,7 @@ export function artworkSourceNotice(config) {
   if (config?.dynamicAssetUrls && p?.complete===true && p.revision===premiumPackRevision(p.mode) && isPremiumFamily(p.family)) {
     const family=p.family==='illustrated'?'Illustrated Premium':'Cinematic Premium';
     if(tier==='fresh')return 'Artwork: new '+family+' pack generated.';
+    if(tier==='reuse-partial'&&config.assetMeta?.upgradeFrom)return 'Artwork: '+family+' world upgraded; original background preserved.';
     if(tier==='exact'||tier==='reuse')return 'Artwork: '+family+' pack reused from cache.';
   }
   if(config?.quickStartWorld) return 'Artwork: original Quick Start world (not a new premium pack).';

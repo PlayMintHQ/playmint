@@ -876,8 +876,10 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   // A compatible exact V2 world can be upgraded without redrawing its backdrop or
   // original material. Never fall through to a full paid generation after an attempted upgrade.
   if(config.gameType==='platformer'&&isPremiumFamily(artFamily)){
-    let candidates=[];
-    try{candidates=[...(await backend.listGames()||[]),...(await server.listGames()||[])].filter(e=>questUpgradeCandidate(e,config,userPrompt)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));}catch{/* cache discovery unavailable */}
+    let local=[],remote=[];
+    try{local=await backend.listGames()||[];}catch{/* local unavailable */}
+    try{remote=await server.listGames()||[];}catch{/* remote unavailable */}
+    const candidates=[...new Map([...remote,...local].filter(e=>questUpgradeCandidate(e,config,userPrompt)).map(e=>[e.id,e])).values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     for(const candidate of candidates.slice(0,4)){
       const loaded=await loadEntryImages(candidate.id,cancelToken);
       if(!loaded||!questUpgradeReady(loaded.entry,loaded.images,config,userPrompt))continue;
@@ -895,6 +897,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         return buildFallbackBoot({config,onProgress,reason:describeFailure(err),failureKind:classifyGenerationError(generationFailureCause(err))});
       }
     }
+    if(candidates.length)return buildFallbackBoot({config,onProgress,reason:'The previous premium artwork could not be loaded for a targeted upgrade. No full regeneration was started.'});
   }
   return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost: box.matcherCost, admission });
 }
