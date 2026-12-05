@@ -1,5 +1,6 @@
 import { findGameMode } from '../modes/catalog.js';
 import { specForGame } from './slotSpecs.js';
+import { modeLootSlots } from '../visualQuality/worldQuality.js';
 // Same spec used by actual generation and reuse. Future engines must declare
 // their real renderer geometry instead of inheriting side-view defaults.
 export function coherentSlotSpec(slot,mode,family){
@@ -11,8 +12,9 @@ export function runtimeReuseGeometry(mode,slot,family){
  const m=findGameMode(mode);if(!m?.playable)return null;
  if(['player','enemy','boss'].includes(slot))return JSON.stringify(['phaser-actor-atlas-v4',m.view,m.view==='side'?'feet':'center',slot]);
  const spec=coherentSlotSpec(slot,m.gameType,family);
- return spec?.canvas?JSON.stringify(['phaser-static-v4',m.view,slot,spec.canvas,spec.post]):null;
+ return spec?.canvas?JSON.stringify(['phaser-static-v4',modeLootSlots(mode).includes(slot)?'neutral-icon':m.view,slot,spec.canvas,spec.post]):null;
 }
+export const runtimeNeutralSlot=(mode,slot)=>!!findGameMode(mode)?.playable&&modeLootSlots(mode).includes(slot);
 export function runtimeRequiredStates(mode,slot){
  if(!['player','enemy','boss'].includes(slot))return undefined;
  if(mode==='runner'&&slot==='player')return ['idle','run','jump'];

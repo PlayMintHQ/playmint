@@ -1,4 +1,4 @@
-import { sharedWorldCandidate } from '../visualQuality/sharedWorldReuse.js';
+import { sharedWorldCandidate,neutralLibrarySlots } from '../visualQuality/sharedWorldReuse.js';
 import { isCoherentFamily } from '../visualQuality/worldQuality.js';
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
 import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, premiumPackRevision, worldComposition } from '../visualQuality/coherence.js';
@@ -1118,7 +1118,8 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
       }
       if(!readForceFresh()&&!readDemoMode()&&!config.assetDesignDirections){
         const candidates=[...new Map([...await server.listGames(),...local].filter(e=>sharedWorldCandidate(e,config,userPrompt)).map(e=>[e.id,e])).values()];
-        candidates.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+        const exact=e=>String(e.sourcePrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()===String(userPrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+        candidates.sort((a,b)=>Number(exact(b))-Number(exact(a))||neutralLibrarySlots(b).length-neutralLibrarySlots(a).length||(b.createdAt||0)-(a.createdAt||0));
         for(const candidate of candidates.slice(0,3)){
           const loaded=await loadEntryImages(candidate.id,cancelToken);
           if(loaded&&!loaded.entry.config?.assetDesignDirections&&sharedWorldCandidate(loaded.entry,config,userPrompt))sharedWorldBases.push(loaded);

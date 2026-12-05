@@ -1,5 +1,5 @@
 import { sharedWorldPlan,stampAssetReuseContracts } from '../visualQuality/sharedWorldReuse.js';
-import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates } from './reuseGeometry.js';
+import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates,runtimeNeutralSlot } from './reuseGeometry.js';
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
@@ -2409,6 +2409,18 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     assetDesignDirections: config.assetDesignDirections
   });
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
+  if(direction&&!config.assetDesignDirections){
+    const normalize=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+    const paletteSource=sharedWorldBases.find(b=>{const d=b?.entry?.assetMeta?.visualQuality?.direction;return !!d&&d.family===direction.family&&d.theme===direction.theme&&d.style===direction.style&&normalize(b.entry.sourcePrompt)===normalize(userPrompt)&&!!b.entry.assetMeta?.design?.styleGuide;});
+    if(paletteSource){const old=paletteSource.entry.assetMeta.visualQuality.direction,guide=paletteSource.entry.assetMeta.design.styleGuide;
+      for(const field of ['styleSummary','colorPalette','accentPalette'])if(typeof guide[field]==='string')design.styleGuide[field]=guide[field];
+      for(const field of ['palette','accent','lighting'])direction[field]=old[field];
+      if(old.view===direction.view&&old.composition===direction.composition&&runtimeReuseGeometry(old.mode,'background_far',old.family)===runtimeReuseGeometry(direction.mode,'background_far',direction.family)){
+        const subjects=paletteSource.entry.assetMeta.design.subjects||{};
+        if(typeof subjects.background_far==='string'&&old.view==='side'){design.subjects.background_far=subjects.background_far;direction.material=old.material;direction.density=old.density;}
+      }
+    }
+  }
   design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
@@ -2510,8 +2522,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     }
   }
   const allRequestedSlots=[...slots];
-  const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates};
-  const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots}):{};
+  const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates,neutralFor:runtimeNeutralSlot};
+  const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt}):{};
   const reusable=Object.keys(reused);
   const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,reused[s].image]));
   const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));

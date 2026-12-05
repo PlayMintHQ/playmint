@@ -1,3 +1,4 @@
+import { neutralLootStyle } from '../visualQuality/worldQuality.js';
 import { paintedDirection } from '../visualQuality/families.js';
 import { directionPrompt } from '../visualQuality/direction.js';
 /**
@@ -721,7 +722,7 @@ export function buildFinalPrompt(slotKey, subjects, styleGuide, { userNamed = fa
   const subject = (gameType === 'shooter' && slotKey === 'background_far' && subjects.floor)
     ? subjects.floor
     : (subjects[slotKey] ?? (spec.subjectKey ? subjects[spec.subjectKey] : undefined));
-  const style = `${styleBase(styleGuide)}, ${slotStyleClauses(slotKey, styleGuide, { userNamed, gameType })}`;
+  const style = neutralLootStyle(slotKey,styleGuide.artDirection)||`${styleBase(styleGuide)}, ${slotStyleClauses(slotKey, styleGuide, { userNamed, gameType })}`;
   const chroma = chromaOverride ?? (CHARACTER_SLOTS.has(slotKey)
     ? pickCharacterChroma(subject || '')
     : KEYED_SPRITE_SLOTS.has(slotKey)
@@ -751,7 +752,7 @@ export function buildPropsGridPrompt(cellSlots, subjects, styleGuide, namedBySlo
     const spec = SLOT_SPECS[slot];
     if (!spec?.cellEssence) return null;
     const subject = subjects[slot] ?? (spec.subjectKey ? subjects[spec.subjectKey] : undefined);
-    const style = slotStyleClauses(slot, styleGuide, { userNamed: !!namedBySlot[slot] });
+    const style = neutralLootStyle(slot,styleGuide.artDirection)||slotStyleClauses(slot, styleGuide, { userNamed: !!namedBySlot[slot] });
     cells.push({ slot, text: spec.cellEssence(subject, style), styleText: style, subject });
   }
   // Chroma from SUBJECTS only (not style text): accent-palette words ("violet",
@@ -781,6 +782,6 @@ export function buildPropsGridPrompt(cellSlots, subjects, styleGuide, namedBySlo
     cellLines.join('; ') + `. ` +
     `${BG_CLAUSE(chroma)}, continuous across every single cell. ${GAPS_CLAUSE}. ` +
     `No grid lines, no cell borders, no dividers, no shadows, no text. ` +
-    `${styleBase(styleGuide)}`;
+    `${styleBase(styleGuide)}` + (cellSlots.some(s=>neutralLootStyle(s,styleGuide.artDirection))?' For each explicitly designated front-facing collectible icon cell, its icon projection overrides the game camera clause; never paint the ground or scenery into these cells.':'');
   return { prompt, chroma, cellSlots: [...cellSlots], layout };
 }

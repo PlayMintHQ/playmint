@@ -12,7 +12,7 @@ export function reuseRole(mode,family,slot){
 }
 export function reuseStyleKey(d,neutral=false){
  if(!d||!d.style||!d.material)return null;
- const fields=['version','family','theme','style','palette','accent','material','lighting',...(neutral?[]:['view','composition','density'])];
+ const fields=['version','family','theme','style','palette','accent','lighting',...(neutral?[]:['material','view','composition','density'])];
  return JSON.stringify(fields.map(k=>d[k]??null));
 }
 export function assetNeed({mode,slot,direction,identity,geometryKey,neutral=false,requiredStates,semanticRole}={}){

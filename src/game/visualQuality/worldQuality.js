@@ -1,3 +1,4 @@
+import { questPropSubjects } from './questPremium.js';
 import { findGameMode } from '../modes/catalog.js';
 export const WORLD_QUALITY_REV=1;
 export const isCoherentFamily=family=>['retro','illustrated','cinematic'].includes(family);
@@ -18,7 +19,11 @@ export function validClip(frames,clip,min=2){const n=(frames?.cols||0)*(frames?.
 export function actionFrames(frames,action){const clip=frames?.clips?.[action];return validClip(frames,clip)?clip:null;}
 export function actionPose(frames,{attackElapsed=null,hurt=false,hurtElapsed=0,moving=false,walking=false}={}){if(hurt&&Number.isInteger(frames?.hurtFrameIndex)){const clip=actionFrames(frames,'hurt');return {frame:clip?clip[Math.max(0,Math.min(clip.length-1,Math.floor(hurtElapsed*clip.length/160)))]:frames.hurtFrameIndex};}if(attackElapsed!==null&&attackElapsed>=0&&attackElapsed<300){const clip=actionFrames(frames,'attack');if(clip)return {frame:clip[Math.min(clip.length-1,Math.floor(attackElapsed*clip.length/300))]};if(Number.isInteger(frames?.attackFrameIndex))return {frame:frames.attackFrameIndex};}if(moving)return {action:walking&&actionFrames(frames,'walk')?'walk':'run'};return {frame:frames?.idleFrameIndex??0};}
 
-export const modeLootSlots = mode => mode==='platformer'?['loot_heart','loot_shield','loot_melee']:mode==='runner'?['loot_shield','loot_gem','loot_magnet','loot_double']:mode==='shooter'?['loot_heart','loot_shield','loot_triple','loot_rapid','loot_pierce']:[];
+export const modeLootSlots = mode => (worldQualityProfile(mode,'retro')?.items||[]).filter(s=>s.startsWith('loot_'));
 export const allLootSlots=[...new Set(['platformer','runner','shooter'].flatMap(modeLootSlots))];
 const rewardShapes={loot_heart:'red heart-shaped healing relic',loot_shield:'compact defensive shield',loot_melee:'clearly readable sword power-up',loot_gem:'faceted gemstone',loot_magnet:'U-shaped attraction relic or magnetic device',loot_double:'matching pair of scoring tokens',loot_triple:'three-pronged projectile upgrade relic',loot_rapid:'double-chevron rapid-fire upgrade device',loot_pierce:'pointed piercing-projectile upgrade relic'};
-export function modeLootSubjects(mode,direction){return Object.fromEntries(modeLootSlots(mode).map(slot=>[slot,'One isolated '+rewardShapes[slot]+'; readable silhouette, no text, world material: '+String(direction?.material||'world material').slice(0,100)+'; '+qualityStyle(direction?.family)]));}
+export function modeLootSubjects(mode,direction){const shared=questPropSubjects(direction);return Object.fromEntries(modeLootSlots(mode).map(slot=>[slot,shared[slot]||('One isolated '+rewardShapes[slot]+'; readable silhouette, no text, world material: '+String(direction?.material||'world material').slice(0,100)+'; '+qualityStyle(direction?.family))]));}
+// Deliberate icon projection, never a camera-dependent scene or actor. These
+// slots are already rendered as collectible icons in the current engines.
+export const neutralLootSlot=(slot,direction)=>isCoherentFamily(direction?.family)&&modeLootSlots(direction?.mode).includes(slot);
+export function neutralLootStyle(slot,direction){if(!neutralLootSlot(slot,direction))return null;return `${qualityStyle(direction.family)}. Isolated front-facing collectible icon, readable from any game camera, centered symmetrical projection with no perspective depth, no ground contact, no scene or cast shadow. Match the world palette ${direction.palette||'restrained palette'}, accent ${direction.accent||'world accent'} and ${direction.lighting||'world lighting'}. Respect the requested object's own material and silhouette.`;}

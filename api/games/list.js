@@ -45,6 +45,7 @@ const toCard = (id, meta) => ({
         .map(([slot, m]) => [slot, { entity: m.entity }])
     )
   },
+  neutralReuse: Object.entries(meta.assetMeta?.slots||{}).filter(([,m])=>m?.reuseContract?.view==='neutral'&&m.reuseContract.neutralVerified===true&&m.reuseContract.quality==='pass').map(([s])=>s),
   imageSlots: Array.isArray(meta.slots) ? meta.slots : []
 });
 
