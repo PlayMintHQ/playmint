@@ -275,7 +275,7 @@ function AuthDialogBody({ dialog }) {
     </>
   );
 
-  const googleBlock = (
+  const googleBlock = import.meta.env.PLAYMINT_CONNECTED_STAGING ? <p className="pm-auth__sub">Test accounts: email and password only. Google sign-in is not configured in staging.</p> : (
     <>
       <button type="button" className="pm-btn pm-auth__google" onClick={handleGoogle} disabled={busy}>
         <GoogleMark /> Continue with Google

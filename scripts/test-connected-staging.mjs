@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { isConnectedStagingPreview, isVisualFixturePreview, isIsolatedEnvironment, unsafeServiceSetting, stagingAuthOrigin } from '../server/environmentIsolation.js';
+import { paidAiIsPaused } from '../server/paidAiPolicy.js';
+const env={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'release/staging-connected'};
+assert.ok(isConnectedStagingPreview(env));
+assert.ok(isVisualFixturePreview(env));
+assert.ok(isIsolatedEnvironment(env));
+assert.equal(unsafeServiceSetting({...env,VITE_SUPABASE_URL:stagingAuthOrigin}),null);
+for(const patch of [{VITE_SUPABASE_URL:'https://example.supabase.co'},{SUPABASE_URL:stagingAuthOrigin},{VITE_BLOB_BASE_URL:'https://example.org'},{BLOB_READ_WRITE_TOKEN:'fixture-token'},{VITE_GEMINI_API_KEY:'fixture-key'}]) assert.ok(unsafeServiceSetting({...env,...patch}));
+assert.ok(paidAiIsPaused({...env,PLAYMINT_PAID_AI_ENABLED:'1'}));
+assert.ok(paidAiIsPaused({...env,VERCEL_ENV:'production',PLAYMINT_PAID_AI_ENABLED:'1'}));
+assert.equal(isConnectedStagingPreview({...env,VERCEL_ENV:'production'}),false);
+assert.ok(unsafeServiceSetting({...env,VERCEL_GIT_COMMIT_REF:'release/guarded-beta-candidate',VITE_SUPABASE_URL:stagingAuthOrigin}));
+console.log('PASS isolated staging client configuration, blocked remote services, no paid calls');
