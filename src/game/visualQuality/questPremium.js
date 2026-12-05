@@ -45,12 +45,13 @@ export function questUpgradeCandidate(entry,config,prompt){
  const p=entry?.assetMeta?.visualQuality?.coherence;
  return !!entry?.id&&!!normQuestPrompt(prompt)&&normQuestPrompt(entry.sourcePrompt)===normQuestPrompt(prompt)&&
  config?.gameType==='platformer'&&entry.config?.gameType==='platformer'&&
- ['illustrated','cinematic'].includes(config.artFamily)&&p?.mode==='platformer'&&p?.family===config.artFamily&&p?.view==='side'&&p?.composition===config.worldComposition&&p?.revision===2&&p?.complete===true&&p?.backgroundAnchored===true&&!entry.derivedFrom&&!entry.assetMeta?.derivedFrom;
+ ['illustrated','cinematic'].includes(config.artFamily)&&p?.mode==='platformer'&&p?.family===config.artFamily&&p?.view==='side'&&p?.composition===config.worldComposition&&[2,3].includes(p?.revision)&&p?.complete===true&&p?.backgroundAnchored===true&&!entry.derivedFrom&&!entry.assetMeta?.derivedFrom;
 }
 export function questUpgradeReady(entry,images,config,prompt){
  if(!questUpgradeCandidate(entry,config,prompt))return false;
  const a=entry.assetMeta,d=a.visualQuality.direction;
  return !!a.design?.subjects?.player&&!!a.design?.styleGuide&&!!d?.material&&d.family===config.artFamily&&d.composition===config.worldComposition&&d.mode==='platformer'&&!!a.bossDesign&&
- QUEST_UPGRADE_KEEP.every(s=>images?.[s]&&a.slots?.[s]&&!a.slots[s].dropped&&!a.slots[s].procedural&&a.slots[s].visualQuality?.status!=='invalid'&&!a.slots[s].frames)&&
- !!images?.player&&validQuestAnimation(a.slots?.player?.frames,5);
+ QUEST_UPGRADE_KEEP.every(s=>images?.[s]&&a.slots?.[s]&&!a.slots[s].dropped&&!a.slots[s].procedural&&a.slots[s].visualQuality?.status!=='invalid')&&
+ !!images?.player&&validQuestAnimation(a.slots?.player?.frames,5)&&
+ (a.visualQuality.coherence.revision===2?['enemy','boss'].every(s=>!a.slots[s].frames):[...QUEST_LOOT_SLOTS,'platform','obstacle'].every(s=>images[s]&&a.slots?.[s]?.provider==='gemini'&&!a.slots[s].dropped)&&['enemy','boss'].every(s=>validQuestAnimation(a.slots[s].frames,3)));
 }

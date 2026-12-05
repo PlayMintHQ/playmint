@@ -901,7 +901,7 @@ export function unionContentBounds(frames, { alphaMin = 1 } = {}) {
  * (only when >5% off, clamped to ±20%). The jump frame is aligned but never scaled —
  * a tucked jump pose is legitimately shorter than a stride.
  */
-export function alignFrames(frames, { runFrameCount = frames.length, alphaMin = 16 } = {}) {
+export function alignFrames(frames, { runFrameCount = frames.length, alphaMin = 16, anchor='feet', pixelated=false } = {}) {
   const boxes = frames.map((frame) =>
     contentBoundsOf(frame, { alphaMin }) || contentBoundsOf(frame));
 
@@ -960,14 +960,14 @@ export function alignFrames(frames, { runFrameCount = frames.length, alphaMin = 
     // Place so the (clamped) centroid lands at the cell's horizontal center.
     const anchorOffset = centroids[i] != null ? (centroids[i] - box.minX) * scale : drawW / 2;
     let dx = Math.round(cellW / 2 - anchorOffset);
-    let dy = Math.round(baseline - drawH);
+    let dy = Math.round(anchor==='center'?(cellH-drawH)/2:baseline - drawH);
     dx = Math.max(0, Math.min(dx, Math.floor(cellW - drawW)));
     dy = Math.max(0, Math.min(dy, Math.floor(cellH - drawH)));
 
     const out = document.createElement('canvas');
     out.width = cellW;
     out.height = cellH;
-    out.getContext('2d').drawImage(frame, box.minX, box.minY, boxW, boxH, dx, dy, drawW, drawH);
+    const ctx=out.getContext('2d');ctx.imageSmoothingEnabled=!pixelated;ctx.drawImage(frame, box.minX, box.minY, boxW, boxH, dx, dy, drawW, drawH);
     return out;
   });
 }
@@ -1930,10 +1930,10 @@ export async function processSheet(rawSrc, spec, { inset = 3, chroma = null } = 
  * `framesMeta` overrides spec.frames for culled or per-frame-generated layouts
  * (e.g. a 1×N strip); the returned meta contract is unchanged.
  */
-export async function finalizeSheetFrames(cells, spec, { mirror = false, framesMeta = null } = {}) {
+export async function finalizeSheetFrames(cells, spec, { mirror = false, framesMeta = null, anchor='feet', pixelated=false } = {}) {
   const layout = framesMeta || spec.frames;
   const mirrored = mirror ? cells.map(mirrorCanvas) : cells;
-  const frames = alignFrames(mirrored, { runFrameCount: layout.runFrameCount ?? cells.length });
+  const frames = alignFrames(mirrored, { runFrameCount: layout.runFrameCount ?? cells.length,anchor,pixelated });
   const bounds = unionContentBounds(frames, { alphaMin: 16 });
   if (!bounds) return null;
   const pad = 2;

@@ -24,7 +24,7 @@ export async function inspectVisualSlot(image, { slot, frames, direction, verifi
   const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
   if (!width || !height) return { image, report: { status: 'invalid', issues: ['empty-sprite'] } };
   const rects = frames ? frameRects(width, height, frames) : [{ x: 0, y: 0, width, height }];
-  if (!rects) return { image, report: { status: 'review', issues: ['check-frame-layout'] } };
+  if (!rects) return { image, report: { status: 'invalid', issues: ['check-frame-layout'] } };
   // Clean every actual frame without recropping, so animation and hitboxes keep their dimensions.
   if(isCoherentFamily(direction?.family)&&['player','enemy','boss','obstacle',...allLootSlots].includes(slot)) {
     const cleaned=document.createElement('canvas');cleaned.width=width;cleaned.height=height;
@@ -37,6 +37,7 @@ export async function inspectVisualSlot(image, { slot, frames, direction, verifi
       removeStrayFragments(cell,{gap:1,maxFrac:0.22,edgeFrac:0.55});
       stripEdgeBars(cell);
       if(isBoxedSprite(cell)||hasEdgeBar(cell)) boxed=true;
+      if(!measure(cell).visible)boxed=true;
       if(patternedBorderResidue(cell.getContext('2d').getImageData(0,0,cell.width,cell.height)))patterned=true;
       ctx.clearRect(rect.x,rect.y,rect.width,rect.height);ctx.drawImage(cell,rect.x,rect.y);
     }

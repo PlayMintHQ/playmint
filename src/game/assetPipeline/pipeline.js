@@ -2090,7 +2090,7 @@ async function generateAssetsInRun({
     members.forEach((s) => noteSlotProgress(s, 0.25));
     let raw;
     try {
-      raw = await generateSlotImage('props_grid', worldReference ? plan.prompt + ' ' + referenceInstruction('props_grid',false) : plan.prompt, seed, report,
+      raw = await generateSlotImage('props_grid', worldReference ? plan.prompt + ' ' + referenceInstruction('props_grid',false,composition,artFamily) : plan.prompt, seed, report,
         maxAttemptsPerProvider, runState, onAttempt, worldReference,
         { gen: { aspectRatio: plan.layout.aspectRatio, model: PROPS_GRID_SPEC.gen.model } });
     } catch (err) {
@@ -2212,7 +2212,8 @@ async function generateAssetsInRun({
       if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
       const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
       const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
-      const source=hero?previous[original.idleFrameIndex]:preloadedImages[slot];
+      const actorFrames=meta[slot]?.frames;
+      const source=hero?previous[original.idleFrameIndex]:actorFrames?sliceSheetFrames(preloadedImages[slot],actorFrames)[actorFrames.idleFrameIndex??0]:preloadedImages[slot];
       const chroma=chromaFromPrompt(meta[slot]?.promptUsed)||'magenta';
       const ref=document.createElement('canvas');ref.width=384;ref.height=384;
       const ctx=ref.getContext('2d');ctx.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';ctx.fillRect(0,0,384,384);ctx.imageSmoothingEnabled=artFamily!=='retro';
@@ -2225,12 +2226,12 @@ async function generateAssetsInRun({
       const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
       const processed=await processSheet(raw.dataUrl,sheetSpec,{chroma});
       if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw new Error('Incomplete '+slot+' animation sheet');
-      const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout});
+      const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout,anchor:overhead?'center':'feet',pixelated:artFamily==='retro'});
       if(!sheet)throw new Error('Missing '+slot+' animation frames');
       const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma});
       const cells=sliceSheetFrames(check.image,sheet.frames);
       const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
-      if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12)))throw new Error('Invalid or static '+slot+' movement or attack');
+      if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12))||1-maskIoU(cells[7],cells[8])<.035)throw new Error('Invalid or static '+slot+' movement or attack');
       if(hero){
         const n=previous.length, width=original.frameWidth,height=original.frameHeight;
         const extra=[...cells.slice(3,9),...cells.slice(9,12)];
@@ -2643,28 +2644,29 @@ export function upgradeQuestPack(options){
 async function upgradeQuestPackInRun({entry,images,config,userPrompt,onProgress=()=>{},cancelToken,admission}){
  if(!questUpgradeReady(entry,images,config,userPrompt)||!gemini.isGeminiConfigured())throw new Error('No compatible stored quest pack to upgrade.');
  const a=entry.assetMeta,direction=a.visualQuality.direction;
+ const motionOnly=a.visualQuality.coherence.revision===3;
  const stored=a.design;
  const design={...stored,source:'stored',subjects:{...stored.subjects,...questPropSubjects(direction,stored.entities?.hazard?stored.subjects.obstacle:null)},styleGuide:{...stored.styleGuide,artDirection:direction}};
- const initialPreloadedImages=Object.fromEntries(QUEST_UPGRADE_KEEP.map(s=>[s,images[s]]));
- const initialMeta=Object.fromEntries(QUEST_UPGRADE_KEEP.map(s=>[s,{...a.slots[s],source:'cache'}]));
+ const kept=motionOnly?Object.keys(images).filter(s=>a.slots[s]&&!a.slots[s].dropped):QUEST_UPGRADE_KEEP;
+ const initialPreloadedImages=Object.fromEntries(kept.map(s=>[s,images[s]]));
+ const initialMeta=Object.fromEntries(kept.map(s=>[s,{...a.slots[s],source:'cache'}]));
  // Extract ONLY the verified original idle cell; never send an entire old sheet as one hero.
  const playerFrames=a.slots.player.frames;
  const cells=sliceSheetFrames(images.player,playerFrames);
  const idle=cells[playerFrames.idleFrameIndex];
  if(!idle||!contentBoundsOf(idle,{alphaMin:16}))throw new Error('Original hero idle pose unavailable.');
- initialPreloadedImages.player=await loadImage(idle.toDataURL('image/png'));
- initialMeta.player={provider:a.slots.player.provider,promptUsed:a.slots.player.promptUsed||'',source:'cache'};
+ if(!motionOnly){initialPreloadedImages.player=await loadImage(idle.toDataURL('image/png'));initialMeta.player={provider:a.slots.player.provider,promptUsed:a.slots.player.promptUsed||'',source:'cache'};}
  gemini.resetUsageTally();
- const slots=[...QUEST_UPGRADE_REDRAW];
+ const slots=motionOnly?[]:[...QUEST_UPGRADE_REDRAW];
  const finalPrompts=Object.fromEntries(slots.map(s=>[s,buildFinalPrompt(s,design.subjects,design.styleGuide,{gameType:'platformer'})]));
  finalPrompts.player=buildFinalPrompt('player',design.subjects,design.styleGuide,{gameType:'platformer'});
  const gridPlan=buildPropsGridPrompt(QUEST_LOOT_SLOTS,design.subjects,design.styleGuide,{});
- onProgress('[ART] Upgrading only this world’s animation, platforms, obstacles and loot. Preserving its original background.',74);
- const result=await generateAssets({artFamily:direction.family,admission,finalPrompts,slots,onProgress,cancelToken,gridPlan,gameType:'platformer',maxImageCalls:QUEST_UPGRADE_IMAGE_LIMIT,initialPreloadedImages,initialMeta,anchorPremiumPack:true,boundedQuestUpgrade:true,composition:direction.composition,playerSubject:design.subjects.player});
+ onProgress(motionOnly?'[ART] Updating only character movement and combat; preserving all world props.':'[ART] Upgrading this world’s animation, platforms, obstacles and loot. Preserving its original background.',74);
+ const result=await generateAssets({artFamily:direction.family,admission,finalPrompts,slots,onProgress,cancelToken,gridPlan,gameType:'platformer',maxImageCalls:motionOnly?3:QUEST_UPGRADE_IMAGE_LIMIT,initialPreloadedImages,initialMeta,anchorPremiumPack:true,boundedQuestUpgrade:true,composition:direction.composition,playerSubject:design.subjects.player});
  const {preloadedImages,meta}=result;
  if(cancelToken?.cancelled)throw cancelledError();
  // Audit only changed images; retained assets and their manifests stay intact.
- const changed=Object.keys(meta).filter(s=>!['background_far','floor','projectile','collectible'].includes(s));
+ const changed=motionOnly?['player','enemy','boss']:Object.keys(meta).filter(s=>!['background_far','floor','projectile','collectible'].includes(s));
  const subset=Object.fromEntries(changed.map(s=>[s,preloadedImages[s]]));
  const subsetMeta=Object.fromEntries(changed.map(s=>[s,meta[s]]));
  await auditGeneratedSprites(subset,subsetMeta,direction);

@@ -1,4 +1,4 @@
-import { isCoherentFamily, qualityComposition, actionFrames, modeLootSlots } from './worldQuality.js';
+import { isCoherentFamily, qualityComposition, actionFrames, modeLootSlots, validClip } from './worldQuality.js';
 import { QUEST_LOOT_SLOTS, validQuestAnimation } from './questPremium.js';
 // A revisioned generation contract, not human visual-quality certification.
 export const PREMIUM_PACK_REV = 2;
@@ -30,9 +30,9 @@ export function premiumPackContract({direction,images,meta,backgroundAnchored=fa
     }
     for(const slot of ['platform','obstacle'])if(meta?.[slot]?.provider!=='gemini'||meta?.[slot]?.materialFrom||meta?.[slot]?.via==='props_grid')if(!missing.includes(slot))missing.push(slot);
   }
-  if(direction.mode==='platformer')for(const s of ['player','enemy','boss']){const m=meta?.[s],fr=m?.frames;if(!m?.actionMotionVerified||!actionFrames(fr,'attack')||!actionFrames(fr,'walk'))if(!missing.includes(s))missing.push(s);}
-  if(direction.mode==='runner'){if(meta?.platform?.provider!=='gemini'||meta?.platform?.materialFrom||meta?.platform?.via==='props_grid')if(!missing.includes('platform'))missing.push('platform');if(!meta?.player?.motionVerified&&!missing.includes('player'))missing.push('player');}
-  if(direction.mode==='shooter')for(const s of ['player','enemy','boss']){const m=meta?.[s];if(!m?.motionVerified||!m?.actionMotionVerified||!validQuestAnimation(m.frames,3)||!actionFrames(m.frames,'attack')||!actionFrames(m.frames,'walk'))if(!missing.includes(s))missing.push(s);}
+  if(direction.mode==='platformer')for(const s of ['player','enemy','boss']){const m=meta?.[s],fr=m?.frames;if(!m?.actionMotionVerified||!validClip(fr,fr?.clips?.attack,3)||!validClip(fr,fr?.clips?.walk,3)||!validClip(fr,fr?.clips?.hurt,2))if(!missing.includes(s))missing.push(s);}
+  if(direction.mode==='runner'){for(const s of ['platform','obstacle'])if(meta?.[s]?.provider!=='gemini'||meta?.[s]?.materialFrom||meta?.[s]?.via==='props_grid')if(!missing.includes(s))missing.push(s);if((!meta?.player?.motionVerified||!validQuestAnimation(meta.player.frames,5)||!Number.isInteger(meta.player.frames.jumpFrameIndex))&&!missing.includes('player'))missing.push('player');}
+  if(direction.mode==='shooter')for(const s of ['player','enemy','boss']){const m=meta?.[s];if(!m?.motionVerified||!m?.actionMotionVerified||!validQuestAnimation(m.frames,3)||!validClip(m.frames,m.frames.clips?.attack,3)||!validClip(m.frames,m.frames.clips?.walk,3)||!validClip(m.frames,m.frames.clips?.hurt,2))if(!missing.includes(s))missing.push(s);}
   for(const s of modeLootSlots(direction.mode))if(meta?.[s]?.provider!=='gemini'||meta?.[s]?.visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue)))if(!missing.includes(s))missing.push(s);
   return { revision: premiumPackRevision(direction.mode,direction.family), family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
 }

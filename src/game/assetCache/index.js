@@ -888,7 +888,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         const result=await upgradeQuestPack({entry:loaded.entry,images:loaded.images,config,userPrompt,onProgress,cancelToken,admission});
         const gameId=newGameId(),cost=mergeCosts(box.matcherCost,result.assetMeta.cost);
         const preloadedImages=result.preloadedImages,assetMeta=result.assetMeta;
-        const reusedSlots=['background_far','floor','projectile','collectible'];
+        const reusedSlots=Object.keys(preloadedImages).filter(slot=>assetMeta.slots?.[slot]?.source==='cache');
         assetMeta.cost=cost;assetMeta.run=runInfo('reuse-partial',t0,{matchedGameId:loaded.entry.id,reusedSlots,generatedSlots:Object.keys(preloadedImages).filter(s=>!reusedSlots.includes(s)),estUsd:cost.estUsd});
         const stampedConfig={...artOnlyConfig(loaded.entry.config),...config,gameId,sourcePrompt:userPrompt,dynamicAssetUrls:true};
         await persistRun({id:gameId,promptKey,sourcePrompt:userPrompt,config:stampedConfig,preloadedImages,assetMeta});
