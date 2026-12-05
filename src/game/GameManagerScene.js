@@ -1124,7 +1124,7 @@ export default class GameManagerScene extends Phaser.Scene {
     const frames=this.gameConfig.assetMeta?.slots?.[texture==='dyn_player'?'player':texture==='dyn_enemy'?'enemy':'boss']?.frames;
     const key=texture+'-motion';if(!frames||!this.anims.exists(key))return;
     const now=this.time.now,attacking=['attack','charge','prepare','windup'].includes(phase);
-    if((attacking&&!actor._artWasAttacking)||actor.encounter?.justAttacked)actor._artAttackAt=now;
+    if(attacking&&!actor._artWasAttacking)actor._artAttackAt=now;
     actor._artWasAttacking=attacking;
     const speed=this.gameConfig.gameType==='shooter'?Math.hypot(actor.body.velocity.x,actor.body.velocity.y):Math.abs(actor.body.velocity.x),hurt=(actor._premiumHurtUntil||0)>now;
     if(!frames.clips){const pose=questActorPose(frames,phase,speed>8,hurt);if(pose.run)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}return;}

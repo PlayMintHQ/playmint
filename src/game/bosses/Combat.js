@@ -1,3 +1,4 @@
+import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
 import { segmentClear } from '../modes/arenaNav';
@@ -27,7 +28,7 @@ export default class ContextBossCombat {
       scene.physics.add.overlap(target, this.shots, (_solid, shot) => this.impact(shot, false));
     }
     this.shotTexture = profile.asset.key + '-shot';
-    if (!scene.textures.exists(this.shotTexture)) {
+    if (!installHostileProjectile(scene,this.shotTexture,24,14)&&!scene.textures.exists(this.shotTexture)) {
       const art = scene.make.graphics({ add: false });
       if (tuning.projectile.type === 'flame') {
         art.fillStyle(0xb1364e).fillTriangle(0, 7, 17, 0, 17, 14);
@@ -52,6 +53,7 @@ export default class ContextBossCombat {
   setPhase(phase) {
     if (this.phase === phase) return;
     this.phase = phase;
+    if(phase==='attack')this.fighter._artAttackAt=this.scene.time.now;
     this.fighter.emit('boss-animation', phase, this.pattern);
     this.restoreTint();
   }

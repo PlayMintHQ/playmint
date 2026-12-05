@@ -1,3 +1,4 @@
+import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import { questAttackCooldown } from '../combat/questAttackTiming.js';
 import { meleeSpacing } from '../combat/contact.js';
 import Projectile from '../objects/Projectile';
@@ -17,7 +18,7 @@ export default class EnemyCombat {
     this.markers = scene.add.graphics().setDepth(6);
     this.shots = scene.physics.add.group({ classType: Projectile, maxSize: MAX_PROJECTILES, runChildUpdate: true });
     this.bolt = `encounter-${roster.artworkId}-bolt`;
-    if (!scene.textures.exists(this.bolt)) {
+    if (!installHostileProjectile(scene,this.bolt,20,8)&&!scene.textures.exists(this.bolt)) {
       const canvas = scene.textures.createCanvas(this.bolt, 20, 8);
       const ctx = canvas.context;
       ctx.fillStyle = roster.perspective === 'side-view' ? '#e99a45' : '#fb489b';

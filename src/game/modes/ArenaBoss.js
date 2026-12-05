@@ -1,3 +1,4 @@
+import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
 import ContextBossCombat, { compatibleBossTexture } from '../bosses/Combat';
@@ -50,7 +51,7 @@ export default class ArenaBoss {
     this.side = 1;
     this.tell = scene.add.graphics().setDepth(4);
     this.projectiles = scene.physics.add.group({ classType: Projectile, maxSize: 16, runChildUpdate: true });
-    if (!scene.textures.exists(BOLT_TEXTURE)) {
+    if (!installHostileProjectile(scene,BOLT_TEXTURE,22,22)&&!scene.textures.exists(BOLT_TEXTURE)) {
       const art = scene.make.graphics({ add: false });
       art.fillStyle(0x39153b).fillCircle(11, 11, 11);
       art.fillStyle(0xff508a).fillCircle(11, 11, 8);
