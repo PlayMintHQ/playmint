@@ -1,3 +1,5 @@
+import { paidAiIsPaused } from '../server/paidAiPolicy.js';
+import { budgetRpc } from '../server/aiBudget.js';
 import { rejectUnsafeServices } from '../server/environmentIsolation.js';
 // Supabase keep-alive (2026-09-27, contract §3 "daily keep-alive").
 //
@@ -64,8 +66,23 @@ export default async function handler(req, res) {
   // reason; the `games` probe is reported separately.
   const [profiles, games] = await Promise.all([probe('profiles'), probe('games')]);
 
+  // Read-only readiness check: no provider request, reservation, or credential output.
+  let artworkGateway = 'paused';
+  if (!paidAiIsPaused()) {
+    artworkGateway = 'unavailable';
+    if (process.env.GEMINI_API_KEY?.trim()) {
+      try {
+        const report=await budgetRpc('ai_budget_report');
+        if(report?.policy?.paused===false && report.policy.gemini_paused===false && Array.isArray(report.periods)) {
+          const relevant=report.periods.filter(p=>p.scope==='gemini'||p.scope==='all');
+          artworkGateway = relevant.length===4 && relevant.every(p=>Number(p.remaining_microusd)>0) ? 'configured' : 'budget-limit';
+        } else if(report?.policy) artworkGateway='paused';
+      } catch { /* fail closed */ }
+    }
+  }
   json(res, 200, {
     ok: profiles.ok,
+    artworkGateway,
     at: new Date().toISOString(),
     elapsedMs: Date.now() - t0,
     profiles: profiles.status,

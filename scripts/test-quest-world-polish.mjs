@@ -19,3 +19,5 @@ assert.equal(resolveEffectCue('upgrade').cue,'waveComplete');
 assert.notEqual(resolveEffectCue('questShot','quest-tech').rate,resolveEffectCue('questShot','quest-organic').rate);
 assert.match(referenceInstruction('floor',false),/Never reproduce a miniature landscape/);
 console.log('PASS route loot, effect profiles and material reference clauses');
+
+// The production banner differentiates generated and cached art without asserting aesthetic quality.

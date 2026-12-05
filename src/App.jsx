@@ -1,3 +1,4 @@
+import { artworkSourceNotice } from './game/visualQuality/coherence.js';
 import { QuotaOffer } from './components/CommercialPreview';
 import { findGameMode, requirePlayableMode } from './game/modes/catalog.js';
 import React, { useState, useRef, useEffect } from 'react';
@@ -465,12 +466,13 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // Pause game when the CreatorPanel menu OR the sign-in dialog is open. ONE
   // derived flag on purpose: closing the panel must not resume the game under a
   // still-open dialog.
+  const artworkNotice=liveParams?.staticNotice || artworkSourceNotice(liveParams);
   useEffect(() => {
-    if (!liveParams?.staticNotice || !liveParams.saveRunId) return undefined;
+    if (!artworkNotice || !liveParams?.saveRunId) return undefined;
     const runId = liveParams.saveRunId;
     const t = setTimeout(() => setDismissedNotice(runId), 14000);
     return () => clearTimeout(t);
-  }, [liveParams?.staticNotice, liveParams?.saveRunId]);
+  }, [artworkNotice, liveParams?.saveRunId]);
 
   // regenState: a Quick Edit / Creator Panel redraw closes its overlay so the
   // progress screen is visible — the game must STAY paused until the edit is
@@ -1557,7 +1559,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
         onClose={() => setIsQuickEditOpen(false)}
       />
 
-      {hasStarted && liveParams?.staticNotice && dismissedNotice !== liveParams.saveRunId && (
+      {hasStarted && artworkNotice && dismissedNotice !== liveParams?.saveRunId && (
         <div
           role="status"
           data-pm-modal
@@ -1570,8 +1572,8 @@ function App({ storedReview = null, reviewInstructions = null }) {
             display: 'flex', gap: '10px', alignItems: 'flex-start'
           }}
         >
-          <div style={{ flex: 1, minWidth: 0 }}><span>{liveParams.staticNotice}</span>
-            <QuotaOffer authStatus={authStatus} message={liveParams.staticNotice} />
+          <div style={{ flex: 1, minWidth: 0 }}><span>{artworkNotice}</span>
+            {liveParams.staticNotice && <QuotaOffer authStatus={authStatus} message={liveParams.staticNotice} />}
           </div>
           {authStatus === 'guest' && isGuestLimit(liveParams.staticNotice) && (
             <button type="button" className="pm-btn pm-btn-primary" data-testid="guest-limit-signin"

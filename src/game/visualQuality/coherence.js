@@ -33,3 +33,15 @@ export function referenceInstruction(slot, hasLegacy) {
   if (['floor','platform','rim','cover','hazard'].includes(slot)) return 'Image 1 is the visual palette reference only. Extract the material hues of its architecture or natural terrain. Draw only the requested physical surface, with coherent stone, soil, wood or metal coloration, subtle natural wear and the correct playable geometry. Never reproduce a miniature landscape, skyline, sunset, buildings, characters, sky or neon reflections as a floor tile. Match the reference lighting and finish; no unrelated fluorescent colors.';
   return 'Image 1 is the new world reference: match its material colors, light direction, brushwork, era and level of detail. Do not copy the scenery, horizon or background into the isolated gameplay asset. Preserve the requested slot geometry, transparency instructions and silhouette.';
 }
+
+export function artworkSourceNotice(config) {
+  const p=config?.assetMeta?.visualQuality?.coherence;
+  const tier=config?.assetMeta?.run?.tier;
+  if (config?.dynamicAssetUrls && p?.complete===true && p.revision===PREMIUM_PACK_REV && isPremiumFamily(p.family)) {
+    const family=p.family==='illustrated'?'Illustrated Premium':'Cinematic Premium';
+    if(tier==='fresh')return 'Artwork: new '+family+' pack generated.';
+    if(tier==='exact'||tier==='reuse')return 'Artwork: '+family+' pack reused from cache.';
+  }
+  if(config?.quickStartWorld) return 'Artwork: original Quick Start world (not a new premium pack).';
+  return null;
+}

@@ -1056,7 +1056,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
     // Otherwise use only an exact same-world and same-mode reference, never a loose theme match.
     try {
       const view = config.gameType === 'shooter' ? 'topdown' : 'side';
-      const world = QUICK_START_WORLDS[view]?.find(w=>w.id===config.quickStartWorld && w.prompt===userPrompt && w.baseArtId);
+      const world = QUICK_START_WORLDS[view]?.find(w=>(!config.quickStartWorld||w.id===config.quickStartWorld) && w.prompt===userPrompt && w.baseArtId);
       if (world) {
         const loaded=await loadEntryImages(world.baseArtId,cancelToken);
         if (loaded?.images?.background_far && (loaded.entry.assetMeta?.view || 'side')===view) legacyReference={id:world.baseArtId,image:loaded.images.background_far};
