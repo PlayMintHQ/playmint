@@ -815,7 +815,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   </div>
                 )}
                 {page === 'create' && !remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
-                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && page === 'create' && !remixBase && <AttachmentPreview />}
+                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} />}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">

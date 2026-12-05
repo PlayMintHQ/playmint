@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import AttachmentPreview from './AttachmentPreview';
 
 /**
  * A one-field prompt box over the running game. The full Creator Panel is a
@@ -102,6 +103,9 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
         style={{
           width: '100%',
           maxWidth: '520px',
+          maxHeight: '100%',
+          boxSizing: 'border-box',
+          overflowY: 'auto',
           padding: '18px',
           display: 'flex',
           flexDirection: 'column',
@@ -135,6 +139,8 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
           disabled={busy}
           autoComplete="off"
         />
+
+        {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={busy} surface="quick-edit" />}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {['Make it night', 'Replace the enemies with robots', 'Change this into a fire world', 'Make the player faster'].map((chip) => (
