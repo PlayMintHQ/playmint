@@ -16,7 +16,7 @@ const MESSAGES = {
   'invalid-request': 'This artwork request could not be processed. Try adjusting your prompt.',
   network: 'AI art could not be generated right now. Please try again later.',
   timeout: 'Artwork generation took too long. Please try again later.',
-  safety: 'Artwork could not be generated for this prompt. Try describing your game a different way.',
+  safety: 'The artwork provider declined this content. Return to your prompt and choose a different, suitable game description.',
   'no-image': 'The AI art service did not return a usable image. Please try again.',
   'bad-output': 'The AI art service returned an incomplete result. Please try again.',
 };

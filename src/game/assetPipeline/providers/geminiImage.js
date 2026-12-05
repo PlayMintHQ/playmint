@@ -94,6 +94,7 @@ function toProviderError(err) {
   const failure = new ProviderError(message, kind, delay ? Math.ceil(Number(delay[1]) * 1000) : null);
   failure.status = generationErrorStatus(err);
   failure.priorProviderAttempt = err?.priorProviderAttempt === true;
+  if(typeof err?.slot==='string' && /^[a-z][a-z0-9_-]{0,47}$/.test(err.slot)) failure.slot=err.slot;
   return failure;
 }
 
@@ -111,7 +112,7 @@ async function readGatewayJson(response) {
   }
   throw toProviderError({
     status: response.status, kind: data?.kind, message: typeof data?.error === 'string' ? data.error : undefined,
-    priorProviderAttempt: data?.priorProviderAttempt === true,
+    priorProviderAttempt: data?.priorProviderAttempt === true, slot: data?.slot,
   });
 }
 

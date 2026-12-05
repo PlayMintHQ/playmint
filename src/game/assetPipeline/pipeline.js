@@ -22,7 +22,7 @@ import { withGameAdmission } from './gameAdmissionClient.js';
 import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
 import * as gemini from './providers/geminiImage';
-import { isSharedSpendRestriction, isSpendRestriction, stopsImageRun } from './generationErrors';
+import { isSharedSpendRestriction, isSpendRestriction, stopsImageRun, generationFailureCause } from './generationErrors';
 import { designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt } from './promptDesigner';
 import { parsePromptKeywords } from '../promptUtils';
 import { resolveArenaRules, arenaSurfaceKind, HAZARD_SUBJECTS, arenaKitPlan, isStarryWorld, designedArenaSpec } from '../modes/arenaHazards';
@@ -96,7 +96,7 @@ registerLayerReplayDeps({
 function resolveGenSpec(spec, slot, runState) {
   const override = runState.modelOverrides?.[slot];
   if (override) return { ...spec, gen: { ...spec.gen, model: override } };
-  if (!runState.demoMode) return runState.premium && slot === 'background_far' ? {...spec,gen:{...spec.gen,imageSize:'2K'}} : spec;
+  if (!runState.demoMode) return spec;
   return {
     ...spec,
     gen: {
@@ -150,7 +150,7 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
       lastError = err;
       console.warn(`[AssetPipeline] Gemini failed for "${slot}" (attempt ${attempt}): ${err.message}`);
       // A billing or credentials failure affects every slot in this run.
-      if (stopsImageRun(err)) {
+      if (stopsImageRun(err) || err.kind === 'safety') {
         runState.skipGemini = true;
         runState.skipError = err;
         break;
@@ -173,7 +173,10 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
     }
   }
 
-  throw new Error(`Image generation failed for asset "${slot}". Last error: ${lastError?.message || 'call budget exhausted'}`, { cause: lastError });
+  const failure=new Error(`Image generation failed for asset "${slot}". Last error: ${lastError?.message || 'call budget exhausted'}`, { cause: lastError });
+  if(lastError?.kind) failure.kind=lastError.kind;
+  failure.slot=slot;
+  throw failure;
 }
 
 // ---- Sheet frame scoring ---------------------------------------------------
@@ -1524,7 +1527,7 @@ async function generateAssetsInRun({
         try {
           raw = await generateSlotImage(slot, sheetPrompt, seed + attempt * 13, report, maxAttemptsPerProvider, runState, onAttempt, guideOn ? [baseSrc, guideSrc] : (useReference ? baseSrc : null), attemptSpec);
         } catch (genErr) {
-          if (genErr?.cancelled) throw genErr;
+          if (genErr?.cancelled || generationFailureCause(genErr)?.kind==='safety') throw genErr;
           // A later rung dying (quota, budget, network) must not throw away a
           // working animated sheet already held as the standby candidate.
           if (softCandidate) {
@@ -1866,7 +1869,7 @@ async function generateAssetsInRun({
       // landed; the sheet is an upgrade of the same output key, not a new slot.
       report(`[ASSETS] Upgraded: animated ${outKey} via ${provider}${perFrame ? ' (per-frame)' : ''}`);
     } catch (err) {
-      if (err.cancelled) throw err; // cancellation rejects the run, never "keep static"
+      if (err.cancelled || generationFailureCause(err)?.kind==='safety') throw err; // no continuation after an explicit content rejection
       // The static base is already generated, keyed and registered — keep it,
       // but this is a FAILURE of the always-animated contract, not a fallback:
       // say so loudly and stamp the reason on the player meta so the cost report
@@ -2018,6 +2021,7 @@ async function generateAssetsInRun({
         fatal = true;
         throw err;
       }
+      if (generationFailureCause(err)?.kind==='safety') { fatal=true; throw err; }
       if (spec.optional) {
         // Optional layers degrade gracefully — the game filters missing textures
         console.warn(`[AssetPipeline] Dropping optional slot "${slot}": ${err.message}`);
@@ -2058,7 +2062,7 @@ async function generateAssetsInRun({
         maxAttemptsPerProvider, runState, onAttempt, worldReference,
         { gen: { aspectRatio: plan.layout.aspectRatio, model: PROPS_GRID_SPEC.gen.model } });
     } catch (err) {
-      if (err.cancelled) { fatal = true; throw err; }
+      if (err.cancelled || generationFailureCause(err)?.kind==='safety' || stopsImageRun(generationFailureCause(err))) { fatal = true; throw err; }
       console.warn(`[AssetPipeline] Combined props call failed (${err.message}) — falling back to individual slots.`);
       delete slotFraction['props_grid'];
       fallbackSlots(members);
@@ -2153,7 +2157,7 @@ async function generateAssetsInRun({
     for (const s of gridPlan.cellSlots) queue.splice(queue.indexOf(s), 1);
     queue.unshift('__props_grid__');
   }
-  const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+  const workers = Array.from({ length: Math.min(anchorEnabled ? 1 : concurrency, queue.length) }, async () => {
     while (queue.length > 0 && !fatal && !cancelToken?.cancelled) {
       const item = queue.shift();
       if (item === '__props_grid__') await runPropsGrid(activeGrid);

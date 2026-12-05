@@ -673,7 +673,8 @@ export const describeFailure = (err) => {
   const msg = String(cause?.message || cause || '');
   const limit = msg.match(/Guest generation limit reached\.(?: Sign in to create more games\.)?|Daily generation quota exceeded\.(?: Please return tomorrow\.)?/i);
   if (limit) return isGuestLimit(limit[0]) ? 'Your free guest session is over — you have used all of your free AI generations. Sign in (it\'s free) to keep creating games.' : limit[0];
-  return generationFailureMessage(classifyGenerationError(cause));
+  const slot = typeof cause?.slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(cause.slot)?cause.slot:null;
+  return generationFailureMessage(classifyGenerationError(cause))+(slot?' Artwork: '+slot.replaceAll('_',' ')+'.':'');
 };
 
 // The built-in-world boot shape (config + static art routing).

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderResult } from '../src/game/assetPipeline/imageRequestPolicy.js';
+const lite=imageRequestConfig('gemini-3.1-flash-lite-image','16:9','2K');
+assert.deepEqual(lite,{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'16:9'}});
+assert.equal(stripOptionalConfig(lite,['imageSize','thinkingConfig']),null);
+const pro=imageRequestConfig('gemini-3.1-flash-image','4:3','2K');
+assert.equal(pro.imageConfig.imageSize,'2K');
+assert.deepEqual(stripOptionalConfig(pro,['imageSize','thinkingConfig']),{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'4:3'}});
+assert.equal(pro.imageConfig.imageSize,'2K');
+assert.equal(assetLabel('background_far'),'background_far');
+assert.equal(assetLabel('private prompt text'),null);
+assert.equal(blockedProviderResult({candidates:[{finishReason:'PROHIBITED_CONTENT'}]}),true);
+assert.equal(blockedProviderResult({promptFeedback:{blockReason:'SAFETY'}}),true);
+assert.equal(blockedProviderResult({candidates:[{finishReason:'STOP'}]}),false);
+console.log('PASS image configuration and provider rejection checks');

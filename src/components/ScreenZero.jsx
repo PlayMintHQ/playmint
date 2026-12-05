@@ -794,10 +794,10 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   {fallbackChoice.guestLimit && canSignIn && (
                     <button type="button" className="pm-btn pm-btn-primary" data-testid="guest-limit-signin" onClick={() => openSignIn()}>Sign in to continue</button>
                   )}
-                  <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
+                  {!fallbackChoice.reason.includes('provider declined this content') && <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
                     setFallbackChoice(null);
                     fallbackChoice.retry();
-                  }}>Try again</button>
+                  }}>Try again</button>}
                   <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
                     const { reason, themeKey, config, boot } = fallbackChoice;
                     setFallbackChoice(null);

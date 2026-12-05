@@ -1,3 +1,4 @@
+import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderResult } from '../src/game/assetPipeline/imageRequestPolicy.js';
 // Server-Side Generation & Usage Protection Endpoint (October 2026 Milestone)
 //
 // WHAT THIS DOES:
@@ -145,7 +146,7 @@ function getServerClient() {
 async function generateWithOptionalFallback(ai, params, stripPaths, operation, authorize, admissionContext) {
   const profile = budgetEnabled() ? geminiBudgetProfile(params.model) : null;
   const dispatch = async (request, retry = false) => {
-    const meta = { provider: 'gemini', operation, model: request.model, retry };
+    const meta = { provider: 'gemini', operation, model: request.model, retry, slot: assetLabel(admissionContext.req?.body?.label) };
     const config = profile ? {
       ...request.config, maxOutputTokens: profile.maxOutputTokens, serviceTier: ServiceTier.STANDARD,
       ...(operation === 'json' ? { candidateCount: 1 } : {}),
@@ -159,7 +160,8 @@ async function generateWithOptionalFallback(ai, params, stripPaths, operation, a
         invoke: async () => {
           try {
             const result = await ai.models.generateContent({ ...request, config });
-            recordProviderAttempt({ ...meta, outcome: 'succeeded', status: 200, usage: result?.usageMetadata });
+            const blocked = blockedProviderResult(result);
+            recordProviderAttempt({ ...meta, outcome: blocked?'failed':'succeeded', status: 200, ...(blocked?{failureKind:'safety'}:{}), usage: result?.usageMetadata });
             return result;
           } catch (err) {
             recordProviderAttempt({ ...meta, outcome: 'failed', status: generationErrorStatus(err), failureKind: classifyGenerationError(err) });
@@ -173,14 +175,8 @@ async function generateWithOptionalFallback(ai, params, stripPaths, operation, a
     return await dispatch(params);
   } catch (err) {
     if (classifyGenerationError(err) !== 'invalid-request' || generationErrorStatus(err) === 422) throw err;
-    const config = { ...params.config };
-    for (const path of stripPaths) {
-      if (path === 'thinkingConfig') delete config.thinkingConfig;
-      if (path === 'imageSize' && config.imageConfig) {
-        config.imageConfig = { ...config.imageConfig };
-        delete config.imageConfig.imageSize;
-      }
-    }
+    const config = stripOptionalConfig(params.config,stripPaths);
+    if (!config) throw err; // Do not pay for an identical invalid request.
     try {
       return await dispatch({ ...params, config }, true);
     } catch (retryError) {
@@ -190,9 +186,10 @@ async function generateWithOptionalFallback(ai, params, stripPaths, operation, a
   }
 }
 
-function artworkFailure(res, { status, kind, action, model, finishReason }) {
-  console.warn('[AI generation] Provider request failed', { status, kind, action, model, ...(finishReason ? { finishReason } : {}) });
-  return res.status(status).json({ error: generationFailureMessage(kind), kind });
+function artworkFailure(res, { status, kind, action, model, finishReason, slot }) {
+  const safeSlot=assetLabel(slot);
+  console.warn('[AI generation] Provider request failed', { status, kind, action, model, ...(safeSlot?{slot:safeSlot}:{}), ...(finishReason ? { finishReason } : {}) });
+  return res.status(status).json({ error: generationFailureMessage(kind), kind, ...(safeSlot?{slot:safeSlot}:{}) });
 }
 
 export default async function handler(req, res) {
@@ -275,14 +272,7 @@ export default async function handler(req, res) {
         contents = [{ parts: [{ text: prompt }, ...refParts] }];
       }
 
-      const config = {
-        responseModalities: ['IMAGE'],
-        imageConfig: {
-          aspectRatio: aspectRatio || '1:1',
-          ...(imageSize ? { imageSize } : {})
-        },
-        thinkingConfig: { thinkingBudget: 0 }
-      };
+      const config = imageRequestConfig(activeModel,aspectRatio,imageSize);
 
       const result = await generateWithOptionalFallback(ai, {
         model: activeModel,
@@ -294,10 +284,10 @@ export default async function handler(req, res) {
       const candidate = result?.candidates?.[0];
       const imagePart = candidate?.content?.parts?.find(p => p.inlineData?.data);
 
-      if (!imagePart || (isGameAdmissionEnabled() && !containsGeneratedImage(result))) {
+      if (blockedProviderResult(result) || !imagePart || (isGameAdmissionEnabled() && !containsGeneratedImage(result))) {
         const finishReason = candidate?.finishReason || result?.promptFeedback?.blockReason || 'UNKNOWN';
-        const kind = /safety|prohibited|blocklist/i.test(finishReason) ? 'safety' : 'no-image';
-        return artworkFailure(res, { status: 500, kind, action, model: activeModel, finishReason: /^[A-Z_]{1,40}$/.test(finishReason) ? finishReason : 'UNKNOWN' });
+        const kind = blockedProviderResult(result) ? 'safety' : 'no-image';
+        return artworkFailure(res, { status: 500, kind, action, model: activeModel, slot: req.body?.label, finishReason: /^[A-Z_]{1,40}$/.test(finishReason) ? finishReason : 'UNKNOWN' });
       }
 
       const mimeType = imagePart.inlineData.mimeType || 'image/png';
@@ -364,7 +354,7 @@ export default async function handler(req, res) {
     }
     return artworkFailure(res, {
       status: generationErrorStatus(err) || 500,
-      kind: classifyGenerationError(err), action, model: activeModel,
+      kind: classifyGenerationError(err), action, model: activeModel, slot: req.body?.label,
     });
   }
 }

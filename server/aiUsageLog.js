@@ -4,7 +4,7 @@ export const AI_ATTEMPT_EVENT = 'playmint.ai.provider-attempt.v1';
 
 const recordedNumber = (value) => Number.isFinite(value) && value >= 0 ? value : null;
 
-export function recordProviderAttempt({ provider, operation, model, outcome, status, failureKind, retry = false, usage }) {
+export function recordProviderAttempt({ provider, operation, model, outcome, status, failureKind, retry = false, usage, slot }) {
   let units = null;
   let estimatedMicrousd = null;
   if (provider === 'gemini') {
@@ -23,6 +23,6 @@ export function recordProviderAttempt({ provider, operation, model, outcome, sta
   }
   console.info(JSON.stringify({
     event: AI_ATTEMPT_EVENT, at: new Date().toISOString(), provider, operation, model,
-    outcome, status, failureKind, retry, units, estimatedMicrousd,
+    outcome, status, failureKind, retry, units, estimatedMicrousd, ...(typeof slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(slot)?{slot}:{}),
   }));
 }
