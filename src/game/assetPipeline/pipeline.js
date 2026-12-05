@@ -1,4 +1,5 @@
-import { sharedWorldPlan } from '../visualQuality/sharedWorldReuse.js';
+import { sharedWorldPlan,stampAssetReuseContracts } from '../visualQuality/sharedWorldReuse.js';
+import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates } from './reuseGeometry.js';
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
@@ -1921,7 +1922,7 @@ async function generateAssetsInRun({
     if (!prompt) throw new Error(`No prompt provided for asset slot "${slot}".`);
     // specForGame: the shooter's ground plate is 4:3 (a per-game override of the base spec).
     const baseSpec = specForGame(slot, runState.gameType);
-    const spec = anchorEnabled && ['player','enemy','boss','player_sheet','platform','floor','obstacle'].includes(slot) ? {...baseSpec,post:{...baseSpec.post,outline:artFamily==='retro'?baseSpec.post?.outline:false,...(['floor','platform'].includes(slot)?{tileable:'x'}:{})},...(slot==='floor'?{canvas:{width:256,height:256}}:slot==='platform'&&runState.gameType==='platformer'?{canvas:{width:256,height:96}}:slot==='obstacle'?{canvas:{width:192,height:192}}:{})} : baseSpec;
+    const spec = anchorEnabled ? coherentSlotSpec(slot,runState.gameType,artFamily) : baseSpec;
     if (spec.frames) return runSheetSlot(slot, spec, prompt);
     // Probe override (PM_MODEL_PLAYER) / demo mode (pro tier on every slot): swap
     // the generation model+size for this slot only — post-processing/QA read the
@@ -2214,6 +2215,7 @@ async function generateAssetsInRun({
     for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
     for(const slot of ['player','enemy','boss']){
       if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
+      if(meta[slot]?.source==='cache'&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)continue;
       const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
       const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
       const actorFrames=meta[slot]?.frames;
@@ -2394,7 +2396,7 @@ export function generateGameAssets(options) {
   return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
 }
 
-async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBase=null }) {
+async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBases=[] }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — AI asset generation requires a key.');
   }
@@ -2507,11 +2509,13 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
       if(config.gameType!=='platformer')design.subjects.platform=material+'; raised ledge of the same ground material';
     }
   }
-  // Share an exact compatible side-view world only; never share actors across modes.
-  const reusable=premium?sharedWorldPlan(sharedWorldBase,direction,finalPrompts).filter(s=>slots.includes(s)):[];
-  const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,sharedWorldBase.images[s]]));
-  const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...sharedWorldBase.entry.assetMeta.slots[s],source:'cache',reusedFrom:sharedWorldBase.entry.id}]));
-  if(reusable.length){slots=slots.filter(s=>!reusable.includes(s));onProgress('[CACHE] Compatible shared world: '+reusable.join(', ')+' reused without image requests.',null);}
+  const allRequestedSlots=[...slots];
+  const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates};
+  const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots}):{};
+  const reusable=Object.keys(reused);
+  const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,reused[s].image]));
+  const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));
+  if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
   const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:config.gameType==='runner'?['collectible']:[]).filter(s=>slots.includes(s));
@@ -2539,6 +2543,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   // generation (DevTools: window.__GAME_LIVE_CONFIG.assetMeta)
   attachEntityTags(meta, design);
   stampRev(meta);
+  if(premium)stampAssetReuseContracts(preloadedImages,meta,direction,finalPrompts,adapter);
   if (design.taxonomy?.tags?.length) {
     onProgress(`[DESIGN] Tags: ${design.taxonomy.tags.join(', ')}`, null);
   }
@@ -2547,7 +2552,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(bossDesign?{bossDesign}:{}),
     designSource: design.source,
     design: compactDesign(design),
-    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reusable.length?sharedWorldBase.entry.id:legacyReferenceUsed ? legacyReference?.id : null,requiredExtraSlots:slots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },
+    ...(reused.background_far?{libraryAnchor:reused.background_far.anchor}:{}),
+    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reused.background_far?.entryId|| (legacyReferenceUsed ? legacyReference?.id : null),requiredExtraSlots:allRequestedSlots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),
@@ -2560,7 +2566,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(design.propsGridStatus ? { propsGrid: design.propsGridStatus } : {}),
     ...(cost ? { cost } : {})
   };
-  assertSlotCompleteness(slots, preloadedImages, meta);
+  assertSlotCompleteness(allRequestedSlots, preloadedImages, meta);
   if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };
 }

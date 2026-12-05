@@ -1096,7 +1096,7 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
  */
 export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission }) {
   const started = t0 ?? performance.now();
-  let legacyReference = null, sharedWorldBase=null;
+  let legacyReference = null, sharedWorldBases=[];
   if (isCoherentFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
     // A selected curated Quick Start world provides an explicit, same-view background reference.
     // Otherwise use only an exact same-world and same-mode reference, never a loose theme match.
@@ -1116,17 +1116,18 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
           legacyReference = { id: match.id, image: loaded.images.background_far };
         }
       }
-      if(!legacyReference&&!readForceFresh()&&!readDemoMode()&&['platformer','runner'].includes(config.gameType)){
-        const candidates=[...local,...await server.listGames()].filter(e=>sharedWorldCandidate(e,config,userPrompt));
+      if(!readForceFresh()&&!readDemoMode()&&!config.assetDesignDirections){
+        const candidates=[...new Map([...await server.listGames(),...local].filter(e=>sharedWorldCandidate(e,config,userPrompt)).map(e=>[e.id,e])).values()];
+        candidates.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
         for(const candidate of candidates.slice(0,3)){
           const loaded=await loadEntryImages(candidate.id,cancelToken);
-          if(loaded&&sharedWorldCandidate(loaded.entry,config,userPrompt)){sharedWorldBase=loaded;break;}
+          if(loaded&&!loaded.entry.config?.assetDesignDirections&&sharedWorldCandidate(loaded.entry,config,userPrompt))sharedWorldBases.push(loaded);
         }
       }
       if(legacyReference) onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
     } catch (error) { if (error?.cancelled) throw error; }
   }
-  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBase });
+  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBases });
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
@@ -1139,7 +1140,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   const tier=reusedSlots.length?'reuse-partial':'fresh';
   assetMeta.run = runInfo(tier, started, {
     reusedSlots,generatedSlots:Object.keys(preloadedImages).filter(slot=>!reusedSlots.includes(slot)),
-    ...(reusedSlots.length?{matchedGameId:sharedWorldBase?.entry?.id}:{}),estUsd:cost.estUsd
+    ...(reusedSlots.length?{matchedGameId:assetMeta.slots?.background_far?.reusedFrom||assetMeta.slots?.[reusedSlots[0]]?.reusedFrom}:{}),estUsd:cost.estUsd
   });
   if (trackStats) bumpStats(reusedSlots.length?'reusePartial':'fresh', cost.estUsd, extraCost?.estUsd || 0);
   const gameId = newGameId();

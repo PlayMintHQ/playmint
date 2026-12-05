@@ -1,3 +1,5 @@
+import { findGameMode } from '../modes/catalog.js';
+import { worldQualityProfile } from './worldQuality.js';
 import { isCoherentFamily, qualityComposition, actionFrames, modeLootSlots, validClip } from './worldQuality.js';
 import { QUEST_LOOT_SLOTS, validQuestAnimation } from './questPremium.js';
 // A revisioned generation contract, not human visual-quality certification.
@@ -14,12 +16,15 @@ export function compositionInstruction(composition) {
 export const isPremiumFamily = family => family === 'illustrated' || family === 'cinematic';
 export const normalizeWorldPrompt = prompt => String(prompt || '').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
 export function premiumCoreSlots(mode) {
+  const registered=findGameMode(mode);if(!registered)return [];
+  if(!registered.playable){const p=worldQualityProfile(mode,'retro');return [...new Set([...p.environment,...Object.keys(p.roles),...p.items])];}
+  mode=registered.gameType;
   return mode === 'shooter' ? ['background_far','player','enemy','projectile','boss',...modeLootSlots(mode)] :
     mode === 'runner' ? ['background_far','floor','platform','player','obstacle','collectible',...modeLootSlots(mode)] :
     ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible','boss',...QUEST_LOOT_SLOTS];
 }
 export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null,requiredExtraSlots=[]}) {
-  if (!isCoherentFamily(direction?.family)) return null;
+  if (!isCoherentFamily(direction?.family)||!findGameMode(direction?.mode)) return null;
   const core = [...new Set([...premiumCoreSlots(direction.mode),...requiredExtraSlots])];
   const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || (slot==='player' && direction.mode!=='shooter' && meta[slot].animationFailed) || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || (['player','enemy','boss'].includes(slot) && meta[slot].visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue))) || meta[slot].fallback === 'procedural');
   if(direction.mode==='platformer'){
@@ -39,7 +44,8 @@ export function premiumPackContract({direction,images,meta,backgroundAnchored=fa
 export function canReusePremiumPack(entry, family, mode, composition = null) {
   if (!isCoherentFamily(family)) return true;
   const p = entry?.assetMeta?.visualQuality?.coherence;
-  return !!p && p.revision === premiumPackRevision(mode,family) && p.family === family && p.mode === mode && p.view === (mode === 'shooter' ? 'topdown' : 'side') && ['immersive','panorama','overhead'].includes(p.composition) && (!composition || p.composition===composition) && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
+  const registered=findGameMode(mode);if(!registered)return false;
+  return !!p && p.revision === premiumPackRevision(mode,family) && p.family === family && p.mode === (registered.gameType||registered.id) && p.view === registered.view && ['immersive','panorama','overhead'].includes(p.composition) && (!composition || p.composition===composition) && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
 }
 export function hasPremiumCoreImages(images, family, mode) {
   return !isCoherentFamily(family) || premiumCoreSlots(mode).every(slot => !!images?.[slot]);
@@ -47,7 +53,7 @@ export function hasPremiumCoreImages(images, family, mode) {
 export function isLegacyWorldReference(entry, prompt, mode) {
   const src = normalizeWorldPrompt(entry?.sourcePrompt);
   return !!entry?.id && !!src && src === normalizeWorldPrompt(prompt) &&
-    entry.config?.gameType === mode && (entry.assetMeta?.view || 'side') === (mode === 'shooter' ? 'topdown' : 'side') &&
+    entry.config?.gameType === mode && (entry.assetMeta?.view || 'side') === findGameMode(mode)?.view &&
     !entry.assetMeta?.procedural && !entry.assetMeta?.derivedFrom && !entry.derivedFrom;
 }
 export function referenceInstruction(slot, hasLegacy, composition='immersive',family='illustrated') {
@@ -63,7 +69,7 @@ export function artworkSourceNotice(config) {
   if (config?.dynamicAssetUrls && p?.complete===true && p.revision===premiumPackRevision(p.mode,p.family) && isCoherentFamily(p.family)) {
     const family=p.family==='retro'?'Retro Enhanced':p.family==='illustrated'?'Illustrated Premium':'Cinematic Premium';
     if(tier==='fresh')return 'Artwork: new '+family+' pack generated.';
-    if(tier==='reuse-partial'&&config.assetMeta?.upgradeFrom)return 'Artwork: '+family+' world upgraded; original background preserved.';
+    if(tier==='reuse-partial')return 'Artwork: '+family+' world with compatible library artwork reused.';
     if(tier==='exact'||tier==='reuse')return 'Artwork: '+family+' pack reused from cache.';
   }
   if(config?.quickStartWorld) return 'Artwork: original Quick Start world (not a new premium pack).';
