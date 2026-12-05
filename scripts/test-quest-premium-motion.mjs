@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {questPropSubjects,motionEvidence,validQuestAnimation,questActorPose,QUEST_LOOT_SLOTS} from '../src/game/visualQuality/questPremium.js';
+import {questPropSubjects,motionEvidence,validQuestAnimation,questActorPose,QUEST_LOOT_SLOTS,questUpgradeCandidate,questUpgradeReady,QUEST_UPGRADE_KEEP,QUEST_UPGRADE_REDRAW,QUEST_UPGRADE_IMAGE_LIMIT} from '../src/game/visualQuality/questPremium.js';
 import {premiumPackRevision,premiumPackContract,premiumCoreSlots,canReusePremiumPack} from '../src/game/visualQuality/coherence.js';
 assert.equal(motionEvidence([0,0,0]).pass,false);
 assert.equal(motionEvidence([.04,.09,.07]).pass,true);
@@ -32,3 +32,14 @@ assert.equal(premiumPackContract({direction,images,meta:{...meta,enemy:{provider
 assert.equal(premiumPackContract({direction,images:{...images,loot_heart:null},meta,backgroundAnchored:true}).complete,false);
 assert.equal(QUEST_LOOT_SLOTS.length,3);
 console.log('PASS premium quest movement, dedicated props and generated loot contract');
+const oldConfig={gameType:'platformer',artFamily:'illustrated',worldComposition:'immersive'};
+const old={id:'old',sourcePrompt:'forest world',config:{gameType:'platformer'},assetMeta:{visualQuality:{coherence:{mode:'platformer',view:'side',family:'illustrated',revision:2,composition:'immersive',complete:true,backgroundAnchored:true},direction:{...direction,material:'mossy stone'}},design:{subjects:{player:'explorer'},styleGuide:{}},bossDesign:{name:'Guardian'},slots:{...Object.fromEntries(QUEST_UPGRADE_KEEP.map(s=>[s,{provider:'gemini'}])),player:{frames:hero}}}};
+const oldImages=Object.fromEntries([...QUEST_UPGRADE_KEEP,'player'].map(s=>[s,{}]));
+assert.equal(questUpgradeReady(old,oldImages,oldConfig,' Forest  World '),true);
+assert.equal(questUpgradeReady(old,{...oldImages,boss:null},oldConfig,'forest world'),false);
+assert.equal(questUpgradeCandidate(old,oldConfig,'different world'),false);
+assert.equal(questUpgradeCandidate(old,{...oldConfig,worldComposition:'panorama'},'forest world'),false);
+assert.equal(questUpgradeCandidate({...old,derivedFrom:'x'},oldConfig,'forest world'),false);
+assert.equal(QUEST_UPGRADE_REDRAW.includes('background_far'),false);
+assert.equal(QUEST_UPGRADE_REDRAW.includes('floor'),false);
+assert.equal(QUEST_UPGRADE_IMAGE_LIMIT,9);

@@ -1,4 +1,4 @@
-import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation } from '../visualQuality/questPremium.js';
+import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction } from '../visualQuality/coherence.js';
@@ -13,7 +13,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
  * every caller handles it by downgrading to the built-in static theme asset set
  * (ScreenZero's toStaticThemeConfig; App surfaces it in the regen overlay).
  */
-import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
+import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
@@ -722,6 +722,8 @@ async function generateAssetsInRun({
   // instead of redrawing the character. A normal restyle must redraw from scratch.
   reuseStaticBase = false,
   initialPreloadedImages = {},
+  initialMeta = {},
+  boundedQuestUpgrade = false,
   legacyReference = null,
   anchorPremiumPack = false,
   composition = null,
@@ -746,7 +748,8 @@ async function generateAssetsInRun({
     } catch { return null; }
   };
   const legacyImage = anchorEnabled ? compactReference(legacyReference?.image) : null;
-  const meta = {};
+  if(anchorEnabled&&boundedQuestUpgrade){worldReference=compactReference(preloadedImages.background_far);if(!worldReference)throw new Error('Stored premium world reference unavailable.');}
+  const meta = Object.fromEntries(Object.entries(initialMeta).map(([slot,m])=>[slot,{...m}]));
   // Cost controls (both read AT RUN START, like the provider toggle):
   // - qualityMode restores the expensive rescue rungs (pro sheet, per-frame
   //   escalation, QA regenerations, 2K sheet) that are OFF in the cost defaults.
@@ -765,13 +768,13 @@ async function generateAssetsInRun({
   //   the props-grid batch call turns off so every prop gets its own full-quality
   //   call) and raises the default budget so THAT extra call volume, now on more
   //   expensive calls, doesn't re-trigger the same starvation the 12→22 bump fixed.
-  const demoMode = localStorage.getItem('PM_DEMO_MODE') === '1';
+  const demoMode = !boundedQuestUpgrade && localStorage.getItem('PM_DEMO_MODE') === '1';
   const explicitBudget = parseInt(localStorage.getItem('PM_MAX_GEMINI_CALLS'), 10) || (demoMode ? 32 : 22);
   const runState = {
     skipGemini: false,
     admission,
     demoMode,
-    qualityMode: demoMode || localStorage.getItem('PM_QUALITY_MODE') === '1',
+    qualityMode: !boundedQuestUpgrade && (demoMode || localStorage.getItem('PM_QUALITY_MODE') === '1'),
     imageCalls: 0,
     maxImageCalls: explicitBudget,
     // A caller-supplied cap lowers the budget but never raises it above the
@@ -782,8 +785,8 @@ async function generateAssetsInRun({
     // them unset; a passed probe flips the slotSpecs default instead. Wins over
     // demoMode too — a probe should behave the same whether demo mode is on.
     modelOverrides: {
-      player: localStorage.getItem('PM_MODEL_PLAYER') || null,
-      player_sheet: localStorage.getItem('PM_MODEL_SHEET') || null
+      player: boundedQuestUpgrade?null:localStorage.getItem('PM_MODEL_PLAYER') || null,
+      player_sheet: boundedQuestUpgrade?null:localStorage.getItem('PM_MODEL_SHEET') || null
     },
     cancelToken,
     gameType,
@@ -1509,6 +1512,7 @@ async function generateAssetsInRun({
       const proRescue = !!(runState.qualityMode && gemini.isGeminiConfigured() &&
         activeSpec.gen.model && activeSpec.gen.model !== GEMINI_PRO_SHEET_MODEL);
       if (proRescue) tiers.push(GEMINI_PRO_SHEET_MODEL);
+      if(boundedQuestUpgrade)tiers.splice(2); // leave capacity for both other actor sheets
       const maxSheetAttempts = tiers.length;
       for (let attempt = 1; attempt <= maxSheetAttempts && !sheet; attempt++) {
         if (runState.cancelToken?.cancelled) throw cancelledError();
@@ -1825,7 +1829,7 @@ async function generateAssetsInRun({
       // frozen arms beats a tilting statue, and it is already paid for).
       // A standby that only failed the run-cycle gate (score ≥ 1) is a stutter:
       // the per-frame rung gets one go at a smoother cycle before it ships.
-      const canPerFrame = () => baseSrc && gemini.isGeminiConfigured() &&
+      const canPerFrame = () => !boundedQuestUpgrade && baseSrc && gemini.isGeminiConfigured() &&
         !runState.skipGemini && runState.imageCalls < runState.maxImageCalls;
       if (!sheet && softCandidate && softCandidate.score >= 1 && canPerFrame()) {
         report('[ASSETS] Every sheet roll stuttered — drawing the poses one by one for a smoother cycle...');
@@ -2187,6 +2191,7 @@ async function generateAssetsInRun({
     const rank=s=>priorities.includes(s)?priorities.indexOf(s):priorities.length;
     queue.sort((a,b)=>rank(a)-rank(b));
   }
+  if(boundedQuestUpgrade)queue.sort((a,b)=>(a==='player_sheet'?-1:0)-(b==='player_sheet'?-1:0));
   // Grid task first (its members are the required gameplay props — same "playable
   // core before optional layers" FIFO rule as the plain slot order). It only runs
   // when EVERY member is in this run's slot list — a partial overlap would desync
@@ -2202,6 +2207,7 @@ async function generateAssetsInRun({
       const item = queue.shift();
       if (item === '__props_grid__') await runPropsGrid(activeGrid);
       else await runSlot(item);
+      if(boundedQuestUpgrade&&item==='player_sheet'&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass; remaining upgrade requests skipped.');
     }
   });
   await Promise.all(workers);
@@ -2619,6 +2625,46 @@ async function designRedraw({ config, instruction, slots, admission }) {
  * designer so the new art follows the request; the caller merges the returned
  * images/meta over the retained ones and remounts the game.
  */
+// Exact-world V2 to V3 upgrade. Existing background, material, cast identities,
+// projectile and collectible are never redrawn. New cache entry only on success.
+export function upgradeQuestPack(options){
+ return withGameAdmission(options.admission,admission=>upgradeQuestPackInRun({...options,admission}));
+}
+async function upgradeQuestPackInRun({entry,images,config,userPrompt,onProgress=()=>{},cancelToken,admission}){
+ if(!questUpgradeReady(entry,images,config,userPrompt)||!gemini.isGeminiConfigured())throw new Error('No compatible stored quest pack to upgrade.');
+ const a=entry.assetMeta,direction=a.visualQuality.direction;
+ const stored=a.design;
+ const design={...stored,source:'stored',subjects:{...stored.subjects,...questPropSubjects(direction,stored.entities?.hazard?stored.subjects.obstacle:null)},styleGuide:{...stored.styleGuide,artDirection:direction}};
+ const initialPreloadedImages=Object.fromEntries(QUEST_UPGRADE_KEEP.map(s=>[s,images[s]]));
+ const initialMeta=Object.fromEntries(QUEST_UPGRADE_KEEP.map(s=>[s,{...a.slots[s],source:'cache'}]));
+ // Extract ONLY the verified original idle cell; never send an entire old sheet as one hero.
+ const playerFrames=a.slots.player.frames;
+ const cells=sliceSheetFrames(images.player,playerFrames);
+ const idle=cells[playerFrames.idleFrameIndex];
+ if(!idle||!contentBoundsOf(idle,{alphaMin:16}))throw new Error('Original hero idle pose unavailable.');
+ initialPreloadedImages.player=await loadImage(idle.toDataURL('image/png'));
+ initialMeta.player={provider:a.slots.player.provider,promptUsed:a.slots.player.promptUsed||'',source:'cache'};
+ gemini.resetUsageTally();
+ const slots=[...QUEST_UPGRADE_REDRAW];
+ const finalPrompts=Object.fromEntries(slots.map(s=>[s,buildFinalPrompt(s,design.subjects,design.styleGuide,{gameType:'platformer'})]));
+ finalPrompts.player=buildFinalPrompt('player',design.subjects,design.styleGuide,{gameType:'platformer'});
+ const gridPlan=buildPropsGridPrompt(QUEST_LOOT_SLOTS,design.subjects,design.styleGuide,{});
+ onProgress('[ART] Upgrading only this world’s animation, platforms, obstacles and loot. Preserving its original background.',74);
+ const result=await generateAssets({artFamily:direction.family,admission,finalPrompts,slots,onProgress,cancelToken,gridPlan,gameType:'platformer',maxImageCalls:QUEST_UPGRADE_IMAGE_LIMIT,initialPreloadedImages,initialMeta,anchorPremiumPack:true,boundedQuestUpgrade:true,composition:direction.composition,playerSubject:design.subjects.player});
+ const {preloadedImages,meta}=result;
+ if(cancelToken?.cancelled)throw cancelledError();
+ // Audit only changed images; retained assets and their manifests stay intact.
+ const changed=Object.keys(meta).filter(s=>!['background_far','floor','projectile','collectible'].includes(s));
+ const subset=Object.fromEntries(changed.map(s=>[s,preloadedImages[s]]));
+ const subsetMeta=Object.fromEntries(changed.map(s=>[s,meta[s]]));
+ await auditGeneratedSprites(subset,subsetMeta,direction);
+ for(const s of changed){if(subset[s])preloadedImages[s]=subset[s];else delete preloadedImages[s];meta[s]=subsetMeta[s];if(meta[s]){meta[s].source='generated';meta[s].rev=ART_REV;}}
+ const coherence=premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored:result.backgroundAnchored,legacyReferenceId:entry.id});
+ if(!coherence?.complete)throw new Error('Targeted premium upgrade incomplete: '+(coherence?.missing||[]).join(', '));
+ const cost=reportRunCost(onProgress);
+ return {preloadedImages,assetMeta:{...a,design,slots:meta,visualQuality:{...a.visualQuality,coherence},upgradeFrom:entry.id,cost}};
+}
+
 export function regenerateAssetSlots(options) {
   return withGameAdmission(options.admission, (admission) => regenerateAssetSlotsInRun({ ...options, admission }));
 }

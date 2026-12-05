@@ -13,7 +13,8 @@ import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiu
 // because the pipeline (which throws without a key) is never reached on a hit.
 // Every cache failure degrades to a miss; nothing here may break generation.
 
-import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
+import { questUpgradeCandidate, questUpgradeReady } from '../visualQuality/questPremium.js';
+import { generateGameAssets, upgradeQuestPack, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
 import { withGameAdmission } from '../assetPipeline/gameAdmissionClient.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
@@ -872,6 +873,29 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
     return buildFallbackBoot({ config, onProgress, reason: 'Cache only is ON and nothing cached matches this prompt.', cacheOnlyMiss: true });
   }
 
+  // A compatible exact V2 world can be upgraded without redrawing its backdrop or
+  // original material. Never fall through to a full paid generation after an attempted upgrade.
+  if(config.gameType==='platformer'&&isPremiumFamily(artFamily)){
+    let candidates=[];
+    try{candidates=[...(await backend.listGames()||[]),...(await server.listGames()||[])].filter(e=>questUpgradeCandidate(e,config,userPrompt)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));}catch{/* cache discovery unavailable */}
+    for(const candidate of candidates.slice(0,4)){
+      const loaded=await loadEntryImages(candidate.id,cancelToken);
+      if(!loaded||!questUpgradeReady(loaded.entry,loaded.images,config,userPrompt))continue;
+      try{
+        const result=await upgradeQuestPack({entry:loaded.entry,images:loaded.images,config,userPrompt,onProgress,cancelToken,admission});
+        const gameId=newGameId(),cost=mergeCosts(box.matcherCost,result.assetMeta.cost);
+        const preloadedImages=result.preloadedImages,assetMeta=result.assetMeta;
+        const reusedSlots=['background_far','floor','projectile','collectible'];
+        assetMeta.cost=cost;assetMeta.run=runInfo('reuse-partial',t0,{matchedGameId:loaded.entry.id,reusedSlots,generatedSlots:Object.keys(preloadedImages).filter(s=>!reusedSlots.includes(s)),estUsd:cost.estUsd});
+        const stampedConfig={...artOnlyConfig(loaded.entry.config),...config,gameId,sourcePrompt:userPrompt,dynamicAssetUrls:true};
+        await persistRun({id:gameId,promptKey,sourcePrompt:userPrompt,config:stampedConfig,preloadedImages,assetMeta});
+        return {config:stampedConfig,preloadedImages,assetMeta,fromCache:false};
+      }catch(err){
+        if(err?.cancelled)throw err;
+        return buildFallbackBoot({config,onProgress,reason:describeFailure(err),failureKind:classifyGenerationError(generationFailureCause(err))});
+      }
+    }
+  }
   return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost: box.matcherCost, admission });
 }
 
