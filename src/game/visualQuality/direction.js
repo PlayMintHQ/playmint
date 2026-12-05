@@ -69,7 +69,7 @@ export function directionPrompt(direction) {
   const view = direction.view === 'topdown'
     ? 'Keep every playable object in directly overhead orthographic view; keep floor materials flat.'
     : 'Keep gameplay in orthographic side view with a stable foot baseline and a clearly lit walkable lip.';
-  return `Shared world art direction: ${view} Use ${direction.density}, consistent pixel cluster size, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
+  return `Shared world art direction: ${view} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
 }
 
 const effects = {

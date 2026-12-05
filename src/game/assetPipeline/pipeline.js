@@ -1,4 +1,5 @@
 import { makeArtDirection } from '../visualQuality/direction.js';
+import { isPremiumFamily, premiumPackContract, referenceInstruction } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites } from '../visualQuality/audit.js';
 /**
  * Asset generation pipeline — the single entry point for every generation path
@@ -716,6 +717,8 @@ async function generateAssetsInRun({
   // instead of redrawing the character. A normal restyle must redraw from scratch.
   reuseStaticBase = false,
   initialPreloadedImages = {},
+  legacyReference = null,
+  anchorPremiumPack = false,
   // Designer's description of the hero ("a hooded runner in red boots") — PixelLab needs a
   // noun phrase of what the character LOOKS like next to the reference frame.
   playerSubject = '',
@@ -724,6 +727,19 @@ async function generateAssetsInRun({
   const reviewSprite = (image, options) => checkSprite(image, { ...options, admission });
   const reviewGround = (image, options) => checkGround(image, { ...options, admission });
   const preloadedImages = { ...initialPreloadedImages };
+  const anchorEnabled = anchorPremiumPack && isPremiumFamily(artFamily);
+  let worldReference = null;
+  let legacyReferenceUsed = false;
+  const compactReference = image => {
+    if (!image) return null;
+    try {
+      const w=image.naturalWidth||image.width, h=image.naturalHeight||image.height;
+      if(!w||!h) return null;
+      const scale=Math.min(1,768/Math.max(w,h));
+      return drawToCanvas(image,{width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale)),fit:'stretch'}).toDataURL('image/jpeg',0.82);
+    } catch { return null; }
+  };
+  const legacyImage = anchorEnabled ? compactReference(legacyReference?.image) : null;
   const meta = {};
   // Cost controls (both read AT RUN START, like the provider toggle):
   // - qualityMode restores the expensive rescue rungs (pro sheet, per-frame
@@ -1902,7 +1918,10 @@ async function generateAssetsInRun({
           : null;
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
-        const raw = await generateSlotImage(slot, attemptPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, null, genSpec);
+        const refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
+        const anchoredPrompt = refImage ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage) : attemptPrompt;
+        const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
+        if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
         // The prompt is the single source of truth for which backdrop was asked for —
         // keying itself is color-agnostic, but residue checks and despill need it.
@@ -2034,8 +2053,8 @@ async function generateAssetsInRun({
     members.forEach((s) => noteSlotProgress(s, 0.25));
     let raw;
     try {
-      raw = await generateSlotImage('props_grid', plan.prompt, seed, report,
-        maxAttemptsPerProvider, runState, onAttempt, null,
+      raw = await generateSlotImage('props_grid', worldReference ? plan.prompt + ' ' + referenceInstruction('props_grid',false) : plan.prompt, seed, report,
+        maxAttemptsPerProvider, runState, onAttempt, worldReference,
         { gen: { aspectRatio: plan.layout.aspectRatio, model: PROPS_GRID_SPEC.gen.model } });
     } catch (err) {
       if (err.cancelled) { fatal = true; throw err; }
@@ -2116,6 +2135,13 @@ async function generateAssetsInRun({
   // Simple promise pool: at most `concurrency` slots in flight (a full 6-wide
   // burst just converts into image-model 429s)
   const queue = [...slots];
+  if (anchorEnabled && queue.includes('background_far')) {
+    // Draw the world first; the remaining existing calls share its image as reference.
+    queue.splice(queue.indexOf('background_far'),1);
+    await runSlot('background_far');
+    worldReference=compactReference(preloadedImages.background_far);
+    if (!worldReference) throw new Error('Premium world reference unavailable.');
+  }
   // Grid task first (its members are the required gameplay props — same "playable
   // core before optional layers" FIFO rule as the plain slot order). It only runs
   // when EVERY member is in this run's slot list — a partial overlap would desync
@@ -2136,7 +2162,7 @@ async function generateAssetsInRun({
   await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
 
-  return { preloadedImages, meta };
+  return { preloadedImages, meta, backgroundAnchored:!!worldReference, legacyReferenceUsed };
 }
 
 const DESIGN_SOURCE_LABELS = {
@@ -2278,7 +2304,7 @@ export function generateGameAssets(options) {
   return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
 }
 
-async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission }) {
+async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — AI asset generation requires a key.');
   }
@@ -2362,8 +2388,9 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
 
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
-  const { preloadedImages, meta } = await generateAssets({
+  const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
+    anchorPremiumPack: !skipSlots.length, legacyReference,
   });
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
@@ -2391,7 +2418,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     artRev: ART_REV,
     designSource: design.source,
     design: compactDesign(design),
-    visualQuality: { version: 1, direction },
+    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:legacyReferenceUsed ? legacyReference?.id : null}) },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),
@@ -2405,6 +2432,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(cost ? { cost } : {})
   };
   assertSlotCompleteness(slots, preloadedImages, meta);
+  if (isPremiumFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };
 }
 

@@ -633,8 +633,9 @@ function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = n
   const accent = styleGuide.accentPalette || DEFAULT_ACCENT;
   if (paintedDirection(styleGuide.artDirection)) {
     const distant = ['background_far', 'background_mid', 'surround'].includes(slotKey);
-    return distant ? 'Layered atmosphere, restrained contrast and readable silhouettes.' :
-      'Detailed painted surfaces, a legible contour, consistent light direction and clear contact edges.';
+    if (distant) return 'Rich layered atmosphere, finely rendered landmarks, restrained contrast and readable silhouettes; avoid pixelated or low-detail scenery.';
+    if (['floor','platform','rim','cover','hazard'].includes(slotKey) || (gameType === 'shooter' && slotKey === 'background_far')) return 'Match the world reference material and palette with fine hand-painted wear, subtle surface variation and clear contact edges; preserve flat walkable geometry and tileability where required.';
+    return 'Premium illustrated finish with layered color, fine material detail and clean anti-aliased contours; no pixel-art sprite look. Keep silhouette and gameplay contrast clear.';
   }
   if (GAMEPLAY_SLOTS.has(slotKey)) {
     // Accent-as-dominant is the readability rule for designer-invented sprites —

@@ -37,6 +37,7 @@ const toCard = (id, meta) => ({
   artRev: meta.assetMeta?.artRev || 0,
   assetMeta: {
     view: meta.assetMeta?.view || 'side',
+    visualQuality: meta.assetMeta?.visualQuality?.coherence ? {coherence:meta.assetMeta.visualQuality.coherence} : undefined,
     tags: meta.assetMeta?.tags || [],
     slots: Object.fromEntries(
       Object.entries(meta.assetMeta?.slots || {})

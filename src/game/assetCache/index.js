@@ -1,4 +1,5 @@
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
+import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, PREMIUM_PACK_REV } from '../visualQuality/coherence.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -466,7 +467,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     const localIds = new Set(local.map((e) => e.id));
     const remote = (await server.listGames())
       .filter((c) => c.schemaVersion === SCHEMA_VERSION && !localIds.has(c.id) && !c.derivedFrom && !c.assetMeta?.derivedFrom);
-    candidates = [...local, ...remote].filter(entry => cachedFamily(entry) === config.artFamily);
+    candidates = [...local, ...remote].filter(entry => cachedFamily(entry) === config.artFamily && canReusePremiumPack(entry,config.artFamily,config.gameType));
   } catch {
     return null;
   }
@@ -510,6 +511,8 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // Cache-only never spends: reuse the whole set as-is even when the matcher
   // suggested redraws.
   let slots = cacheOnly ? [] : (verdict.replaceSlots || []);
+  // Until targeted premium redraws carry the same reference contract, only reuse a whole compatible pack.
+  if (isPremiumFamily(config.artFamily) && verdict.replaceSlots?.length) return null;
 
   const matchedCandidate = candidates.find((c) => c.id === verdict.matchId);
   const validation = validateSemanticMatch({ userPrompt, candidate: matchedCandidate, replaceSlots: slots });
@@ -545,7 +548,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     entry = await server.getGame(verdict.matchId);
     fromServer = !!entry;
   }
-  if (!entry || entry.schemaVersion !== SCHEMA_VERSION || cachedFamily(entry) !== config.artFamily) return null;
+  if (!entry || entry.schemaVersion !== SCHEMA_VERSION || cachedFamily(entry) !== config.artFamily || !canReusePremiumPack(entry,config.artFamily,config.gameType)) return null;
   let baseImages;
   try {
     baseImages = await rehydrateEntry(entry, cancelToken);
@@ -714,7 +717,7 @@ export function buildPromptFallback(config, themeKey, reason) {
 const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false, failureKind = null }) => {
   const why = reason || describeFailure(null);
   bumpStats('staticMiss');
-  if (THEME_KEYS.includes(config?.themeKey)) {
+  if (!isPremiumFamily(config.artFamily) && THEME_KEYS.includes(config?.themeKey)) {
     const themeKey = config.themeKey;
     timeAnnotate({ staticWorld: themeKey, staticWorldMatched: true });
     const fallback = buildPromptFallback(config, themeKey, why);
@@ -758,7 +761,7 @@ export function generateOrRestoreAssets(options) {
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily };
-  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily;
+  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily + '|pack:' + PREMIUM_PACK_REV;
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 
@@ -775,7 +778,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   if (promptKey) {
     const entry = await backend.findByPromptKey(promptKey);
     timeMark('cache-lookup');
-    if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
+    if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && canReusePremiumPack(entry,artFamily,config.gameType) && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
         timeMark('rehydrate');
@@ -1039,7 +1042,23 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
  */
 export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission }) {
   const started = t0 ?? performance.now();
-  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission });
+  let legacyReference = null;
+  if (isPremiumFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
+    // Use only an exact same-world and same-mode reference, never a loose theme match.
+    try {
+      const local = (await backend.listGames()) || [];
+      let match = local.find(e => isLegacyWorldReference(e,userPrompt,config.gameType));
+      if (!match) match = (await server.listGames()).find(e => isLegacyWorldReference(e,userPrompt,config.gameType));
+      if (match) {
+        const loaded = await loadEntryImages(match.id,cancelToken);
+        if (loaded?.images?.background_far && isLegacyWorldReference(loaded.entry,userPrompt,config.gameType)) {
+          legacyReference = { id: match.id, image: loaded.images.background_far };
+          onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
+        }
+      }
+    } catch (error) { if (error?.cancelled) throw error; }
+  }
+  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference });
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
