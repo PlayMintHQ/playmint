@@ -1,7 +1,7 @@
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction } from '../visualQuality/coherence.js';
-import { auditGeneratedSprites } from '../visualQuality/audit.js';
+import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit.js';
 /**
  * Asset generation pipeline — the single entry point for every generation path
  * (ScreenZero prompt flow, App.jsx prompt flow, CreatorPanel regeneration).
@@ -1119,7 +1119,13 @@ async function generateAssetsInRun({
     if (!preloadedImages[spec.fallbackSlot]) {
       await runSlot(spec.fallbackSlot);
     }
-    const baseSrc = preloadedImages[spec.fallbackSlot]?.src || null;
+    if(anchorEnabled && preloadedImages[spec.fallbackSlot]) {
+      const baseMeta=meta[spec.fallbackSlot];
+      const checked=await inspectVisualSlot(preloadedImages[spec.fallbackSlot],{slot:'player',direction:{family:artFamily,view:'side'},chroma:chromaFromPrompt(baseMeta?.promptUsed)});
+      if(checked.report.status==='invalid')throw new Error('Hero background residue: cannot use a contaminated animation reference.');
+      preloadedImages[spec.fallbackSlot]=checked.image;
+    }
+    let baseSrc = preloadedImages[spec.fallbackSlot]?.src || null;
 
     // Probe override / demo mode (pro model + 2K) > quality mode's 2K-only bump > spec default.
     let activeSpec = resolveGenSpec(spec, slot, runState);
@@ -1145,6 +1151,11 @@ async function generateAssetsInRun({
             height: baseImg.naturalHeight || baseImg.height,
             fit: 'stretch'
           });
+          if(anchorEnabled){
+            const reference=document.createElement('canvas');reference.width=baseCanvas.width;reference.height=baseCanvas.height;
+            const ctx=reference.getContext('2d');ctx.fillStyle=chroma==='magenta'?'#ff00ff':'#00ff00';ctx.fillRect(0,0,reference.width,reference.height);
+            ctx.drawImage(baseCanvas,0,0);baseSrc=reference.toDataURL('image/png');
+          }
         } catch { /* palette lock is optional */ }
       }
       // A sheet whose cells kept a painted scene can't be keyed (non-uniform backdrop)
@@ -1523,7 +1534,7 @@ async function generateAssetsInRun({
           : useReference
           ? `Using the provided image of the character, redraw THIS EXACT character — keep ` +
             `every feature completely unchanged, do not reinvent anything about it — as the ` +
-            `following sprite strip. ${prompt}`
+            `following sprite strip. ${prompt}` + (anchorEnabled?' Every empty area must be a single uniform specified key color. Never draw a transparency checkerboard, a patterned card, speckles, background texture, or a colored outline halo. Preserve the clean figure and silhouette.':'')
           : prompt;
         let raw;
         try {
@@ -1859,6 +1870,11 @@ async function generateAssetsInRun({
       if (!sheet) throw new Error(`sheet ${lastIssue}`);
 
       const outKey = spec.outputKey || slot;
+      if(anchorEnabled){
+        const check=await inspectVisualSlot(sheet.img,{slot:'player',frames:sheet.frames,direction:{family:artFamily,view:'side'},chroma});
+        if(check.report.status==='invalid')throw new Error('Animation contains visible background residue.');
+        sheet={...sheet,img:check.image};
+      }
       preloadedImages[outKey] = sheet.img;
       meta[outKey] = {
         provider, attempts, promptUsed: prompt,
@@ -1891,6 +1907,16 @@ async function generateAssetsInRun({
     // specForGame: the shooter's ground plate is 4:3 (a per-game override of the base spec).
     const baseSpec = specForGame(slot, runState.gameType);
     const spec = anchorEnabled && ['player','enemy','boss','player_sheet','platform','floor'].includes(slot) ? {...baseSpec,post:{...baseSpec.post,outline:false,...(['floor','platform'].includes(slot)?{tileable:'x'}:{})},...(slot==='floor'?{canvas:{width:256,height:256}}:{})} : baseSpec;
+    if (anchorEnabled && slot==='platform' && preloadedImages.floor && runState.gameType!=='shooter') {
+      const floor=preloadedImages.floor;const w=floor.naturalWidth||floor.width,h=floor.naturalHeight||floor.height;
+      const c=document.createElement('canvas');c.width=256;c.height=64;
+      const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+      ctx.drawImage(floor,0,0,w,Math.max(1,Math.round(h*.42)),0,0,c.width,c.height);
+      const shadow=ctx.createLinearGradient(0,0,0,c.height);shadow.addColorStop(0,'rgba(0,0,0,0)');shadow.addColorStop(.65,'rgba(0,0,0,0)');shadow.addColorStop(1,'rgba(0,0,0,.26)');ctx.fillStyle=shadow;ctx.fillRect(0,0,c.width,c.height);
+      preloadedImages.platform=await loadImage(c.toDataURL('image/png'));
+      meta.platform={provider:'local',attempts:0,materialFrom:'floor',promptUsed:prompt};
+      doneCount++;report('[ASSETS] Platform matched to the generated ground material.');return;
+    }
     if (spec.frames) return runSheetSlot(slot, spec, prompt);
     // Probe override (PM_MODEL_PLAYER) / demo mode (pro tier on every slot): swap
     // the generation model+size for this slot only — post-processing/QA read the
@@ -1926,7 +1952,7 @@ async function generateAssetsInRun({
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
         const refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
-        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition) : attemptPrompt;
+        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition) + (['player','enemy','boss'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
@@ -2150,6 +2176,9 @@ async function generateAssetsInRun({
     await runSlot('background_far');
     worldReference=compactReference(preloadedImages.background_far);
     if (!worldReference) throw new Error('Premium world reference unavailable.');
+    const priorities=['floor','platform','enemy','boss','obstacle','collectible','projectile','player','player_sheet'];
+    const rank=s=>priorities.includes(s)?priorities.indexOf(s):priorities.length;
+    queue.sort((a,b)=>rank(a)-rank(b));
   }
   // Grid task first (its members are the required gameplay props — same "playable
   // core before optional layers" FIFO rule as the plain slot order). It only runs

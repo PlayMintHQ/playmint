@@ -16,3 +16,4 @@ assert.equal(canReusePremiumPack({assetMeta:{visualQuality:{coherence:good}}},'i
 assert.equal(canReusePremiumPack({assetMeta:{visualQuality:{coherence:{...good,revision:1}}}},'illustrated','platformer'),false);
 assert.equal(PREMIUM_PACK_REV,2);
 console.log('PASS premium composition, boss and cache contract');
+assert.equal(premiumPackContract({direction,images,meta:{...meta,player:{animationFailed:'bad frames'}},backgroundAnchored:true}).complete,false);

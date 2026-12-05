@@ -676,6 +676,7 @@ export default class PlatformerMode extends BaseMode {
         if (!enemy.active) return;
         if (boss && this.contextBoss) this.contextBoss.restoreTint();
         else if (enemy.encounter) enemy.clearTint();
+        else if(this.scene.premiumWorld) enemy.clearTint();
         else enemy.setTint(boss ? 0xe38cff : 0xff0000);
       });
     }
@@ -981,7 +982,7 @@ export default class PlatformerMode extends BaseMode {
       enemy.body.setSize(20, 42).setOffset(6, 6);
     }
     if (boss) {
-      enemy.setScale(Math.min(86 / enemy.height, 110 / enemy.width)).setDepth(3);
+      enemy.setScale(Math.min((this.scene.premiumWorld?86:73) / enemy.height, (this.scene.premiumWorld?110:100) / enemy.width)).setDepth(3);
       if(!this.scene.premiumWorld)enemy.setTint(0xe38cff);
       enemy.body.setSize(enemy.width, enemy.height).setOffset(0, 0);
     }

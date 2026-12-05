@@ -1,3 +1,4 @@
+import { patternedBorderResidue } from './edgeResidue.js';
 import { hasEdgeBar, loadImage, stripEdgeBars, removeStrayFragments, removeBackdropCard, removeEnclosedPockets, despillEdges, isBoxedSprite } from '../assetPipeline/postprocess.js';
 import { artDirectionKey, isVisualReplacementCompatible } from './direction.js';
 import { frameRects, inspectSpritePixels, reportSprite } from './spriteReport.js';
@@ -29,17 +30,18 @@ export async function inspectVisualSlot(image, { slot, frames, direction, verifi
     const cleaned=document.createElement('canvas');cleaned.width=width;cleaned.height=height;
     const ctx=cleaned.getContext('2d');ctx.drawImage(image,0,0);
     const all=frames?frameRects(width,height,{...frames,runFrameCount:frames.cols*frames.rows}):rects;
-    let boxed=false;
+    let boxed=false, patterned=false;
     for(const rect of all||rects){
       const cell=sample(image,rect,Math.max(rect.width,rect.height));
       if(chroma){removeBackdropCard(cell,{chroma});removeEnclosedPockets(cell,{chroma});despillEdges(cell,chroma);}
       removeStrayFragments(cell,{gap:1,maxFrac:0.22,edgeFrac:0.55});
       stripEdgeBars(cell);
       if(isBoxedSprite(cell)||hasEdgeBar(cell)) boxed=true;
+      if(patternedBorderResidue(cell.getContext('2d').getImageData(0,0,cell.width,cell.height)))patterned=true;
       ctx.clearRect(rect.x,rect.y,rect.width,rect.height);ctx.drawImage(cell,rect.x,rect.y);
     }
     image=await loadImage(cleaned.toDataURL('image/png'));
-    if(boxed)return {image,report:{status:'invalid',issues:['backdrop-residue'],correction:'per-frame-cleanup'}};
+    if(boxed||patterned)return {image,report:{status:'invalid',issues:['backdrop-residue'],correction:'per-frame-cleanup'}};
   }
   const sampled = rects.map((rect) => sample(image, rect));
   const options = { sheet: !!frames, paleEdge: sampled.some(hasEdgeBar), view: direction?.view };

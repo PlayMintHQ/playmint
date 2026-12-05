@@ -19,7 +19,7 @@ export function premiumCoreSlots(mode) {
 export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null,requiredExtraSlots=[]}) {
   if (!isPremiumFamily(direction?.family)) return null;
   const core = [...new Set([...premiumCoreSlots(direction.mode),...requiredExtraSlots])];
-  const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || (['player','enemy','boss'].includes(slot) && meta[slot].visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue))) || meta[slot].fallback === 'procedural');
+  const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || (slot==='player' && direction.mode!=='shooter' && meta[slot].animationFailed) || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || (['player','enemy','boss'].includes(slot) && meta[slot].visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue))) || meta[slot].fallback === 'procedural');
   return { revision: PREMIUM_PACK_REV, family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
 }
 export function canReusePremiumPack(entry, family, mode, composition = null) {

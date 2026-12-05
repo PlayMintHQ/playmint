@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { premiumPackContract, canReusePremiumPack, isLegacyWorldReference, premiumCoreSlots, referenceInstruction } from '../src/game/visualQuality/coherence.js';
-const direction={family:'illustrated',mode:'platformer',view:'side'};
+const direction={family:'illustrated',mode:'platformer',view:'side',composition:'immersive'};
 const slots=premiumCoreSlots(direction.mode);
 const images=Object.fromEntries(slots.map(s=>[s,{}]));
 const meta=Object.fromEntries(slots.map(s=>[s,{dropped:false}]));
@@ -19,7 +19,7 @@ assert.equal(isLegacyWorldReference(entry,' ICE   QUEST ','platformer'),true);
 assert.equal(isLegacyWorldReference(entry,'Lava Quest','platformer'),false);
 assert.equal(isLegacyWorldReference(entry,'Ice Quest','runner'),false);
 assert.equal(isLegacyWorldReference({...entry,derivedFrom:'x'},'Ice Quest','platformer'),false);
-assert.match(referenceInstruction('background_far',true),/composition/);
+assert.match(referenceInstruction('background_far',true),/recompose/);
 assert.match(referenceInstruction('enemy',false),/Do not copy the scenery/);
 console.log('PASS premium coherence contract');
 
