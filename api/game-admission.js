@@ -1,9 +1,12 @@
-import { rejectUnsafeServices } from '../server/environmentIsolation.js';
+import { rejectUnsafeServices, isConnectedStagingPreview } from '../server/environmentIsolation.js';
+import { paidAiIsPaused, respondPaidAiPaused, isStagingTester } from '../server/paidAiPolicy.js';
 import { closeGameAdmission, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError } from '../server/gameAdmission.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 
 export default async function handler(req, res) {
-  if (rejectUnsafeServices(res)) return;
+  const staging = isConnectedStagingPreview();
+  if (staging ? paidAiIsPaused() : false) return respondPaidAiPaused(res);
+  if (!staging && rejectUnsafeServices(res)) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
@@ -11,7 +14,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!isGameAdmissionEnabled()) return res.status(200).json({ status: 'disabled' });
   try {
-    const status = await closeGameAdmission(req, await resolveAiIdentity(req));
+    const identity = await resolveAiIdentity(req);
+    if (staging && !isStagingTester(identity)) return res.status(403).json({kind:'paused',error:'Approved staging account required.'});
+    const status = await closeGameAdmission(req, identity);
     if (status !== 'closed' && status !== 'pending') throw new GameAdmissionError(status);
     return res.status(200).json({ status });
   } catch (error) {

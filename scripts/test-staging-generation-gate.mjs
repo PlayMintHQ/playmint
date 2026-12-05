@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {stagingGenerationConfigured, paidAiIsPaused, isStagingTester} from '../server/paidAiPolicy.js';
+const now=Date.parse('2026-12-05T12:00:00Z');
+const id='11111111-2222-4333-8444-555555555555';
+const valid={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'release/staging-connected',PLAYMINT_STAGING_AI_ENABLED:'1',SUPABASE_URL:'https://fcvohqfyoxdwunqdsthc.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture-only',PLAYMINT_STAGING_GEMINI_API_KEY:'fixture-only',PLAYMINT_AI_BUDGET_NAMESPACE:'staging-validation',PLAYMINT_GAME_ADMISSION_NAMESPACE:'staging-validation',PLAYMINT_STAGING_TESTER_ID:id,PLAYMINT_STAGING_AI_EXPIRES_AT:'2026-12-06T12:00:00Z'};
+assert.equal(stagingGenerationConfigured(valid,now),true);
+for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'other'},{PLAYMINT_STAGING_AI_ENABLED:'0'},{SUPABASE_URL:'https://example.supabase.co'},{SUPABASE_ANON_KEY:''},{SUPABASE_SERVICE_ROLE_KEY:''},{PLAYMINT_STAGING_GEMINI_API_KEY:''},{PLAYMINT_AI_BUDGET_NAMESPACE:'public-beta'},{PLAYMINT_GAME_ADMISSION_NAMESPACE:'other'},{PLAYMINT_STAGING_TESTER_ID:''},{PLAYMINT_STAGING_AI_EXPIRES_AT:'2026-12-04T00:00:00Z'},{PLAYMINT_STAGING_AI_EXPIRES_AT:'2027-01-01T00:00:00Z'},{PLAYMINT_PAID_AI_DISABLED:'1'}]) assert.equal(stagingGenerationConfigured({...valid,...patch},now),false);
+assert.ok(paidAiIsPaused({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'release/staging-connected'}));
+assert.ok(isStagingTester({isAuth:true,userId:id},valid));
+assert.equal(isStagingTester({isAuth:false,userId:id},valid),false);
+assert.equal(isStagingTester({isAuth:true,userId:'other'},valid),false);
+console.log('PASS staging-only opt-in, expiry, scoped service settings, approved account and kill switch');

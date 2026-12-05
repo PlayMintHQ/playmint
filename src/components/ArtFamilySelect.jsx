@@ -12,7 +12,8 @@ export default function ArtFamilySelect({ value, onChange, disabled = false }) {
         {Object.entries(families).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
       <small>Choose the artistic direction for your written game prompt. Quick Start uses its own preset artwork.</small>
-      {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <small>Test preview: new AI artwork is disabled, so the selected style may still display built-in artwork.</small>}
+      {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !import.meta.env.PLAYMINT_STAGING_AI_PREVIEW && <small>Test preview: new AI artwork is disabled, so the selected style may still display built-in artwork.</small>}
+      {import.meta.env.PLAYMINT_STAGING_AI_PREVIEW && <small>Staging campaign: real AI artwork requires the approved test account and remaining budget. Assets stay local for now.</small>}
     </fieldset>
   );
 }

@@ -83,6 +83,7 @@ export default defineConfig(({ mode }) => {
     define: {
       'import.meta.env.PLAYMINT_FIXTURE_PREVIEW': JSON.stringify(fixture),
       'import.meta.env.PLAYMINT_CONNECTED_STAGING': JSON.stringify(connectedStaging),
+      'import.meta.env.PLAYMINT_STAGING_AI_PREVIEW': JSON.stringify(connectedStaging && process.env.PLAYMINT_STAGING_AI_ENABLED === '1'),
       'import.meta.env.PLAYMINT_REVIEW_ROUTES': JSON.stringify(process.env.VERCEL_ENV === 'preview'),
     },
   }

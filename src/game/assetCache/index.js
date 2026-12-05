@@ -85,7 +85,7 @@ const readForceFresh = () => {
 // "Cache only" toggle (ScreenZero top-right, persisted): hard no-image-spend
 // mode — matched cache art or built-in theme art, never a fresh image run.
 const readCacheOnly = () => {
-  if (import.meta.env.PLAYMINT_FIXTURE_PREVIEW) return true;
+  if (import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !import.meta.env.PLAYMINT_STAGING_AI_PREVIEW) return true;
   try {
     return localStorage.getItem('PM_FORCE_CACHE') === '1';
   } catch {

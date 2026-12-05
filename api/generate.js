@@ -8,7 +8,8 @@
 
 import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
-import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { paidAiIsPaused, respondPaidAiPaused, isStagingTester } from '../server/paidAiPolicy.js';
+import { isConnectedStagingPreview } from '../server/environmentIsolation.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
@@ -124,7 +125,7 @@ const BUDGET_INPUT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp
 
 // Server-side only. Deliberately NOT falling back to a VITE_ variable: those are
 // compiled into the public client bundle.
-const getApiKey = () => (process.env.GEMINI_API_KEY || '').trim();
+const getApiKey = () => (isConnectedStagingPreview() ? process.env.PLAYMINT_STAGING_GEMINI_API_KEY || '' : process.env.GEMINI_API_KEY || '').trim();
 
 let cachedClient = null;
 let cachedKey = null;
@@ -220,6 +221,7 @@ export default async function handler(req, res) {
 
 
   const identity = await resolveAiIdentity(req);
+  if (isConnectedStagingPreview() && !isStagingTester(identity)) return res.status(403).json({kind:'paused', error:'Sign in with the approved staging test account to generate AI artwork.'});
   const { isAuth, userId, ip } = identity;
   const rateLimitKey = isAuth ? `user:${userId}` : `ip:${ip}`;
   const isImage = action === 'image';

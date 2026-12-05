@@ -21,6 +21,8 @@ if (isConnectedStagingPreview(process.env)) {
   }
   env.VITE_SUPABASE_URL = stagingAuthOrigin;
   env.VITE_SUPABASE_ANON_KEY = key;
+  // Public UI flag only; paid requests remain independently gated on the server.
+  env.PLAYMINT_STAGING_AI_ENABLED = process.env.PLAYMINT_STAGING_AI_ENABLED === '1' ? '1' : '0';
 }
 const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const result = spawnSync(process.execPath, [vite, 'build', ...process.argv.slice(2)], { env, stdio: 'inherit' });
