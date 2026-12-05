@@ -1,22 +1,31 @@
 // A revisioned generation contract, not human visual-quality certification.
-export const PREMIUM_PACK_REV = 1;
+export const PREMIUM_PACK_REV = 2;
+export function worldComposition(mode,prompt='') {
+  if(mode==='shooter') return 'overhead';
+  return /\b(panorama|panoramic|wide vista|distant vista|vue panoramique|grand panorama)\b/i.test(prompt) ? 'panorama' : 'immersive';
+}
+export function compositionInstruction(composition) {
+  if(composition==='overhead')return 'One directly overhead orthographic ground plane; no horizon.';
+  if(composition==='panorama')return 'One unified wide landscape: distant horizon and middle distance, with continuous matching near terrain visible at the bottom. Keep the whole composition panoramic, no separately framed foreground panels.';
+  return 'One unified immersive side-view environment from ground level: nearby trees, ruins or architecture and their bases fill the frame, continuous mid-distance and far depth in the same scene. Minimize empty sky, no aerial mountain vista or separate silhouette strips. The lower part depicts the same world material as the playable path.';
+}
 export const isPremiumFamily = family => family === 'illustrated' || family === 'cinematic';
 export const normalizeWorldPrompt = prompt => String(prompt || '').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
 export function premiumCoreSlots(mode) {
-  return mode === 'shooter' ? ['background_far','player','enemy','projectile'] :
+  return mode === 'shooter' ? ['background_far','player','enemy','projectile','boss'] :
     mode === 'runner' ? ['background_far','floor','platform','player','obstacle','collectible'] :
-    ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible'];
+    ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible','boss'];
 }
 export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null,requiredExtraSlots=[]}) {
   if (!isPremiumFamily(direction?.family)) return null;
   const core = [...new Set([...premiumCoreSlots(direction.mode),...requiredExtraSlots])];
-  const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || meta[slot].fallback === 'procedural');
-  return { revision: PREMIUM_PACK_REV, family: direction.family, mode:direction.mode, view:direction.view, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored, missing };
+  const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || (['player','enemy','boss'].includes(slot) && meta[slot].visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue))) || meta[slot].fallback === 'procedural');
+  return { revision: PREMIUM_PACK_REV, family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
 }
-export function canReusePremiumPack(entry, family, mode) {
+export function canReusePremiumPack(entry, family, mode, composition = null) {
   if (!isPremiumFamily(family)) return true;
   const p = entry?.assetMeta?.visualQuality?.coherence;
-  return !!p && p.revision === PREMIUM_PACK_REV && p.family === family && p.mode === mode && p.view === (mode === 'shooter' ? 'topdown' : 'side') && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
+  return !!p && p.revision === PREMIUM_PACK_REV && p.family === family && p.mode === mode && p.view === (mode === 'shooter' ? 'topdown' : 'side') && ['immersive','panorama','overhead'].includes(p.composition) && (!composition || p.composition===composition) && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
 }
 export function hasPremiumCoreImages(images, family, mode) {
   return !isPremiumFamily(family) || premiumCoreSlots(mode).every(slot => !!images?.[slot]);
@@ -27,9 +36,9 @@ export function isLegacyWorldReference(entry, prompt, mode) {
     entry.config?.gameType === mode && (entry.assetMeta?.view || 'side') === (mode === 'shooter' ? 'topdown' : 'side') &&
     !entry.assetMeta?.procedural && !entry.assetMeta?.derivedFrom && !entry.derivedFrom;
 }
-export function referenceInstruction(slot, hasLegacy) {
+export function referenceInstruction(slot, hasLegacy, composition='immersive') {
   if (slot === 'background_far') return hasLegacy ?
-    'Use Image 1 as the existing world reference. Repaint the same composition, horizon, landmark positions, world identity and material palette in the requested higher-detail art family. Preserve camera perspective. Do not copy old low-resolution pixels.' : '';
+    'Use Image 1 as the existing world reference. Preserve its world identity, landmarks and material palette, but recompose it as one consistent requested view. Do not copy old low-resolution pixels. '+compositionInstruction(composition) : compositionInstruction(composition);
   if (['floor','platform','rim','cover','hazard'].includes(slot)) return 'Image 1 is the visual palette reference only. Extract the material hues of its architecture or natural terrain. Draw only the requested physical surface, with coherent stone, soil, wood or metal coloration, subtle natural wear and the correct playable geometry. Never reproduce a miniature landscape, skyline, sunset, buildings, characters, sky or neon reflections as a floor tile. Match the reference lighting and finish; no unrelated fluorescent colors.';
   return 'Image 1 is the new world reference: match its material colors, light direction, brushwork, era and level of detail. Do not copy the scenery, horizon or background into the isolated gameplay asset. Preserve the requested slot geometry, transparency instructions and silhouette.';
 }

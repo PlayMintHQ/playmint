@@ -1,3 +1,4 @@
+import { planBoss, bossDescription } from '../bosses/profile.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites } from '../visualQuality/audit.js';
@@ -722,6 +723,7 @@ async function generateAssetsInRun({
   initialPreloadedImages = {},
   legacyReference = null,
   anchorPremiumPack = false,
+  composition = null,
   // Designer's description of the hero ("a hooded runner in red boots") — PixelLab needs a
   // noun phrase of what the character LOOKS like next to the reference frame.
   playerSubject = '',
@@ -1887,7 +1889,8 @@ async function generateAssetsInRun({
     const prompt = finalPrompts[slot];
     if (!prompt) throw new Error(`No prompt provided for asset slot "${slot}".`);
     // specForGame: the shooter's ground plate is 4:3 (a per-game override of the base spec).
-    const spec = specForGame(slot, runState.gameType);
+    const baseSpec = specForGame(slot, runState.gameType);
+    const spec = anchorEnabled && ['player','enemy','boss','player_sheet','platform','floor'].includes(slot) ? {...baseSpec,post:{...baseSpec.post,outline:false,...(['floor','platform'].includes(slot)?{tileable:'x'}:{})},...(slot==='floor'?{canvas:{width:256,height:256}}:{})} : baseSpec;
     if (spec.frames) return runSheetSlot(slot, spec, prompt);
     // Probe override (PM_MODEL_PLAYER) / demo mode (pro tier on every slot): swap
     // the generation model+size for this slot only — post-processing/QA read the
@@ -1923,7 +1926,7 @@ async function generateAssetsInRun({
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
         const refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
-        const anchoredPrompt = refImage ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage) : attemptPrompt;
+        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition) : attemptPrompt;
         const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
@@ -1982,9 +1985,10 @@ async function generateAssetsInRun({
         try {
           const retry = await attemptOnce(seed + 11, noCardPrompt);
           if (!isBoxed(retry)) result = retry;
+          else if (anchorEnabled) throw new Error('Premium sprite still contains a background card: '+slot);
           else report(`[ASSETS] ${slot} re-roll is boxed too — keeping it (check the backdrop prompt)`);
         } catch (err) {
-          if (err.cancelled) throw err;
+          if (err.cancelled || anchorEnabled) throw err;
           console.warn(`[AssetPipeline] boxed re-roll failed for "${slot}", keeping first:`, err.message);
         }
       }
@@ -2391,11 +2395,31 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     slots.push('cover');
   }
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
-
-  const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
+  const premium = isPremiumFamily(direction?.family) && !skipSlots.length;
+  let bossDesign = null;
+  if (premium) {
+    // One painting already includes its own mid/near depth. Do not stack old-style cutout strips.
+    slots=slots.filter(s=>!['background_mid','background_near'].includes(s));
+    if (config.gameType==='platformer'||config.gameType==='shooter') {
+      const profile=planBoss({...config,progression:{levels:3},bossEnabled:true,assetMeta:{tags:design.taxonomy?.tags||[],visualQuality:{direction}}},{prompt:userPrompt||config.sourcePrompt||''});
+      const subject=bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
+      bossDesign={label:profile?.requested?.label||'World Guardian',name:profile?.verified?.name||profile?.requested?.label||'World Guardian'};
+      finalPrompts.boss=buildFinalPrompt('boss',{...design.subjects,boss:subject},design.styleGuide,{userNamed:true,gameType:config.gameType});
+      slots.push('boss');
+    }
+    // Same material description for the ground and its raised platforms.
+    if(config.gameType!=='shooter') {
+      const material=direction.material;
+      finalPrompts.floor=buildFinalPrompt('floor',{...design.subjects,floor:material+'; continuous side-view terrain cross section, narrow natural walkable top and solid material below'},design.styleGuide,{gameType:config.gameType});
+      finalPrompts.platform=buildFinalPrompt('platform',{...design.subjects,platform:material+'; raised ledge made of exactly the same material as the ground'},design.styleGuide,{gameType:config.gameType});
+      design.subjects.platform=material+'; raised ledge of the same ground material';
+    }
+  }
+  // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
+  const gridPlan = planPropsGrid(premium?slots.filter(s=>!['enemy','platform'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
-    anchorPremiumPack: !skipSlots.length, legacyReference,
+    anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,
   });
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
@@ -2421,6 +2445,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   }
   const assetMeta = {
     artRev: ART_REV,
+    ...(bossDesign?{bossDesign}:{}),
     designSource: design.source,
     design: compactDesign(design),
     visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:legacyReferenceUsed ? legacyReference?.id : null,requiredExtraSlots:slots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },

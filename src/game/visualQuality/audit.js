@@ -1,8 +1,9 @@
-import { hasEdgeBar, loadImage, stripEdgeBars } from '../assetPipeline/postprocess.js';
+import { hasEdgeBar, loadImage, stripEdgeBars, removeStrayFragments, removeBackdropCard, removeEnclosedPockets, despillEdges, isBoxedSprite } from '../assetPipeline/postprocess.js';
 import { artDirectionKey, isVisualReplacementCompatible } from './direction.js';
 import { frameRects, inspectSpritePixels, reportSprite } from './spriteReport.js';
+import { isPremiumFamily } from './coherence.js';
 
-const spriteSlots = ['player', 'enemy', 'projectile', 'collectible', 'obstacle'];
+const spriteSlots = ['player', 'enemy', 'boss', 'projectile', 'collectible', 'obstacle'];
 const MAX_SAMPLE = 192;
 
 function sample(image, rect, maximum = MAX_SAMPLE) {
@@ -18,11 +19,28 @@ function sample(image, rect, maximum = MAX_SAMPLE) {
 
 const measure = (c) => inspectSpritePixels(c.getContext('2d').getImageData(0, 0, c.width, c.height));
 
-export async function inspectVisualSlot(image, { slot, frames, direction, verifiedReplacement, identity, geometryKey } = {}) {
+export async function inspectVisualSlot(image, { slot, frames, direction, verifiedReplacement, identity, geometryKey, chroma = null } = {}) {
   const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
   if (!width || !height) return { image, report: { status: 'invalid', issues: ['empty-sprite'] } };
   const rects = frames ? frameRects(width, height, frames) : [{ x: 0, y: 0, width, height }];
   if (!rects) return { image, report: { status: 'review', issues: ['check-frame-layout'] } };
+  // Clean every actual frame without recropping, so animation and hitboxes keep their dimensions.
+  if(isPremiumFamily(direction?.family)&&['player','enemy','boss'].includes(slot)) {
+    const cleaned=document.createElement('canvas');cleaned.width=width;cleaned.height=height;
+    const ctx=cleaned.getContext('2d');ctx.drawImage(image,0,0);
+    const all=frames?frameRects(width,height,{...frames,runFrameCount:frames.cols*frames.rows}):rects;
+    let boxed=false;
+    for(const rect of all||rects){
+      const cell=sample(image,rect,Math.max(rect.width,rect.height));
+      if(chroma){removeBackdropCard(cell,{chroma});removeEnclosedPockets(cell,{chroma});despillEdges(cell,chroma);}
+      removeStrayFragments(cell,{gap:1,maxFrac:0.22,edgeFrac:0.55});
+      stripEdgeBars(cell);
+      if(isBoxedSprite(cell)||hasEdgeBar(cell)) boxed=true;
+      ctx.clearRect(rect.x,rect.y,rect.width,rect.height);ctx.drawImage(cell,rect.x,rect.y);
+    }
+    image=await loadImage(cleaned.toDataURL('image/png'));
+    if(boxed)return {image,report:{status:'invalid',issues:['backdrop-residue'],correction:'per-frame-cleanup'}};
+  }
   const sampled = rects.map((rect) => sample(image, rect));
   const options = { sheet: !!frames, paleEdge: sampled.some(hasEdgeBar), view: direction?.view };
   const before = sampled.map(measure);
@@ -56,7 +74,7 @@ export async function auditGeneratedSprites(images, slots, direction) {
     const metadata = slots[slot];
     if (!metadata || metadata.dropped || !images[slot]) continue;
     try {
-      const result = await inspectVisualSlot(images[slot], { slot, frames: metadata.frames, direction });
+      const result = await inspectVisualSlot(images[slot], { slot, frames: metadata.frames, direction, chroma:/#00FF00/i.test(metadata.promptUsed||'')?'green':/#FF00FF/i.test(metadata.promptUsed||'')?'magenta':null });
       metadata.visualQuality = { ...result.report, directionKey };
       if (result.report.status === 'invalid') {
         delete images[slot];

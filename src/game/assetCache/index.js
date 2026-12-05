@@ -1,5 +1,5 @@
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
-import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, PREMIUM_PACK_REV } from '../visualQuality/coherence.js';
+import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, PREMIUM_PACK_REV, worldComposition } from '../visualQuality/coherence.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -467,7 +467,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     const localIds = new Set(local.map((e) => e.id));
     const remote = (await server.listGames())
       .filter((c) => c.schemaVersion === SCHEMA_VERSION && !localIds.has(c.id) && !c.derivedFrom && !c.assetMeta?.derivedFrom);
-    candidates = [...local, ...remote].filter(entry => cachedFamily(entry) === config.artFamily && canReusePremiumPack(entry,config.artFamily,config.gameType));
+    candidates = [...local, ...remote].filter(entry => cachedFamily(entry) === config.artFamily && canReusePremiumPack(entry,config.artFamily,config.gameType,config.worldComposition));
   } catch {
     return null;
   }
@@ -548,7 +548,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     entry = await server.getGame(verdict.matchId);
     fromServer = !!entry;
   }
-  if (!entry || entry.schemaVersion !== SCHEMA_VERSION || cachedFamily(entry) !== config.artFamily || !canReusePremiumPack(entry,config.artFamily,config.gameType)) return null;
+  if (!entry || entry.schemaVersion !== SCHEMA_VERSION || cachedFamily(entry) !== config.artFamily || !canReusePremiumPack(entry,config.artFamily,config.gameType,config.worldComposition)) return null;
   let baseImages;
   try {
     baseImages = await rehydrateEntry(entry, cancelToken);
@@ -764,8 +764,8 @@ export function generateOrRestoreAssets(options) {
 
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
-  config = { ...config, artFamily };
-  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily + '|pack:' + PREMIUM_PACK_REV;
+  config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
+  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily + '|pack:' + PREMIUM_PACK_REV + '|view:' + config.worldComposition;
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 
@@ -782,7 +782,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   if (promptKey) {
     const entry = await backend.findByPromptKey(promptKey);
     timeMark('cache-lookup');
-    if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && canReusePremiumPack(entry,artFamily,config.gameType) && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
+    if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && canReusePremiumPack(entry,artFamily,config.gameType,config.worldComposition) && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
         if (!hasPremiumCoreImages(rehydrated,artFamily,config.gameType)) throw new Error('Incomplete cached premium pack');

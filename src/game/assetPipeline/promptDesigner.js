@@ -602,7 +602,7 @@ function pickChromaColor(text) {
 // ("neon violet") and tripped the magenta list on almost every run — and a real
 // collision goes to the screen colour the subject mentions LESS.
 const countMatches = (re, text) => (text.match(new RegExp(re.source, 'gi')) || []).length;
-const CHARACTER_SLOTS = new Set(['player', 'player_sheet', 'enemy']);
+const CHARACTER_SLOTS = new Set(['player', 'player_sheet', 'enemy', 'boss']);
 export function pickCharacterChroma(subjectText) {
   const text = String(subjectText || '');
   const g = countMatches(GREENISH, text);
@@ -633,7 +633,7 @@ function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = n
   const accent = styleGuide.accentPalette || DEFAULT_ACCENT;
   if (paintedDirection(styleGuide.artDirection)) {
     const distant = ['background_far', 'background_mid', 'surround'].includes(slotKey);
-    if (distant) return 'Rich layered atmosphere, finely rendered landmarks, restrained contrast and readable silhouettes; avoid pixelated or low-detail scenery.';
+    if (distant) return 'One continuous painting across the full frame, including near and far depth. Rich atmosphere, rendered landmarks and restrained contrast; avoid pixelated scenery, isolated silhouette strips or pasted panels.';
     if (['floor','platform','rim','cover','hazard'].includes(slotKey) || (gameType === 'shooter' && slotKey === 'background_far')) return 'Match the world reference material and palette with fine hand-painted wear, subtle surface variation and clear contact edges; preserve flat walkable geometry and tileability where required.';
     return 'Premium illustrated finish with layered color, fine material detail and clean anti-aliased contours; no pixel-art sprite look. Keep silhouette and gameplay contrast clear.';
   }
@@ -708,7 +708,7 @@ const styleBase = (styleGuide) =>
   paintedDirection(styleGuide.artDirection)
     ? `${styleGuide.artDirection.family === 'cinematic' ? 'Cinematic stylized realism, believable anatomy, atmospheric depth, directional film lighting' : 'Detailed painted illustration, expressive forms and layered color'}, antialiased contours, sculpted materials. ` +
       `Shared palette: ${styleGuide.colorPalette}. Match ${styleGuide.artDirection.lighting} and ` +
-      `${styleGuide.artDirection.material}. Preserve the named character's species, outfit and equipment.`
+      `${styleGuide.artDirection.material}. Preserve the named character's species, outfit and equipment. ` + directionPrompt(styleGuide.artDirection)
     : `${styleGuide.styleSummary}, rendered as a SNES-era 16-bit video game sprite: ` +
   `limited color palette, hard pixel edges, no anti-aliasing, flat shading, bold readable shapes. ` +
   directionPrompt(styleGuide.artDirection);

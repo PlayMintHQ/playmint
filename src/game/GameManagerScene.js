@@ -1,3 +1,4 @@
+import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
 import { lootRules } from './loot/rules';
 import Phaser from 'phaser';
@@ -143,6 +144,14 @@ export default class GameManagerScene extends Phaser.Scene {
     this.artThemeKey = liveConfig.themeKey;
     this.visualDirection = readArtDirection(this.gameConfig);
     this.contextualBoss = resolveBoss(this.gameConfig);
+    this.premiumWorld=!!this.gameConfig.dynamicAssetUrls && isPremiumFamily(this.visualDirection?.family);
+    // Premium games never load the old pixel-art boss into a painted world.
+    if(this.premiumWorld){
+      const profile=this.contextualBoss, generated=this.gameConfig.assetMeta?.bossDesign;
+      if(profile?.verified && generated?.label===profile.requested?.label && this.gameConfig.preloadedImages?.boss){
+        this.contextualBoss={...profile,asset:{...profile.asset,key:'dyn_boss_context'}};
+      } else this.contextualBoss=null;
+    }
     this.progress = pendingStage?.progress ?? createRunProgress(this.gameConfig);
     this.score = pendingStage?.score ?? 0;
 
@@ -159,6 +168,7 @@ export default class GameManagerScene extends Phaser.Scene {
         platform: 'dyn_platform',
         player: 'dyn_player',
         enemy: 'dyn_enemy',
+        boss: 'dyn_boss',
         obstacle: 'dyn_obstacle',
         projectile: 'dyn_projectile',
         collectible: 'dyn_collectible',
@@ -200,6 +210,16 @@ export default class GameManagerScene extends Phaser.Scene {
         } else {
           this.textures.addImage(textureKey, img);
           console.log(`[Phaser GameManagerScene] Successfully registered preloaded texture: "${textureKey}"`);
+        }
+        if(this.premiumWorld) this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        if(key==='boss' && this.contextualBoss?.asset?.key==='dyn_boss_context'){
+          const {width,height}=this.contextualBoss.asset;
+          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+          const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;
+          const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,k=Math.min(width/w,height/h);
+          ctx.drawImage(img,(width-w*k)/2,height-h*k,w*k,h*k);
+          if(this.textures.exists('dyn_boss_context'))this.textures.remove('dyn_boss_context');
+          this.textures.addCanvas('dyn_boss_context',canvas).setFilter(Phaser.Textures.FilterMode.LINEAR);
         }
       });
     }
@@ -327,7 +347,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (this.secondaryTheme?.floorFrame !== undefined ? this.secondaryTheme.floorFrame : (this.activeTheme.floorFrame !== undefined ? this.activeTheme.floorFrame : 0));
       const textureObj = this.textures.get(floorTexture);
       const frame = textureObj?.get(floorFrameIndex);
-      const groundScale = this.gameConfig.dynamicAssetUrls ? 1 :
+      const groundScale = this.gameConfig.dynamicAssetUrls ? (this.premiumWorld && frame?.height ? floorHeight/frame.height : 1) :
         (this.gameConfig.floorTileScale || this.secondaryTheme?.floorTileScale || this.activeTheme.floorTileScale || 0.15);
       this.groundArt = {
         texture: floorTexture, frame: floorFrameIndex, height: floorHeight,
@@ -926,7 +946,8 @@ export default class GameManagerScene extends Phaser.Scene {
       ].filter((layer) => this.textures.exists(layer.key))
         // The shooter has no parallax: its `dyn_bg_far` is the GROUND picture, drawn (or not) by
         // buildArenaGround. A pinned copy here would show a legacy scene plate behind the arena.
-        .filter(() => this.gameConfig.gameType !== 'shooter');
+        .filter(() => this.gameConfig.gameType !== 'shooter')
+        .filter(layer=>!this.premiumWorld||layer.key==='dyn_bg_far');
     }
 
     layers.forEach((layer) => {
@@ -976,6 +997,7 @@ export default class GameManagerScene extends Phaser.Scene {
       }
 
       sprite.__scrollSpeed = layer.speed || 0.1;
+      sprite.__unifiedWorld = this.premiumWorld && layer.key==='dyn_bg_far';
       this.bgLayers.push(sprite);
     });
   }
@@ -1191,7 +1213,7 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   setBossHealth(name, hearts, max, notice = null) {
-    this.bossVitals = { name, hearts, max, notice };
+    this.bossVitals = { name, hearts, max }; // Technical artwork provenance is not player HUD content.
     this.publishProgress();
   }
 
@@ -1330,7 +1352,7 @@ export default class GameManagerScene extends Phaser.Scene {
           // to the ground line so the strips are visible ABOVE the floor.
           layer.tilePositionX = (scrollX * (layer.__scrollSpeed || 0.1)) / (layer.tileScaleX || 1);
           layer.y = groundY;
-        } else if (this.gameConfig.gameType === 'runner') {
+        } else if (layer.__unifiedWorld || this.gameConfig.gameType === 'runner') {
           layer.x = screenWidth / 2;
         } else {
           layer.x = (screenWidth / 2) - (scrollX * (layer.__scrollSpeed || 0.1));

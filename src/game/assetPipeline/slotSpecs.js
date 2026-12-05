@@ -534,6 +534,9 @@ export const SLOT_SPECS = {
  * The spec a slot uses for a given game type: SLOT_SPECS[slot] with its optional
  * `shooter` override merged in (canvas / gen / post) when the game is a shooter.
  */
+// A real boss image is generated with the same sprite contract as the cast.
+SLOT_SPECS.boss = { ...SLOT_SPECS.enemy, textureKey: 'dyn_boss', canvas: {width:256,height:256}, post: {...SLOT_SPECS.enemy.post,outline:false}, optional:false };
+
 export function specForGame(slot, gameType) {
   const spec = SLOT_SPECS[slot];
   const over = gameType === 'shooter' ? spec?.shooter : null;

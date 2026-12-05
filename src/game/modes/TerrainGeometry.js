@@ -58,7 +58,7 @@ export default class TerrainGeometry {
       tile.setVisible(true).setPosition(x, record.top);
       if (tile.width !== width) tile.setSize(width, cap);
       graphics.fillStyle(artwork.shade).fillRect(x, record.top + cap, width, record.bottom - record.top - cap);
-      if (this.lips) {
+      if (this.lips && !scene.premiumWorld) {
         const camera = scene.cameras.main;
         const left = this.scrolling ? Math.max(x, camera.scrollX - 160) : x;
         const right = this.scrolling ? Math.min(x + width, camera.scrollX + camera.width / camera.zoom + 160) : x + width;

@@ -37,7 +37,13 @@ export default class ArenaBoss {
     }
     const { x, y } = this.spawnPoint();
     const boss = mode.createEnemy(x, y);
-    boss.setScale(boss.scaleX * 1.6).setTint(0xf3a1ff).setDepth(3).setCollideWorldBounds(true);
+    if(scene.premiumWorld && scene.gameConfig.assetMeta?.bossDesign && scene.textures.exists('dyn_boss')){
+      const size=Math.max(boss.displayWidth,boss.displayHeight)*1.6;
+      boss.setTexture('dyn_boss').setScale(size/Math.max(boss.width,boss.height));
+      const radius=Math.min(boss.width,boss.height)*0.32;
+      boss.body.setCircle(radius,(boss.width-radius*2)/2,(boss.height-radius*2)/2);
+    }else{boss.setScale(boss.scaleX*1.6);if(!scene.premiumWorld)boss.setTint(0xf3a1ff);}
+    boss.setDepth(3).setCollideWorldBounds(true);
     boss.health = this.tuning.health;
     this.fighter = boss;
     this.nextAttack = scene.time.now + 1200;
@@ -61,7 +67,7 @@ export default class ArenaBoss {
 
   publish() {
     if (this.context) this.context.publish();
-    else this.mode.scene.setBossHealth(NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
+    else this.mode.scene.setBossHealth((this.mode.scene.premiumWorld&&this.mode.scene.gameConfig.assetMeta?.bossDesign?.name)||NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
   }
 
   spawnPoint(contextual = false) {

@@ -1,5 +1,6 @@
 import { worldMaterials } from './worldMaterials.js';
 import { resolveFamily } from './families.js';
+import { worldComposition, compositionInstruction } from './coherence.js';
 import { gameModes } from '../modes/catalog.js';
 const VERSION = 1;
 const perspectives = Object.fromEntries(gameModes.map(mode => [mode.gameType || mode.id, mode.view]));
@@ -29,6 +30,7 @@ export function makeArtDirection(config, design = {}) {
     mode: gameType,
     family,
     view: perspectives[gameType],
+    composition: worldComposition(gameType, request),
     theme,
     style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : brief(styleSummary, 240) || 'detailed pixel art',
     palette: brief(colorPalette, 160) || world?.palette || null,
@@ -50,8 +52,8 @@ export function readArtDirection(config) {
 
 export function artDirectionKey(direction) {
   if (direction?.version !== VERSION) return null;
-  const { mode, view, theme, style, palette, accent, material, lighting, density } = direction;
-  return JSON.stringify([VERSION, mode, view, theme, style, palette, accent, material, lighting, density]);
+  const { mode, view, theme, style, palette, accent, material, lighting, density, composition } = direction;
+  return JSON.stringify([VERSION, mode, view, theme, style, palette, accent, material, lighting, density, composition]);
 }
 
 // Only an asset with an explicit identity and technical acceptance can serve as
@@ -69,7 +71,7 @@ export function directionPrompt(direction) {
   const view = direction.view === 'topdown'
     ? 'Keep every playable object in directly overhead orthographic view; keep floor materials flat.'
     : 'Keep gameplay in orthographic side view with a stable foot baseline and a clearly lit walkable lip.';
-  return `Shared world art direction: ${view} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
+  return `Shared world art direction: ${view} ${direction.family!=='retro'?compositionInstruction(direction.composition):''} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
 }
 
 const effects = {

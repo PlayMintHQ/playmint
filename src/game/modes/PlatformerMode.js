@@ -354,7 +354,7 @@ export default class PlatformerMode extends BaseMode {
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
     this.platformLips?.destroy();
-    this.platformLips = this.scene.visualDirection ? this.scene.add.graphics().setDepth(0.1) : null;
+    this.platformLips = this.scene.visualDirection && !this.scene.premiumWorld ? this.scene.add.graphics().setDepth(0.1) : null;
     layout.forEach((p, index) => {
       const platWidth = p.scaleX * TILE_W;
 
@@ -766,7 +766,7 @@ export default class PlatformerMode extends BaseMode {
 
   publishBossHealth() {
     if (this.contextBoss) this.contextBoss.publish();
-    else this.scene.setBossHealth('Guardian', this.boss.health, this.bossTuning.health, bossNotice(this.scene.contextualBoss));
+    else this.scene.setBossHealth((this.scene.premiumWorld && this.scene.gameConfig.assetMeta?.bossDesign?.name)||'Guardian', this.boss.health, this.bossTuning.health, bossNotice(this.scene.contextualBoss));
   }
 
   moveContextBoss(distance) {
@@ -950,7 +950,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   makeEnemy(boss = false, role = null, profile = null) {
-    const texture = profile ? profile.asset.key : role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
+    const texture = profile ? profile.asset.key : boss && this.scene.premiumWorld && this.scene.gameConfig.assetMeta?.bossDesign && this.scene.textures.exists('dyn_boss') ? 'dyn_boss' : role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
     const enemy = this.enemies.create(0, 0, texture);
     enemy.health = boss ? this.bossTuning.health : 3;
     enemy.setGravityY(this.gravity).setCollideWorldBounds(true);
@@ -973,7 +973,7 @@ export default class PlatformerMode extends BaseMode {
       } else {
         enemy.body.setSize(24, 25).setOffset(14, 18);
       }
-    } else if (texture === 'dyn_enemy') {
+    } else if (texture === 'dyn_enemy' || texture === 'dyn_boss') {
       enemy.setScale(Math.min(50 / enemy.height, 76 / enemy.width));
       enemy.body.setSize(enemy.width, enemy.height).setOffset(0, 0);
     } else {
@@ -981,7 +981,8 @@ export default class PlatformerMode extends BaseMode {
       enemy.body.setSize(20, 42).setOffset(6, 6);
     }
     if (boss) {
-      enemy.setScale(Math.min(73 / enemy.height, 100 / enemy.width)).setTint(0xe38cff).setDepth(3);
+      enemy.setScale(Math.min(86 / enemy.height, 110 / enemy.width)).setDepth(3);
+      if(!this.scene.premiumWorld)enemy.setTint(0xe38cff);
       enemy.body.setSize(enemy.width, enemy.height).setOffset(0, 0);
     }
     return enemy;
