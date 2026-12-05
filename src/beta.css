@@ -825,3 +825,12 @@
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+/* Isolated commercial review and reference-file prototype. */
+.pm-commercial-offer { display: grid; gap: .55rem; margin-block: .6rem; overflow-wrap: anywhere; }
+.pm-commercial-offer p { margin: 0; }
+.pm-commercial-offer .pm-btn { white-space: normal; }
+.pm-commercial-offer small, .pm-attachment-list { font-size: .85rem; }
+.pm-attachment-list { padding-inline-start: 0; list-style: none; }
+.pm-attachment-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.pm-beta-price[id^="plan-"] { scroll-margin-top: 5rem; }

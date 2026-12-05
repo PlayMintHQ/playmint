@@ -3,11 +3,11 @@ import process from 'node:process';
 // Preview builds can set NODE_ENV=production. Only the deployment environment
 // identifies a production gateway. Everything else uses local test resources.
 const foundationBranches = new Set([
-  'feat/game-modes-foundation', 'feat/game-modes-visual-foundation', 'feature/rpg-lite', 'feature/football-lite',
+  'feat/game-modes-foundation', 'feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'feature/rpg-lite', 'feature/football-lite',
   'feature/fighting-arena', 'feature/racing-rush',
 ]);
 export const isVisualFixturePreview = (env = process.env) =>
-  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'feat/game-modes-visual-foundation';
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep'].includes(env.VERCEL_GIT_COMMIT_REF);
 
 export const isIsolatedEnvironment = (env = process.env) =>
   env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || foundationBranches.has(env.VERCEL_GIT_COMMIT_REF);

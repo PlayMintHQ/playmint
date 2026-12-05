@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { CommercialPlans } from './CommercialPreview';
 import { useAuth } from '../auth/authContext';
 import { BetaHero, BetaLink, PlayMintLogo } from './BetaShell';
 import { IconCompass, IconGamepad, IconGlobe, IconLock, IconProfile, IconRemix } from './Icons';
@@ -101,7 +102,7 @@ function BetaPricing() {
 }
 
 export function PricingPage() {
-  return <main><BetaHero title="Pricing" /><BetaPricing /></main>;
+  return <main><BetaHero title="Pricing" /><BetaPricing /><CommercialPlans /></main>;
 }
 
 export function AboutPage() {
