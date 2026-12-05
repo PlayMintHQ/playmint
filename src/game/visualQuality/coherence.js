@@ -1,8 +1,8 @@
-import { isCoherentFamily, qualityComposition, actionFrames } from './worldQuality.js';
+import { isCoherentFamily, qualityComposition, actionFrames, modeLootSlots } from './worldQuality.js';
 import { QUEST_LOOT_SLOTS, validQuestAnimation } from './questPremium.js';
 // A revisioned generation contract, not human visual-quality certification.
 export const PREMIUM_PACK_REV = 2;
-export const premiumPackRevision = (mode,family='illustrated') => family==='retro'?4:mode==='platformer'?4:mode==='runner'?3:PREMIUM_PACK_REV;
+export const premiumPackRevision = (mode,family='illustrated') => 4;
 export function worldComposition(mode,prompt='') {
   return qualityComposition(mode,prompt);
 }
@@ -14,8 +14,8 @@ export function compositionInstruction(composition) {
 export const isPremiumFamily = family => family === 'illustrated' || family === 'cinematic';
 export const normalizeWorldPrompt = prompt => String(prompt || '').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
 export function premiumCoreSlots(mode) {
-  return mode === 'shooter' ? ['background_far','player','enemy','projectile','boss'] :
-    mode === 'runner' ? ['background_far','floor','platform','player','obstacle','collectible'] :
+  return mode === 'shooter' ? ['background_far','player','enemy','projectile','boss',...modeLootSlots(mode)] :
+    mode === 'runner' ? ['background_far','floor','platform','player','obstacle','collectible',...modeLootSlots(mode)] :
     ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible','boss',...QUEST_LOOT_SLOTS];
 }
 export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null,requiredExtraSlots=[]}) {
@@ -32,6 +32,8 @@ export function premiumPackContract({direction,images,meta,backgroundAnchored=fa
   }
   if(direction.mode==='platformer')for(const s of ['player','enemy','boss']){const m=meta?.[s],fr=m?.frames;if(!m?.actionMotionVerified||!actionFrames(fr,'attack')||!actionFrames(fr,'walk'))if(!missing.includes(s))missing.push(s);}
   if(direction.mode==='runner'){if(meta?.platform?.provider!=='gemini'||meta?.platform?.materialFrom||meta?.platform?.via==='props_grid')if(!missing.includes('platform'))missing.push('platform');if(!meta?.player?.motionVerified&&!missing.includes('player'))missing.push('player');}
+  if(direction.mode==='shooter')for(const s of ['player','enemy','boss']){const m=meta?.[s];if(!m?.motionVerified||!m?.actionMotionVerified||!validQuestAnimation(m.frames,3)||!actionFrames(m.frames,'attack')||!actionFrames(m.frames,'walk'))if(!missing.includes(s))missing.push(s);}
+  for(const s of modeLootSlots(direction.mode))if(meta?.[s]?.provider!=='gemini'||meta?.[s]?.visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue)))if(!missing.includes(s))missing.push(s);
   return { revision: premiumPackRevision(direction.mode,direction.family), family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
 }
 export function canReusePremiumPack(entry, family, mode, composition = null) {

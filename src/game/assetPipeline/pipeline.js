@@ -1,4 +1,4 @@
-import { isCoherentFamily, qualityStyle } from '../visualQuality/worldQuality.js';
+import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
@@ -2204,12 +2204,13 @@ async function generateAssetsInRun({
   await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
   if(anchorEnabled&&runState.gameType==='runner'&&!meta.player?.motionVerified)throw new Error('Runner animation did not pass the movement check.');
-  if(anchorEnabled&&runState.gameType==='platformer'){
-    if(!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
-    for(const slot of QUEST_LOOT_SLOTS)if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
+  if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
+    const overhead=runState.gameType==='shooter';
+    if(!overhead&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
+    for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
     for(const slot of ['player','enemy','boss']){
       if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
-      const hero=slot==='player', original=hero?meta.player.frames:null;
+      const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
       const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
       const source=hero?previous[original.idleFrameIndex]:preloadedImages[slot];
       const chroma=chromaFromPrompt(meta[slot]?.promptUsed)||'magenta';
@@ -2217,7 +2218,7 @@ async function generateAssetsInRun({
       const ctx=ref.getContext('2d');ctx.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';ctx.fillRect(0,0,384,384);ctx.imageSmoothingEnabled=artFamily!=='retro';
       const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height,k=Math.min(340/w,340/h);
       ctx.drawImage(source,(384-w*k)/2,364-h*k,w*k,h*k);
-      const request='Edit Image 1 into a 3 columns by 4 rows sprite sheet. EXACT same actor, outfit, equipment, colors and proportions. '+qualityStyle(artFamily)+'. Orthographic side view facing right. Twelve isolated cells with wide empty gutters. Row 1: three distinct running phases with alternating legs or species-appropriate movement. Row 2: three genuine attack phases: wind-up, contact strike, recovery; use only the actor’s existing equipment. Row 3: relaxed idle, recoil from impact, jumping pose. Row 4: three distinct slower walking phases, alternating feet. Same scale, centered body and feet baseline, no changes to identity. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, shadows, text, frame lines, or duplicate figures.';
+      const request='Edit Image 1 into a 3 columns by 4 rows sprite sheet. EXACT same actor, outfit, equipment, colors and proportions. '+qualityStyle(artFamily)+(overhead?'. Directly overhead orthographic view, head and shoulders seen from above, facing east in ALL poses, never a side view or front view.':'. Orthographic side view facing right.')+' Twelve isolated cells with wide empty gutters. Row 1: three distinct running phases with alternating legs or species-appropriate movement. Row 2: three genuine attack phases: anticipation, firing or contact strike, recovery; use only the actor’s existing equipment. Row 3: relaxed idle, recoil from impact, recovery from impact. Row 4: three distinct slower walking phases, alternating feet. Same scale, centered body and stable anchor in every cell, no changes to identity. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, shadows, text, frame lines, or duplicate figures.';
       const layout={cols:3,rows:4,runFrameCount:3,idleFrameIndex:6,attackFrameIndex:4,hurtFrameIndex:7};
       const sheetSpec={canvas:{width:768,height:1024},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
       report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
@@ -2226,22 +2227,22 @@ async function generateAssetsInRun({
       if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw new Error('Incomplete '+slot+' animation sheet');
       const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout});
       if(!sheet)throw new Error('Missing '+slot+' animation frames');
-      const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:'side'},chroma});
+      const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma});
       const cells=sliceSheetFrames(check.image,sheet.frames);
       const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
       if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12)))throw new Error('Invalid or static '+slot+' movement or attack');
       if(hero){
         const n=previous.length, width=original.frameWidth,height=original.frameHeight;
-        const extra=[...cells.slice(3,8),...cells.slice(9,12)];
-        const atlas=document.createElement('canvas');atlas.width=width*(n+extra.length);atlas.height=height;
+        const extra=[...cells.slice(3,9),...cells.slice(9,12)];
+        const cols=Math.min(8,n+extra.length),rows=Math.ceil((n+extra.length)/cols);
+        const atlas=document.createElement('canvas');atlas.width=width*cols;atlas.height=height*rows;
         const ac=atlas.getContext('2d');ac.imageSmoothingEnabled=artFamily!=='retro';
-        previous.forEach((cell,index)=>ac.drawImage(cell,index*width,0));
-        extra.forEach((cell,index)=>{const k=Math.min(width/cell.width,height/cell.height);ac.drawImage(cell,(n+index)*width+(width-cell.width*k)/2,height-cell.height*k,cell.width*k,cell.height*k);});
+        for(let i=0;i<cols*rows;i++){const cell=i<n?previous[i]:extra[i-n]||previous[original.idleFrameIndex];const k=Math.min(width/cell.width,height/cell.height);ac.drawImage(cell,(i%cols)*width+(width-cell.width*k)/2,Math.floor(i/cols)*height+height-cell.height*k,cell.width*k,cell.height*k);}
         preloadedImages.player=await loadImage(atlas.toDataURL('image/png'));
-        meta.player={...meta.player,motionVerified:true,frames:{...original,cols:n+extra.length,rows:1,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:[n+5,n+6,n+7],attack:[n,n+1,n+2]}},actionMotionVerified:true,motionAttempts:raw.attempts};
+        meta.player={...meta.player,motionVerified:true,frames:{...original,cols,rows,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:[n+6,n+7,n+8],attack:[n,n+1,n+2],hurt:[n+4,n+5]}},actionMotionVerified:true,motionAttempts:raw.attempts};
       }else{
         preloadedImages[slot]=check.image;
-        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5]}},animSource:'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
+        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
       }
     }
   }
@@ -2488,6 +2489,11 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
       for(const slot of ['obstacle',...QUEST_LOOT_SLOTS])finalPrompts[slot]=buildFinalPrompt(slot,design.subjects,design.styleGuide,{userNamed:slot==='obstacle'&&!!namedBySlot.obstacle,gameType:config.gameType});
       slots.push(...QUEST_LOOT_SLOTS);
     }
+    if(config.gameType!=='platformer'){
+      Object.assign(design.subjects,modeLootSubjects(config.gameType,direction));
+      for(const slot of modeLootSlots(config.gameType))finalPrompts[slot]=buildFinalPrompt(slot,design.subjects,design.styleGuide,{gameType:config.gameType});
+      slots.push(...modeLootSlots(config.gameType));
+    }
     // Same material description for the ground and its raised platforms.
     if(config.gameType!=='shooter') {
       const material=direction.material;
@@ -2497,7 +2503,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     }
   }
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
-  const gridPlan = premium&&config.gameType==='platformer' ? buildPropsGridPrompt(QUEST_LOOT_SLOTS,design.subjects,design.styleGuide,{}) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
+  const gridPlan = premium ? buildPropsGridPrompt(modeLootSlots(config.gameType),design.subjects,design.styleGuide,{}) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,
