@@ -1,14 +1,5 @@
-// Standard Gemini Developer API rates in USD per million tokens. These are
-// numerically equal to microdollars per token. See docs/ai-budget-operations.md.
-export const PRICED_TEXT_MODEL = 'gemini-3.1-flash-lite';
-const PRICE = new Map([
-  [PRICED_TEXT_MODEL, { input: 0.25, output: 1.50, thoughts: 1.50, inputLimit: 1048576, outputLimit: 8192 }],
-  ['gemini-3.1-flash-lite-image', { input: 0.25, output: 30, thoughts: 1.50, inputLimit: 131072, outputLimit: 4096 }],
-  ['gemini-3.1-flash-image', { input: 0.50, output: 60, thoughts: 3, inputLimit: 131072, outputLimit: 4096 }],
-  ['gemini-3-pro-image', { input: 2, output: 120, thoughts: 12, inputLimit: 131072, outputLimit: 4096 }],
-  ['gemini-2.5-flash-image', { input: 0.30, output: 30, thoughts: 2.50, inputLimit: 131072, outputLimit: 4096 }],
-]);
-
+import { GEMINI_PRICE as PRICE, PRICED_TEXT_MODEL, estimateGeminiUsageMicrousd } from '../src/game/assetPipeline/usagePricing.js';
+export { PRICED_TEXT_MODEL };
 const MAX_THOUGHT_TOKENS = 65536;
 const count = (n) => Number.isSafeInteger(n) && n >= 0 ? n : null;
 
@@ -31,15 +22,7 @@ export function geminiBudgetSettlement(result, model, isImage) {
   let estimate = null;
   const modelVersion = result?.modelVersion;
   const expectedModel = !modelVersion || modelVersion === model || modelVersion.startsWith(`${model}-`);
-  if (rate && expectedModel && input !== null && output !== null && (!isImage || output > 0)) {
-    // Prefer provider image/text token breakdown. If absent, price output at
-    // the more conservative image rate rather than guess the split.
-    const details = Array.isArray(usage.candidatesTokensDetails) ? usage.candidatesTokensDetails : [];
-    const text = details.filter((d) => d.modality === 'TEXT').reduce((sum, d) => sum + (count(d.tokenCount) ?? 0), 0);
-    const textTokens = isImage ? Math.min(text, output) : 0;
-    estimate = Math.ceil(input * rate.input + (output - textTokens) * rate.output + (textTokens + (thinking ?? 0)) * rate.thoughts);
-    if (!Number.isSafeInteger(estimate) || estimate > 1000000000000) estimate = null;
-  }
+  if (rate && expectedModel) estimate=estimateGeminiUsageMicrousd(model,usage,isImage);
   return {
     p_outcome: validOutput ? 'succeeded' : 'failed',
     p_estimate: estimate,

@@ -1,4 +1,4 @@
-import { estimateGeminiUsd } from '../src/game/assetPipeline/usagePricing.js';
+import { estimateGeminiUsageMicrousd } from '../src/game/assetPipeline/usagePricing.js';
 
 export const AI_ATTEMPT_EVENT = 'playmint.ai.provider-attempt.v1';
 
@@ -15,7 +15,7 @@ export function recordProviderAttempt({ provider, operation, model, outcome, sta
     // Image output tokens account for most of the estimate. A missing count
     // cannot be treated as a free image. Gemini can omit zero-valued counters.
     if (units && (operation !== 'image' || output > 0)) {
-      estimatedMicrousd = Math.ceil(estimateGeminiUsd(operation === 'image', model, input ?? 0, output ?? 0, thinking ?? 0) * 1e6);
+      estimatedMicrousd = estimateGeminiUsageMicrousd(model,usage,operation==='image');
     }
   } else {
     const generations = recordedNumber(usage?.generations);

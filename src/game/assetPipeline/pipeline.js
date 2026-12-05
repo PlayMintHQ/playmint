@@ -146,8 +146,10 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
         ...(Array.isArray(referenceImageDataUrl) ? { referenceImageDataUrls: referenceImageDataUrl } : { referenceImageDataUrl }),
         model: spec.gen.model,
         imageSize: spec.gen.imageSize,
+        recover:runState.premium&&!runState.demoMode,
         label: slot // cost-report attribution
       });
+      if(result.fromCheckpoint){runState.imageCalls--;onProgress(`[CACHE] Recovered ${slot} from an earlier request ($0).`,null);}
       return { ...result, attempts };
     } catch (err) {
       lastError = err;
@@ -1899,7 +1901,7 @@ async function generateAssetsInRun({
       // landed; the sheet is an upgrade of the same output key, not a new slot.
       report(`[ASSETS] Upgraded: animated ${outKey} via ${provider}${perFrame ? ' (per-frame)' : ''}`);
     } catch (err) {
-      if (err.cancelled || generationFailureCause(err)?.kind==='safety') throw err; // no continuation after an explicit content rejection
+      if (err.cancelled || generationFailureCause(err)?.kind==='safety' || stopsImageRun(generationFailureCause(err))) throw err;
       // The static base is already generated, keyed and registered — keep it,
       // but this is a FAILURE of the always-animated contract, not a fallback:
       // say so loudly and stamp the reason on the player meta so the cost report
@@ -2053,7 +2055,7 @@ async function generateAssetsInRun({
         fatal = true;
         throw err;
       }
-      if (generationFailureCause(err)?.kind==='safety') { fatal=true; throw err; }
+      if (generationFailureCause(err)?.kind==='safety'||stopsImageRun(generationFailureCause(err))) { fatal=true; throw err; }
       if (spec.optional) {
         // Optional layers degrade gracefully — the game filters missing textures
         console.warn(`[AssetPipeline] Dropping optional slot "${slot}": ${err.message}`);
@@ -2198,6 +2200,7 @@ async function generateAssetsInRun({
       const item = queue.shift();
       if (item === '__props_grid__') await runPropsGrid(activeGrid);
       else await runSlot(item);
+      if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
       if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass; remaining upgrade requests skipped.');
     }
   });
@@ -2504,7 +2507,9 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     }
   }
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
-  const gridPlan = premium ? buildPropsGridPrompt(modeLootSlots(config.gameType),design.subjects,design.styleGuide,{}) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
+  const lootSlots=modeLootSlots(config.gameType);
+  const smallExtras=config.gameType==='platformer'?['collectible','projectile']:config.gameType==='runner'?['collectible']:[];
+  const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,

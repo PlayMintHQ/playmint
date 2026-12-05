@@ -1,5 +1,6 @@
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
+import { classifyGenerationError, generationFailureCause, mayRetryGeneration } from '../game/assetPipeline/generationErrors.js';
 import { isCoherentFamily as isPremiumFamily } from '../game/visualQuality/worldQuality.js';
 import { findGameMode, modeLabel, playableModes } from '../game/modes/catalog.js';
 import { gameAudio } from '../game/audio';
@@ -249,7 +250,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       return;
     }
     setTerminalLogs(prev => [...prev, `[ASSETS] ${reason}`]);
-    setFallbackChoice({ reason, config, retry, boot, themeKey: THEME_KEYS.includes(config?.themeKey) ? config.themeKey : pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
+    setFallbackChoice({ reason, kind:classifyGenerationError(generationFailureCause(err)), config, retry, boot, themeKey: THEME_KEYS.includes(config?.themeKey) ? config.themeKey : pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
   };
   const resetToPrompt = () => {
     setFallbackChoice(null);
@@ -794,7 +795,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   {fallbackChoice.guestLimit && canSignIn && (
                     <button type="button" className="pm-btn pm-btn-primary" data-testid="guest-limit-signin" onClick={() => openSignIn()}>Sign in to continue</button>
                   )}
-                  {!fallbackChoice.reason.includes('provider declined this content') && <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
+                  {mayRetryGeneration(fallbackChoice.kind) && !fallbackChoice.reason.includes('provider declined this content') && <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
                     setFallbackChoice(null);
                     fallbackChoice.retry();
                   }}>Try again</button>}

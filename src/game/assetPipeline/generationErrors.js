@@ -1,6 +1,6 @@
 const MESSAGES = {
   paused: 'New AI artwork is paused right now. You can play existing games or use built-in artwork.',
-  'provider-paused': 'This AI service is paused right now. You can play existing games or use built-in artwork.',
+  'provider-paused': 'New AI artwork is paused by PlayMint while we check the generation budget. You can still play existing games or use built-in artwork.',
   'budget-limit': 'PlayMint’s AI artwork budget can’t cover this request right now. You can play existing games or use built-in artwork while you wait.',
   'budget-unavailable': 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork.',
   'budget-unpriced': 'This AI artwork option is temporarily unavailable. You can play existing games or use built-in artwork.',
@@ -8,7 +8,7 @@ const MESSAGES = {
   'game-admission-unavailable': 'New AI creation is temporarily unavailable. You can still play cached or built-in games.',
   'game-admission-expired': 'This AI creation session ended. You can start again or use built-in artwork.',
   'game-admission-attempts': 'This creation reached its artwork attempt limit. Try a cached or built-in game.',
-  billing: 'New AI artwork is temporarily unavailable. You can play existing games or use built-in artwork while you wait.',
+  billing: 'The artwork provider has a billing or credit restriction. This is not your personal creation allowance. Please use existing games or built-in artwork for now.',
   quota: 'The AI art service is at its usage limit right now. Please try again later.',
   auth: 'The AI art service is temporarily unavailable. Please try again later.',
   'no-key': 'The AI art service is temporarily unavailable. Please try again later.',
@@ -22,6 +22,7 @@ const MESSAGES = {
 };
 
 export const generationFailureMessage = (kind) => MESSAGES[kind] || MESSAGES.network;
+export const mayRetryGeneration = kind => !['billing','paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','safety'].includes(kind);
 
 export function generationErrorStatus(error) {
   for (const value of [error?.status, error?.statusCode, error?.code]) {

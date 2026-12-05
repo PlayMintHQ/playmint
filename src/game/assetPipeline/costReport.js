@@ -56,7 +56,9 @@ export function buildCostReport(liveParams) {
 
   // ── This run's spend ───────────────────────────────────────────────────────
   const calls = cost?.calls || [];
-  const unknownCalls = calls.filter((call) => call.failed && call.costUnknown !== false).length;
+  const unknownCalls = calls.filter((call) => call.costUnknown===true||(call.failed&&call.costUnknown!==false)).length;
+  const recovered=calls.filter(call=>call.kind==='recovered').length;
+  if(recovered)lines.push(`${recovered} exact intermediate response(s) recovered without a provider call.`, '');
   const blockedCalls = calls.filter((call) => call.failed && call.costUnknown === false).length;
   const animations = calls.filter((call) => call.kind === 'animation' && !call.failed).length;
   if (!cost || (!cost.imageCalls && !cost.visionCalls && !animations)) {
@@ -91,11 +93,11 @@ export function buildCostReport(liveParams) {
       const failure = c.failed && c.failureKind ? ` (${c.failureKind}${c.status ? `, HTTP ${c.status}` : ''})` : '';
       lines.push(pad(i + 1, 4) + pad(c.at, 26) + pad((c.failed ? '✗ ' : '') + (c.label || c.kind), 20) + pad(c.model, 28) +
         pad(size, 20) + pad(c.promptTokens, 7) + pad(c.outputTokens, 7) + pad(c.thoughtsTokens, 7) +
-        pad(c.elapsedMs ?? '?', 8) + (c.failed && c.costUnknown !== false ? `unknown${failure}` : `$${(c.estUsd ?? 0).toFixed(4)}${failure}`));
+        pad(c.elapsedMs ?? '?', 8) + (c.costUnknown===true || (c.failed && c.costUnknown !== false) ? `unknown${failure}` : `$${(c.estUsd ?? 0).toFixed(4)}${failure}`));
     });
     lines.push('');
   }
-  if (unknownCalls) lines.push(`${unknownCalls} failed call(s) have unknown charges and are excluded from estimated dollar totals.`, '');
+  if (unknownCalls) lines.push(`${unknownCalls} call(s) have unknown charges and are excluded from estimated dollar totals. Google billing is authoritative.`, '');
   if (blockedCalls) lines.push(`${blockedCalls} request(s) were blocked before provider dispatch.`, '');
 
   // ── Per-asset cost rollup (group this run's calls by label) ────────────────

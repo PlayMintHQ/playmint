@@ -485,9 +485,13 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   if (!candidates.length) return null;
 
   let verdict = null;
+  // Exact normalized prompt + same revision, family, mode, view and composition is
+  // stronger than a theme-only guess. No paid semantic matcher is needed.
+  const exactWorld=candidates.find(c=>isLegacyWorldReference(c,userPrompt,config.gameType));
+  if(exactWorld)verdict={matchId:exactWorld.id,replaceSlots:[],reason:'exact compatible shared world'};
   let matcherCost = null;
   let llmFailed = false;
-  if (!cacheOnly && isGeminiConfigured()) {
+  if (!verdict&&!cacheOnly && isGeminiConfigured()) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -512,7 +516,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     : llmFailed ? 'llm-failed-local' : 'llm-no-match-local';
   // The offline matcher only stands in when the LLM could not run. An honest LLM
   // "nothing fits" must not be overridden by a theme-only guess.
-  if (!verdict && (cacheOnly || !isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
+  if (!verdict && !isCoherentFamily(config.artFamily) && (cacheOnly || !isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
   timeMark('matcher');
   timeAnnotate({ matcherMode });
   if (cancelToken?.cancelled) throw cancelledError();
@@ -743,6 +747,7 @@ const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = 
     ? 'Cache only is ON and nothing cached matches this prompt.'
     : isCoherentFamily(config.artFamily) ? `${why} Coherent artwork is not ready. Retry or explicitly choose built-in art.` : `${why} This prompt has no built-in world to fall back to.`);
   err.needsFallbackChoice = true;
+  if(failureKind)err.kind=failureKind;
   err.fallbackReason = cacheOnlyMiss
     ? 'Cache only is ON and nothing cached matches this prompt.'
     : isCoherentFamily(config.artFamily) ? `${why} Coherent artwork is not ready.` : why;
@@ -790,7 +795,10 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
 
   // Tier 1 — exact prompt match: instant whole-set restore, exactly $0.
   if (promptKey) {
-    const entry = await backend.findByPromptKey(promptKey);
+    const compatible=entry=>entry?.schemaVersion===SCHEMA_VERSION&&cachedFamily(entry)===artFamily&&canReusePremiumPack(entry,artFamily,config.gameType,config.worldComposition)&&(!entry.config?.gameType||entry.config.gameType===config.gameType)&&!entry.derivedFrom&&!entry.assetMeta?.derivedFrom;
+    let entry=await backend.findByPromptKey(promptKey),shared=false;
+    if(!compatible(entry)){entry=await server.findByPromptKey(promptKey,compatible);shared=!!entry;}
+    if(shared)await backend.putGame(entry);
     timeMark('cache-lookup');
     if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && canReusePremiumPack(entry,artFamily,config.gameType,config.worldComposition) && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
       try {
@@ -823,7 +831,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         }
         const audited = await auditRestoredArt(rehydrated, restoredMeta(entry));
         const preloadedImages = audited.preloadedImages;
-        onProgress?.('[CACHE] Exact match found — restored artwork from local cache ($0 this run)', 90);
+        onProgress?.('[CACHE] Exact match found — restored artwork from compatible cache ($0 artwork this run)', 90);
         onProgress?.('[CACHE] Want a fresh look? Open the Creator Panel in-game and ask it to redraw everything.', null);
         const assetMeta = {
           ...audited.assetMeta,
@@ -843,7 +851,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
           fromCache: true
         };
       } catch (err) {
-        if (err?.cancelled) throw err;
+        if (err?.cancelled||isPaidAiUnavailable(err)) throw err;
         // Premium compatibility failures are cache misses, not corruption. Keep
         // the original local art available to saved games even when it cannot
         // satisfy this new request.
@@ -864,7 +872,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
       if (reused) return reused;
     } catch (err) {
       if (!isPaidAiUnavailable(err)) throw err;
-      return buildFallbackBoot({ config, onProgress, reason: describeFailure(err) });
+      return buildFallbackBoot({ config, onProgress, reason: describeFailure(err), failureKind:classifyGenerationError(generationFailureCause(err)) });
     }
   }
 

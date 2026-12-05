@@ -244,6 +244,11 @@ export const listGames = async () => {
   }
 };
 
-export const findByPromptKey = async () => null; // local-only in v1
+export const findByPromptKey = async (promptKey,compatible=()=>true) => {
+  if(!promptKey)return null;
+  const cards=(await listGames()).filter(c=>c.promptKey===promptKey&&compatible(c)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  for(const card of cards.slice(0,3)){const entry=await getGame(card.id);if(entry?.promptKey===promptKey&&compatible(entry))return entry;}
+  return null;
+};
 export const touch = async () => false; // no server-side LRU in v1
 export const deleteGame = async () => false; // cleanup is a dashboard concern in v1

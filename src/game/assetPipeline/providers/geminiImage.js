@@ -9,7 +9,8 @@ import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage, isSpendRestriction } from '../generationErrors.js';
 import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
-import { estimateGeminiUsd } from '../usagePricing.js';
+import { estimateGeminiUsageMicrousd } from '../usagePricing.js';
+import { recoveryContext, readRecovery, writeRecovery } from '../requestRecovery.js';
 
 export class ProviderError extends Error {
   /** @param {'no-key'|'auth'|'invalid-request'|'quota'|'billing'|'paused'|'model-unavailable'|'safety'|'no-image'|'bad-output'|'network'|'timeout'} kind */
@@ -249,9 +250,10 @@ function recordUsage(kind, model, usage, extra = {}) {
   // A missing usage payload on an image call still cost ~one image of tokens.
   const out = usage?.candidatesTokenCount || (kind === 'image' ? 1200 : 0);
   const thoughts = usage?.thoughtsTokenCount || 0;
-  const estUsd = estimateGeminiUsd(kind === 'image', model, prompt, out, thoughts);
+  const measured=estimateGeminiUsageMicrousd(model,usage,kind==='image');
+  const estUsd=measured===null?0:measured/1e6;
   console.debug(`[GeminiCost] ${kind} ${model}${extra.label ? ` (${extra.label})` : ''}: in=${prompt} out=${out} thoughts=${thoughts} ≈$${estUsd.toFixed(4)}`);
-  addToSessionSpend(kind, estUsd);
+  if(measured!==null)addToSessionSpend(kind, estUsd);
   if (!usageTally) return;
   if (kind === 'image') usageTally.imageCalls++; else usageTally.visionCalls++;
   usageTally.promptTokens += prompt;
@@ -263,6 +265,7 @@ function recordUsage(kind, model, usage, extra = {}) {
   usageTally.calls.push({
     at: new Date().toISOString(),
     kind,
+    ...(measured===null?{costUnknown:true}:{}),
     ...(extra.label ? { label: extra.label } : {}),
     model,
     ...(extra.requestedSize ? { requestedSize: extra.requestedSize } : {}),
@@ -306,7 +309,8 @@ export async function generateImage({
   model = null,
   imageSize = null,
   label = null,
-  admission
+  admission,
+  recover = false
 }) {
   const t0 = performance.now(); // wall time per call (incl. retries + decode probe)
 
@@ -332,18 +336,15 @@ export async function generateImage({
   if (useServerGateway) {
     try {
       const authHeaders = await getAuthHeader();
+      const body={action:'image',prompt,aspectRatio,referenceImageDataUrls:refs,model:activeModel,imageSize,label};
+      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recover);
+      const saved=await readRecovery(checkpoint,body);
+      if(saved&&typeof saved.dataUrl==='string'&&/^data:image\/[^;,]+;base64,[A-Za-z0-9+/]/i.test(saved.dataUrl)){
+        if(usageTally)usageTally.calls.push({kind:'recovered',label,model:saved.model,estUsd:0,at:new Date().toISOString()});
+        return {...saved,fromCheckpoint:true};
+      }
       const serverRes = await fetchWithGameAdmission('/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({
-          action: 'image',
-          prompt,
-          aspectRatio,
-          referenceImageDataUrls: refs,
-          model: activeModel,
-          imageSize,
-          label
-        })
+        method: 'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify(body)
       }, admission);
       const resData = await readGatewayJson(serverRes);
       if (resData) {
@@ -360,7 +361,9 @@ export async function generateImage({
           served,
           elapsedMs: Math.round(performance.now() - t0)
         });
-        return { dataUrl, provider: 'gemini', model: resData.model || activeModel, width: served?.w, height: served?.h };
+        const result={dataUrl,provider:'gemini',model:resData.model||activeModel,width:served?.w,height:served?.h};
+        await writeRecovery(checkpoint,body,result);
+        return result;
       }
     } catch (err) {
       if (usesProtectedGateway()) {
@@ -487,24 +490,18 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
   const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
   if (useServerGateway) {
     try {
-      const authHeaders = await getAuthHeader();
-      const serverRes = await fetchWithGameAdmission('/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({
-          action: 'json',
-          prompt,
-          responseSchema,
-          imageDataUrl,
-          model: GEMINI_TEXT_MODEL,
-          label
-        })
-      }, admission);
+      const authHeaders=await getAuthHeader();
+      const body={action:'json',prompt,responseSchema,imageDataUrl,model:GEMINI_TEXT_MODEL,label};
+      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,label==='design'&&!imageDataUrl);
+      const saved=await readRecovery(checkpoint,body);
+      if(saved!=null){if(usageTally)usageTally.calls.push({kind:'recovered',label,model:GEMINI_TEXT_MODEL,estUsd:0,at:new Date().toISOString()});return saved;}
+      const serverRes=await fetchWithGameAdmission('/api/generate',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify(body)},admission);
       const resData = await readGatewayJson(serverRes);
       if (resData) {
         if (resData.data == null) throw new ProviderError(generationFailureMessage('bad-output'), 'bad-output');
         serverGenerateAvailable = true;
         recordUsage('vision', resData.model || GEMINI_TEXT_MODEL, resData.usage, { label, elapsedMs: Math.round(performance.now() - t0) });
+        await writeRecovery(checkpoint,body,resData.data);
         return resData.data;
       }
     } catch (err) {
