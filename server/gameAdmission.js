@@ -70,7 +70,7 @@ export async function runGameAdmission({ req, res, identity, operation, invoke, 
   if (!isGameAdmissionEnabled()) return invoke();
   const owner = creationActor(req, identity);
   const ids = { ...owner, p_call_id: randomUUID() };
-  const decision = await admissionRpc('game_admission_claim', { ...ids, p_registered: identity.isAuth, p_operation: operation });
+  const decision = await admissionRpc(identity.isAuth ? 'game_admission_claim_account' : 'game_admission_claim', { ...ids, p_registered: identity.isAuth, p_operation: operation, ...(identity.isAuth ? {p_account_id:identity.userId} : {}) });
   if (decision !== 'claimed') throw new GameAdmissionError(decision);
   res.setHeader('X-PlayMint-Admission', 'tracked');
   let result;

@@ -1,0 +1,2 @@
+# Temporary test creation grant
+A verified authenticated account can receive one extra creation admission via a private operator-managed row with an expiry and consumed run ID. Normal admission is checked first; guest, provider spend, attempt and rate limits remain unchanged. The authenticated gateway passes its server-verified user ID, never a client-supplied ID. No user identity is stored in this repository. Failed or cancelled extra runs still consume the grant; no automatic replenishment.
