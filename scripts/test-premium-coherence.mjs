@@ -22,3 +22,7 @@ assert.equal(isLegacyWorldReference({...entry,derivedFrom:'x'},'Ice Quest','plat
 assert.match(referenceInstruction('background_far',true),/composition/);
 assert.match(referenceInstruction('enemy',false),/Do not copy the scenery/);
 console.log('PASS premium coherence contract');
+
+assert.equal(premiumCoreSlots('shooter').includes('obstacle'),false);
+assert.equal(premiumPackContract({direction,images,meta,backgroundAnchored:true,requiredExtraSlots:['cover']}).complete,false);
+assert.equal(premiumPackContract({direction,images,meta:{...meta,background_far:{groundSource:'procedural'}},backgroundAnchored:true}).complete,false);

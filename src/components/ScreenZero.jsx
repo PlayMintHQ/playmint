@@ -1,4 +1,6 @@
 import ArtFamilySelect from './ArtFamilySelect';
+import { resolveFamily } from '../game/visualQuality/families.js';
+import { isPremiumFamily } from '../game/visualQuality/coherence.js';
 import { findGameMode, modeLabel, playableModes } from '../game/modes/catalog.js';
 import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';
@@ -239,14 +241,15 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   // Custom world → offer a retry or a playable level with built-in artwork.
   const failToStatic = (err, config, retry, boot) => {
     const reason = err?.fallbackReason || describeFailure(err);
-    if (THEME_KEYS.includes(config?.themeKey)) {
+    const premium = isPremiumFamily(resolveFamily(config?.artFamilyChoice || config?.artFamily,config?.sourcePrompt));
+    if (!premium && THEME_KEYS.includes(config?.themeKey)) {
       const { config: fallback } = buildPromptFallback(config, config.themeKey, reason);
       setTerminalLogs(prev => [...prev, `[ASSETS] ${fallback.staticNotice}`]);
       boot(fallback);
       return;
     }
     setTerminalLogs(prev => [...prev, `[ASSETS] ${reason}`]);
-    setFallbackChoice({ reason, config, retry, boot, themeKey: pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
+    setFallbackChoice({ reason, config, retry, boot, themeKey: THEME_KEYS.includes(config?.themeKey) ? config.themeKey : pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
   };
   const resetToPrompt = () => {
     setFallbackChoice(null);

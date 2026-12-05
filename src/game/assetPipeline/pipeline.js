@@ -2418,7 +2418,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     artRev: ART_REV,
     designSource: design.source,
     design: compactDesign(design),
-    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:legacyReferenceUsed ? legacyReference?.id : null}) },
+    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:legacyReferenceUsed ? legacyReference?.id : null,requiredExtraSlots:slots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),

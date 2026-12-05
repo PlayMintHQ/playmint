@@ -3,20 +3,23 @@ export const PREMIUM_PACK_REV = 1;
 export const isPremiumFamily = family => family === 'illustrated' || family === 'cinematic';
 export const normalizeWorldPrompt = prompt => String(prompt || '').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
 export function premiumCoreSlots(mode) {
-  return mode === 'shooter' ? ['background_far','player','enemy','projectile','obstacle'] :
+  return mode === 'shooter' ? ['background_far','player','enemy','projectile'] :
     mode === 'runner' ? ['background_far','floor','platform','player','obstacle','collectible'] :
     ['background_far','floor','platform','player','enemy','projectile','obstacle','collectible'];
 }
-export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null}) {
+export function premiumPackContract({direction,images,meta,backgroundAnchored=false,legacyReferenceId=null,requiredExtraSlots=[]}) {
   if (!isPremiumFamily(direction?.family)) return null;
-  const core = premiumCoreSlots(direction.mode);
-  const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || meta[slot].procedural || meta[slot].visualQuality?.status === 'invalid' || meta[slot].fallback === 'procedural');
+  const core = [...new Set([...premiumCoreSlots(direction.mode),...requiredExtraSlots])];
+  const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || meta[slot].fallback === 'procedural');
   return { revision: PREMIUM_PACK_REV, family: direction.family, mode:direction.mode, view:direction.view, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored, missing };
 }
 export function canReusePremiumPack(entry, family, mode) {
   if (!isPremiumFamily(family)) return true;
   const p = entry?.assetMeta?.visualQuality?.coherence;
   return !!p && p.revision === PREMIUM_PACK_REV && p.family === family && p.mode === mode && p.view === (mode === 'shooter' ? 'topdown' : 'side') && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
+}
+export function hasPremiumCoreImages(images, family, mode) {
+  return !isPremiumFamily(family) || premiumCoreSlots(mode).every(slot => !!images?.[slot]);
 }
 export function isLegacyWorldReference(entry, prompt, mode) {
   const src = normalizeWorldPrompt(entry?.sourcePrompt);

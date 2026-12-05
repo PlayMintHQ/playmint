@@ -1,5 +1,5 @@
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
-import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, PREMIUM_PACK_REV } from '../visualQuality/coherence.js';
+import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, PREMIUM_PACK_REV } from '../visualQuality/coherence.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -477,7 +477,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   let verdict = null;
   let matcherCost = null;
   let llmFailed = false;
-  if (isGeminiConfigured()) {
+  if (!cacheOnly && isGeminiConfigured()) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -502,7 +502,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     : llmFailed ? 'llm-failed-local' : 'llm-no-match-local';
   // The offline matcher only stands in when the LLM could not run. An honest LLM
   // "nothing fits" must not be overridden by a theme-only guess.
-  if (!verdict && (!isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
+  if (!verdict && (cacheOnly || !isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
   timeMark('matcher');
   timeAnnotate({ matcherMode });
   if (cancelToken?.cancelled) throw cancelledError();
@@ -557,6 +557,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     if (!fromServer) backend.deleteGame(entry.id);
     return null;
   }
+  if (!hasPremiumCoreImages(baseImages,config.artFamily,config.gameType)) return null;
   timeMark('rehydrate');
   timeAnnotate({ source: fromServer ? 'server' : 'local' });
   if (fromServer) backend.putGame(entry);
@@ -580,13 +581,14 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // Shooter sets made before arena cover existed (2026-11-04) have no obstacle
   // art: draw the cover prop once (one lite call) and persist the completed set.
   // Without it the arena falls back to the generic crate texture.
-  if (!cacheOnly && isShooterRun && !baseImages.obstacle && !slots.includes('obstacle') && isGeminiConfigured()) {
+  if (!isPremiumFamily(config.artFamily) && !cacheOnly && isShooterRun && !baseImages.obstacle && !slots.includes('obstacle') && isGeminiConfigured()) {
     slots = [...slots, 'obstacle'];
   }
 
   // Characters drawn before ART_REV are never handed to a NEW game (the Nov 5
   // shooter test reused the Nov 3 front-view sprites through exactly this tier).
   const stale = cacheOnly || !isGeminiConfigured() ? [] : staleCharacterSlots(entry.assetMeta, baseImages, config?.gameType);
+  if (isPremiumFamily(config.artFamily) && (stale.length || slots.length)) return null;
   for (const s of stale) if (!slots.includes(s) && !(s === 'player_sheet' && slots.includes('player'))) slots = [...slots, s];
   if (stale.length) onProgress?.(`[CACHE] Stored characters predate today's sprite checks — redrawing: ${stale.join(', ')}`, null);
 
@@ -700,6 +702,7 @@ export function buildPromptFallback(config, themeKey, reason) {
   const fallback = buildStaticBoot({
     ...config,
     gameName: BUILT_IN_GAME_NAMES[config.gameType] || 'Built-in game',
+    artFamily: 'retro', artFamilyChoice: 'auto',
     gameId: null,
     secondaryThemeKey: null,
     assetMetaLite: null,
@@ -727,11 +730,11 @@ const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = 
   timeAnnotate({ staticWorld: null, staticWorldMatched: false, fallbackChoice: true });
   const err = new Error(cacheOnlyMiss
     ? 'Cache only is ON and nothing cached matches this prompt.'
-    : `${why} This prompt has no built-in world to fall back to.`);
+    : isPremiumFamily(config.artFamily) ? `${why} Premium artwork is not ready. Retry or explicitly choose built-in art.` : `${why} This prompt has no built-in world to fall back to.`);
   err.needsFallbackChoice = true;
   err.fallbackReason = cacheOnlyMiss
     ? 'Cache only is ON and nothing cached matches this prompt.'
-    : why;
+    : isPremiumFamily(config.artFamily) ? `${why} Premium artwork is not ready.` : why;
   err.cacheOnlyMiss = cacheOnlyMiss;
   err.fallbackConfig = config;
   throw err;
@@ -781,6 +784,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
     if (entry && entry.schemaVersion === SCHEMA_VERSION && cachedFamily(entry) === artFamily && canReusePremiumPack(entry,artFamily,config.gameType) && (!entry.config?.gameType || entry.config.gameType === config.gameType)) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
+        if (!hasPremiumCoreImages(rehydrated,artFamily,config.gameType)) throw new Error('Incomplete cached premium pack');
         timeMark('rehydrate');
         backend.touch(entry.id);
         // An exact hit (same prompt typed again, or a Quick Start — every Quick
@@ -788,7 +792,8 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         // drawn before today's sprite checks: redraw just those, persist the fixed
         // set as a NEW entry under the same key (newest access wins next time).
         const stale = cacheOnly || !isGeminiConfigured() ? [] : staleCharacterSlots(entry.assetMeta, rehydrated, config?.gameType);
-        if (!cacheOnly && isGeminiConfigured() && config?.gameType === 'shooter' && !rehydrated.obstacle) stale.push('obstacle');
+        if (!isPremiumFamily(artFamily) && !cacheOnly && isGeminiConfigured() && config?.gameType === 'shooter' && !rehydrated.obstacle) stale.push('obstacle');
+        if (stale.length && isPremiumFamily(artFamily)) throw new Error('Premium pack needs a full refresh');
         if (stale.length) {
           onProgress?.(`[CACHE] Exact match found, but its characters predate today's sprite checks — redrawing: ${stale.join(', ')}`, 78);
           const label = entry.config?.gameName || entry.sourcePrompt || entry.id.slice(0, 8);
