@@ -1,5 +1,6 @@
 import { worldMaterials } from './worldMaterials.js';
 import { resolveFamily } from './families.js';
+import { qualityStyle } from './worldQuality.js';
 import { worldComposition, compositionInstruction } from './coherence.js';
 import { gameModes } from '../modes/catalog.js';
 const VERSION = 1;
@@ -32,7 +33,7 @@ export function makeArtDirection(config, design = {}) {
     view: perspectives[gameType],
     composition: worldComposition(gameType, request),
     theme,
-    style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : brief(styleSummary, 240) || 'detailed pixel art',
+    style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : qualityStyle('retro'),
     palette: brief(colorPalette, 160) || world?.palette || null,
     accent: brief(accentPalette, 100) || null,
     material: brief(design.subjects?.floor, 160) || world?.material || material,
@@ -71,7 +72,7 @@ export function directionPrompt(direction) {
   const view = direction.view === 'topdown'
     ? 'Keep every playable object in directly overhead orthographic view; keep floor materials flat.'
     : 'Keep gameplay in orthographic side view with a stable foot baseline and a clearly lit walkable lip.';
-  return `Shared world art direction: ${view} ${direction.family!=='retro'?compositionInstruction(direction.composition):''} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
+  return `Shared world art direction: ${view} ${compositionInstruction(direction.composition)} ${qualityStyle(direction.family)} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
 }
 
 const effects = {

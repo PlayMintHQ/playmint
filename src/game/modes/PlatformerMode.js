@@ -354,7 +354,7 @@ export default class PlatformerMode extends BaseMode {
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
     this.platformLips?.destroy();
-    this.platformLips = this.scene.visualDirection && !this.scene.premiumWorld ? this.scene.add.graphics().setDepth(0.1) : null;
+    this.platformLips = this.scene.visualDirection && !this.scene.coherentWorld ? this.scene.add.graphics().setDepth(0.1) : null;
     layout.forEach((p, index) => {
       const platWidth = p.scaleX * TILE_W;
 
@@ -487,7 +487,7 @@ export default class PlatformerMode extends BaseMode {
     this.enemyCombat?.beginFrame(this.enemies.getChildren());
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active) return;
-      this.scene.playQuestActor?.(enemy,enemy===this.boss?(this.contextBoss?.phase||this.bossPhase):'idle');
+      this.scene.playQuestActor?.(enemy,enemy===this.boss?(this.contextBoss?.phase||this.bossPhase):enemy.encounter?.swing?'attack':'idle');
       
       if (enemy.pursuit) {
         this.questPursuit.update(enemy, delta);
@@ -592,6 +592,7 @@ export default class PlatformerMode extends BaseMode {
     if (atk) {
       const isFacingLeft = this.scene.player.flipX;
       atk.damage = this.scene.loot?.has('melee') ? 2 : 1;
+      this.scene.player._artAttackAt=this.scene.time.now;
       // Dynamic players are anchored at the feet. Use the body center for the hitbox.
       const offsetX = isFacingLeft ? -72 : 72;
       atk.swing(
@@ -678,7 +679,7 @@ export default class PlatformerMode extends BaseMode {
         if (!enemy.active) return;
         if (boss && this.contextBoss) this.contextBoss.restoreTint();
         else if (enemy.encounter) enemy.clearTint();
-        else if(this.scene.premiumWorld) enemy.clearTint();
+        else if(this.scene.coherentWorld) enemy.clearTint();
         else enemy.setTint(boss ? 0xe38cff : 0xff0000);
       });
     }
@@ -769,7 +770,7 @@ export default class PlatformerMode extends BaseMode {
 
   publishBossHealth() {
     if (this.contextBoss) this.contextBoss.publish();
-    else this.scene.setBossHealth((this.scene.premiumWorld && this.scene.gameConfig.assetMeta?.bossDesign?.name)||'Guardian', this.boss.health, this.bossTuning.health, bossNotice(this.scene.contextualBoss));
+    else this.scene.setBossHealth((this.scene.coherentWorld && this.scene.gameConfig.assetMeta?.bossDesign?.name)||'Guardian', this.boss.health, this.bossTuning.health, bossNotice(this.scene.contextualBoss));
   }
 
   moveContextBoss(distance) {
@@ -811,7 +812,7 @@ export default class PlatformerMode extends BaseMode {
       if (this.bossPhase === 'windup') {
         this.bossPhase = 'charge';
         this.bossAt = time + 400;
-        if(scene.premiumWorld)boss.clearTint();else boss.setTint(0xe38cff);
+        if(scene.coherentWorld)boss.clearTint();else boss.setTint(0xe38cff);
         boss.setVelocityX(this.bossDirection * Phaser.Math.Clamp(this.moveSpeed * 1.3, 320, 380));
         scene.audio?.play('melee');
       } else if (this.bossPhase === 'charge') {
@@ -954,7 +955,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   makeEnemy(boss = false, role = null, profile = null) {
-    const texture = profile ? profile.asset.key : boss && this.scene.premiumWorld && this.scene.gameConfig.assetMeta?.bossDesign && this.scene.textures.exists('dyn_boss') ? 'dyn_boss' : role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
+    const texture = profile ? profile.asset.key : boss && this.scene.coherentWorld && this.scene.gameConfig.assetMeta?.bossDesign && this.scene.textures.exists('dyn_boss') ? 'dyn_boss' : role ? this.encounterRoster.actors[role].texture : this.enemyTexture();
     const enemy = this.enemies.create(0, 0, texture);
     enemy.health = boss ? this.bossTuning.health : 3;
     enemy.setGravityY(this.gravity).setCollideWorldBounds(true);
@@ -985,8 +986,8 @@ export default class PlatformerMode extends BaseMode {
       enemy.body.setSize(20, 42).setOffset(6, 6);
     }
     if (boss) {
-      enemy.setScale(Math.min((this.scene.premiumWorld?86:73) / enemy.height, (this.scene.premiumWorld?110:100) / enemy.width)).setDepth(3);
-      if(!this.scene.premiumWorld)enemy.setTint(0xe38cff);
+      enemy.setScale(Math.min((this.scene.coherentWorld?86:73) / enemy.height, (this.scene.coherentWorld?110:100) / enemy.width)).setDepth(3);
+      if(!this.scene.coherentWorld)enemy.setTint(0xe38cff);
       enemy.body.setSize(enemy.width, enemy.height).setOffset(0, 0);
     }
     return enemy;

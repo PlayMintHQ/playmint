@@ -1,3 +1,4 @@
+import { worldQualityProfile } from './worldQuality.js';
 import { findGameMode } from '../modes/catalog.js';
 
 // Actions describe reusable art. A profile never enables a game or requests a rig.
@@ -16,7 +17,7 @@ export function animationProfile(value) {
   if (!mode) return null;
   return {
     id: mode.id, view: mode.view, actor: mode.id === 'racing-rush' ? 'vehicle' : 'character',
-    actions: actionsByMode[mode.id],
+    actions: [...new Set([...actionsByMode[mode.id],...Object.values(worldQualityProfile(mode.id,'retro').roles).flat()])],
   };
 }
 

@@ -10,9 +10,10 @@ const motifs={
  default:['solid isolated rock or ancient architectural debris','solid carved material ledge','engraved metal and gemstone ornament']
 };
 export function questPropSubjects(direction, namedHazard=null){
+ const treatment=direction?.family==='retro'?'detailed crisp 16-bit pixel clusters, limited palette ramps':'three-dimensional painted facets';
  const [obstacle,platform,finish]=motifs[direction?.theme]||motifs.default;
  return {obstacle:namedHazard||obstacle,platform:platform+'; material: '+String(direction?.material||'world material').slice(0,160),
- loot_heart:'one unmistakable red heart-shaped healing relic, three-dimensional painted facets, '+finish,
+ loot_heart:'one unmistakable red heart-shaped healing relic, '+treatment+', '+finish,
  loot_shield:'one unmistakable compact defensive shield, readable shield silhouette, '+finish,
  loot_melee:'one unmistakable sword power-up with a clear blade, guard and hilt, '+finish};
 }

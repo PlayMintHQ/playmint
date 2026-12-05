@@ -29,7 +29,7 @@ export function lootSkin(config) {
 
 export function pickupTexture(scene, skin, type) {
   const slot={heart:'loot_heart',shield:'loot_shield',melee:'loot_melee'}[type];
-  if(scene.premiumWorld&&slot&&scene.gameConfig.assetMeta?.slots?.[slot]&&scene.textures.exists(slot))return slot;
+  if(scene.coherentWorld&&slot&&scene.gameConfig.assetMeta?.slots?.[slot]&&scene.textures.exists(slot))return slot;
   const key = `loot-${skin}-${type}`;
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, 28, 28);

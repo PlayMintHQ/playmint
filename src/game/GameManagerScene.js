@@ -1,3 +1,4 @@
+import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
 import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
@@ -146,8 +147,9 @@ export default class GameManagerScene extends Phaser.Scene {
     this.visualDirection = readArtDirection(this.gameConfig);
     this.contextualBoss = resolveBoss(this.gameConfig);
     this.premiumWorld=!!this.gameConfig.dynamicAssetUrls && isPremiumFamily(this.visualDirection?.family);
+    this.coherentWorld=this.premiumWorld || (!!this.gameConfig.dynamicAssetUrls && this.visualDirection?.family==='retro' && this.gameConfig.assetMeta?.visualQuality?.coherence?.complete===true && this.gameConfig.assetMeta.visualQuality.coherence.revision>=4);
     // Premium games never load the old pixel-art boss into a painted world.
-    if(this.premiumWorld){
+    if(this.coherentWorld){
       const profile=this.contextualBoss, generated=this.gameConfig.assetMeta?.bossDesign;
       if(profile?.verified && generated?.label===profile.requested?.label && this.gameConfig.preloadedImages?.boss){
         this.contextualBoss={...profile,asset:{...profile.asset,key:'dyn_boss_context'}};
@@ -218,13 +220,13 @@ export default class GameManagerScene extends Phaser.Scene {
           const canvas=document.createElement('canvas');
           const cols=frames?.cols||1,rows=frames?.rows||1;
           canvas.width=width*cols;canvas.height=height*rows;
-          const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;
+          const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=this.premiumWorld;
           const w=frames?.frameWidth||img.naturalWidth||img.width,h=frames?.frameHeight||img.naturalHeight||img.height,k=Math.min(width/w,height/h);
           for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)ctx.drawImage(img,col*w,row*h,w,h,col*width+(width-w*k)/2,row*height+height-h*k,w*k,h*k);
           if(this.textures.exists('dyn_boss_context'))this.textures.remove('dyn_boss_context');
           if(frames)this.textures.addSpriteSheet('dyn_boss_context',canvas,{frameWidth:width,frameHeight:height});
           else this.textures.addCanvas('dyn_boss_context',canvas);
-          this.textures.get('dyn_boss_context').setFilter(Phaser.Textures.FilterMode.LINEAR);
+          this.textures.get('dyn_boss_context').setFilter(this.premiumWorld?Phaser.Textures.FilterMode.LINEAR:Phaser.Textures.FilterMode.NEAREST);
         }
       });
     }
@@ -352,7 +354,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (this.secondaryTheme?.floorFrame !== undefined ? this.secondaryTheme.floorFrame : (this.activeTheme.floorFrame !== undefined ? this.activeTheme.floorFrame : 0));
       const textureObj = this.textures.get(floorTexture);
       const frame = textureObj?.get(floorFrameIndex);
-      const groundScale = this.gameConfig.dynamicAssetUrls ? (this.premiumWorld && frame?.height ? floorHeight/frame.height : 1) :
+      const groundScale = this.gameConfig.dynamicAssetUrls ? (this.coherentWorld && frame?.height ? floorHeight/frame.height : 1) :
         (this.gameConfig.floorTileScale || this.secondaryTheme?.floorTileScale || this.activeTheme.floorTileScale || 0.15);
       this.groundArt = {
         texture: floorTexture, frame: floorFrameIndex, height: floorHeight,
@@ -415,7 +417,12 @@ export default class GameManagerScene extends Phaser.Scene {
     for(const [texture,slot] of [['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
       const key=texture+'-motion';if(this.anims.exists(key))this.anims.remove(key);
       const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames;
-      if(this.premiumWorld&&this.gameConfig.gameType==='platformer'&&frames?.runFrameCount>=3&&this.textures.exists(texture)&& (texture!=='dyn_boss_context'||this.contextualBoss?.asset?.key===texture))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:frames.runFrameCount-1}),frameRate:8,repeat:-1});
+      if(this.coherentWorld&&this.gameConfig.gameType==='platformer'&&frames?.runFrameCount>=3&&this.textures.exists(texture)&& (texture!=='dyn_boss_context'||this.contextualBoss?.asset?.key===texture))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:frames.runFrameCount-1}),frameRate:8,repeat:-1});
+    }
+    for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
+      const key=texture+'-walk';if(this.anims.exists(key))this.anims.remove(key);
+      const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames,walk=actionFrames(frames,'walk');
+      if(this.coherentWorld&&walk&&this.textures.exists(texture))this.anims.create({key,frames:walk.map(frame=>({key:texture,frame})),frameRate:6,repeat:-1});
     }
     if (!this.anims.exists('run')) {
       this.anims.create({
@@ -957,7 +964,7 @@ export default class GameManagerScene extends Phaser.Scene {
         // The shooter has no parallax: its `dyn_bg_far` is the GROUND picture, drawn (or not) by
         // buildArenaGround. A pinned copy here would show a legacy scene plate behind the arena.
         .filter(() => this.gameConfig.gameType !== 'shooter')
-        .filter(layer=>!this.premiumWorld||layer.key==='dyn_bg_far');
+        .filter(layer=>!this.coherentWorld||layer.key==='dyn_bg_far');
     }
 
     layers.forEach((layer) => {
@@ -1007,7 +1014,7 @@ export default class GameManagerScene extends Phaser.Scene {
       }
 
       sprite.__scrollSpeed = layer.speed || 0.1;
-      sprite.__unifiedWorld = this.premiumWorld && layer.key==='dyn_bg_far';
+      sprite.__unifiedWorld = this.coherentWorld && layer.key==='dyn_bg_far';
       this.bgLayers.push(sprite);
     });
   }
@@ -1111,14 +1118,18 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playQuestActor(actor,phase='idle'){
-    if(!this.premiumWorld||this.gameConfig.gameType!=='platformer'||!actor?.active||!actor.body)return;
+    if(!this.coherentWorld||this.gameConfig.gameType!=='platformer'||!actor?.active||!actor.body)return;
     const texture=actor.texture?.key;
     if(!['dyn_enemy','dyn_boss','dyn_boss_context'].includes(texture))return;
     const frames=this.gameConfig.assetMeta?.slots?.[texture==='dyn_enemy'?'enemy':'boss']?.frames;
     const key=texture+'-motion';if(!frames||!this.anims.exists(key))return;
-    const pose=questActorPose(frames,phase,Math.abs(actor.body.velocity.x)>8,(actor._premiumHurtUntil||0)>this.time.now);
-    if(pose.run)actor.play(key,true);
-    else{if(actor.anims.isPlaying)actor.anims.stop();if(actor.frame?.name!==pose.frame)actor.setFrame(pose.frame);}
+    const now=this.time.now,attacking=['attack','charge','prepare','windup'].includes(phase);
+    if((attacking&&!actor._artWasAttacking)||actor.encounter?.justAttacked)actor._artAttackAt=now;
+    actor._artWasAttacking=attacking;
+    const speed=Math.abs(actor.body.velocity.x),hurt=(actor._premiumHurtUntil||0)>now;
+    if(!frames.clips){const pose=questActorPose(frames,phase,speed>8,hurt);if(pose.run)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}return;}
+    const pose=actionPose(frames,{attackElapsed:actor._artAttackAt==null?null:now-actor._artAttackAt,hurt,moving:speed>8,walking:speed<110});
+    if(pose.action==='walk'&&this.anims.exists(texture+'-walk'))actor.play(texture+'-walk',true);else if(pose.action)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}
   }
 
   playPlayerAnim(animName) {
@@ -1136,8 +1147,13 @@ export default class GameManagerScene extends Phaser.Scene {
       // pose when the sheet carries one (jumpFrameIndex), else a mid-stride frame
       if (this.anims.exists('dyn_player_run')) {
         const frames = this.gameConfig.assetMeta?.slots?.player?.frames;
+        const elapsed=this.player._artAttackAt==null?null:this.time.now-this.player._artAttackAt;
+        if(this.coherentWorld&&frames?.clips&&((elapsed!==null&&elapsed>=0&&elapsed<300)||(this.player._premiumHurtUntil||0)>this.time.now)){
+          const pose=actionPose(frames,{attackElapsed:elapsed,hurt:(this.player._premiumHurtUntil||0)>this.time.now});this.player.anims.stop();this.player.setFrame(pose.frame);return;
+        }
         if (animName === 'run') {
-          this.player.play('dyn_player_run', true);
+          const walk=this.gameConfig.gameType==='platformer'&&Math.abs(this.player.body.velocity.x)<(this.gameModeManager?.currentMode?.moveSpeed||220)*.65&&this.anims.exists('dyn_player-walk');
+          this.player.play(walk?'dyn_player-walk':'dyn_player_run', true);
         } else if (animName === 'idle') {
           this.player.anims.stop();
           // Dedicated idle stance when the sheet carries one (idleFrameIndex,

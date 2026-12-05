@@ -1,3 +1,4 @@
+import { isCoherentFamily, qualityStyle } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
@@ -735,7 +736,7 @@ async function generateAssetsInRun({
   const reviewSprite = (image, options) => checkSprite(image, { ...options, admission });
   const reviewGround = (image, options) => checkGround(image, { ...options, admission });
   const preloadedImages = { ...initialPreloadedImages };
-  const anchorEnabled = anchorPremiumPack && isPremiumFamily(artFamily);
+  const anchorEnabled = anchorPremiumPack && isCoherentFamily(artFamily);
   let worldReference = null;
   let legacyReferenceUsed = false;
   const compactReference = image => {
@@ -1875,10 +1876,10 @@ async function generateAssetsInRun({
       if (!sheet) throw new Error(`sheet ${lastIssue}`);
 
       const outKey = spec.outputKey || slot;
-      if(anchorEnabled && runState.gameType==='platformer'){
+      if(anchorEnabled && ['platformer','runner'].includes(runState.gameType)){
         const run=sliceSheetFrames(sheet.img,sheet.frames).slice(0,sheet.frames.runFrameCount);
-        const motion=motionEvidence(run.map((cell,i)=>1-maskIoU(cell,run[(i+1)%run.length])),5);
-        if(!validQuestAnimation(sheet.frames,5)||!motion.pass)throw new Error('Hero animation does not contain five visibly distinct running phases.');
+        const motion=motionEvidence(run.map((cell,i)=>1-maskIoU(cell,run[(i+1)%run.length])),runState.gameType==='runner'?4:5);
+        if(!validQuestAnimation(sheet.frames,runState.gameType==='runner'?4:5)||!motion.pass)throw new Error('Hero animation does not contain five visibly distinct running phases.');
       }
       if(anchorEnabled){
         const check=await inspectVisualSlot(sheet.img,{slot:'player',frames:sheet.frames,direction:{family:artFamily,view:'side'},chroma});
@@ -1891,7 +1892,7 @@ async function generateAssetsInRun({
         ...(servedModel ? { model: servedModel } : {}),
         qa: review, mirrored, facingVerified: !!review,
         sheet: true, perFrame, ...(rigged ? { rigged: true } : {}), animSource: pixellabAnimated ? 'pixellab' : 'gemini', frames: sheet.frames,
-        ...(anchorEnabled&&runState.gameType==='platformer'?{motionVerified:true}:{})
+        ...(anchorEnabled&&['platformer','runner'].includes(runState.gameType)?{motionVerified:true}:{})
       };
       delete slotFraction[slot];
       // No doneCount++ here: the static base already counted this slot when it
@@ -1917,17 +1918,7 @@ async function generateAssetsInRun({
     if (!prompt) throw new Error(`No prompt provided for asset slot "${slot}".`);
     // specForGame: the shooter's ground plate is 4:3 (a per-game override of the base spec).
     const baseSpec = specForGame(slot, runState.gameType);
-    const spec = anchorEnabled && ['player','enemy','boss','player_sheet','platform','floor','obstacle'].includes(slot) ? {...baseSpec,post:{...baseSpec.post,outline:false,...(['floor','platform'].includes(slot)?{tileable:'x'}:{})},...(slot==='floor'?{canvas:{width:256,height:256}}:slot==='platform'&&runState.gameType==='platformer'?{canvas:{width:256,height:96}}:slot==='obstacle'?{canvas:{width:192,height:192}}:{})} : baseSpec;
-    if (anchorEnabled && slot==='platform' && preloadedImages.floor && runState.gameType==='runner') {
-      const floor=preloadedImages.floor;const w=floor.naturalWidth||floor.width,h=floor.naturalHeight||floor.height;
-      const c=document.createElement('canvas');c.width=256;c.height=64;
-      const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-      ctx.drawImage(floor,0,0,w,Math.max(1,Math.round(h*.42)),0,0,c.width,c.height);
-      const shadow=ctx.createLinearGradient(0,0,0,c.height);shadow.addColorStop(0,'rgba(0,0,0,0)');shadow.addColorStop(.65,'rgba(0,0,0,0)');shadow.addColorStop(1,'rgba(0,0,0,.26)');ctx.fillStyle=shadow;ctx.fillRect(0,0,c.width,c.height);
-      preloadedImages.platform=await loadImage(c.toDataURL('image/png'));
-      meta.platform={provider:'local',attempts:0,materialFrom:'floor',promptUsed:prompt};
-      doneCount++;report('[ASSETS] Platform matched to the generated ground material.');return;
-    }
+    const spec = anchorEnabled && ['player','enemy','boss','player_sheet','platform','floor','obstacle'].includes(slot) ? {...baseSpec,post:{...baseSpec.post,outline:artFamily==='retro'?baseSpec.post?.outline:false,...(['floor','platform'].includes(slot)?{tileable:'x'}:{})},...(slot==='floor'?{canvas:{width:256,height:256}}:slot==='platform'&&runState.gameType==='platformer'?{canvas:{width:256,height:96}}:slot==='obstacle'?{canvas:{width:192,height:192}}:{})} : baseSpec;
     if (spec.frames) return runSheetSlot(slot, spec, prompt);
     // Probe override (PM_MODEL_PLAYER) / demo mode (pro tier on every slot): swap
     // the generation model+size for this slot only — post-processing/QA read the
@@ -1963,7 +1954,7 @@ async function generateAssetsInRun({
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
         const refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
-        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition) + (slot==='platform'&&runState.gameType==='platformer'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + (['player','enemy','boss',...QUEST_LOOT_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
+        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + (['player','enemy','boss',...QUEST_LOOT_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
@@ -2207,38 +2198,51 @@ async function generateAssetsInRun({
       const item = queue.shift();
       if (item === '__props_grid__') await runPropsGrid(activeGrid);
       else await runSlot(item);
-      if(boundedQuestUpgrade&&item==='player_sheet'&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass; remaining upgrade requests skipped.');
+      if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass; remaining upgrade requests skipped.');
     }
   });
   await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
+  if(anchorEnabled&&runState.gameType==='runner'&&!meta.player?.motionVerified)throw new Error('Runner animation did not pass the movement check.');
   if(anchorEnabled&&runState.gameType==='platformer'){
     if(!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
     for(const slot of QUEST_LOOT_SLOTS)if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
-    // Two bounded, real image-edit calls at creation time (never during play).
-    // No silent static substitute for a new premium quest pack.
-    for(const slot of ['enemy','boss']){
+    for(const slot of ['player','enemy','boss']){
       if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
+      const hero=slot==='player', original=hero?meta.player.frames:null;
+      const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
+      const source=hero?previous[original.idleFrameIndex]:preloadedImages[slot];
       const chroma=chromaFromPrompt(meta[slot]?.promptUsed)||'magenta';
-      const source=preloadedImages[slot];
       const ref=document.createElement('canvas');ref.width=384;ref.height=384;
-      const ctx=ref.getContext('2d');ctx.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';ctx.fillRect(0,0,384,384);
+      const ctx=ref.getContext('2d');ctx.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';ctx.fillRect(0,0,384,384);ctx.imageSmoothingEnabled=artFamily!=='retro';
       const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height,k=Math.min(340/w,340/h);
       ctx.drawImage(source,(384-w*k)/2,364-h*k,w*k,h*k);
-      const request='Edit Image 1 into a 3 columns by 2 rows sprite sheet. EXACT same character, costume, colors, body proportions and painted material, side view facing right. Six separated cells with wide empty gutters. Top row: three clearly distinct locomotion poses (left step, passing pose, right step; use appropriate movement for the creature). Bottom row: relaxed idle, striking/attack pose, recoiling from impact. Same height, feet baseline, scale and lighting in every cell. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, shadows, text, frame lines, weapons not present in reference or duplicate figures.';
-      const layout={cols:3,rows:2,runFrameCount:3,idleFrameIndex:3,attackFrameIndex:4,hurtFrameIndex:5};
-      const sheetSpec={canvas:{width:768,height:512},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
-      report('[ASSETS] Animating '+slot+' from its accepted world sprite...');
-      const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:2',model:GEMINI_SLOT_MODEL}});
+      const request='Edit Image 1 into a 3 columns by 4 rows sprite sheet. EXACT same actor, outfit, equipment, colors and proportions. '+qualityStyle(artFamily)+'. Orthographic side view facing right. Twelve isolated cells with wide empty gutters. Row 1: three distinct running phases with alternating legs or species-appropriate movement. Row 2: three genuine attack phases: wind-up, contact strike, recovery; use only the actor’s existing equipment. Row 3: relaxed idle, recoil from impact, jumping pose. Row 4: three distinct slower walking phases, alternating feet. Same scale, centered body and feet baseline, no changes to identity. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, shadows, text, frame lines, or duplicate figures.';
+      const layout={cols:3,rows:4,runFrameCount:3,idleFrameIndex:6,attackFrameIndex:4,hurtFrameIndex:7};
+      const sheetSpec={canvas:{width:768,height:1024},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
+      report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
+      const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
       const processed=await processSheet(raw.dataUrl,sheetSpec,{chroma});
-      if(processed.cells.length!==6||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw new Error('Incomplete '+slot+' animation sheet');
+      if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw new Error('Incomplete '+slot+' animation sheet');
       const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout});
       if(!sheet)throw new Error('Missing '+slot+' animation frames');
       const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:'side'},chroma});
-      const run=sliceSheetFrames(check.image,sheet.frames).slice(0,3);
-      if(check.report.status==='invalid'||!motionEvidence(run.map((cell,i)=>1-maskIoU(cell,run[(i+1)%run.length]))).pass)throw new Error('Invalid or static '+slot+' animation');
-      preloadedImages[slot]=check.image;
-      meta[slot]={...meta[slot],motionVerified:true,frames:sheet.frames,animSource:'gemini',motionAttempts:raw.attempts,promptUsed:request};
+      const cells=sliceSheetFrames(check.image,sheet.frames);
+      const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
+      if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12)))throw new Error('Invalid or static '+slot+' movement or attack');
+      if(hero){
+        const n=previous.length, width=original.frameWidth,height=original.frameHeight;
+        const extra=[...cells.slice(3,8),...cells.slice(9,12)];
+        const atlas=document.createElement('canvas');atlas.width=width*(n+extra.length);atlas.height=height;
+        const ac=atlas.getContext('2d');ac.imageSmoothingEnabled=artFamily!=='retro';
+        previous.forEach((cell,index)=>ac.drawImage(cell,index*width,0));
+        extra.forEach((cell,index)=>{const k=Math.min(width/cell.width,height/cell.height);ac.drawImage(cell,(n+index)*width+(width-cell.width*k)/2,height-cell.height*k,cell.width*k,cell.height*k);});
+        preloadedImages.player=await loadImage(atlas.toDataURL('image/png'));
+        meta.player={...meta.player,motionVerified:true,frames:{...original,cols:n+extra.length,rows:1,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:[n+5,n+6,n+7],attack:[n,n+1,n+2]}},actionMotionVerified:true,motionAttempts:raw.attempts};
+      }else{
+        preloadedImages[slot]=check.image;
+        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5]}},animSource:'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
+      }
     }
   }
 
@@ -2466,7 +2470,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     slots.push('cover');
   }
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
-  const premium = isPremiumFamily(direction?.family) && !skipSlots.length;
+  const premium = isCoherentFamily(direction?.family) && !skipSlots.length;
   let bossDesign = null;
   if (premium) {
     // One painting already includes its own mid/near depth. Do not stack old-style cutout strips.
@@ -2493,7 +2497,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     }
   }
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
-  const gridPlan = premium&&config.gameType==='platformer' ? buildPropsGridPrompt(QUEST_LOOT_SLOTS,design.subjects,design.styleGuide,{}) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
+  const gridPlan = premium&&config.gameType==='platformer' ? buildPropsGridPrompt(QUEST_LOOT_SLOTS,design.subjects,design.styleGuide,{}) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,
@@ -2539,7 +2543,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(cost ? { cost } : {})
   };
   assertSlotCompleteness(slots, preloadedImages, meta);
-  if (isPremiumFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
+  if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };
 }
 

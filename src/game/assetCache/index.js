@@ -1,3 +1,4 @@
+import { isCoherentFamily } from '../visualQuality/worldQuality.js';
 import { resolveFamily, cachedFamily } from '../visualQuality/families.js';
 import { canReusePremiumPack, isPremiumFamily, isLegacyWorldReference, hasPremiumCoreImages, premiumPackRevision, worldComposition } from '../visualQuality/coherence.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
@@ -521,7 +522,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // suggested redraws.
   let slots = cacheOnly ? [] : (verdict.replaceSlots || []);
   // Until targeted premium redraws carry the same reference contract, only reuse a whole compatible pack.
-  if (isPremiumFamily(config.artFamily) && verdict.replaceSlots?.length) return null;
+  if (isCoherentFamily(config.artFamily) && verdict.replaceSlots?.length) return null;
 
   const matchedCandidate = candidates.find((c) => c.id === verdict.matchId);
   const validation = validateSemanticMatch({ userPrompt, candidate: matchedCandidate, replaceSlots: slots });
@@ -590,14 +591,14 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // Shooter sets made before arena cover existed (2026-11-04) have no obstacle
   // art: draw the cover prop once (one lite call) and persist the completed set.
   // Without it the arena falls back to the generic crate texture.
-  if (!isPremiumFamily(config.artFamily) && !cacheOnly && isShooterRun && !baseImages.obstacle && !slots.includes('obstacle') && isGeminiConfigured()) {
+  if (!isCoherentFamily(config.artFamily) && !cacheOnly && isShooterRun && !baseImages.obstacle && !slots.includes('obstacle') && isGeminiConfigured()) {
     slots = [...slots, 'obstacle'];
   }
 
   // Characters drawn before ART_REV are never handed to a NEW game (the Nov 5
   // shooter test reused the Nov 3 front-view sprites through exactly this tier).
   const stale = cacheOnly || !isGeminiConfigured() ? [] : staleCharacterSlots(entry.assetMeta, baseImages, config?.gameType);
-  if (isPremiumFamily(config.artFamily) && (stale.length || slots.length)) return null;
+  if (isCoherentFamily(config.artFamily) && (stale.length || slots.length)) return null;
   for (const s of stale) if (!slots.includes(s) && !(s === 'player_sheet' && slots.includes('player'))) slots = [...slots, s];
   if (stale.length) onProgress?.(`[CACHE] Stored characters predate today's sprite checks — redrawing: ${stale.join(', ')}`, null);
 
@@ -730,7 +731,7 @@ export function buildPromptFallback(config, themeKey, reason) {
 const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false, failureKind = null }) => {
   const why = reason || describeFailure(null);
   bumpStats('staticMiss');
-  if (!isPremiumFamily(config.artFamily) && THEME_KEYS.includes(config?.themeKey)) {
+  if (!isCoherentFamily(config.artFamily) && THEME_KEYS.includes(config?.themeKey)) {
     const themeKey = config.themeKey;
     timeAnnotate({ staticWorld: themeKey, staticWorldMatched: true });
     const fallback = buildPromptFallback(config, themeKey, why);
@@ -740,11 +741,11 @@ const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = 
   timeAnnotate({ staticWorld: null, staticWorldMatched: false, fallbackChoice: true });
   const err = new Error(cacheOnlyMiss
     ? 'Cache only is ON and nothing cached matches this prompt.'
-    : isPremiumFamily(config.artFamily) ? `${why} Premium artwork is not ready. Retry or explicitly choose built-in art.` : `${why} This prompt has no built-in world to fall back to.`);
+    : isCoherentFamily(config.artFamily) ? `${why} Coherent artwork is not ready. Retry or explicitly choose built-in art.` : `${why} This prompt has no built-in world to fall back to.`);
   err.needsFallbackChoice = true;
   err.fallbackReason = cacheOnlyMiss
     ? 'Cache only is ON and nothing cached matches this prompt.'
-    : isPremiumFamily(config.artFamily) ? `${why} Premium artwork is not ready.` : why;
+    : isCoherentFamily(config.artFamily) ? `${why} Coherent artwork is not ready.` : why;
   err.cacheOnlyMiss = cacheOnlyMiss;
   err.fallbackConfig = config;
   throw err;
@@ -774,7 +775,7 @@ export function generateOrRestoreAssets(options) {
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
-  if (promptKey && artFamily !== 'retro') promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType) + '|view:' + config.worldComposition;
+  if (promptKey && isCoherentFamily(artFamily)) promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType,artFamily) + '|view:' + config.worldComposition;
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
 
@@ -802,8 +803,8 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         // drawn before today's sprite checks: redraw just those, persist the fixed
         // set as a NEW entry under the same key (newest access wins next time).
         const stale = cacheOnly || !isGeminiConfigured() ? [] : staleCharacterSlots(entry.assetMeta, rehydrated, config?.gameType);
-        if (!isPremiumFamily(artFamily) && !cacheOnly && isGeminiConfigured() && config?.gameType === 'shooter' && !rehydrated.obstacle) stale.push('obstacle');
-        if (stale.length && isPremiumFamily(artFamily)) throw new Error('Premium pack needs a full refresh');
+        if (!isCoherentFamily(artFamily) && !cacheOnly && isGeminiConfigured() && config?.gameType === 'shooter' && !rehydrated.obstacle) stale.push('obstacle');
+        if (stale.length && isCoherentFamily(artFamily)) throw new Error('Premium pack needs a full refresh');
         if (stale.length) {
           onProgress?.(`[CACHE] Exact match found, but its characters predate today's sprite checks — redrawing: ${stale.join(', ')}`, 78);
           const label = entry.config?.gameName || entry.sourcePrompt || entry.id.slice(0, 8);
@@ -846,7 +847,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         // Premium compatibility failures are cache misses, not corruption. Keep
         // the original local art available to saved games even when it cannot
         // satisfy this new request.
-        if (!isPremiumFamily(artFamily)) backend.deleteGame(entry.id); // legacy corrupt entry recovery
+        if (!isCoherentFamily(artFamily)) backend.deleteGame(entry.id); // legacy corrupt entry recovery
       }
     } else if (entry && entry.schemaVersion !== SCHEMA_VERSION) {
       backend.deleteGame(entry.id); // schema mismatch — drop
@@ -875,7 +876,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
 
   // A compatible exact V2 world can be upgraded without redrawing its backdrop or
   // original material. Never fall through to a full paid generation after an attempted upgrade.
-  if(config.gameType==='platformer'&&isPremiumFamily(artFamily)){
+  if(config.gameType==='platformer'&&isCoherentFamily(artFamily)){
     let local=[],remote=[];
     try{local=await backend.listGames()||[];}catch{/* local unavailable */}
     try{remote=await server.listGames()||[];}catch{/* remote unavailable */}
@@ -1087,7 +1088,7 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
 export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission }) {
   const started = t0 ?? performance.now();
   let legacyReference = null;
-  if (isPremiumFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
+  if (isCoherentFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
     // A selected curated Quick Start world provides an explicit, same-view background reference.
     // Otherwise use only an exact same-world and same-mode reference, never a loose theme match.
     try {

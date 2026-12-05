@@ -1,0 +1,19 @@
+import { findGameMode } from '../modes/catalog.js';
+export const WORLD_QUALITY_REV=1;
+export const isCoherentFamily=family=>['retro','illustrated','cinematic'].includes(family);
+const styles={retro:'High-detail SNES/Neo Geo 16-bit pixel art; intentional pixel clusters, controlled palette ramps, crisp pixel edges, dithered depth, no antialiasing or smooth painting',illustrated:'Detailed hand-painted illustration, layered materials and consistent contours',cinematic:'Cinematic stylized realism, believable anatomy, material detail and directional film lighting'};
+const profiles={
+ 'action-quest':{environment:['background_far','floor','platform','obstacle'],roles:{player:['idle','walk','run','jump','attack','hurt','death'],enemy:['idle','walk','run','attack','hurt','death'],boss:['idle','walk','run','attack','hurt','death']},items:['collectible','loot_heart','loot_shield','loot_melee','projectile']},
+ runner:{environment:['background_far','floor','platform','obstacle'],roles:{player:['idle','run','jump','hurt','death']},items:['collectible']},
+ 'shooter-arena':{environment:['background_far','floor','cover','rim','surround','hazard'],roles:{player:['idle','walk','run','fire','hurt','death'],enemy:['idle','walk','run','attack','hurt','death'],boss:['idle','move','attack','hurt','death']},items:['projectile','collectible']},
+ 'rpg-lite':{environment:['background_far','floor','obstacle','building','prop'],roles:{player:['idle','walk','run','attack','hurt','death'],npc:['idle','walk','interact'],enemy:['idle','walk','run','attack','hurt','death'],boss:['idle','move','attack','hurt','death']},items:['loot_heart','loot_shield','loot_melee','relic']},
+ 'football-lite':{environment:['background_far','field','goal','stadium'],roles:{player:['idle','walk','run','kick','pass','tackle','hurt'],opponent:['idle','walk','run','kick','tackle'],goalkeeper:['idle','move','dive','save']},items:['ball']},
+ 'fighting-arena':{environment:['background_far','floor','stage_prop'],roles:{player:['idle','walk','run','attack','block','dodge','jump','hurt','death'],enemy:['idle','walk','attack','block','dodge','hurt','death']},items:['effect']},
+ 'racing-rush':{environment:['background_far','road','barrier','obstacle'],roles:{vehicle:['idle','drive','turn','brake','boost','damage','crash'],opponent:['drive','turn','brake','crash']},items:['boost','repair']}
+};
+export function worldQualityProfile(mode,family){const m=findGameMode(mode);if(!m||!isCoherentFamily(family))return null;return {...profiles[m.id],mode:m.id,view:m.view,playable:m.playable,family,style:styles[family],revision:WORLD_QUALITY_REV};}
+export function qualityStyle(family){return styles[family]||'';}
+export function qualityComposition(mode,prompt=''){const m=findGameMode(mode);if(m?.view==='topdown')return 'overhead';return /\b(panorama|panoramic|wide vista|distant vista|vue panoramique|grand panorama)\b/i.test(prompt)?'panorama':'immersive';}
+export function validClip(frames,clip,min=2){const n=(frames?.cols||0)*(frames?.rows||0);return Array.isArray(clip)&&clip.length>=min&&new Set(clip).size===clip.length&&clip.every(i=>Number.isInteger(i)&&i>=0&&i<n);}
+export function actionFrames(frames,action){const clip=frames?.clips?.[action];return validClip(frames,clip)?clip:null;}
+export function actionPose(frames,{attackElapsed=null,hurt=false,moving=false,walking=false}={}){if(hurt&&Number.isInteger(frames?.hurtFrameIndex))return {frame:frames.hurtFrameIndex};if(attackElapsed!==null&&attackElapsed>=0&&attackElapsed<300){const clip=actionFrames(frames,'attack');if(clip)return {frame:clip[Math.min(clip.length-1,Math.floor(attackElapsed*clip.length/300))]};if(Number.isInteger(frames?.attackFrameIndex))return {frame:frames.attackFrameIndex};}if(moving)return {action:walking&&actionFrames(frames,'walk')?'walk':'run'};return {frame:frames?.idleFrameIndex??0};}
