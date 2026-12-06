@@ -265,6 +265,7 @@ const CreatorPanel = ({
   onSliderChange,
   onPromptGenerate,
   onArtFamilyChange = null,
+  styleAiEnabled = false,
   onHomeClick,
   onSave,
   saveState,
@@ -287,9 +288,9 @@ const CreatorPanel = ({
   useEffect(()=>{setStyleDraft(null);setStyleResult('');},[liveParams.saveRunId]);
   const chosenStyle=styleDraft || liveParams.artFamily || 'retro';
   const handleStyleApply=async()=>{
-    if(!onArtFamilyChange||styleBusy||chosenStyle===liveParams.artFamily)return;
+    if(!onArtFamilyChange||styleBusy)return;
     setStyleBusy(true);setStyleResult('');
-    try{const result=await onArtFamilyChange(chosenStyle);setStyleResult(result?.summary||'');if(result?.applied)setStyleDraft(null);}
+    try{const result=await onArtFamilyChange(chosenStyle,chosenStyle===liveParams.artFamily);setStyleResult(result?.summary||'');if(result?.applied)setStyleDraft(null);}
     catch(e){setStyleResult(e.message||'Style unavailable.');}
     finally{setStyleBusy(false);}
   };
@@ -369,8 +370,8 @@ const CreatorPanel = ({
 
         {onArtFamilyChange && <SettingsGroup title="Graphical style · current game">
           <ArtFamilySelect value={chosenStyle} onChange={value=>{setStyleDraft(value);setStyleResult('');}} disabled={styleBusy||promptBusy} inGame />
-          <small>Current style: {liveParams.artFamily || 'retro'} · Library-only preview · No Gemini.</small>
-          <button type="button" className="pm-btn pm-btn-primary" disabled={styleBusy||promptBusy||chosenStyle===liveParams.artFamily} onClick={handleStyleApply}>{styleBusy?'Loading artwork…':'Apply style to this game'}</button>
+          <small>Current style: {liveParams.artFamily || 'retro'} · {styleAiEnabled?'Guarded AI available for missing assets':'Library and cache only · Gemini not configured'}.</small>
+          <button type="button" className="pm-btn pm-btn-primary" disabled={styleBusy||promptBusy||(chosenStyle===liveParams.artFamily&&!styleAiEnabled)} onClick={handleStyleApply}>{styleBusy?'Loading artwork…':chosenStyle===liveParams.artFamily?'Improve current artwork':'Apply style to this game'}</button>
           {liveParams.assetMeta?.styleStudy && <p className="pm-beta-setting-help" role="status">Experimental style reconstruction of this game, not a certified premium art pack.</p>}
           {styleResult && <p className="pm-beta-setting-help" role="status">{styleResult}</p>}
         </SettingsGroup>}
