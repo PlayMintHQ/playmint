@@ -39,5 +39,5 @@ test('unrequested patch slots are never merged, invalid patches fail closed',()=
 });
 test('audio gaps are reported, never routed to image generation',()=>{
  const b=base();const plan=audioLibraryPlan(b,[]);
- assert.equal(plan.providerAudioEnabled,false);assert.equal(plan.music.source,'legacy');assert.equal(plan.ambience.source,'unavailable');assert.ok(plan.missing.includes('footstep'));
+ assert.equal(plan.providerAudioEnabled,false);assert.equal(plan.music.source,'legacy');assert.equal(plan.ambience.source,'procedural');assert.equal(plan.effects.footstep.source,'procedural');assert.equal(plan.missing.length,0);assert.equal(plan.proceduralFallbackEnabled,true);
 });
