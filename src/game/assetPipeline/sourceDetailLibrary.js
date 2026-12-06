@@ -1,4 +1,5 @@
 import { contextualWorld } from '../visualQuality/contextualWorld.js';
+import { parseArenaHazards } from '../modes/arenaHazards.js';
 
 // Optional source-backed assets for the isolated library preview. All candidate
 // PNG bytes are checked before use. The original source index stays private;
@@ -22,6 +23,21 @@ export function chooseSourceDetail(records, {family,world,view,role,kind,prompt=
  if(!candidates.length)return null;
  candidates.sort((a,b)=>a.id.localeCompare(b.id));
  return candidates[hash(normalize(prompt)+'|'+seed+'|'+kind+'|'+world)%candidates.length];
+}
+// The existing arena layout/physics stay authoritative. Only explicit prompt
+// requests for environmental hazards override the old offline safe defaults.
+export function sourcePreviewArenaRules(prompt) {
+ const p=normalize(prompt);
+ if(/\b(no hazards|without hazards|sans danger|sans piege|sans obstacle)\b/.test(p))return {shooterEdge:'wall',shooterHazard:'none'};
+ const rules=parseArenaHazards(p);
+ let hazard='none';
+ if(/\b(lava pools?|lava pits?|molten pools?|bassins? de lave|fosses? de lave)\b/.test(p))hazard='lava';
+ else if(/\b(fire pits?|fire pools?|burning ground|flame pools?|brasier[s]?|fosses? de feu|zones? de feu)\b/.test(p))hazard='fire';
+ else if(/\b(acid pools?|toxic pools?|bassins? d'acide|bassins? toxiques)\b/.test(p))hazard='acid';
+ else if(/\b(water pools?|rivers?|ponds?|river crossing|rivieres?|bassins? d'eau)\b/.test(p))hazard='water';
+ else if(/\b(pits?|chasms?|gouffres?|fosses?)\b/.test(p))hazard='pit';
+ if(/\b(no|without|sans)\s+(?:any\s+|de\s+)?(?:lava|lave|fire|feu|acid|acide|water|eau|pits?)\b/.test(p))hazard='none';
+ return {shooterEdge:rules.edge,shooterHazard:rules.edge==='water'&&hazard==='water'?'none':hazard};
 }
 export function sourceDetailRequests(config) {
  const {family,world}=contextualWorld(config,config.assetMeta?.visualQuality?.direction);
