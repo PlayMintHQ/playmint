@@ -29,7 +29,7 @@ export const paidAiIsPaused = (env = process.env, now = Date.now()) => isIsolate
 export function hybridStagingConfigured(env=process.env,now=Date.now()){
  const expiry=Date.parse(env.PLAYMINT_STAGING_AI_EXPIRES_AT||'');
  const nextMonth=new Date(now);nextMonth.setUTCDate(1);nextMonth.setUTCHours(0,0,0,0);nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
- return isHybridStagingPreview(env)&&!operatorPausedAi(env)&&
+ return isHybridStagingPreview(env)&&env.PLAYMINT_LIBRARY_ONLY==='0'&&!operatorPausedAi(env)&&
  env.SUPABASE_URL===stagingAuthOrigin&&
  env.PLAYMINT_STAGING_SUPABASE_URL===stagingAuthOrigin&&
  /^sb_publishable_[a-zA-Z0-9_-]+$/.test(env.PLAYMINT_STAGING_PUBLISHABLE_KEY||'')&&

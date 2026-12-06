@@ -1,4 +1,4 @@
-import { generateCatalogCreator } from './game/assetPipeline/catalogCreator.js';
+import { generateHybridCreator } from './game/assetPipeline/hybridCreator.js';
 import { artworkSourceNotice } from './game/visualQuality/coherence.js';
 import { QuotaOffer } from './components/CommercialPreview';
 import { findGameMode, requirePlayableMode } from './game/modes/catalog.js';
@@ -1099,15 +1099,15 @@ function App({ storedReview = null, reviewInstructions = null }) {
 
   const handlePromptGenerate = async (promptText) => {
     if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&liveParams.catalogWorldPreview){
-      const raw=promptText.trim();if(!raw)return {applied:false,summary:'Enter a new forest prompt.'};
+      const raw=promptText.trim();if(!raw)return {applied:false,summary:'Enter a new library-world prompt.'};
       const token=beginEdit();setIsMenuOpen(false);setIsQuickEditOpen(false);
       setRegenState({progress:5,logs:['[LIBRARY] Selecting native 2D art...']});
       try{
         const result=await generateGameConfig(raw,()=>{},{mode:findGameMode(liveParams.gameType)?.key});
-        const config=await generateCatalogCreator({...result.config,artFamilyChoice:'retro'},raw,{cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
+        const config=await generateHybridCreator({...result.config,artFamilyChoice:liveParams.artFamilyChoice||liveParams.artFamily||'retro'},raw,{aiEnabled:false,offlinePremium:true,cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
         if(token.cancelled)return {applied:false,summary:'Cancelled'};
         setGameKey(k=>k+1);setPresetKey('custom');setLiveParams(withNewGame(config));setIsGameOver(false);setGameOverData(null);
-        return {applied:true,summary:'New native library world loaded.'};
+        return {applied:true,summary:'New library world loaded.'};
       }catch(err){if(!token.cancelled)window.dispatchEvent(new CustomEvent('playmint-error',{detail:{message:err.message}}));return {applied:false,summary:err.message};}
       finally{endEdit(token);}
     }

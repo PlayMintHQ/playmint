@@ -44,7 +44,7 @@ export default class ArenaBoss {
       boss.setTexture('dyn_boss').setScale(size/Math.max(boss.width,boss.height));
       const radius=Math.min(boss.width,boss.height)*0.32;
       boss.body.setCircle(radius,(boss.width-radius*2)/2,(boss.height-radius*2)/2);
-      if(scene.catalogWorldPreview&&scene.gameConfig.assetMeta?.slots?.boss?.frames?.directions)fitCatalogActor(boss,scene.gameConfig.assetMeta.slots.boss.frames,76,true);
+      if(scene.catalogWorldPreview&&scene.gameConfig.assetMeta?.slots?.boss?.frames)fitCatalogActor(boss,scene.gameConfig.assetMeta.slots.boss.frames,76,true);
     }else{boss.setScale(boss.scaleX*1.6);if(!scene.coherentWorld)boss.setTint(0xf3a1ff);}
     boss.setDepth(3).setCollideWorldBounds(true);
     boss.health = this.tuning.health;

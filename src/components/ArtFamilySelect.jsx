@@ -12,7 +12,7 @@ export default function ArtFamilySelect({ value, onChange, disabled = false, nat
         {Object.entries(families).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
       <small>Choose the art style for a written prompt or a world below. Premium worlds require a matching premium pack; original artwork is never silently labeled premium.</small>
-      {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !hybridPreview && <small>{nativePreview ? 'Offline library preview: only the listed Retro worlds are playable. Illustrated and Cinematic need a qualified pack or an authorized AI generation environment.' : 'Test preview: new AI artwork is disabled.'}</small>}
+      {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !hybridPreview && <small>{nativePreview ? 'Library-only preview: Retro, Illustrated and Cinematic candidates are available for the listed themes. No AI artwork. Artistic approval is pending.' : 'Test preview: new AI artwork is disabled.'}</small>}
     </fieldset>
   );
 }

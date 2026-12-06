@@ -27,7 +27,7 @@ if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2
   run('python3',['-m','venv','/tmp/pm-native-venv']);
   run('/tmp/pm-native-venv/bin/python',['-m','pip','install','--disable-pip-version-check','Pillow==11.3.0']);
   run('/tmp/pm-native-venv/bin/python',['scripts/build_native_pixel_world.py','/tmp/pm-native-sources','public/assets/catalog-native-forest']);
-  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js', 'tests/catalogCreator.test.js', 'tests/universalChests.test.js', 'tests/premiumLibrary.test.js', 'tests/hybridCreator.test.js', 'tests/hybridStaging.test.js', 'tests/universalPackRevision.test.js'], { env, stdio: 'inherit' });
+  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js', 'tests/catalogCreator.test.js', 'tests/universalChests.test.js', 'tests/premiumLibrary.test.js', 'tests/hybridCreator.test.js', 'tests/hybridStaging.test.js', 'tests/universalPackRevision.test.js','tests/offlinePremium.test.js'], { env, stdio: 'inherit' });
   if (tests.error) throw tests.error;
   if (tests.status !== 0) process.exit(tests.status ?? 1);
 }
