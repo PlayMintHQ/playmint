@@ -15,17 +15,17 @@ export function contextualVariantNeeds(config,prompt=config.sourcePrompt){
  if(!profile?.playable)return needs;
  const {family,world,theme}=contextualWorld(config,config.assetMeta?.visualQuality?.direction);
  const base={family,world,theme,view:profile.view,mode:config.gameType,prompt:p,seed:config.layoutSeed||p};
- const add=(slot,subject,terms,explicit=true)=>{if(config.preloadedImages?.[slot])needs.push({...base,slot,subject,terms,explicit});};
+ const add=(slot,subject,terms,explicit=true,subjectPhrase='')=>{if(config.preloadedImages?.[slot])needs.push({...base,slot,subject,terms,explicit,subjectPhrase});};
  // The actual collision-bearing obstacle slot is used by Runner.
  // Arena cover has its own overhead slab contract; don't paste side props on it.
  if(config.gameType==='runner'){
   const phrase=p.match(/\b(?:jump(?:s|ing)? over|avoid(?:s|ing)?|dodge(?:s|ing)?|saute(?:r|s)? par dessus|evite(?:r|s)?|esquive(?:r|s)?)\s+(.{2,85}?)(?=\s+(?:and|then|et|puis|while|pour|collect|ramasse)\b|$)/)?.[1];
   const subject=phrase&&identify(phrase,objectAliases);
-  if(['rock','crate','barrel'].includes(subject)&&!/\b(?:no|without|sans)\s+(?:obstacle|rock|crate|barrel|rocher|caisse|tonneau)/.test(p))add('obstacle',subject,objectAliases[subject]);
+  if(['rock','crate','barrel'].includes(subject)&&!/\b(?:no|without|sans)\s+(?:obstacle|rock|crate|barrel|rocher|caisse|tonneau)/.test(p))add('obstacle',subject,objectAliases[subject],true,phrase);
  }
  const pickup=p.match(/\b(?:collect(?:s|ing)?|pick up|ramasse(?:r|s|nt)?|collecte(?:r|s|nt)?|recupere(?:r|s|nt)?)\s+(.{2,85}?)(?=\s+(?:and|then|et|puis|while|pour|before|avant|with|avec|from|dans|in)\b|$)/)?.[1];
  const item=pickup&&identify(pickup,objectAliases);
- if(['coin','crystal','energy'].includes(item))add('collectible',item,objectAliases[item]);
+ if(['coin','crystal','energy'].includes(item)&&!/\b(?:no|without|sans|never)\s+(?:collect|collecting|ramasser|collecter|pickup)/.test(p))add('collectible',item,objectAliases[item],true,pickup);
  // Rewards remain semantic icons. Do not assign new powers to a picture.
  if(/\b(?:shield|bouclier)\s+(?:power up|bonus|pickup)\b|\b(?:bonus|power up)\s+(?:de\s+)?(?:shield|bouclier)\b/.test(p))add('loot_shield','shield',['shield','bouclier']);
  if(/\b(?:sword|epee)\s+(?:power up|bonus|pickup)\b|\b(?:bonus|power up)\s+(?:de\s+)?(?:sword|epee)\b/.test(p))add('loot_melee','sword',['sword','epee']);
@@ -48,9 +48,9 @@ export function actorVariantCompatible(rec,need,profile){
  return true;
 }
 export function chooseContextualVariant(records,need,profile){
- const p=need.prompt||'';
+ const p=need.subjectPhrase||'';
  const colors=['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver'];
- const color=colors.find(c=>contains(p,c)); // conservative: a named color is never silently ignored
+ const color=colors.find(c=>contains(p,c)||contains(p,({red:'rouge',blue:'bleu',green:'vert',purple:'violet',pink:'rose',yellow:'jaune',white:'blanc',black:'noir',golden:'dore',gold:'or',silver:'argent'})[c]||c)); // conservative: a named color is never silently ignored
  let eligible=(records||[]).filter(r=>r.status==='preview-candidate'&&r.family===need.family&&r.worlds?.includes(need.world)&&r.license==='CC0-1.0'&&Number.isInteger(r.width)&&Number.isInteger(r.height)&&r.width>0&&r.height>0&&r.width<=1024&&r.height<=1024&&/^[a-f0-9]{64}$/.test(r.sha256)&&typeof r.png==='string'&&
  (r.frames?r.subject===need.subject&&actorVariantCompatible(r,need,profile):r.slot===need.slot&&validSource(r.source)&&(r.view===need.view||r.view==='neutral'&&['collectible','loot_shield','loot_melee'].includes(need.slot))&&need.terms.some(t=>r.aliases?.some(a=>singular(a)===singular(t)))));
  // Distinguish futuristic city props from the space outpost when both use 'future'.
