@@ -6,7 +6,7 @@ const singular=s=>norm(s).replace(/\b([a-z]+)s\b/g,'$1');
 const contains=(text,term)=>(' '+singular(text)+' ').includes(' '+singular(term)+' ');
 const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const validSource=s=>s&&typeof s.archive==='string'&&typeof s.member==='string'&&/^[a-f0-9]{64}$/.test(s.sha256);
-const aliases={mage:['mage','wizard','magicien','sorcier'],barbarian:['barbarian','barbare'],knight:['knight','chevalier']};
+const aliases={mage:['mage','wizard','magicien','sorcier'],barbarian:['barbarian','barbare'],knight:['knight','chevalier'],robot:['robot','android','androide']};
 const objectAliases={rock:['rock','stone','rocher','pierre'],crate:['crate','caisse','container','conteneur'],barrel:['barrel','tonneau'],coin:['coin','piece'],crystal:['crystal','gem','cristal','cristaux','gemme'],energy:['energy cell','battery','cellule energetique','batterie']};
 const matches=(p,list)=>list.some(s=>contains(p,s));
 const identify=(p,map)=>Object.keys(map).filter(k=>matches(p,map[k])).sort((a,b)=>Math.max(...map[b].map(x=>x.length))-Math.max(...map[a].map(x=>x.length)))[0];
@@ -16,12 +16,11 @@ export function contextualVariantNeeds(config,prompt=config.sourcePrompt){
  const {family,world,theme}=contextualWorld(config,config.assetMeta?.visualQuality?.direction);
  const base={family,world,theme,view:profile.view,mode:config.gameType,prompt:p,seed:config.layoutSeed||p};
  const add=(slot,subject,terms,explicit=true,subjectPhrase='')=>{if(config.preloadedImages?.[slot])needs.push({...base,slot,subject,terms,explicit,subjectPhrase});};
- // The actual collision-bearing obstacle slot is used by Runner.
- // Arena cover has its own overhead slab contract; don't paste side props on it.
- if(config.gameType==='runner'){
-  const phrase=p.match(/\b(?:jump(?:s|ing)? over|avoid(?:s|ing)?|dodge(?:s|ing)?|saute(?:r|s)? par dessus|evite(?:r|s)?|esquive(?:r|s)?)\s+(.{2,85}?)(?=\s+(?:and|then|et|puis|while|pour|collect|ramasse)\b|$)/)?.[1];
+ // Side obstacles and square overhead cover are distinct roles.
+ if(['runner','platformer','shooter'].includes(config.gameType)){
+  const phrase=p.match(/\b(?:jump(?:s|ing)? over|avoid(?:s|ing)?|dodge(?:s|ing)?|hide(?:s|ing)? behind|take cover behind|saute(?:r|s)? par dessus|evite(?:r|s)?|esquive(?:r|s)?|se cache derriere|se protege derriere)\s+(.{2,85}?)(?=\s+(?:and|then|et|puis|while|pour|collect|ramasse)\b|$)/)?.[1];
   const subject=phrase&&identify(phrase,objectAliases);
-  if(['rock','crate','barrel'].includes(subject)&&!/\b(?:no|without|sans)\s+(?:obstacle|rock|crate|barrel|rocher|caisse|tonneau)/.test(p))add('obstacle',subject,objectAliases[subject],true,phrase);
+  if(['rock','crate','barrel'].includes(subject)&&!/\b(?:no|without|sans)\s+(?:obstacle|rock|crate|barrel|rocher|caisse|tonneau)/.test(p))add(config.gameType==='shooter'?'cover':'obstacle',subject,objectAliases[subject],true,phrase);
  }
  const pickup=p.match(/\b(?:collect(?:s|ing)?|pick up|ramasse(?:r|s|nt)?|collecte(?:r|s|nt)?|recupere(?:r|s|nt)?)\s+(.{2,85}?)(?=\s+(?:and|then|et|puis|while|pour|before|avant|with|avec|from|dans|in)\b|$)/)?.[1];
  const item=pickup&&identify(pickup,objectAliases);
@@ -31,9 +30,11 @@ export function contextualVariantNeeds(config,prompt=config.sourcePrompt){
  if(/\b(?:sword|epee)\s+(?:power up|bonus|pickup)\b|\b(?:bonus|power up)\s+(?:de\s+)?(?:sword|epee)\b/.test(p))add('loot_melee','sword',['sword','epee']);
  // Role-specific actor changes require authored source clips. Mage uses Throw,
  // not a fabricated sword strike. Runner can accept non-combat animated casts.
- const hero=p.match(/^(?:(?:a|an|the|un|une|le|la|play as|joue avec)\s+)?(?:[a-z]+\s+){0,2}(mage|wizard|magicien|sorcier|barbarian|barbare|knight|chevalier)\b/)?.[1];
+ const hero=p.match(/^(?:(?:a|an|the|un|une|le|la|play as|joue avec)\s+)?(?:[a-z]+\s+){0,2}(mage|wizard|magicien|sorcier|barbarian|barbare|knight|chevalier|robot|android|androide)\b/)?.[1];
  const subject=hero&&identify(hero,aliases);
  if(config.gameType==='runner'&&subject)add('player',subject,aliases[subject]);
+ if(config.gameType==='platformer'&&subject==='robot'&&family==='cinematic'&&!/\b(sword|epee|axe|hache|rifle|fusil)\b/.test(p))add('player',subject,aliases[subject]);
+ if(config.gameType==='shooter'&&((subject==='robot'&&family==='cinematic')||(subject==='mage'&&family==='illustrated'&&/\b(magic|magie|magique|spell|sortilege)\b/.test(p))))add('player',subject,aliases[subject]);
  if(config.gameType==='platformer'&&/\b(?:mage|wizard|magicien|sorcier)\s+(?:ranged enem(?:y|ies)|ennemi(?:s)? a distance)\b|\b(?:ranged enem(?:y|ies)|ennemi(?:s)? a distance)\s+(?:mage|wizard|magicien|sorcier)\b/.test(p))add('enemy_ranged','mage',aliases.mage);
  return needs;
 }
@@ -42,17 +43,21 @@ export function actorVariantCompatible(rec,need,profile){
  if(!roles||!rec.roles?.includes(need.slot)||rec.view!==profile.view||rec.medium!=='library-rendered-2d'||!rec.sources?.every(validSource)||rec.sources.length<2||!f||f.view!==profile.view||!Number.isInteger(f.frameWidth)||!Number.isInteger(f.frameHeight)||f.frameWidth<16||f.frameHeight<16||f.cols*f.frameWidth!==rec.width||f.rows*f.frameHeight!==rec.height||!roles.every(a=>validClip(f,f.clips?.[a],a==='idle'?1:2))||!f.idleBox)return false;
  const b=f.idleBox;if(![b.left,b.top,b.right,b.bottom].every(Number.isFinite)||b.left<0||b.top<0||b.right>f.frameWidth||b.bottom>f.frameHeight||b.left>=b.right||b.top>=b.bottom)return false;
  if(f.clips.run.length!==f.runFrameCount||f.clips.run.some((n,i)=>n!==i)||!f.clips.idle.includes(f.idleFrameIndex))return false;
- // This first retargeted library is side-view only. No fake overhead facings.
- if(profile.view!=='side')return false;
- if(need.slot==='enemy_ranged'&&rec.clipSources?.attack!=='Throw')return false;
+ // A top-down sheet must contain real separate directional motion for every required action.
+ if(profile.view==='topdown'){
+  const dirs=['up','down','left','right'];
+  if(!f.directions||!dirs.every(d=>roles.every(a=>validClip(f,f.directions[d]?.[a],a==='idle'?1:2))))return false;
+  if(new Set(dirs.map(d=>f.directions[d].idle[0])).size!==4)return false;
+ }else if(profile.view!=='side')return false;
+ if(need.slot==='enemy_ranged'&&!['Throw','Pistol_Shoot'].includes(rec.clipSources?.attack))return false;
  return true;
 }
 export function chooseContextualVariant(records,need,profile){
  const p=need.subjectPhrase||'';
  const colors=['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver'];
  const color=colors.find(c=>contains(p,c)||contains(p,({red:'rouge',blue:'bleu',green:'vert',purple:'violet',pink:'rose',yellow:'jaune',white:'blanc',black:'noir',golden:'dore',gold:'or',silver:'argent'})[c]||c)); // conservative: a named color is never silently ignored
- let eligible=(records||[]).filter(r=>r.status==='preview-candidate'&&r.family===need.family&&r.worlds?.includes(need.world)&&r.license==='CC0-1.0'&&Number.isInteger(r.width)&&Number.isInteger(r.height)&&r.width>0&&r.height>0&&r.width<=1024&&r.height<=1024&&/^[a-f0-9]{64}$/.test(r.sha256)&&typeof r.png==='string'&&
- (r.frames?r.subject===need.subject&&actorVariantCompatible(r,need,profile):r.slot===need.slot&&validSource(r.source)&&(r.view===need.view||r.view==='neutral'&&['collectible','loot_shield','loot_melee'].includes(need.slot))&&need.terms.some(t=>r.aliases?.some(a=>singular(a)===singular(t)))));
+ let eligible=(records||[]).filter(r=>r.status==='preview-candidate'&&r.family===need.family&&r.worlds?.includes(need.world)&&r.license==='CC0-1.0'&&Number.isInteger(r.width)&&Number.isInteger(r.height)&&r.width>0&&r.height>0&&r.width<=(r.frames?2048:1024)&&r.height<=(r.frames?2048:1024)&&/^[a-f0-9]{64}$/.test(r.sha256)&&typeof r.png==='string'&&
+ (r.frames?r.subject===need.subject&&actorVariantCompatible(r,need,profile):r.slot===need.slot&&validSource(r.source)&&(need.slot!=='cover'||(r.coverFootprint==='square'&&r.sourceProjection==='direct-overhead'&&r.width===r.height))&&(r.view===need.view||r.view==='neutral'&&['collectible','loot_shield','loot_melee'].includes(need.slot))&&need.terms.some(t=>r.aliases?.some(a=>singular(a)===singular(t)))));
  // Distinguish futuristic city props from the space outpost when both use 'future'.
  if(need.family==='cinematic'&&need.slot==='obstacle'){
   const preferred=eligible.filter(r=>need.theme==='city'?r.source?.member.startsWith('cyberpunk-kit/'):r.source?.member.startsWith('space-kit/'));
@@ -80,10 +85,12 @@ async function decode(r){
 export async function attachContextualVariants(config,prompt,{enabled=typeof window!=='undefined'&&typeof Image!=='undefined',fetcher=globalThis.fetch,decoder=decode,records,cancelToken,onProgress}={}){
  if(!enabled||!config.catalogWorldPreview||!config.assetMeta?.slots)return config;
  const needs=contextualVariantNeeds(config,prompt),profile=worldQualityProfile(config.gameType,config.artFamily);
- if(!needs.length||!profile||config.artFamily==='retro')return config;
+ if(!needs.length||!profile)return config;
  const selected=[],pending=[],images={...config.preloadedImages},slots={...config.assetMeta.slots};
- const kindFor=n=>['player','enemy','enemy_chaser','enemy_ranged','boss'].includes(n.slot)?'actors':'props';
+ const kindFor=n=>n.slot==='cover'?'covers':['player','enemy','enemy_chaser','enemy_ranged','boss'].includes(n.slot)?(n.view==='topdown'||n.subject==='robot'?'advanced-actors':'actors'):'props';
  for(const n of needs){
+  // Retro side art remains native/atlas-backed. Only square overhead cover is eligible here.
+  if(config.artFamily==='retro'&&n.slot!=='cover')continue;
   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
   try{
    const candidates=records||await load(kindFor(n),fetcher);
@@ -92,7 +99,7 @@ export async function attachContextualVariants(config,prompt,{enabled=typeof win
    const img=await decoder(r);
    if((img.naturalWidth||img.width)!==r.width||(img.naturalHeight||img.height)!==r.height)throw Error('Incorrect image size');
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
-   images[n.slot]=img;slots[n.slot]={provider:'catalog',role:n.slot,width:r.width,height:r.height,family:r.family,world:n.world,view:r.view,medium:r.medium,sourceSha256:r.sha256,variantSubject:r.subject,variantId:r.id,qualification:'preview-candidate',...(r.frames?{frames:r.frames,facingVerified:true,sources:r.sources,clipSources:r.clipSources,animationSource:'kaykit'}:{sourceArchive:r.source.archive,sourceMember:r.source.member,originalSha256:r.source.sha256})};
+   images[n.slot]=img;slots[n.slot]={provider:'catalog',role:n.slot,width:r.width,height:r.height,family:r.family,world:n.world,view:r.view,medium:r.medium,sourceSha256:r.sha256,variantSubject:r.subject,variantId:r.id,qualification:'preview-candidate',...(r.frames?{frames:r.frames,facingVerified:true,sources:r.sources,clipSources:r.clipSources,animationSource:r.animationSource||'kaykit'}:{sourceArchive:r.source.archive,sourceMember:r.source.member,originalSha256:r.source.sha256,...(r.coverFootprint?{coverFootprint:r.coverFootprint,sourceProjection:r.sourceProjection,sources:r.sources}: {})})};
    selected.push({slot:n.slot,id:r.id,subject:r.subject});
   }catch(e){if(e?.cancelled)throw e;pending.push({slot:n.slot,subject:n.subject,reason:'asset-unavailable'});}
  }
