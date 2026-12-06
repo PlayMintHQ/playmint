@@ -1,3 +1,4 @@
+import {contextualVariantNeeds} from './contextualVariants.js';
 // Full original atlas is packed by subject. Only selected ranges are loaded.
 // Synthetic captions are approximate; these are preview candidates, not approved
 // commercial art or substitutes for required animated characters or premium scenery.
@@ -101,11 +102,61 @@ export async function attachAtlasPickup(config,prompt,{fetcher=globalThis.fetch,
   if(described.includes(norm(need.subject))&&need.modifiers.every(t=>described.includes(t)))return stamp('curated-source-reused',{subject:need.subject,indexedRows:m.rows,subjects:m.subjects});
   const rows=await loadAtlasSubject(m,need.subject,fetcher);const row=chooseAtlasRow(rows,need,config.layoutSeed||prompt);
   if(!row)return stamp('no-qualified-preview-candidate',{subject:need.subject,indexedRows:m.rows,subjects:m.subjects,candidates:rows.length});
-  const old=config.preloadedImages.collectible,w=old.naturalWidth||old.width,h=old.naturalHeight||old.height;
+  const old=config.preloadedImages.collectible,w=Math.max(16,old.naturalWidth||old.width),h=Math.max(16,old.naturalHeight||old.height);
   if(w<16||h<16||w>512||h>512)throw Error('Unsupported pickup geometry');
   const image=await decodeImage(row,await palette(m,fetcher),w,h);
   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
   onProgress?.('[ATLAS] '+need.subject+' from '+rows.length+' original variants; no Gemini.',90);
   return {...config,preloadedImages:{...config.preloadedImages,collectible:image},assetMeta:{...config.assetMeta,slots:{...config.assetMeta.slots,collectible:{provider:'catalog',role:'collectible',width:w,height:h,family:'retro',view:'neutral',atlasRow:row.id,atlasSubject:need.subject,atlasCaption:row.caption,sourceArchiveSha256:SHA,qualification:'preview-candidate-not-commercially-approved'}},fullPixelAtlas:{status:'selected-preview-candidate',indexedRows:m.rows,subjects:m.subjects,subject:need.subject,rowId:row.id,caption:row.caption,candidates:rows.length}}};
  }catch(e){if(e?.cancelled)throw e;onProgress?.('[ATLAS] Source unavailable; retaining previous art.',null);return stamp('unavailable',{reason:e.message});}
+}
+
+
+// The full atlas is a static sprite collection, not an animation library.
+// Only explicit collision/loot roles with a neutral or side-readable subject
+// can be filled here. No static source may become a player or enemy sheet.
+export function atlasRoleRequest(index,need){
+ if(!['obstacle','loot_shield','loot_melee'].includes(need.slot)||need.family!=='retro'||(need.slot==='obstacle'&&need.view!=='side'))return null;
+ const subjects=Object.keys(index||{}).filter(s=>need.terms.some(t=>singular(s)===singular(translate(t))));
+ if(!subjects.length)return null;
+ subjects.sort((a,b)=>a.localeCompare(b));
+ const modifiers=norm(need.prompt).split(' ').filter(x=>['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver'].includes(x));
+ return {subject:subjects[0],modifiers:[...new Set(modifiers)]};
+}
+export function atlasCollisionReadable(row){
+ let left=16,top=16,right=0,bottom=0;
+ for(let i=0;i<256;i++)if(row.pixels[i]){left=Math.min(left,i%16);right=Math.max(right,i%16+1);top=Math.min(top,Math.floor(i/16));bottom=Math.max(bottom,Math.floor(i/16)+1);}
+ const w=right-left,h=bottom-top;
+ return w>=9&&h>=9&&w/h>=.72&&w/h<=1.38&&row.opaque/(w*h)>=.60;
+}
+export async function attachAtlasVariants(config,prompt,{fetcher=globalThis.fetch,enabled=typeof window!=='undefined'&&typeof Image!=='undefined',cancelToken,onProgress}={}){
+ let result=await attachAtlasPickup(config,prompt,{fetcher,enabled,cancelToken,onProgress});
+ if(!enabled||config.artFamily!=='retro'||!config.catalogWorldPreview)return result;
+ const needs=contextualVariantNeeds(result,prompt).filter(n=>['obstacle','loot_shield','loot_melee'].includes(n.slot));
+ if(!needs.length)return result;
+ const selected=[],pending=[],imgs={...result.preloadedImages},slots={...result.assetMeta.slots};
+ for(const n of needs){
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  try{
+   const current=slots[n.slot],described=norm(current?.sourceMember||'');
+   // Qualified native or curated source remains preferable to approximate captions.
+   if(n.terms.some(t=>(' '+described+' ').includes(' '+norm(t)+' '))){
+    selected.push({slot:n.slot,subject:n.subject,source:'curated'});continue;
+   }
+   const m=await manifest(fetcher),need=atlasRoleRequest(m.index,n);
+   if(!need){pending.push({slot:n.slot,subject:n.subject,reason:'no-exact-atlas-subject'});continue;}
+   const rows=await loadAtlasSubject(m,need.subject,fetcher);
+   const qualified=n.slot==='obstacle'?rows.filter(atlasCollisionReadable):rows;
+   const row=chooseAtlasRow(qualified,need,n.seed);
+   if(!row){pending.push({slot:n.slot,subject:n.subject,reason:'no-qualified-atlas-candidate'});continue;}
+   const prev=imgs[n.slot],w=Math.max(16,prev.naturalWidth||prev.width),h=Math.max(16,prev.naturalHeight||prev.height);
+   if(w>512||h>512)throw Error('Unsupported asset geometry');
+   const image=await decodeImage(row,await palette(m,fetcher),w,h);
+   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+   imgs[n.slot]=image;slots[n.slot]={provider:'catalog',role:n.slot,width:w,height:h,family:'retro',view:n.slot==='obstacle'?'side':'neutral',atlasRow:row.id,atlasSubject:need.subject,atlasCaption:row.caption,sourceArchiveSha256:SHA,qualification:'preview-candidate-not-commercially-approved'};
+   selected.push({slot:n.slot,subject:need.subject,rowId:row.id,source:'atlas'});
+  }catch(e){if(e?.cancelled)throw e;pending.push({slot:n.slot,subject:n.subject,reason:'atlas-unavailable'});}
+ }
+ if(selected.length)onProgress?.('[ATLAS] '+selected.length+' contextual obstacles or loot slots matched.',91);
+ return {...result,preloadedImages:imgs,assetMeta:{...result.assetMeta,slots,atlasVariants:{selected,pending}}};
 }
