@@ -4,7 +4,7 @@ import { worldMaterials } from './worldMaterials.js';
 const knownFamilies = new Set(['retro','illustrated','cinematic']);
 export function contextualWorld(config = {}, direction = null) {
   const prompt = String(config.sourcePrompt || config.userPrompt || '');
-  const named = worldMaterials(prompt)?.id || ([['japan',/\b(japan|japon|sengoku|samurai|samourai)\b/i],['egypt',/\b(egypt|egypte|pharaoh|pharaon)\b/i],['sahel',/\b(sahel|mand[eé]|mali empire|empire du mali)\b/i],['ocean',/\b(underwater|subaquatique|sous-marin)\b/i]].find(([,pattern])=>pattern.test(prompt.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))?.[0]);
+  const named = worldMaterials(prompt)?.id || ([['japan',/\b(japan|japon|sengoku)\b/i],['egypt',/\b(egypt|egypte|pharaoh|pharaon)\b/i],['sahel',/\b(sahel|mand[eé]|mali empire|empire du mali)\b/i],['ocean',/\b(underwater|subaquatique|sous-marin)\b/i]].find(([,pattern])=>pattern.test(prompt.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))?.[0]);
   const theme = direction?.theme || config.themeKey || 'default';
   const family = direction?.family || config.artFamily || config.artFamilyChoice;
   const world = named || (['city','space'].includes(theme) ? 'future' : theme);
@@ -17,7 +17,8 @@ export function contextualWorld(config = {}, direction = null) {
 export function contextualAssetKey(scene, role, kind) {
   const cfg = scene.gameConfig || {};
   const { family, world } = contextualWorld(cfg, scene.visualDirection);
-  const slot = role === 'exit' ? 'exit' : 'surface_' + kind;
+  const specific='exit_'+kind;
+  const slot = role === 'exit' ? (cfg.preloadedImages?.[specific]?specific:'exit') : 'surface_' + kind;
   const meta = cfg.assetMeta?.slots?.[slot];
   const img = cfg.preloadedImages?.[slot];
   const view = scene.visualDirection?.view || (['shooter','rpg-lite','football-lite','racing-rush'].includes(cfg.gameType)?'topdown':'side');
