@@ -37,7 +37,7 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
    if(!aiEnabled||typeof generatePartial!=='function'){
     if(!coverage.visual.missing.length&&!coverage.visual.upgrades.length){
      onProgress?.('[LIBRARY] Contextual fallback art retained; paid detail completion is disabled.',95);
-     return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:'library-only-fallback',completedSlots:[],pendingSlots:needed}}};
+     return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:'library-only-fallback',completedSlots:[],pendingSlots:[...new Set([...needed,...pendingNonStatic.map(d=>d.slot)])]}}};
     }
     const e=Error('Library artwork needs targeted completion: '+needed.join(', ')+'. Paid AI is disabled or unavailable.');e.kind='hybrid-unavailable';e.assetPlan=coverage;throw e;
    }
