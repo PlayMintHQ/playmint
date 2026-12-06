@@ -1,3 +1,4 @@
+import { nativePixelFrame } from './assetPipeline/nativePixelFacing.js';
 import { isCatalogWorldPreview, catalogActorSlot, fitCatalogActor } from './assetPipeline/catalogWorldPreview.js';
 import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
 import { questActorPose } from './visualQuality/questPremium.js';
@@ -1131,10 +1132,22 @@ export default class GameManagerScene extends Phaser.Scene {
     const slot=catalogActorSlot(texture,this.catalogWorldPreview);
     if(!slot)return;
     const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames;
-    const key=texture+'-motion';if(!frames||!this.anims.exists(key))return;
+    const key=texture+'-motion';if(!frames)return;
     const now=this.time.now,attacking=['attack','charge','prepare','windup'].includes(phase);
     if(attacking&&!actor._artWasAttacking)actor._artAttackAt=now;
     actor._artWasAttacking=attacking;
+    if(this.catalogWorldPreview&&frames.directions){
+      actor._nativeDirectional=true;
+      if(!Number.isFinite(actor._nativeAim))actor._nativeAim=actor.rotation;
+      actor.setRotation(0);
+      const speed=Math.hypot(actor.body.velocity.x,actor.body.velocity.y);
+      const elapsed=actor._artAttackAt==null?Infinity:now-actor._artAttackAt;
+      const action=elapsed>=0&&elapsed<300?'attack':speed>8?'walk':'idle';
+      const pose=nativePixelFrame(frames,action,actor._nativeAim,action==='attack'?elapsed:now)||nativePixelFrame(frames,speed>8?'walk':'idle',actor._nativeAim,now);
+      if(pose){actor.anims.stop();actor.setFrame(pose.frame);}
+      return;
+    }
+    if(!this.anims.exists(key))return;
     const speed=this.gameConfig.gameType==='shooter'?Math.hypot(actor.body.velocity.x,actor.body.velocity.y):Math.abs(actor.body.velocity.x),hurt=(actor._premiumHurtUntil||0)>now;
     if(!frames.clips){const pose=questActorPose(frames,phase,speed>8,hurt);if(pose.run)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}return;}
     const pose=actionPose(frames,{attackElapsed:actor._artAttackAt==null?null:now-actor._artAttackAt,hurt,hurtElapsed:Math.max(0,160-((actor._premiumHurtUntil||0)-now)),moving:speed>8,walking:speed<110});

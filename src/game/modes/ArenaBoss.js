@@ -1,3 +1,4 @@
+import { actorAim, setActorAim, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
@@ -43,6 +44,7 @@ export default class ArenaBoss {
       boss.setTexture('dyn_boss').setScale(size/Math.max(boss.width,boss.height));
       const radius=Math.min(boss.width,boss.height)*0.32;
       boss.body.setCircle(radius,(boss.width-radius*2)/2,(boss.height-radius*2)/2);
+      if(scene.catalogWorldPreview&&scene.gameConfig.assetMeta?.slots?.boss?.frames?.directions)fitCatalogActor(boss,scene.gameConfig.assetMeta.slots.boss.frames,76,true);
     }else{boss.setScale(boss.scaleX*1.6);if(!scene.coherentWorld)boss.setTint(0xf3a1ff);}
     boss.setDepth(3).setCollideWorldBounds(true);
     boss.health = this.tuning.health;
@@ -132,7 +134,7 @@ export default class ArenaBoss {
       return;
     }
 
-    fighter.rotation = angle;
+    setActorAim(fighter,angle);
     if (time >= this.nextAttack && inSight && distance >= 105 && distance <= 440) {
       this.aim = angle;
       this.releaseAt = time + this.tuning.windup;

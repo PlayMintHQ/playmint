@@ -1,10 +1,13 @@
 import { worldQualityProfile, validClip } from '../visualQuality/worldQuality.js';
 export const WORLD_KEY='verdant-ruins-candidate-v1';
 export const ROOT='/assets/catalog-retro-ruins/';
+export const NATIVE_WORLD_KEY='native-mist-forest-v1';
+export const NATIVE_ROOT='/assets/catalog-native-forest/';
+const worldKeys=[WORLD_KEY,NATIVE_WORLD_KEY];
 const own=(o,k)=>Object.hasOwn(o||{},k);
 export function catalogSlotSpecs(manifest,mode){
   const profile=worldQualityProfile(mode,'retro');
-  if(!profile?.playable||manifest?.version!==1||manifest.worldKey!==WORLD_KEY||manifest.family!=='retro'||manifest.status!=='candidate-not-approved')throw Error('Unknown library preview');
+  if(!profile?.playable||manifest?.version!==1||!worldKeys.includes(manifest.worldKey)||manifest.family!=='retro'||manifest.status!=='candidate-not-approved')throw Error('Unknown library preview');
   const map=manifest.modes?.[mode];
   const required=[...profile.environment,...Object.keys(profile.roles),...profile.items,...(mode==='runner'?[]:['enemy_chaser','enemy_ranged'])];
   if(!map||required.some(slot=>!own(map,slot)))throw Error('Incomplete library world');
@@ -12,7 +15,10 @@ export function catalogSlotSpecs(manifest,mode){
     const actor=manifest.actors?.[key],rec=actor||manifest.world?.records?.[key];
     if(!rec||!/^[-_a-z0-9]+\.png$/.test(rec.path)||!Number.isInteger(rec.width)||!Number.isInteger(rec.height)||rec.width<=0||rec.height<=0||!/^\w{64}$/.test(rec.sha256))throw Error('Bad asset '+slot);
     const states=profile.roles[slot]||(slot.startsWith('enemy_')?profile.roles.enemy:null);
-    if(states&&(!actor||actor.view!==profile.view||actor.cols*actor.frameWidth!==actor.width||actor.rows*actor.frameHeight!==actor.height||!actor.idleBox||states.some(state=>!validClip(actor,actor.clips?.[state]))))throw Error('Bad animation '+slot);
+    const native=manifest.worldKey===NATIVE_WORLD_KEY;
+    if(native&&rec.medium!=='native-pixel-2d')throw Error('Non-native art '+slot);
+    if(states&&(!actor||actor.view!==profile.view||actor.cols*actor.frameWidth!==actor.width||actor.rows*actor.frameHeight!==actor.height||!actor.idleBox||(native?(!validClip(actor,actor.clips?.run)||!validClip(actor,actor.clips?.idle,1)):states.some(state=>!validClip(actor,actor.clips?.[state])))))throw Error('Bad animation '+slot);
+    if(native&&states&&mode==='shooter'&&['up','down','left','right'].some(d=>!validClip(actor,actor.directions?.[d]?.walk)||!validClip(actor,actor.directions?.[d]?.idle,1)))throw Error('Missing directional art '+slot);
     return [slot,{...rec,actor:!!actor}];
   }));
 }
@@ -20,13 +26,14 @@ export function catalogActorSlot(texture,extra=false){
   return ({dyn_player:'player',dyn_enemy:'enemy',dyn_boss:'boss',dyn_boss_context:'boss',...(extra?{enemy_chaser:'enemy_chaser',enemy_ranged:'enemy_ranged'}:{})})[texture];
 }
 export function isCatalogWorldPreview(c){
-  if(c?.catalogWorldPreview!==WORLD_KEY||!c.dynamicAssetUrls||c.artFamily!=='retro'||c.assetMeta?.catalogWorld?.status!=='candidate-not-approved')return false;
+  if(!worldKeys.includes(c?.catalogWorldPreview)||!c.dynamicAssetUrls||c.artFamily!=='retro'||c.assetMeta?.catalogWorld?.status!=='candidate-not-approved')return false;
   const p=worldQualityProfile(c.gameType,'retro');if(!p?.playable)return false;
   const required=[...p.environment,...Object.keys(p.roles),...p.items,...(c.gameType==='runner'?[]:['enemy_chaser','enemy_ranged'])];
   return required.every(slot=>{const img=c.preloadedImages?.[slot],m=c.assetMeta?.slots?.[slot];return img&&m?.provider==='catalog'&&(img.naturalWidth||img.width)===m.width&&(img.naturalHeight||img.height)===m.height;});
 }
 export function fitCatalogActor(actor,frames,target,topdown,player=false){
   if(!frames?.idleBox||!actor.body)return;
+  if(topdown&&frames.directions){actor._nativeDirectional=true;actor._nativeAim=Number.isFinite(actor._nativeAim)?actor._nativeAim:-Math.PI/2;actor.setRotation(0);}
   const b=frames.idleBox,w=b.right-b.left,h=b.bottom-b.top;
   actor.setFrame(frames.idleFrameIndex);
   const scale=topdown?Math.min(1.35,target/Math.max(w,h)):target/h;
@@ -34,9 +41,11 @@ export function fitCatalogActor(actor,frames,target,topdown,player=false){
   if(topdown){const radius=Math.max(8,Math.min(24/scale,Math.min(w,h)*.55));actor.body.setCircle(radius,actor.width/2-radius,actor.height/2-radius);}
   else{if(player)actor.setOrigin(.5,1);const bw=Math.max(12,Math.round(w*.72));actor.body.setSize(bw,h,false).setOffset((actor.width-bw)/2,b.bottom-h);}
 }
-const loadJSON=async name=>{const r=await fetch(ROOT+name);if(!r.ok)throw Error('Cannot load '+name);return r.json();};
-export async function loadCatalogWorld(mode){
-  const [manifest,world,actors]=await Promise.all([loadJSON('manifest.json'),loadJSON('world-assets.json'),loadJSON(mode==='shooter'?'arena-assets.json':'side-assets.json')]);
+const loadJSON=async (root,name)=>{const r=await fetch(root+name);if(!r.ok)throw Error('Cannot load '+name);return r.json();};
+export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY){
+  const root=key===NATIVE_WORLD_KEY?NATIVE_ROOT:ROOT;
+  const [manifest,world,actors]=await Promise.all([loadJSON(root,'manifest.json'),loadJSON(root,'world-assets.json'),loadJSON(root,mode==='shooter'?'arena-assets.json':'side-assets.json')]);
+  if(manifest.worldKey!==key)throw Error('Wrong preview art pack');
   const specs=catalogSlotSpecs(manifest,mode);
   const images={},slots={};
   await Promise.all(Object.entries(specs).map(async([slot,record])=>{
@@ -47,5 +56,9 @@ export async function loadCatalogWorld(mode){
     if(img.naturalWidth!==record.width||img.naturalHeight!==record.height)throw Error('Bad dimensions: '+slot);
     images[slot]=img;slots[slot]={provider:'catalog',role:slot==='background_far'&&mode==='shooter'?'ground':slot,width:record.width,height:record.height,...(record.actor?{frames:record,facingVerified:record.view==='side'}:{})};
   }));
-  return {preloadedImages:images,assetMeta:{slots,catalogWorld:{worldKey:WORLD_KEY,status:manifest.status}}};
+  return {preloadedImages:images,assetMeta:{slots,catalogWorld:{worldKey:key,status:manifest.status}}};
 }
+
+// Preserve aim math for normal sprites; directional 2D art does not rotate.
+export const actorAim=actor=>actor?._nativeDirectional?actor._nativeAim:actor.rotation;
+export function setActorAim(actor,angle){if(actor?._nativeDirectional){actor._nativeAim=angle;actor.setRotation(0);}else if(actor)actor.rotation=angle;}

@@ -1,3 +1,4 @@
+import { actorAim, setActorAim } from '../assetPipeline/catalogWorldPreview.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
@@ -79,7 +80,7 @@ export default class ContextBossCombat {
   muzzle() {
     const [offsetX, offsetY] = this.profile.animation.anchor;
     const { fighter, lane } = this;
-    if (!lane) return { x: fighter.x + Math.cos(fighter.rotation) * offsetX, y: fighter.y + Math.sin(fighter.rotation) * offsetX };
+    if (!lane) return { x: fighter.x + Math.cos(actorAim(fighter)) * offsetX, y: fighter.y + Math.sin(actorAim(fighter)) * offsetX };
     return { x: fighter.x + this.facing * offsetX, y: fighter.body.bottom + offsetY };
   }
 
@@ -116,7 +117,7 @@ export default class ContextBossCombat {
     const pattern = this.patternFor(distance);
     this.facing = facing;
     if (lane) fighter.setFlipX(facing < 0);
-    else fighter.setRotation(Math.atan2(target.y - center.y, target.x - center.x));
+    else setActorAim(fighter,Math.atan2(target.y - center.y, target.x - center.x));
     const from = this.muzzle();
     const range = pattern === 'armored-strike' ? [0, 96] : pattern === 'charge' ? [85, 206] : lane ? [104, 305] : [112, 410];
     if (this.remaining <= 0 && distance >= range[0] && distance <= range[1] &&

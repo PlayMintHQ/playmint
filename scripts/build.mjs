@@ -15,7 +15,12 @@ const env = fixture ? {
 } : process.env;
 // The new isolated preview runs its regression tests before compiling.
 if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2-current') {
-  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js'], { env, stdio: 'inherit' });
+  // Deterministic preview-only asset preparation: pinned archive hashes, no credentials.
+  const run = (cmd,args) => {const result=spawnSync(cmd,args,{env:{...env,HOME:'/tmp'},stdio:'inherit'});if(result.error)throw result.error;if(result.status!==0)process.exit(result.status??1);};
+  run('python3',['-m','venv','/tmp/pm-native-venv']);
+  run('/tmp/pm-native-venv/bin/python',['-m','pip','install','--disable-pip-version-check','Pillow==11.3.0']);
+  run('/tmp/pm-native-venv/bin/python',['scripts/build_native_pixel_world.py','/tmp/pm-native-sources','public/assets/catalog-native-forest']);
+  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js'], { env, stdio: 'inherit' });
   if (tests.error) throw tests.error;
   if (tests.status !== 0) process.exit(tests.status ?? 1);
 }

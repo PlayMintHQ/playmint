@@ -1,4 +1,4 @@
-import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
+import { catalogActorSlot, fitCatalogActor, actorAim, setActorAim } from '../assetPipeline/catalogWorldPreview.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -127,7 +127,7 @@ export default class ShooterMode extends BaseMode {
     player.setPosition(this.worldWidth / 2, this.worldHeight / 2);
     // Rotation 0 = facing RIGHT: the generated art is drawn (and QA-rotated) to
     // point right, and so are the placeholder SVGs. Spawn facing up.
-    player.rotation = -Math.PI / 2;
+    setActorAim(player, -Math.PI / 2);
 
     this.enemies = scene.physics.add.group();
     this.projectiles = scene.physics.add.group({
@@ -576,7 +576,7 @@ export default class ShooterMode extends BaseMode {
       enemy.body.setSize(20, 42);
       enemy.body.setOffset(6, 6);
     }
-    enemy.rotation = -Math.PI / 2;
+    setActorAim(enemy, -Math.PI / 2);
     return enemy;
   }
 
@@ -632,17 +632,17 @@ export default class ShooterMode extends BaseMode {
     if (this.manualAim) {
       if (this.mouseAiming) {
         // Face the cursor every frame, independent of movement.
-        player.rotation = Phaser.Math.Angle.Between(player.x, player.y, pointer.worldX, pointer.worldY);
+        setActorAim(player, Phaser.Math.Angle.Between(player.x, player.y, pointer.worldX, pointer.worldY));
       } else if (this.stickAiming && this.lastAimAngle !== null) {
-        player.rotation = this.lastAimAngle;
+        setActorAim(player, this.lastAimAngle);
       } else if (travelAngle !== null) {
-        player.rotation = travelAngle;
+        setActorAim(player, travelAngle);
       }
     } else if (autoTarget) {
       const desired = Phaser.Math.Angle.Between(player.x, player.y, autoTarget.x, autoTarget.y);
-      player.rotation = Phaser.Math.Angle.RotateTo(player.rotation, desired, this.turnRate * dt);
+      setActorAim(player, Phaser.Math.Angle.RotateTo(actorAim(player), desired, this.turnRate * dt));
     } else if (travelAngle !== null) {
-      player.rotation = Phaser.Math.Angle.RotateTo(player.rotation, travelAngle, this.turnRate * dt);
+      setActorAim(player, Phaser.Math.Angle.RotateTo(actorAim(player), travelAngle, this.turnRate * dt));
     }
     this.drawLockReticle(autoTarget);
 
@@ -660,7 +660,7 @@ export default class ShooterMode extends BaseMode {
       const role = enemy.encounter?.role;
       if (role && role !== 'chaser' && this.enemyCombat.update(enemy, delta)) {
         const { aim } = enemy.encounter;
-        enemy.rotation = Phaser.Math.Angle.Between(enemy.x, enemy.y, aim.x, aim.y);
+        setActorAim(enemy, Phaser.Math.Angle.Between(enemy.x, enemy.y, aim.x, aim.y));
         b.setVelocity(0, 0);
         continue;
       }
@@ -712,7 +712,7 @@ export default class ShooterMode extends BaseMode {
           const awayX = (enemy.x - player.x) / distance, awayY = (enemy.y - player.y) / distance;
           if (segmentClear(enemy.x, enemy.y, enemy.x + awayX * 28, enemy.y + awayY * 28, this.walkRects, this.navPad || 25)) {
             b.setVelocity(awayX * enemySpeed, awayY * enemySpeed);
-            enemy.rotation = Phaser.Math.Angle.Between(enemy.x, enemy.y, player.x, player.y);
+            setActorAim(enemy, Phaser.Math.Angle.Between(enemy.x, enemy.y, player.x, player.y));
             continue;
           }
           enemySpeed = 0;
@@ -721,7 +721,7 @@ export default class ShooterMode extends BaseMode {
         }
       }
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
-      enemy.rotation = heading;
+      setActorAim(enemy, heading);
     }
     this.boss?.update(time, delta);
 
@@ -761,7 +761,7 @@ export default class ShooterMode extends BaseMode {
     if ((triggerDown || triggerPressed) && canFire) {
       if (this.manualAim && this.mouseAiming) {
         // Desktop: an explicit cursor aim wins — a real shot along the facing.
-        this.fireInDirection(player.rotation);
+        this.fireInDirection(actorAim(player));
       } else {
         // ASSIST: the locked target (already computed this frame, and it is the
         // one the reticle is bracketing) — the projectile flies at its own
@@ -771,7 +771,7 @@ export default class ShooterMode extends BaseMode {
         // facing, because a trigger that does nothing reads as a broken button.
         const target = this.manualAim ? this.findTargetInRange(this.aimAssistCone) : autoTarget;
         if (target) this.fireAt(target);
-        else this.fireInDirection(player.rotation);
+        else this.fireInDirection(actorAim(player));
       }
       this.fireCooldown = scene.loot?.has('rapid') ? Math.max(90, this.fireRate * 0.60) : this.fireRate;
     }
@@ -831,7 +831,7 @@ export default class ShooterMode extends BaseMode {
       if (!this.hasLineOfSight(player.x, player.y, enemy.x, enemy.y)) return;
       if (cone < Math.PI) {
         const toEnemy = Phaser.Math.Angle.Between(player.x, player.y, enemy.x, enemy.y);
-        if (Math.abs(Phaser.Math.Angle.Wrap(toEnemy - player.rotation)) > cone) return;
+        if (Math.abs(Phaser.Math.Angle.Wrap(toEnemy - actorAim(player))) > cone) return;
       }
       if (dist < nearestDist) {
         nearestDist = dist;

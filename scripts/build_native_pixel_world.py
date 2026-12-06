@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Build a native 2D candidate for the isolated PlayMint visual review.
+Only PNG artwork is imported from pinned CC0 sources. Missing motion is explicit.
+"""
+import base64, hashlib, io, json, sys, zipfile
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageOps
+from import_native_pixel_sources import SOURCES, acquire
+
+archive_root=Path(sys.argv[1])
+out=Path(sys.argv[2])
+out.mkdir(parents=True,exist_ok=True)
+z={k:zipfile.ZipFile(acquire(v,archive_root,True)) for k,v in SOURCES.items()}
+records={}; actors={}; bundles={'world':{},'side':{},'arena':{}}
+N=Image.Resampling.NEAREST
+def src(key,suffix):
+    paths=[n for n in z[key].namelist() if n.endswith(suffix) and not n.startswith('__MACOSX/') and (key!='top' or '/PNG/' in n)]
+    if not paths: raise ValueError(key+': '+suffix)
+    return Image.open(io.BytesIO(z[key].read(paths[0]))).convert('RGBA')
+def put(name,im,group='world',meta=None):
+    f=io.BytesIO();im.save(f,format='PNG',optimize=True);data=f.getvalue();path=name+'.png'
+    bundles[group][path]=base64.b64encode(data).decode()
+    rec={'path':path,'width':im.width,'height':im.height,'sha256':hashlib.sha256(data).hexdigest(),'medium':'native-pixel-2d',**(meta or {})}
+    (records if group=='world' else actors)[name]=rec
+    return name
+def repeat(base,im,y=0):
+    for x in range(0,base.width,im.width):
+        base.alpha_composite(im,(x,y))
+def side_layer(name):return src('side','mist-forest-background/layers/mist-forest-background-'+name+'.png')
+bg=Image.new('RGBA',(768,224),'#5f8990')
+repeat(bg,side_layer('back'))
+repeat(bg,side_layer('back-trees'))
+repeat(bg,side_layer('rocks'))
+repeat(bg,side_layer('tree'))
+put('side_background',bg)
+tiles=side_layer('tiles')
+# Native mossy terrain, cropped from the pack's interior tile (no legacy lip).
+floor=tiles.crop((80,28,96,64))
+# Ensure the floor's body has no transparent holes; top border may be transparent.
+canvas=Image.new('RGBA',floor.size,'#102b28');canvas.alpha_composite(floor)
+put('floor',canvas)
+put('platform',canvas.crop((0,0,16,16)))
+rock=src('top','/sliced-objects/rock.png')
+put('obstacle',rock)
+put('hazard',src('top','/sliced-objects/trunk.png'))
+# The source demo map's most common floor tile; use only the solid ground and
+# put collision-bearing rocks/trees in the engine's actual cover slots.
+toptiles=src('top','PNG/environment/tileset.png')
+idx=634-9; x=idx%34*16;y=idx//34*16
+grass=toptiles.crop((x,y,x+16,y+16))
+base=Image.new('RGBA',(128,128),'#284239')
+for yy in range(0,128,16):
+    for xx in range(0,128,16):base.alpha_composite(grass,(xx,yy))
+put('arena_floor',base);put('arena_background',base)
+put('cover',src('top','/sliced-objects/rock-monument.png'))
+put('rim',canvas);put('surround',base)
+gem=src('top','/misc/gem.png').crop((0,0,7,7))
+put('collectible',gem)
+# New hand-authored pixel icons in the same restrained palette.
+patterns={
+ 'loot_heart':['.rr.rr.','rrrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'],
+ 'loot_shield':['bbbbbbb','bgggggb','bgglggb','bgglggb','.bgggb.','..bbb..'],
+ 'loot_melee':['.....l.','....ll.','...ll..','..ll...','.bl....','b.b....'],
+ 'loot_magnet':['r.....r','r.....r','r.....r','l.....l','lllllll','..lll..'],
+ 'loot_double':['.gg.gg.','gllgllg','gllgllg','.gg.gg.'],
+ 'loot_triple':['...l...','l..l..l','.l.l.l.','..lll..','...g...'],
+ 'loot_rapid':['.g.....','..g.g..','...g.g.','..g.g..','.g.....'],
+ 'loot_pierce':['....l..','.....l.','lllllll','.....l.','....l..'],
+ 'projectile':['...ll..','..lggl.','.lggggl','..lggl.','...ll..']
+}
+palette={'r':'#d65c68','g':'#e5bc66','l':'#fff0c0','b':'#4a6975'}
+for name,rows in patterns.items():
+    im=Image.new('RGBA',(9,9));d=ImageDraw.Draw(im)
+    for yy,row in enumerate(rows):
+        for xx,p in enumerate(row):
+            if p!='.':d.point((xx+1,yy+1),fill=palette[p])
+    put(name,im)
+put('loot_gem',gem)
+put('arena_projectile',Image.open(io.BytesIO(base64.b64decode(bundles['world']['projectile.png']))))
+def strip(im,w):
+    if im.width%w:raise ValueError('bad frame width')
+    return [im.crop((i,0,i+w,im.height)) for i in range(0,im.width,w)]
+def actor(name,clips,group,view,directions=None):
+    # Shared cell, no per-frame zoom; bottom-center registration.
+    all_frames=[]; indices={};width=max(im.width for arr in clips.values() for im in arr);height=max(im.height for arr in clips.values() for im in arr)
+    for key,arr in clips.items():
+        ids=[]
+        for im in arr:
+            if not im.getbbox():continue
+            c=Image.new('RGBA',(width,height));c.alpha_composite(im,((width-im.width)//2,height-im.height));ids.append(len(all_frames));all_frames.append(c)
+        if ids:indices[key]=ids
+    # run first so the existing runtime's contiguous run-cycle API is valid.
+    cols=min(8,len(all_frames));rows=(len(all_frames)+cols-1)//cols;sheet=Image.new('RGBA',(cols*width,rows*height))
+    for i,im in enumerate(all_frames):sheet.alpha_composite(im,((i%cols)*width,(i//cols)*height))
+    idle=indices.get('idle',indices['run'])[0]; box=all_frames[idle].getbbox()
+    fields={'view':view,'frameWidth':width,'frameHeight':height,'cols':cols,'rows':rows,'clips':indices,'runFrameCount':len(indices['run']),'idleFrameIndex':idle,'idleBox':dict(zip(['left','top','right','bottom'],box)),'jumpFrameIndex':indices.get('jump',[idle])[0],'attackFrameIndex':indices.get('attack',[idle])[0],'artReview':'pending','gameplayReview':'pending'}
+    if 'hurt' in indices:fields['hurtFrameIndex']=indices['hurt'][0]
+    if directions:
+        fields['directions']={d:{action:indices[k] for action,k in mapping.items() if k in indices} for d,mapping in directions.items()}
+    return put(name,sheet,group,fields)
+def sam(action):return [src('sam','1x/'+action+'_'+str(i)+'.png') for i in range({'run':6,'idle':4,'jump':4,'attack':8,'x':4}[action])]
+actor('side-hero',{'run':sam('run'),'walk':sam('run'),'idle':sam('idle'),'jump':sam('jump'),'attack':sam('attack')},'side','side')
+def monster(name,action,w):return strip(src('side','Grotto-escape-2-'+name+'/PNG/spritesheets/'+action+'.png'),w)
+actor('side-lizard',{'run':monster('lizzard','run',32),'walk':monster('lizzard','walk',32),'idle':monster('lizzard','idle',32),'attack':monster('lizzard','tongue',32),'hurt':monster('lizzard','hurt',32)},'side','side')
+actor('side-snake',{'run':monster('snake','walk',18),'walk':monster('snake','walk',18),'idle':monster('snake','idle',20),'attack':monster('snake','shoot',18),'hurt':monster('snake','hurt',18)},'side','side')
+actor('side-dragon',{'run':monster('boss-dragon','idle',144),'idle':monster('boss-dragon','idle',144),'attack':monster('boss-dragon','breath',144)},'side','side')
+def top_actor(name,who,width,tint=False):
+    clips={};dirs={};walknames={'hero':{'front':'hero-walk-front.png','back':'hero-back-walk.png','side':'hero-walk-side.png'}}
+    for d,source in [('right','side'),('left','side'),('down','front'),('up','back')]:
+        # Source sheets are side-facing left; mirror for right.
+        def images(action):
+            if action=='idle':return [src('top','/'+who+'-idle-'+source+'.png')]
+            if action=='walk':
+                tail=walknames.get(who,{}).get(source,who+'-walk-'+source+'.png')
+                return strip(src('top','/'+tail),width)
+            if action=='attack' and who=='hero':
+                body=strip(src('top','/hero-attack-'+source+'.png'),32)
+                weapon=strip(src('top','/hero-attack-'+source+'-weapon.png'),32)
+                for im,wp in zip(body,weapon):im.alpha_composite(wp)
+                return body
+            return []
+        mapping={}
+        for a in ('walk','idle','attack'):
+            arr=images(a)
+            if not arr:continue
+            if d=='right':arr=[ImageOps.mirror(i) for i in arr]
+            if tint:
+                # A restrained palette variant of the source sprite for ranged units.
+                colored=[]
+                for im in arr:
+                    p=im.load()
+                    for y in range(im.height):
+                        for x in range(im.width):
+                            r,g,b,al=p[x,y]
+                            if al:p[x,y]=(min(255,int(r*.82)),min(255,int(g*.9)),min(255,int(b*1.22+10)),al)
+                    colored.append(im)
+                arr=colored
+            key=d+'_'+a;clips[key]=arr;mapping[a]=key
+        mapping['run']=mapping['walk'];mapping['move']=mapping['walk']
+        if 'attack' in mapping:mapping['fire']=mapping['attack']
+        dirs[d]=mapping
+    first=dirs['down'];ordered={'run':clips[first['walk']],'idle':clips[first['idle']]}
+    ordered.update(clips)
+    if 'attack' in first:ordered['attack']=clips[first['attack']]
+    actor(name,ordered,'arena','topdown',dirs)
+top_actor('arena-hero','hero',32)
+top_actor('arena-mole','mole',24)
+top_actor('arena-ranged','mole',24,True)
+top_actor('arena-treant','treant',31)
+common={'background_far':'side_background','player':'side-hero','floor':'floor','platform':'platform','obstacle':'obstacle','collectible':'collectible','loot_shield':'loot_shield','hazard':'hazard'}
+quest={**common,'enemy':'side-lizard','enemy_chaser':'side-lizard','enemy_ranged':'side-snake','boss':'side-dragon','projectile':'projectile','loot_heart':'loot_heart','loot_melee':'loot_melee'}
+runner={**common,**{k:k for k in ['loot_gem','loot_magnet','loot_double']}}
+shooter={'background_far':'arena_background','floor':'arena_floor','cover':'cover','rim':'rim','surround':'surround','hazard':'hazard','player':'arena-hero','enemy':'arena-mole','enemy_chaser':'arena-mole','enemy_ranged':'arena-ranged','boss':'arena-treant','projectile':'arena_projectile','collectible':'collectible',**{k:k for k in ['loot_heart','loot_shield','loot_triple','loot_rapid','loot_pierce']}}
+manifest={'version':1,'worldKey':'native-mist-forest-v1','family':'retro','status':'candidate-not-approved','medium':'native-pixel-2d','modes':{'platformer':quest,'runner':runner,'shooter':shooter},'world':{'records':records},'actors':actors,'sources':SOURCES,'notes':'Native sprites; missing action/death/hurt source clips remain unqualified. Existing combat mechanics remain active. No 3D conversion.'}
+for k,v in bundles.items():(out/(k+'-assets.json')).write_text(json.dumps(v,separators=(',',':')))
+(out/'manifest.json').write_text(json.dumps(manifest,indent=2))
+print('Native pack:',len(records),'world images;',len(actors),'actor sheets')
+
