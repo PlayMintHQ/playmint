@@ -18,7 +18,13 @@ export function libraryPackReadiness(pack, mode, family) {
     if(!asset){missing.push(slot);continue;}
     const sourceOK=Array.isArray(asset.sources)&&asset.sources.length>0&&asset.sources.every(s=>typeof s.id==='string'&&s.id.length>0&&typeof s.archive==='string'&&s.archive.length>0&&typeof s.path==='string'&&s.path.length>0&&s.license?.reviewed===true&&s.license?.commercialUse===true&&s.license?.redistribution===true);
     const provenanceOK=['catalog-original','catalog-adapted','catalog-rendered','catalog-assisted-generation'].includes(asset.origin)&&sourceOK;
-    const valid=provenanceOK&&asset.family===family&&asset.worldKey===pack.worldKey&&!!pack.worldKey&&
+    // NES/SNES art must originate as 2D pixel work; a 3D render is not
+    // equivalent even if it is quantized to a pixel palette. This applies only
+    // to catalog approval, not to the existing public generation contract.
+    const nativeRetro=family!=='retro'||(asset.medium==='native-pixel-2d'&&
+      ['catalog-original','catalog-adapted'].includes(asset.origin)&&
+      sourceOK&&asset.sources.every(s=>s.medium==='native-pixel-2d'));
+    const valid=provenanceOK&&nativeRetro&&asset.family===family&&asset.worldKey===pack.worldKey&&!!pack.worldKey&&
       (asset.view===view||(!actorSlots.has(slot)&&!worldSlots.has(slot)&&asset.view==='icon'))&&
       asset.technicalQA==='pass'&&asset.artReview==='pass'&&typeof asset.path==='string'&&asset.path.startsWith('/assets/')&&
       Number.isInteger(asset.width)&&asset.width>0&&Number.isInteger(asset.height)&&asset.height>0;

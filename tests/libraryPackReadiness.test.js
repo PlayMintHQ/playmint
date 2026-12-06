@@ -14,8 +14,10 @@ test('synthetic complete contract is accepted but old assets, wrong view and mis
  const mode='platformer',family='retro',profile=worldQualityProfile(mode,family);
  const pack={worldKey:'synthetic',worldReview:'pass',mobileReview:'pass',desktopReview:'pass',fallbackSlots:[],slots:{}};
  const required=libraryPackReadiness(null,mode,family).required;
- for(const slot of required)pack.slots[slot]={origin:'catalog-adapted',family,view:profile.view,worldKey:pack.worldKey,technicalQA:'pass',artReview:'pass',path:'/assets/test.png',width:64,height:64,sources:[{id:'synthetic',archive:'test.zip',path:'x.png',license:{reviewed:true,commercialUse:true,redistribution:true}}],clips:Object.fromEntries((profile.roles[slot]||[]).map(s=>[s,{verified:true,distinctFrames:3}]))};
+ for(const slot of required)pack.slots[slot]={origin:'catalog-adapted',medium:'native-pixel-2d',family,view:profile.view,worldKey:pack.worldKey,technicalQA:'pass',artReview:'pass',path:'/assets/test.png',width:64,height:64,sources:[{id:'synthetic',medium:'native-pixel-2d',archive:'test.zip',path:'x.png',license:{reviewed:true,commercialUse:true,redistribution:true}}],clips:Object.fromEntries((profile.roles[slot]||[]).map(s=>[s,{verified:true,distinctFrames:3}]))};
  assert.equal(libraryPackReadiness(pack,mode,family).ready,true);
+ const rendered=structuredClone(pack);rendered.slots.player.origin='catalog-rendered';assert.equal(libraryPackReadiness(rendered,mode,family).ready,false);
+ const source3d=structuredClone(pack);source3d.slots.player.sources[0].medium='3d';assert.equal(libraryPackReadiness(source3d,mode,family).ready,false);
  const wrong=structuredClone(pack);wrong.slots.player.origin='legacy';assert.equal(libraryPackReadiness(wrong,mode,family).ready,false);
  const camera=structuredClone(pack);camera.slots.player.view='topdown';assert.equal(libraryPackReadiness(camera,mode,family).ready,false);
  const motion=structuredClone(pack);delete motion.slots.enemy.clips.attack;assert.equal(libraryPackReadiness(motion,mode,family).ready,false);
