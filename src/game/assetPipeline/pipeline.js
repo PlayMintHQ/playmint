@@ -1,3 +1,4 @@
+import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
 import { sharedWorldPlan,stampAssetReuseContracts } from '../visualQuality/sharedWorldReuse.js';
@@ -2421,8 +2422,9 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const designInput={admission,userPrompt,gameType:config.gameType,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
   // In the isolated library-first path, build deterministic identities before any paid text call.
   const design = import.meta.env.PLAYMINT_FIXTURE_PREVIEW ? localDesign(designInput) : await designAssetPrompts(designInput);
+  const contextArt=config.contextualArtQuality===true?applyContextualArtBrief(design,config,userPrompt||config.sourcePrompt):null;
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
-  if(direction&&isDefaultAssetDirections(config,userPrompt)){
+  if(!contextArt&&direction&&isDefaultAssetDirections(config,userPrompt)){
     const normalize=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
     const paletteSource=sharedWorldBases.find(b=>{const d=b?.entry?.assetMeta?.visualQuality?.direction;return !!d&&d.family===direction.family&&d.theme===direction.theme&&d.style===direction.style&&normalize(b.entry.sourcePrompt)===normalize(userPrompt)&&!!b.entry.assetMeta?.design?.styleGuide;});
     if(paletteSource){const old=paletteSource.entry.assetMeta.visualQuality.direction,guide=paletteSource.entry.assetMeta.design.styleGuide;
@@ -2512,7 +2514,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     if(config.gameType==='shooter')slots.push('collectible');
     if (config.gameType==='platformer'||config.gameType==='shooter') {
       const profile=planBoss({...config,progression:{levels:3},bossEnabled:true,assetMeta:{tags:design.taxonomy?.tags||[],visualQuality:{direction}}},{prompt:userPrompt||config.sourcePrompt||''});
-      const subject=bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
+      const subject=contextArt?.subjects.boss||bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
       bossDesign={label:profile?.requested?.label||'World Guardian',name:profile?.verified?.name||profile?.requested?.label||'World Guardian'};
       finalPrompts.boss=buildFinalPrompt('boss',{...design.subjects,boss:subject},design.styleGuide,{userNamed:true,gameType:config.gameType});
       slots.push('boss');
@@ -2589,6 +2591,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const assetMeta = {
     artRev: ART_REV,
     ...(bossDesign?{bossDesign}:{}),
+    ...(contextArt?{contextArt}:{}),
     designSource: design.source,
     design: compactDesign(design),
     ...(reused.background_far?{libraryAnchor:reused.background_far.anchor}:{}),
@@ -2607,6 +2610,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   };
   assertSlotCompleteness(allRequestedSlots, preloadedImages, meta);
   if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
+  if(contextArt&&!skipSlots.length)requireQualifiedStyle({...config,sourcePrompt:userPrompt||config.sourcePrompt,artFamily:direction.family,preloadedImages,assetMeta},direction.family);
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };
 }
 
