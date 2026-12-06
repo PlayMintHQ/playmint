@@ -1,0 +1,786 @@
+{
+  "status": "candidate-not-ready",
+  "scope": "actors only; no runtime, world or complete style approval",
+  "records": [
+    {
+      "key": "arena-boss",
+      "path": "arena-boss-retro.png",
+      "view": "topdown",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 2,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "rejected-overhead-occlusion",
+      "gameplayReview": "pending",
+      "sha256": "8353576b15faae99bb8e5d646384f34edd9e8803784b34119590527994c1cac5",
+      "technicalQA": "nonempty-unclipped-distinct",
+      "license": {
+        "id": "CC0-1.0",
+        "sourceDocuments": [
+          "KayKit source archive License.txt",
+          "Universal Animation Library[Standard]/License.txt"
+        ]
+      }
+    },
+    {
+      "key": "arena-enemy",
+      "path": "arena-enemy-retro.png",
+      "view": "topdown",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Rogue.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Crossbow.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "rejected-overhead-occlusion",
+      "gameplayReview": "pending",
+      "sha256": "cb766e770782bf66ef666f822868b79c23e1ab9c8594b214a0de9f1a53abe7fb",
+      "technicalQA": "nonempty-unclipped-distinct",
+      "license": {
+        "id": "CC0-1.0",
+        "sourceDocuments": [
+          "KayKit source archive License.txt",
+          "Universal Animation Library[Standard]/License.txt"
+        ]
+      }
+    },
+    {
+      "key": "arena-player",
+      "path": "arena-player-retro.png",
+      "view": "topdown",
+      "modelArchive": "KayKit_Adventurers_2.0_FREE.zip",
+      "modelMember": "KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb",
+      "propMember": "KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_1handed.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "rejected-overhead-occlusion",
+      "gameplayReview": "pending",
+      "sha256": "134a8149f8dcee3555c703cbecd3bac5410653d058f0f86c502c5b8dcff791c7",
+      "technicalQA": "nonempty-unclipped-distinct",
+      "license": {
+        "id": "CC0-1.0",
+        "sourceDocuments": [
+          "KayKit source archive License.txt",
+          "Universal Animation Library[Standard]/License.txt"
+        ]
+      }
+    },
+    {
+      "key": "quest-boss",
+      "path": "quest-boss-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "pending-in-game-review",
+      "gameplayReview": "pending",
+      "sha256": "880546946796c8bd88c7733299bcee6806740225e082832bdc6e5242c9b3387b",
+      "technicalQA": "nonempty-unclipped-distinct",
+      "license": {
+        "id": "CC0-1.0",
+        "sourceDocuments": [
+          "KayKit source archive License.txt",
+          "Universal Animation Library[Standard]/License.txt"
+        ]
+      }
+    },
+    {
+      "key": "quest-enemy",
+      "path": "quest-enemy-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "pending-in-game-review",
+      "gameplayReview": "pending",
+      "sha256": "f48db6ed75f6538e9574c5e46c1a02b77a6023a4ffca9458b1e01792f5ad3ae8",
+      "technicalQA": "nonempty-unclipped-distinct",
+      "license": {
+        "id": "CC0-1.0",
+        "sourceDocuments": [
+          "KayKit source archive License.txt",
+          "Universal Animation Library[Standard]/License.txt"
+        ]
+      }
+    },
+    {
+      "key": "quest-player",
+      "path": "quest-player-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Adventurers_2.0_FREE.zip",
+      "modelMember": "KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "propMember": "KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "pending-in-game-review",
+      "gameplayReview": "pending",
+      "sha256": "6c4ea93a20160923e5d7ffe3a120883989a0be9bd6134c3ca6842f35b2474cc3",
+      "technicalQA": "nonempty-unclipped-distinct",
+      "license": {
+        "id": "CC0-1.0",
+        "sourceDocuments": [
+          "KayKit source archive License.txt",
+          "Universal Animation Library[Standard]/License.txt"
+        ]
+      }
+    }
+  ]
+}
