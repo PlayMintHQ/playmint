@@ -1,4 +1,4 @@
-import { attachSourceDetails } from './sourceDetailLibrary.js';
+import { attachSourceDetails, sourcePreviewArenaRules } from './sourceDetailLibrary.js';
 import { resolveFamily } from '../visualQuality/families.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { NATIVE_WORLD_KEY, loadCatalogWorld } from './catalogWorldPreview.js';
@@ -11,7 +11,7 @@ const forest=/\b(forest|woodland|woods|wooded|foret|bois|forestier|forestiere|cl
 const road=/\b(road|path|trail|chemin|sentier|route|clairiere|clearing)\b/;
 // The current native catalog is NOT an arbitrary prompt-to-art generator.
 // Reject explicit incompatible settings/actors and report its real coverage.
-const unsupported=/\b(space|espace|astronaut\w*|astronaute\w*|alien\w*|extraterrestre\w*|planet\w*|planete\w*|cyberpunk|futuristic|futuriste|tokyo|japon|japan|afric\w*|afrique|desert|sahara|sand|sable|snow\w*|neige\w*|enneig\w*|glace\w*|glac\w*|ice|icy|winter|hiver|lava|lave|volcan\w*|ocean|oceanique|mer|underwater|subaquatique|sous-marin|pirat\w*|city|ville|urban|urbain|rooftop\w*|toit\w*|castle|chateau|dungeon|donjon|temple|ruin\w*|robot\w*|zombie\w*|skeleton\w*|squelette\w*|ghost\w*|fantome\w*|vampire\w*|car|voiture\w*|tank|gun\w*|fusil\w*|pistol\w*|katana laser|jungle)\b/;
+const unsupported=/\b(space|espace|astronaut\w*|astronaute\w*|alien\w*|extraterrestre\w*|planet\w*|planete\w*|cyberpunk|futuristic|futuriste|tokyo|japon|japan|afric\w*|afrique|desert|sahara|sand|sable|snow\w*|neige\w*|enneig\w*|glace\w*|glac\w*|ice|icy|winter|hiver|volcan\w*|ocean|oceanique|mer|underwater|subaquatique|sous-marin|pirat\w*|city|ville|urban|urbain|rooftop\w*|toit\w*|castle|chateau|dungeon|donjon|temple|ruin\w*|robot\w*|zombie\w*|skeleton\w*|squelette\w*|ghost\w*|fantome\w*|vampire\w*|car|voiture\w*|tank|gun\w*|fusil\w*|pistol\w*|katana laser|jungle)\b/;
 const unsupportedSide=/\b(archer\w*|archere\w*|mage\w*|magicien\w*|wizard\w*|sorcerer\w*|sorcier\w*|knight\w*|chevalier\w*|treant\w*|tree guardian|gardien des arbres|mole\w*|taupe\w*)\b/;
 const unsupportedArena=/\b(samurai\w*|samourai\w*|ninja\w*|dragon\w*|snake\w*|serpent\w*|lizard\w*|lezard\w*)\b/;
 export const NATIVE_CREATOR_EXAMPLES=Object.freeze([
@@ -39,7 +39,7 @@ export async function generateCatalogCreator(config,prompt,{overrides,onProgress
  const base={...config,...art,loot:{...config.loot,version:1,chests:true},themeKey:'forest',secondaryThemeKey:'forest',artFamily:'retro',artFamilyChoice:'retro',
   dynamicAssetUrls:true,catalogWorldPreview:NATIVE_WORLD_KEY,sourcePrompt:prompt,
   layoutSeed:choice.variant+'|'+config.gameType+'|'+normalize(prompt),autoSaveExempt:true,
-  ...(config.gameType==='shooter'?{shooterEdge:'wall',shooterHazard:'none'}:{})};
+  ...(config.gameType==='shooter'?sourcePreviewArenaRules(prompt):{})};
  const bossDesign=config.gameType==='platformer'?{label:'dragon',name:'Mistwood Dragon'}:config.gameType==='shooter'?{label:'treant',name:'Ancient Treant'}:null;
  base.assetMeta={...art.assetMeta,tags:['forest','fantasy'],...(bossDesign?{bossDesign}:{}),
   visualQuality:{version:1,direction:makeArtDirection(base,{})},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},
