@@ -60,7 +60,7 @@ export function fitCatalogActor(actor,frames,target,topdown,player=false){
   const scale=topdown?Math.min(1.35,target/Math.max(w,h)):target/h;
   actor.setScale(scale);
   if(topdown){const radius=Math.max(8,Math.min(24/scale,Math.min(w,h)*.55));actor.body.setCircle(radius,actor.width/2-radius,actor.height/2-radius);}
-  else{if(player)actor.setOrigin(.5,1);const bw=Math.max(12,Math.round(w*.72));actor.body.setSize(bw,h,false).setOffset((actor.width-bw)/2,b.bottom-h);}
+  else{if(player)actor.setOrigin(.5,1);const k=frames.sourceGeometry?.scale||1;const bw=Math.max(12,Math.round(w/k*.72))*k;actor.body.setSize(bw,h,false).setOffset((actor.width-bw)/2,b.bottom-h);}
 }
 const loadJSON=async (root,name)=>{const r=await fetch(root+name);if(!r.ok)throw Error('Cannot load '+name);return r.json();};
 export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY,variant='mistwood'){
