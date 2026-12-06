@@ -39,14 +39,7 @@ export function catalogActorSlot(texture,extra=false){
   return ({dyn_player:'player',dyn_enemy:'enemy',dyn_boss:'boss',dyn_boss_context:'boss',...(extra?{enemy_chaser:'enemy_chaser',enemy_ranged:'enemy_ranged'}:{})})[texture];
 }
 export function isCatalogWorldPreview(c){
-  const study=c?.assetMeta?.styleStudy;
-  if(study?.version===1&&study.status==='experimental-not-premium-approved'&&study.sourceWorldKey===NATIVE_WORLD_KEY&&study.sourceFamily==='retro'&&c.catalogWorldPreview===NATIVE_WORLD_KEY&&c.dynamicAssetUrls&&['platformer','runner'].includes(c.gameType)&&['illustrated','cinematic'].includes(c.artFamily)&&study.family===c.artFamily&&c.assetMeta?.catalogWorld?.status==='candidate-not-approved'){
-    const required=universalWorldSlots(c.gameType,c.artFamily);
-    return required.length>0&&required.every(slot=>{
-      const im=c.preloadedImages?.[slot],m=c.assetMeta?.slots?.[slot],d=m?.styleDerivation;
-      return im&&m?.medium==='source-vector-redraw-2d'&&m.family===c.artFamily&&d?.version===1&&d.sourceFamily==='retro'&&(im.naturalWidth||im.width)===m.width&&(im.naturalHeight||im.height)===m.height;
-    });
-  }
+  if(c?.assetMeta?.styleStudy)return false;
   if(!worldKeys.includes(c?.catalogWorldPreview)||!c.dynamicAssetUrls||c.artFamily!==familyFor(c.catalogWorldPreview)||c.assetMeta?.catalogWorld?.status!=='candidate-not-approved')return false;
   const family=familyFor(c.catalogWorldPreview),p=worldQualityProfile(c.gameType,family);if(!p?.playable)return false;
   const required=c.catalogWorldPreview!==WORLD_KEY?universalWorldSlots(c.gameType,family):[...p.environment,...Object.keys(p.roles),...p.items,...(c.gameType==='runner'?[]:['enemy_chaser','enemy_ranged'])];
