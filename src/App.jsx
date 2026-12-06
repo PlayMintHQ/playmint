@@ -1,3 +1,4 @@
+import {makeStyleSession,sameStyleSession,resolveStyleVariant} from './game/assetPipeline/styleVariants.js';
 import { completeLibraryVisuals } from './game/assetPipeline/libraryCompletion.js';
 import { generateHybridCreator } from './game/assetPipeline/hybridCreator.js';
 import { artworkSourceNotice } from './game/visualQuality/coherence.js';
@@ -837,6 +838,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // a ref rather than the closure: these handlers are passed to memo-free
   // children and must always see the CURRENT run, not the render they were
   // created in.
+  const styleSessionRef=useRef(null);
   const liveParamsRef = useRef(liveParams);
   liveParamsRef.current = liveParams;
 
@@ -1097,6 +1099,27 @@ function App({ storedReview = null, reviewInstructions = null }) {
     // gameId too: an edit forks the art (new id) and the card must show the
     // edited game, not the frame captured before the edit.
   }, [hasStarted, authStatus, liveParams.saveRunId, liveParams.gameId]);
+
+  const canChangeArtFamily=!!(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&isViewerOwner&&liveParams.autoSaveExempt&&!liveParams.savedGameId&&liveParams.sourcePrompt&&liveParams.preloadedImages&&liveParams.assetMeta?.slots);
+  const handleArtFamilyChange=async family=>{
+    if(!canChangeArtFamily)return {applied:false,summary:'Style changes are available on generated library preview games.'};
+    const base=liveParamsRef.current;
+    if(base.artFamily===family)return {applied:true,summary:'This style is already active.'};
+    if(!sameStyleSession(styleSessionRef.current,base))styleSessionRef.current=makeStyleSession(base);
+    const session=styleSessionRef.current,token=beginEdit();
+    setIsMenuOpen(false);setIsQuickEditOpen(false);
+    setRegenState({progress:5,logs:['[STYLE] Searching compatible art for the original game. No Gemini.']});
+    const progress=(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p??prev.progress,logs:[...prev.logs,msg]});
+    try{
+      const changed=await resolveStyleVariant(base,family,{session,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:false,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
+      if(token.cancelled||editTokenRef.current!==token||liveParamsRef.current.saveRunId!==base.saveRunId)return {applied:false,summary:'Cancelled'};
+      setLiveParams(changed);setGameKey(k=>k+1);setPresetKey('custom');setIsGameOver(false);setGameOverData(null);
+      return {applied:true,summary:'Style applied to the same game. Level restarts with existing settings.'};
+    }catch(err){
+      if(!token.cancelled&&editTokenRef.current===token){setIsMenuOpen(true);}
+      return {applied:false,summary:token.cancelled?'Cancelled':err.message||'Matching style unavailable; current game kept.'};
+    }finally{endEdit(token);}
+  };
 
   const handlePromptGenerate = async (promptText) => {
     if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&(liveParams.catalogWorldPreview||liveParams.assetMeta?.assetPlan)){
@@ -1429,6 +1452,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
               setPresetKey={setPresetKey}
               onSliderChange={handleSliderChange}
               onPromptGenerate={handlePromptGenerate}
+              onArtFamilyChange={canChangeArtFamily?handleArtFamilyChange:null}
               onHomeClick={handleGoHome}
               onSave={requestSave}
               saveState={saveState}
