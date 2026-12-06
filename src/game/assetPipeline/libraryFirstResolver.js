@@ -29,8 +29,8 @@ export function visualLibraryPlan(config,prompt=config.sourcePrompt){
  }
  const p=norm(prompt);
  const pending=[...(config.assetMeta?.contextualVariants?.pending||[]),...(config.assetMeta?.atlasVariants?.pending||[])];
- const details=pending.filter(d=>['obstacle','collectible'].includes(d.slot)).map(d=>({slot:d.slot,status:'contextual-fallback',explicit:true,subject:d.subject}));
- const pendingAnimatedOrReward=pending.filter(d=>!['obstacle','collectible'].includes(d.slot));
+ const details=pending.filter(d=>['obstacle','collectible','cover'].includes(d.slot)).map(d=>({slot:d.slot,status:'contextual-fallback',explicit:true,subject:d.subject}));
+ const pendingAnimatedOrReward=pending.filter(d=>!['obstacle','collectible','cover'].includes(d.slot));
  for(const [kind,re] of [['water',/\b(rivers?|water pools?|rivieres?|bassins? d'eau)\b/],['lava',/\b(lava pools?|lava pits?|bassins? de lave|fosses? de lave)\b/],['fire',/\b(fire pits?|fire pools?|brasier[s]?|fosses? de feu)\b/],['acid',/\b(acid pools?|bassins? d'acide)\b/]]){
   if(re.test(p)&&!/\b(no hazards|without hazards|sans danger|sans piege)\b/.test(p)&&!new RegExp('\\b(?:no|without|sans)\\s+(?:any\\s+|de\\s+)?'+({water:'(?:water|eau|river)',lava:'(?:lava|lave)',fire:'(?:fire|feu)',acid:'(?:acid|acide)'})[kind]+'\\b').test(p)){
    const slot='surface_'+kind;
