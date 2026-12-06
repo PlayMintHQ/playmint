@@ -1,3 +1,4 @@
+import {CONTEXT_ART_REV,qualifiedStyleIssues} from '../assetPipeline/contextArtQuality.js';
 import { sharedWorldCandidate,neutralLibrarySlots } from '../visualQuality/sharedWorldReuse.js';
 import { isDefaultAssetDirections } from '../assetPipeline/promptDesigner.js';
 import { isCoherentFamily } from '../visualQuality/worldQuality.js';
@@ -787,6 +788,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
   if (promptKey && isCoherentFamily(artFamily)) promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType,artFamily) + '|view:' + config.worldComposition;
+  if(promptKey&&config.contextualArtQuality===true)promptKey+='|context-art:'+CONTEXT_ART_REV;
   const t0 = performance.now();
   const cacheOnly = cacheOnlyOverride===true||readCacheOnly();
 
@@ -801,7 +803,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
 
   // Tier 1 — exact prompt match: instant whole-set restore, exactly $0.
   if (promptKey) {
-    const compatible=entry=>entry?.schemaVersion===SCHEMA_VERSION&&cachedFamily(entry)===artFamily&&canReusePremiumPack(entry,artFamily,config.gameType,config.worldComposition)&&(!entry.config?.gameType||entry.config.gameType===config.gameType)&&!entry.derivedFrom&&!entry.assetMeta?.derivedFrom;
+    const compatible=entry=>entry?.schemaVersion===SCHEMA_VERSION&&cachedFamily(entry)===artFamily&&canReusePremiumPack(entry,artFamily,config.gameType,config.worldComposition)&&(!config.contextualArtQuality||entry.assetMeta?.contextArt?.revision===CONTEXT_ART_REV)&&(!entry.config?.gameType||entry.config.gameType===config.gameType)&&!entry.derivedFrom&&!entry.assetMeta?.derivedFrom;
     let entry=await backend.findByPromptKey(promptKey),shared=false;
     if(!compatible(entry)){entry=await server.findByPromptKey(promptKey,compatible);shared=!!entry;}
     if(shared)await backend.putGame(entry);
@@ -837,6 +839,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         }
         const audited = await auditRestoredArt(rehydrated, restoredMeta(entry));
         const preloadedImages = audited.preloadedImages;
+        if(config.contextualArtQuality&&qualifiedStyleIssues({...config,sourcePrompt:userPrompt,preloadedImages,assetMeta:audited.assetMeta},artFamily).length)throw Error('Cached context artwork needs qualification');
         onProgress?.('[CACHE] Exact match found — restored artwork from compatible cache ($0 artwork this run)', 90);
         onProgress?.('[CACHE] Want a fresh look? Open the Creator Panel in-game and ask it to redraw everything.', null);
         const assetMeta = {
