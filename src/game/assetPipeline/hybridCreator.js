@@ -31,6 +31,7 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
   const coverage=await plan(base,prompt);
   if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
   const needed=partialVisualSlots(coverage);
+  const pendingNonStatic=coverage.visual.pendingAnimatedOrReward||[];
   if(needed.length){
    // No full-world regeneration when a compatible world already exists.
    if(!aiEnabled||typeof generatePartial!=='function'){
@@ -45,8 +46,9 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
    if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
    base=preserveLibraryAssets(base,patch,needed);
   }
+  if(pendingNonStatic.length)onProgress?.('[LIBRARY] Requested animation or reward still needs qualification: '+pendingNonStatic.map(d=>d.slot+': '+d.subject).join(', '),94);
   onProgress?.('[LIBRARY] '+coverage.visual.reused.length+' core slots reused; audio library and legacy fallbacks planned.',95);
-  return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:needed.length?'hybrid-partial':'library-only',completedSlots:needed}}};
+  return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:needed.length?'hybrid-partial':pendingNonStatic.length?'library-only-fallback':'library-only',completedSlots:needed,pendingSlots:pendingNonStatic.map(d=>d.slot)}}};
  }
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
