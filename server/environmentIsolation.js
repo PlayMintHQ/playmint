@@ -4,7 +4,7 @@ import process from 'node:process';
 // identifies a production gateway. Everything else uses local test resources.
 const foundationBranches = new Set([
   'feat/game-modes-foundation', 'feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'feature/rpg-lite', 'feature/football-lite',
-  'feature/fighting-arena', 'feature/racing-rush', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current',
+  'feature/fighting-arena', 'feature/racing-rush', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current', 'feat/contextual-world-details',
 ]);
 // The existing independent staging database, never the production project.
 export const stagingAuthOrigin = 'https://fcvohqfyoxdwunqdsthc.supabase.co';
@@ -13,7 +13,7 @@ export const isHybridStagingPreview = (env = process.env) =>
  env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2-current' &&
  env.PLAYMINT_STAGING_AI_ENABLED === '1';
 export const isVisualFixturePreview = (env = process.env) =>
-  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current'].includes(env.VERCEL_GIT_COMMIT_REF);
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current', 'feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF);
 
 export const isIsolatedEnvironment = (env = process.env) =>
   env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || foundationBranches.has(env.VERCEL_GIT_COMMIT_REF);
