@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {universalWorldSlots,planUniversalWorld,CHEST_SLOTS} from '../src/game/assetPipeline/universalWorldContract.js';
+import {chestReward,canPlaceChest,markChestOpened} from '../src/game/loot/chests.js';
+import {items} from '../src/game/loot/rules.js';
+import {planQuestRouteLoot} from '../src/game/loot/questRoute.js';
+import {catalogSlotSpecs} from '../src/game/assetPipeline/catalogWorldPreview.js';
+test('all live modes and styles require both chest states plus existing loot',()=>{
+ for(const mode of ['runner','platformer','shooter'])for(const family of ['retro','illustrated','cinematic']){
+  const required=universalWorldSlots(mode,family);for(const slot of CHEST_SLOTS)assert.ok(required.includes(slot));
+  for(const [type,def] of Object.entries(items))if(type!=='chest'&&def.modes.includes(mode))assert.ok(required.includes('loot_'+type));
+  assert.equal(planUniversalWorld({mode,family,prompt:'space'}).complete,false);
+ }
+});
+test('native variants contain distinct closed/open PNGs and reject missing chest',()=>{
+ const root=new URL('../public/assets/catalog-native-forest/',import.meta.url);
+ const manifest=JSON.parse(readFileSync(new URL('manifest.json',root))),world=JSON.parse(readFileSync(new URL('world-assets.json',root)));
+ for(const mode of ['runner','platformer','shooter'])for(const variant of ['mistwood','forest-road']){
+  const specs=catalogSlotSpecs(manifest,mode,variant);assert.notEqual(specs.loot_chest.sha256,specs.loot_chest_open.sha256);
+  for(const slot of CHEST_SLOTS){const rec=specs[slot];assert.equal(createHash('sha256').update(Buffer.from(world[rec.path],'base64')).digest('hex'),rec.sha256);}
+ }
+ const bad=structuredClone(manifest);delete bad.modes.runner.loot_chest_open;assert.throws(()=>catalogSlotSpecs(bad,'runner'));
+});
+test('chest reward is legal, never an unusable heal or duplicate shield',()=>{
+ for(const mode of ['runner','platformer','shooter'])for(const hearts of [1,3])for(const shield of [true,false])for(const sample of [0,.3,.6,.99]){
+  const type=chestReward({mode,hearts,maxHearts:3,shield,random:()=>sample});assert.ok(items[type].modes.includes(mode));assert.notEqual(type,'chest');if(hearts===3)assert.notEqual(type,'heart');if(shield)assert.notEqual(type,'shield');
+ }
+});
+test('one chest per stage and one-shot opening',()=>{
+ assert.equal(canPlaceChest({enabled:true,placed:false,mode:'runner',attempt:4}),true);
+ assert.equal(canPlaceChest({enabled:true,placed:false,mode:'runner',attempt:3}),false);
+ assert.equal(canPlaceChest({enabled:true,placed:true,mode:'runner',attempt:4}),false);
+ const p={active:true,lootType:'chest'};assert.equal(markChestOpened(p),true);assert.equal(markChestOpened(p),false);
+});
+test('quest chest on reachable lane, existing route unchanged by default',()=>{
+ const opts={lanes:[{left:0,right:1000,y:500}],startX:0,endX:1000,stage:1};
+ assert.equal(planQuestRouteLoot(opts).length,3);const rewards=planQuestRouteLoot({...opts,chests:true});
+ assert.equal(rewards.length,4);assert.equal(rewards.filter(r=>r.type==='chest').length,1);assert.ok(rewards.every(r=>r.y===479));
+});

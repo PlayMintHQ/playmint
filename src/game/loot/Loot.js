@@ -1,6 +1,7 @@
 import { stageRandom } from '../progression';
 import { lootSkin, pickupTexture } from './art';
 import { ageEffects, enemyReward, items, lootHud, runnerReward, setEffect } from './rules';
+import { chestReward, canPlaceChest, markChestOpened } from './chests.js';
 
 const MAX_PICKUPS = 10;
 const MAGNET_RADIUS = 155;
@@ -16,6 +17,9 @@ export default class Loot {
     this.skin = lootSkin(scene.gameConfig);
     this.seed = scene.gameConfig.layoutSeed || scene.gameConfig.gameId || scene.gameConfig.gameName || 'loot';
     this.hud = lootHud(this.state);
+    this.chestsEnabled = scene.gameConfig.loot?.chests === true && ['loot_chest','loot_chest_open'].every(key=>scene.textures.exists(key));
+    this.chestPlaced = false;
+    this.chestAttempts = 0;
     this.review = (import.meta.env.DEV || import.meta.env.PLAYMINT_REVIEW_ROUTES) && scene.gameConfig.lootReview;
   }
 
@@ -58,6 +62,7 @@ export default class Loot {
   }
 
   spawn(type, x, y, lifetime = this.policy.lifetime) {
+    if (type==='chest' && (!this.chestsEnabled||this.chestPlaced)) return null;
     if (!items[type]?.modes.includes(this.scene.gameConfig.gameType) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     const texture = pickupTexture(this.scene, this.skin, type);
     const pickup = this.group.get(x, y, texture);
@@ -68,6 +73,8 @@ export default class Loot {
     pickup.setScale(scale).enableBody(true,x,y,true,true);
     pickup.body.setAllowGravity(false).setSize(generated?Math.min(pickup.width,26/scale):23,generated?Math.min(pickup.height,26/scale):23,true);
     pickup.lootType = type;
+    pickup.chestOpened = false;
+    if(type==='chest')this.chestPlaced=true;
     pickup.lootMs = lifetime;
     return pickup;
   }
@@ -80,10 +87,16 @@ export default class Loot {
       config: gameConfig, progress, shield: this.state.shield, policy: this.policy,
       elite: enemy.encounter?.role === 'heavy', random,
     });
+    if (gameConfig.gameType==='shooter' && canPlaceChest({enabled:this.chestsEnabled,placed:this.chestPlaced,mode:'shooter'})) {
+      if(this.spawn('chest',position.x,position.y,Infinity))return;
+    }
     if (reward) this.spawn(reward, position.x, position.y);
   }
 
   rewardRunner(x, y, lifetime, reviewType) {
+    if(!reviewType&&canPlaceChest({enabled:this.chestsEnabled,placed:this.chestPlaced,mode:'runner',attempt:++this.chestAttempts})){
+      const chest=this.spawn('chest',x,y,lifetime);if(chest)return chest;
+    }
     const reward = reviewType || runnerReward(this.policy, this.roll(), this.state.shield);
     return reward ? this.spawn(reward, x, y, lifetime) : null;
   }
@@ -92,6 +105,19 @@ export default class Loot {
     const { scene } = this;
     if (!pickup.active || scene.isGameOver || scene.isGamePaused || scene.stageComplete) return;
     const type = pickup.lootType;
+    if(type==='chest'){
+      if(!markChestOpened(pickup))return;
+      const x=pickup.x,y=pickup.y;
+      const reward=chestReward({mode:scene.gameConfig.gameType,hearts:scene.progress.hearts,maxHearts:scene.progress.maxHearts,shield:this.state.shield,random:this.roll()});
+      const opened=scene.add.image(x,y,'loot_chest_open').setDepth(4);
+      opened.setScale(38/Math.max(opened.width,opened.height));
+      scene.tweens.add({targets:opened,alpha:0,y:y-12,duration:650,onComplete:()=>opened.destroy()});
+      pickup.disableBody(true,true);
+      if(reward){const gift=this.spawn(reward,x,y);if(gift)this.collect(gift);}
+      scene.fx?.popText(x,y-40,'Treasure opened!','#ffe5a0');
+      scene.audio?.play('projectileImpact');
+      return;
+    }
     if (type === 'heart') {
       if (scene.progress.hearts >= scene.progress.maxHearts) return;
       scene.progress.hearts++;

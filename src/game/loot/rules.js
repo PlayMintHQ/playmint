@@ -1,6 +1,7 @@
 import { healthPreset } from '../progression.js';
 
 export const items = Object.freeze({
+  chest: { label: 'Treasure Chest', glyph: '▣', modes: ['runner','platformer','shooter'] },
   heart: { label: 'Heal', glyph: '♥', modes: ['platformer', 'shooter'] },
   shield: { label: 'Shield', glyph: '◇', modes: ['platformer', 'shooter', 'runner'] },
   melee: { label: 'Power Sword · double melee damage', glyph: '⚔', slot: 'weapon', ms: 15000, modes: ['platformer'] },

@@ -2,6 +2,7 @@ import { resolveFamily } from '../visualQuality/families.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { NATIVE_WORLD_KEY, loadCatalogWorld } from './catalogWorldPreview.js';
 import { applyNewGameSettings } from '../gameplaySettings.js';
+import { planUniversalWorld } from './universalWorldContract.js';
 
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const supportedModes=new Set(['runner','platformer','shooter']);
@@ -23,18 +24,20 @@ export function selectCreatorCatalog(config,prompt){
 }
 export async function generateCatalogCreator(config,prompt,{overrides,onProgress,cancelToken,load=loadCatalogWorld}={}){
  const choice=selectCreatorCatalog(config,prompt);
- if(!choice.matched)throw Error(choice.reason);
+ if(!choice.matched){const error=Error(choice.reason+' Required art has not been sourced for this world.');error.worldPlan=planUniversalWorld({mode:config.gameType,family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt),prompt});throw error;}
  onProgress?.('[LIBRARY] Native 2D '+choice.variant+' selected; checking asset integrity.',75);
  const art=await load(config.gameType,NATIVE_WORLD_KEY,choice.variant);
  if(cancelToken?.cancelled){const err=Error('Cancelled');err.cancelled=true;throw err;}
- const base={...config,...art,themeKey:'forest',secondaryThemeKey:'forest',artFamily:'retro',artFamilyChoice:'retro',
+ const worldPlan=planUniversalWorld({mode:config.gameType,family:'retro',prompt,matchingSlots:art.preloadedImages});
+ if(!worldPlan.complete)throw Error('Missing world slots: '+worldPlan.missing.join(', '));
+ const base={...config,...art,loot:{...config.loot,version:1,chests:true},themeKey:'forest',secondaryThemeKey:'forest',artFamily:'retro',artFamilyChoice:'retro',
   dynamicAssetUrls:true,catalogWorldPreview:NATIVE_WORLD_KEY,sourcePrompt:prompt,
   layoutSeed:choice.variant+'|'+config.gameType+'|'+normalize(prompt),autoSaveExempt:true,
   ...(config.gameType==='shooter'?{shooterEdge:'wall',shooterHazard:'none'}:{})};
  const bossDesign=config.gameType==='platformer'?{label:'dragon',name:'Mistwood Dragon'}:config.gameType==='shooter'?{label:'treant',name:'Ancient Treant'}:null;
  base.assetMeta={...art.assetMeta,tags:['forest','fantasy'],...(bossDesign?{bossDesign}:{}),
   visualQuality:{version:1,direction:makeArtDirection(base,{})},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},
-  catalogCreator:{variant:choice.variant,coverage:'limited-native-forest',notApproved:true}};
+  catalogCreator:{variant:choice.variant,coverage:'limited-native-forest',notApproved:true,worldPlan}};
  onProgress?.('[LIBRARY] '+Object.keys(art.preloadedImages).length+' slots loaded. No AI image calls.',95);
  return applyNewGameSettings(base,{difficulty:config.difficulty||5,...overrides});
 }

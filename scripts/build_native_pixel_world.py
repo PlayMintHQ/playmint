@@ -93,6 +93,32 @@ for name,rows in patterns.items():
         for xx,p in enumerate(row):
             if p!='.':d.point((xx+1,yy+1),fill=palette[p])
     put(name,im)
+# Original hand-authored pixel chest pair, not imported artwork.
+for opened in (False,True):
+    im=Image.new('RGBA',(24,24));d=ImageDraw.Draw(im)
+    d.rectangle((3,12,20,20),fill='#372b2c')
+    d.rectangle((4,13,19,19),fill='#795337')
+    d.rectangle((5,14,18,17),fill='#a36f44')
+    d.line((4,19,19,19),fill='#4e3931')
+    for x in (6,17):
+        d.rectangle((x,12,x+1,19),fill='#c89548')
+        d.point((x,13),fill='#ffe1a0')
+    if opened:
+        d.rectangle((3,4,20,10),fill='#372b2c')
+        d.rectangle((4,5,19,9),fill='#a36f44')
+        d.rectangle((6,6,17,8),fill='#795337')
+        d.rectangle((4,11,19,14),fill='#342a2b')
+        for x,y in [(8,12),(12,11),(15,13)]:
+            d.rectangle((x,y,x+2,y+2),fill='#f4cf67')
+            d.point((x,y),fill='#fff0c0')
+    else:
+        d.rectangle((3,8,20,13),fill='#372b2c')
+        d.rectangle((5,6,18,11),fill='#a36f44')
+        d.rectangle((6,7,17,8),fill='#c18b53')
+        d.line((4,12,19,12),fill='#e1b45c')
+        d.rectangle((11,11,13,15),fill='#f4cf67')
+        d.point((12,13),fill='#372b2c')
+    put('loot_chest_open' if opened else 'loot_chest',im,meta={'origin':'original-pixel-art','artReview':'pending'})
 put('loot_gem',gem)
 put('arena_projectile',Image.open(io.BytesIO(base64.b64decode(bundles['world']['projectile.png']))))
 def strip(im,w):
@@ -169,6 +195,8 @@ common={'background_far':'side_background','player':'side-hero','floor':'floor',
 quest={**common,'enemy':'side-lizard','enemy_chaser':'side-lizard','enemy_ranged':'side-snake','boss':'side-dragon','projectile':'projectile','loot_heart':'loot_heart','loot_melee':'loot_melee'}
 runner={**common,**{k:k for k in ['loot_gem','loot_magnet','loot_double']}}
 shooter={'background_far':'arena_background','floor':'arena_floor','cover':'cover','rim':'rim','surround':'surround','hazard':'hazard','player':'arena-hero','enemy':'arena-mole','enemy_chaser':'arena-mole','enemy_ranged':'arena-ranged','boss':'arena-treant','projectile':'arena_projectile','collectible':'collectible',**{k:k for k in ['loot_heart','loot_shield','loot_triple','loot_rapid','loot_pierce']}}
+for pack in (quest,runner,shooter):
+    pack.update({'loot_chest':'loot_chest','loot_chest_open':'loot_chest_open'})
 manifest={'version':1,'worldKey':'native-mist-forest-v1','family':'retro','status':'candidate-not-approved','medium':'native-pixel-2d','modes':{'platformer':quest,'runner':runner,'shooter':shooter},'world':{'records':records},'actors':actors,'sources':SOURCES,'notes':'Native sprites; missing action/death/hurt source clips remain unqualified. Existing combat mechanics remain active. No 3D conversion.'}
 manifest['variants']={'forest-road':{
  'platformer':{'background_far':'side_road_background','obstacle':'road_obstacle','enemy':'side-snake','enemy_chaser':'side-lizard','enemy_ranged':'side-snake'},

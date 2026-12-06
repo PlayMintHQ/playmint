@@ -140,7 +140,7 @@ export default class PlatformerMode extends BaseMode {
     
     if (this.scene.loot) {
       const ground = this.questPursuit ? this.questPursuit.reachableLanes.filter(l=>this.floorBodies.includes(l.support)) : this.floorBodies.map(b=>({left:b.left,right:b.right,y:b.top}));
-      const rewards=planQuestRouteLoot({lanes:ground,solids:this.solidBodies,startX:spawnX,endX:this.winZone?.x ?? this.worldWidth-120,stage:this.scene.progress.stage});
+      const rewards=planQuestRouteLoot({lanes:ground,solids:this.solidBodies,startX:spawnX,endX:this.winZone?.x ?? this.worldWidth-120,stage:this.scene.progress.stage,chests:this.scene.loot.chestsEnabled});
       for(const reward of rewards) this.scene.loot.spawn(reward.type,reward.x,reward.y,Infinity);
     }
     // Enable collision

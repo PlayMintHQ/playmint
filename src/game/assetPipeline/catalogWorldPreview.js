@@ -1,4 +1,5 @@
 import { worldQualityProfile, validClip } from '../visualQuality/worldQuality.js';
+import { universalWorldSlots } from './universalWorldContract.js';
 export const WORLD_KEY='verdant-ruins-candidate-v1';
 export const ROOT='/assets/catalog-retro-ruins/';
 export const NATIVE_WORLD_KEY='native-mist-forest-v1';
@@ -11,7 +12,7 @@ export function catalogSlotSpecs(manifest,mode,variant='mistwood'){
   const original=manifest.modes?.[mode];
   if(variant!=='mistwood'&&(manifest.worldKey!==NATIVE_WORLD_KEY||!own(manifest.variants,variant)||!own(manifest.variants[variant],mode)))throw Error('Unknown library variant');
   const map=original&&{...original,...(variant==='mistwood'?{}:manifest.variants[variant][mode])};
-  const required=[...profile.environment,...Object.keys(profile.roles),...profile.items,...(mode==='runner'?[]:['enemy_chaser','enemy_ranged'])];
+  const required=manifest.worldKey===NATIVE_WORLD_KEY?universalWorldSlots(mode,'retro'):[...profile.environment,...Object.keys(profile.roles),...profile.items,...(mode==='runner'?[]:['enemy_chaser','enemy_ranged'])];
   if(!map||required.some(slot=>!own(map,slot)))throw Error('Incomplete library world');
   return Object.fromEntries(Object.entries(map).map(([slot,key])=>{
     const actor=manifest.actors?.[key],rec=actor||manifest.world?.records?.[key];
@@ -30,7 +31,7 @@ export function catalogActorSlot(texture,extra=false){
 export function isCatalogWorldPreview(c){
   if(!worldKeys.includes(c?.catalogWorldPreview)||!c.dynamicAssetUrls||c.artFamily!=='retro'||c.assetMeta?.catalogWorld?.status!=='candidate-not-approved')return false;
   const p=worldQualityProfile(c.gameType,'retro');if(!p?.playable)return false;
-  const required=[...p.environment,...Object.keys(p.roles),...p.items,...(c.gameType==='runner'?[]:['enemy_chaser','enemy_ranged'])];
+  const required=c.catalogWorldPreview===NATIVE_WORLD_KEY?universalWorldSlots(c.gameType,'retro'):[...p.environment,...Object.keys(p.roles),...p.items,...(c.gameType==='runner'?[]:['enemy_chaser','enemy_ranged'])];
   return required.every(slot=>{const img=c.preloadedImages?.[slot],m=c.assetMeta?.slots?.[slot];return img&&m?.provider==='catalog'&&(img.naturalWidth||img.width)===m.width&&(img.naturalHeight||img.height)===m.height;});
 }
 export function fitCatalogActor(actor,frames,target,topdown,player=false){

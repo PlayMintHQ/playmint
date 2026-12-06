@@ -13,7 +13,7 @@ export default function CatalogWorldReview(){
  const [config,setConfig]=useState(null),[error,setError]=useState('');
  useEffect(()=>{if(!entry)return;let cancelled=false;loadCatalogWorld(entry.gameType).then(art=>{
   const {settings,label,bossDesign,tags,...game}=entry;
-  const base={...game,...art,themeKey:'forest',artFamily:'retro',artFamilyChoice:'retro',dynamicAssetUrls:true,catalogWorldPreview:NATIVE_WORLD_KEY,layoutSeed:'native-mistwood-'+mode,gameName:'Mistwood — Native 2D — '+label};
+  const base={...game,...art,loot:{version:1,chests:true},themeKey:'forest',artFamily:'retro',artFamilyChoice:'retro',dynamicAssetUrls:true,catalogWorldPreview:NATIVE_WORLD_KEY,layoutSeed:'native-mistwood-'+mode,gameName:'Mistwood — Native 2D — '+label};
   base.assetMeta={...art.assetMeta,tags,...(bossDesign?{bossDesign}:{}),visualQuality:{version:1,direction:makeArtDirection(base,{})}};
   const next=applyNewGameSettings(base,{...settings,difficulty:5,levelCount:3});
   if(!cancelled)setConfig(next);
