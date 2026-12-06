@@ -1105,7 +1105,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
       setRegenState({progress:5,logs:['[LIBRARY] Selecting native 2D art...']});
       try{
         const result=await generateGameConfig(raw,()=>{},{mode:findGameMode(liveParams.gameType)?.key});
-        const config=await generateHybridCreator({...result.config,artFamilyChoice:liveParams.artFamilyChoice||liveParams.artFamily||'retro'},raw,{aiEnabled:!!import.meta.env.PLAYMINT_HYBRID_PREVIEW&&isGeminiConfigured()&&!readCacheOnlyFlag(),offlinePremium:true,generatePartial:completeLibraryVisuals,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,result.config.gameType)}),cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
+        const config=await generateHybridCreator({...result.config,artFamilyChoice:liveParams.artFamilyChoice||liveParams.artFamily||'retro'},raw,{aiEnabled:!!import.meta.env.PLAYMINT_HYBRID_PREVIEW&&isGeminiConfigured()&&!readCacheOnlyFlag(),offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,result.config.gameType)}),generatePartial:completeLibraryVisuals,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,result.config.gameType)}),cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
         if(token.cancelled)return {applied:false,summary:'Cancelled'};
         setGameKey(k=>k+1);setPresetKey('custom');setLiveParams(withNewGame(config));setIsGameOver(false);setGameOverData(null);
         return {applied:true,summary:'New library world loaded.'};
