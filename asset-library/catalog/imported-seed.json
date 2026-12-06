@@ -202,5 +202,31 @@
     "quality": "unreviewed",
     "status": "downloaded-quarantine",
     "runtimeApproved": false
+  },
+  {
+    "source": "kitbitz",
+    "sourceRef": "c67532ddf21cef61827de203344282cc9c2cecae",
+    "sourcePath": "kits/nature-kit/-Stone-H-L-Stone400@2x.png",
+    "path": "asset-library/quarantine/kitbitz/kits/nature-kit/-Stone-H-L-Stone400@2x.png",
+    "gitBlob": "deec07ab9b4b29002bd2e7617f4d2762ecf3e050",
+    "bytes": 11386,
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://github.com/CaptExcellent/kits-library-assets/blob/c67532ddf21cef61827de203344282cc9c2cecae/LICENSE.md",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kitbitz",
+    "sourceRef": "c67532ddf21cef61827de203344282cc9c2cecae",
+    "sourcePath": "kits/medieval-kit/Banner-Metal-V-L-Stone700@2x.png",
+    "path": "asset-library/quarantine/kitbitz/kits/medieval-kit/Banner-Metal-V-L-Stone700@2x.png",
+    "gitBlob": "d40f2fbb4352cdbdc4b5b2499a0f69dc6cfb9987",
+    "bytes": 25522,
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://github.com/CaptExcellent/kits-library-assets/blob/c67532ddf21cef61827de203344282cc9c2cecae/LICENSE.md",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
   }
 ]
