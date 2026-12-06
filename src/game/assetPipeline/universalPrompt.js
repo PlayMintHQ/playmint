@@ -9,7 +9,7 @@ const themes=[
  {id:'sahel-village',theme:'desert',match:/\b(?:african village|village africain|village africaine|village d afrique|village du sahel|sahelian village|village sahelien)\b/,scenery:['stone hut','baobab tree','acacia tree'],material:'mud brick',obstacle:'termite mound',gate:'fence gate',palette:['#e4b979','#c9a46c','#a97b46','#714b33'],name:'Village du Sahel'},
  {id:'savanna',theme:'desert',match:/\b(?:savanna|savannah|savane|sahel)\b/,scenery:['baobab tree','acacia tree','grass tuft'],material:'mud brick',obstacle:'termite mound',gate:'fence gate',palette:['#e8c986','#c9ae6b','#a97b46','#78523a'],name:'Savanna'},
  {id:'egypt',theme:'desert',match:/\b(?:egypt|egyptian|egypte|egyptien|egyptienne|pyramids|pyramides)\b/,scenery:['pyramid','palm tree','sand pile'],material:'sandstone block',obstacle:'sandstone block',gate:'castle gate',palette:['#f3d9a1','#d9b477','#bc925a','#8e683f'],name:'Egypt'},
- {id:'desert',theme:'desert',match:/\b(?:desert|sahara|sand dunes|dunes de sable)\b/,scenery:['sand pile','saguaro cactus','rock pile'],material:'sandstone block',obstacle:'rock pile',gate:'fence gate',palette:['#efd6a4','#d4b481','#b68c60','#89603e'],name:'Desert'},
+ {id:'desert',theme:'desert',match:/\b(?:desert|sahara|sand dunes|dunes de sable)\b/,scenery:['sand pile','palm tree','rock pile'],material:'sandstone block',obstacle:'rock pile',gate:'fence gate',palette:['#efd6a4','#d4b481','#b68c60','#89603e'],name:'Desert'},
  {id:'rural-village',theme:'forest',match:/\b(?:village|cottage|hamlet|hameau)\b/,scenery:['cottage','log cabin','grass tuft'],material:'mud brick',obstacle:'rock pile',gate:'fence gate',palette:['#a9c5a4','#7e9c6d','#718653','#5a4833'],name:'Village'}
 ];
 const actors=[
@@ -22,7 +22,7 @@ export function analyzeUniversalPrompt(config,prompt){
  const profile=worldQualityProfile(mode,family);
  const matches=themes.filter(w=>w.match.test(p));
  // Specific geographic or architecture cues outrank generic "village" and desert.
- const exact=matches.filter(w=>w.id!=='rural-village'&&w.id!=='desert');
+ const exact=matches.filter(w=>w.id!=='rural-village'&&w.id!=='desert'&&!(w.id==='savanna'&&matches.some(m=>m.id==='sahel-village')));
  const world=exact.length===1?exact[0]:exact.length>1?null:matches.find(w=>w.id==='desert')||matches[0]||null;
  const mixed=exact.length>1||!!(world&&extraWorld.test(p))||!!(world?.id==='rural-village'&&/\b(?:afric\w*|asia\w*|japon\w*|chinois\w*|china|indian|indien\w*)\b/.test(p));
  const namedCast=actors.filter(([,re])=>re.test(p)).map(([id])=>id);
