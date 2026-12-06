@@ -371,6 +371,7 @@ const CreatorPanel = ({
           <ArtFamilySelect value={chosenStyle} onChange={value=>{setStyleDraft(value);setStyleResult('');}} disabled={styleBusy||promptBusy} inGame />
           <small>Current style: {liveParams.artFamily || 'retro'} · Library-only preview · No Gemini.</small>
           <button type="button" className="pm-btn pm-btn-primary" disabled={styleBusy||promptBusy||chosenStyle===liveParams.artFamily} onClick={handleStyleApply}>{styleBusy?'Loading artwork…':'Apply style to this game'}</button>
+          {liveParams.assetMeta?.styleStudy && <p className="pm-beta-setting-help" role="status">Experimental style reconstruction of this game, not a certified premium art pack.</p>}
           {styleResult && <p className="pm-beta-setting-help" role="status">{styleResult}</p>}
         </SettingsGroup>}
         <SettingsGroup title="Gameplay & difficulty">
