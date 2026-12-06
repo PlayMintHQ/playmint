@@ -1,3 +1,5 @@
+import {analyzeUniversalPrompt,canComposePrompt} from './universalPrompt.js';
+import {composePromptWorld} from './modularPromptWorld.js';
 import {attachAtlasVariants} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
@@ -7,7 +9,9 @@ import {resolveFamily} from '../visualQuality/families.js';
 import {selectCreatorCatalog,generateCatalogCreator} from './catalogCreator.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
-export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false}={}){
+export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,universal=false}={}){
+ const semantic=universal?analyzeUniversalPrompt(config,prompt):null;
+ if(universal&&native&&canComposePrompt(semantic))return {route:'modular',family:semantic.family,semantic};
  const expanded=selectExpandedWorld(config,prompt);
  if(expanded&&(expanded.family==='retro'?native:offlinePremium))return {route:'expanded',world:expanded.id,family:expanded.family};
  const choice=selectCreatorCatalog(config,prompt);
@@ -18,12 +22,13 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants}={}){
- const choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium});
+export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,restoreExact}={}){
+ const choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal});
+ const semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
- if(['expanded','native','offline-premium'].includes(choice.route)){
+ if(['modular','expanded','native','offline-premium'].includes(choice.route)){
   const fn=choice.route==='expanded'?generateExpanded:choice.route==='native'?generateNative:generateOffline;
-  let base=await fn(config,prompt,{overrides,onProgress,cancelToken});
+  let base=choice.route==='modular'?await compose(config,semantic,{overrides,onProgress,cancelToken}):await fn(config,prompt,{overrides,onProgress,cancelToken});
   // Lightweight injected test fixtures and legacy callers retain their contract.
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
   base=await attachVariants(base,prompt,{onProgress,cancelToken});
@@ -31,7 +36,8 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
   const coverage=await plan(base,prompt);
   if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
   const needed=partialVisualSlots(coverage);
-  const pendingNonStatic=coverage.visual.pendingAnimatedOrReward||[];
+  const pendingNonStatic=[...(coverage.visual.pendingAnimatedOrReward||[]),...(base.assetMeta?.universalPrompt?.pending||[])];
+  if(semantic)coverage.promptRequirements={world:semantic.world,family:semantic.family,mode:semantic.mode,namedCast:semantic.namedCast,monsters:semantic.monsters};
   if(needed.length){
    // No full-world regeneration when a compatible world already exists.
    if(!aiEnabled||typeof generatePartial!=='function'){
@@ -50,6 +56,16 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
   onProgress?.('[LIBRARY] '+coverage.visual.reused.length+' core slots reused; audio library and legacy fallbacks planned.',95);
   return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:needed.length?'hybrid-partial':pendingNonStatic.length?'library-only-fallback':'library-only',completedSlots:needed,pendingSlots:pendingNonStatic.map(d=>d.slot)}}};
  }
+ if(universal&&typeof restoreExact==='function'){
+  onProgress?.('[CACHE] Checking exact compatible artwork before requesting new art.',74);
+  let cached;try{cached=await restoreExact({config:{...config,artFamily:semantic.family},userPrompt:prompt,onProgress,cancelToken,cacheOnlyOverride:true,exactOnly:true});}catch(e){if(e?.cancelled)throw e;}
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  if(cached?.fromCache&&!cached.staticBoot&&cached.config?.gameType===config.gameType&&cached.config?.artFamily===semantic.family&&cached.assetMeta?.visualQuality?.coherence?.complete&&hasPremiumCoreImages(cached.preloadedImages,semantic.family,config.gameType)&&cached.preloadedImages?.loot_chest&&cached.preloadedImages?.loot_chest_open){
+   const restored=applyNewGameSettings({...config,...cached.config,sourcePrompt:prompt,dynamicAssetUrls:true,preloadedImages:cached.preloadedImages,assetMeta:cached.assetMeta,loot:{...config.loot,version:1,chests:true}},overrides);
+   const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
+  }
+ }
+ if(choice.route==='unavailable'&&universal){const e=Error('No complete compatible library artwork was found for this prompt and selected style. Gemini is currently disabled. Your prompt and mode are unchanged.');e.kind='hybrid-unavailable';e.promptRequirements=semantic;throw e;}
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
  onProgress?.('[LIBRARY] No complete native match. Checking compatible cached and catalog artwork before requesting missing art.',75);
@@ -59,5 +75,5 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
  const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
  const coverage=await plan(result,prompt);
- return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid'}}};
+ return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
 }
