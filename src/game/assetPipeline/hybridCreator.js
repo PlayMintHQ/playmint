@@ -1,4 +1,5 @@
-import {attachAtlasPickup} from './fullPixelAtlas.js';
+import {attachAtlasVariants} from './fullPixelAtlas.js';
+import {attachContextualVariants} from './contextualVariants.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
 import {selectExpandedWorld,generateExpandedWorld} from './expandedWorlds.js';
 import { selectOfflinePremium,generateOfflinePremium } from './offlinePremiumCreator.js';
@@ -17,7 +18,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasPickup}={}){
+export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants}={}){
  const choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium});
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  if(['expanded','native','offline-premium'].includes(choice.route)){
@@ -25,6 +26,7 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
   let base=await fn(config,prompt,{overrides,onProgress,cancelToken});
   // Lightweight injected test fixtures and legacy callers retain their contract.
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
+  base=await attachVariants(base,prompt,{onProgress,cancelToken});
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
   const coverage=await plan(base,prompt);
   if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
