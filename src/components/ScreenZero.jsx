@@ -1,4 +1,5 @@
 import { OFFLINE_PREMIUM_EXAMPLES } from '../game/assetPipeline/offlinePremiumCreator.js';
+import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.js';
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
 import { generateHybridCreator } from '../game/assetPipeline/hybridCreator.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
@@ -13,7 +14,7 @@ import { GAME_PRESETS } from '../gameConfig';
 import { applyNewGameSettings, applyDifficultyPreset } from '../game/gameplaySettings';
 import { NORMAL_DIFFICULTY } from '../game/progression';
 import { generateGameConfig } from '../game/geminiService';
-import { isGeminiConfigured, createCancelToken, regenerateAssetSlots } from '../game/assetPipeline';
+import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
 import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, buildPromptFallback, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
 import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld, recordQuickStartPick, readRecent, quickStartTitle } from '../game/quickStart';
 import { withGameAdmission } from '../game/assetPipeline/gameAdmissionClient.js';
@@ -534,7 +535,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       await nextPaint();
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
-        const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),offlinePremium:true,generatePartial:regenerateAssetSlots,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
+        const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),offlinePremium:true,generatePartial:completeLibraryVisuals,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
         if(token.cancelled)return;
         if(isOverlay){setTransitionPhase('done');onGenerate('custom',config);}
         else onStartTransition(config);
