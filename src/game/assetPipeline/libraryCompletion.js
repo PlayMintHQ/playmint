@@ -15,7 +15,7 @@ export async function completeLibraryVisuals({config,instruction='',slots,onProg
  if(slots.length>6)throw Error('Too many targeted improvements for one preview generation.');
  return withGameAdmission(undefined,async admission=>{
   const regular=slots.filter(s=>staticSlots.has(s));
-  const result=regular.length?await regenerateAssetSlots({config,instruction,slots:regular,onProgress,cancelToken,admission,maxImageCalls:6}):{preloadedImages:{},meta:{},cost:null};
+  const result=regular.length?await regenerateAssetSlots({config,instruction,slots:regular,onProgress,cancelToken,admission,maxImageCalls:Math.max(1,6-slots.filter(s=>special(s)).length)}):{preloadedImages:{},meta:{},cost:null};
   // Separate details use the same guarded image gateway, not an unrestricted key.
   if(!regular.length)resetUsageTally();
   const direction=config.assetMeta?.visualQuality?.direction;
