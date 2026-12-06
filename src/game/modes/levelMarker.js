@@ -121,5 +121,5 @@ export function createLevelMarker(scene, x, floorY, kind) {
     fontFamily:'sans-serif',fontStyle:'bold',fontSize:'12px',color:'#fff8ed',
     backgroundColor:'#171120',padding:{x:5,y:3}
   }).setOrigin(.5);
-  return scene.add.container(x,floorY,[image,label]).setDepth(-.25).setName(kind+'-'+shape+'-marker');
+  return scene.add.container(x,floorY,[image,label]).setDepth(-.25).setName(kind+'-'+legacyTheme+'-marker');
 }
