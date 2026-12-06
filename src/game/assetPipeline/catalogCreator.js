@@ -1,3 +1,4 @@
+import { attachSourceDetails } from './sourceDetailLibrary.js';
 import { resolveFamily } from '../visualQuality/families.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { NATIVE_WORLD_KEY, loadCatalogWorld } from './catalogWorldPreview.js';
@@ -44,5 +45,5 @@ export async function generateCatalogCreator(config,prompt,{overrides,onProgress
   visualQuality:{version:1,direction:makeArtDirection(base,{})},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},
   catalogCreator:{variant:choice.variant,coverage:'limited-native-forest',notApproved:true,worldPlan}};
  onProgress?.('[LIBRARY] '+Object.keys(art.preloadedImages).length+' slots loaded. No AI image calls.',95);
- return applyNewGameSettings(base,{difficulty:config.difficulty||5,...overrides});
+ return attachSourceDetails(applyNewGameSettings(base,{difficulty:config.difficulty||5,...overrides}));
 }
