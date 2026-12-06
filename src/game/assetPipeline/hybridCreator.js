@@ -9,15 +9,21 @@ import {resolveFamily} from '../visualQuality/families.js';
 import {selectCreatorCatalog,generateCatalogCreator} from './catalogCreator.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
+// A named unsupported cast must not pass simply because the background matches.
+function castFitsRoute(semantic,family,mode){
+ if(!semantic)return true;
+ const allowed=family==='retro'?(mode==='platformer'?['samurai','dragon']:mode==='runner'?['samurai']:[]):family==='cinematic'?['robot']:mode==='runner'?['knight','mage','barbarian']:mode==='platformer'?['knight','mage']:['mage'];
+ return semantic.namedCast.every(s=>allowed.includes(s));
+}
 export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,universal=false}={}){
  const semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(universal&&native&&canComposePrompt(semantic))return {route:'modular',family:semantic.family,semantic};
  const expanded=selectExpandedWorld(config,prompt);
- if(expanded&&(expanded.family==='retro'?native:offlinePremium))return {route:'expanded',world:expanded.id,family:expanded.family};
+ if(expanded&&!semantic?.recipe&&castFitsRoute(semantic,expanded.family,config.gameType)&&(expanded.family==='retro'?native:offlinePremium))return {route:'expanded',world:expanded.id,family:expanded.family};
  const choice=selectCreatorCatalog(config,prompt);
- if(native&&choice.matched)return {route:'native',variant:choice.variant};
+ if(native&&choice.matched&&!semantic?.recipe&&castFitsRoute(semantic,'retro',config.gameType))return {route:'native',variant:choice.variant};
  const offline=offlinePremium?selectOfflinePremium(config,prompt):null;
- if(offline)return {route:'offline-premium',family:offline.family};
+ if(offline&&!semantic?.recipe&&castFitsRoute(semantic,offline.family,config.gameType))return {route:'offline-premium',family:offline.family};
  return {route:aiEnabled?'hybrid':'unavailable',family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt)};
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
