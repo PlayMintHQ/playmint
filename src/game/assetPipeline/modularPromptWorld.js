@@ -42,26 +42,47 @@ export function selectEnvironmentComponents(plan,records){
 async function render(plan,components){
  const w=plan.recipe;const images={};
  for(const [subject,rows] of Object.entries(components))images[subject]=await Promise.all(rows.map(decode));
- const {c:bg,x}=canvas(256,128);const p=w.palette;
- x.fillStyle=p[0];x.fillRect(0,0,256,128);
- // Distant landscape, then separately selected original architecture and flora.
- x.fillStyle=p[1];for(let i=0;i<256;i+=4){const h=12+Math.round(9*Math.sin(i/26)+4*Math.cos(i/11));x.fillRect(i,78-h,4,h+50);}
- x.fillStyle=p[2];x.fillRect(0,92,256,36);
- const seed=seedInt(plan.prompt);
+ const W=512,H=256,{c:bg,x}=canvas(W,H),p=w.palette,seed=seedInt(plan.prompt);
+ let state=seed||1;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)|0;return(state>>>0)/4294967296;};
+ const rgb=(hex,k)=>{const v=parseInt(hex.slice(1),16);return 'rgb('+[v>>16,(v>>8)&255,v&255].map(n=>Math.max(0,Math.min(255,Math.round(n*k)))).join(',')+')';};
+ // Draw the horizon in the upper third, so portrait cover-cropping does not
+ // magnify a tiny strip of scenery below an empty sky.
+ for(let y=0;y<H;y++){x.fillStyle=rgb(p[0],.90+.13*Math.min(1,y/104));x.fillRect(0,y,W,1);}
+ for(let layer=0;layer<3;layer++){
+  x.fillStyle=rgb(p[1],1-layer*.045);
+  for(let px=0;px<W;px+=2){const y=65+layer*19+Math.round(9*Math.sin(px/(42+layer*12)+layer)+4*Math.cos(px/19));x.fillRect(px,y,2,H-y);}
+ }
+ x.fillStyle=p[2];x.fillRect(0,128,W,128);
+ // Distant and middle source objects stay small; foreground architecture
+ // fills the frame without scaling a 16px object into a huge 32px pixel.
  const order=w.scenery;
- for(let layer=0;layer<2;layer++){
-  for(let i=0;i<9;i++){
+ for(let layer=0;layer<4;layer++){
+  const count=[24,17,13,9][layer],scale=[1,2,2,3][layer],baseline=[113,148,185,235][layer];
+  for(let i=0;i<count;i++){
    const subject=order[(i+layer)%order.length],variants=images[subject],im=variants[(i+layer+seed)%variants.length];
-   const large=!/grass tuft|sand pile/.test(subject);const scale=large?(layer?2:1):1;
-   const size=16*scale,px=(i*29+((seed>>>((i%4)*4))&7)+layer*11)%256,py=(layer?112:91)-size;
-   x.globalAlpha=layer?1:.70;x.drawImage(im,px,py,size,size);
+   const large=!/grass tuft|sand pile/.test(subject);const size=16*(large?scale:1);
+   const px=Math.floor((i+.3+rand()*.45)*W/count)-size/2,py=baseline-size+Math.floor(rand()*11);
+   x.globalAlpha=[.65,.85,1,1][layer];x.drawImage(im,Math.round(px),py,size,size);
   }
  }x.globalAlpha=1;
- const tile=(width,height)=>{const {c,x}=canvas(width,height);x.fillStyle=p[3];x.fillRect(0,0,width,height);
+ // Small ground accents create readable layers rather than a random checkerboard.
+ for(let i=0;i<3300;i++){
+  const px=Math.floor(rand()*W),py=139+Math.floor(rand()*(H-139));
+  x.fillStyle=rgb(p[2],.80+rand()*.33);x.fillRect(px,py,1+Math.floor(rand()*4),1);
+ }
+ const tile=(width,height)=>{const {c,x}=canvas(width,height);
   const a=images[w.material][0];const sample=canvas(16,16);sample.x.drawImage(a,0,0);const data=sample.x.getImageData(0,0,16,16).data;
-  const colors=[];for(let i=0;i<data.length;i+=4)if(data[i+3]&&data[i]+data[i+1]+data[i+2]>100)colors.push('rgb('+data[i]+','+data[i+1]+','+data[i+2]+')');
+  const colors=[];for(let i=0;i<data.length;i+=4)if(data[i+3]&&data[i]+data[i+1]+data[i+2]>100)colors.push([data[i],data[i+1],data[i+2]]);
   if(!colors.length)throw Error('No source palette');
-  for(let y=2;y<height;y+=2)for(let k=0;k<width;k+=2){const n=(k*23+y*19+seed)%colors.length;x.fillStyle=colors[n];x.fillRect(k,y,2,2);}
+  colors.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const median=colors[Math.floor(colors.length*.56)];
+  const tone=k=>'rgb('+median.map(v=>Math.max(0,Math.min(255,Math.round(v*k)))).join(',')+')';
+  for(let y=0;y<height;y++){x.fillStyle=tone(.98-.26*y/height+.04*Math.sin(y*.34));x.fillRect(0,y,width,1);}
+  // Sparse contiguous strata, small stones, and cracks; terrain period is unchanged.
+  for(let i=0;i<Math.floor(width*height*.22);i++){
+   const k=Math.floor(rand()*width),y=3+Math.floor(rand()*Math.max(1,height-3));
+   x.fillStyle=tone(i%4===0?.73:i%4===1?1.12:.94);
+   const length=1+Math.floor(rand()*5);x.fillRect(k,y,length,1);if(k+length>width)x.fillRect(0,y,k+length-width,1);
+  }
   x.fillStyle=p[2];x.fillRect(0,0,width,2);x.fillStyle=p[1];x.fillRect(0,0,width,1);return c;};
  const sprite=subject=>{const {c,x}=canvas(16,16);x.drawImage(images[subject][0],0,0);return c;};
  return {background_far:await canvasImage(bg,2),floor:await canvasImage(tile(64,32),2),platform:await canvasImage(tile(64,16),2),obstacle:await canvasImage(sprite(w.obstacle),4),exit_exit:await canvasImage(sprite(w.gate),4),exit_finish:await canvasImage(sprite(w.gate),4),exit_boss:await canvasImage(sprite(w.gate),4)};
@@ -83,12 +104,12 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
   const refs=subjects.flatMap(s=>selected[s]).map(r=>({rowId:r.id,subject:r.subject,sha256:r.sha256,tokenSha256:r.tokenSha256}));
   images[slot]=im;slots[slot]={provider:'catalog',role:slot,width:im.naturalWidth||im.width,height:im.naturalHeight||im.height,medium:'atlas-composite-preview',sourceArchiveSha256:HASH,sources:refs,qualification:'preview-candidate-not-commercially-approved',family:'retro',world,view:'side',...(slot.startsWith('exit_')?{kind:slot.slice(5),tileable:false}:{})};
  }
- const pending=[];
+ const pending=[{slot:'player',subject:'world-compatible animated hero',reason:'modular world currently reuses an unrelated native cast'},...(config.gameType==='platformer'?[{slot:'enemy',subject:'world-compatible animated creature',reason:'native placeholder cast requires replacement'},{slot:'boss',subject:'world-compatible animated guardian',reason:'native placeholder cast requires replacement'}]:[])];
  if(plan.monsters&&config.gameType==='runner')pending.push({slot:'gameplay',subject:'active monsters',reason:'runner has no combat encounter mechanic'});
  // Generic source actors are explicitly marked as reused, never claimed as a
  // new culturally specific animated cast.
  next.assetMeta={...base.assetMeta,slots,tags:[w.id,w.theme],visualQuality:{version:1,direction},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},catalogCreator:{coverage:'modular-original-sprite-composition',notApproved:true},universalPrompt:{world:w.id,sourceSubjects:Object.keys(selected),genericCastReused:true,pending,commerciallyApproved:false}};
  const out=await details(applyNewGameSettings(next,{difficulty:config.difficulty||5,...overrides}));stop();
- onProgress?.('[PROMPT] '+Object.keys(selected).length+' source categories assembled; existing compatible animated cast reused.',92);
+ onProgress?.('[PROMPT] '+Object.keys(selected).length+' source categories assembled; animated cast remains a placeholder pending contextual qualification.',92);
  return out;
 }
