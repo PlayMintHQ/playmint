@@ -33,6 +33,11 @@ export default class GameManagerScene extends Phaser.Scene {
     // Hook loader listeners for rich console debugging and UI synchronization
     this.load.on('loaderror', (fileObj) => {
       const errorMsg = `Phaser Preloader failed to load asset key "${fileObj.key}" from URL: ${fileObj.url}`;
+      // Catalog pickups are optional: use the built-in coin fallback if unavailable.
+      if (String(fileObj.key).startsWith('lab_catalog_')) {
+        console.warn('[Optional catalog asset]', errorMsg);
+        return;
+      }
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
@@ -66,7 +71,7 @@ export default class GameManagerScene extends Phaser.Scene {
     if (this.gameConfig?.survivalPreview === true) {
       for (const [key,subject] of [['lab_catalog_heart','heart'],['lab_catalog_supply','gem']]) {
         const asset = previewPickup(this.gameConfig.themeKey || 'forest', 'survival', subject);
-        if (asset) this.load.image(key, asset.url);
+        if (asset) this.load.image(key, new URL(asset.url, window.location.origin).href);
       }
     }
     this.load.image('ground', 'assets/ground.png');
