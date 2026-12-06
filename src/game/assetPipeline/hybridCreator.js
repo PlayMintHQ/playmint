@@ -1,5 +1,5 @@
 import {analyzeUniversalPrompt,canComposePrompt} from './universalPrompt.js';
-import {composePromptWorld} from './modularPromptWorld.js';
+import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
 import {attachAtlasVariants} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
@@ -22,13 +22,21 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,restoreExact}={}){
- const choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal});
- const semantic=universal?analyzeUniversalPrompt(config,prompt):null;
+export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact}={}){
+ let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal});
+ let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
+ let openBase=null;
+ if(universal&&native&&['unavailable','hybrid'].includes(choice.route)){
+  const open=await resolveOpen(semantic);
+  if(open&&canComposePrompt(open)){
+   try{openBase=await compose(config,open,{overrides,onProgress,cancelToken});semantic=open;choice={route:'modular',family:open.family,semantic};}
+   catch(e){if(e?.cancelled)throw e;onProgress?.('[LIBRARY] Open scenery candidates could not be verified; checking compatible cache.',74);}
+  }
+ }
  if(['modular','expanded','native','offline-premium'].includes(choice.route)){
   const fn=choice.route==='expanded'?generateExpanded:choice.route==='native'?generateNative:generateOffline;
-  let base=choice.route==='modular'?await compose(config,semantic,{overrides,onProgress,cancelToken}):await fn(config,prompt,{overrides,onProgress,cancelToken});
+  let base=choice.route==='modular'?(openBase||await compose(config,semantic,{overrides,onProgress,cancelToken})):await fn(config,prompt,{overrides,onProgress,cancelToken});
   // Lightweight injected test fixtures and legacy callers retain their contract.
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
   base=await attachVariants(base,prompt,{onProgress,cancelToken});
