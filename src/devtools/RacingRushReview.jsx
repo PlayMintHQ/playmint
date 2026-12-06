@@ -2,14 +2,14 @@ import React,{useEffect,useRef,useState} from 'react';
 import {planLibraryPack} from '../game/assetLibrary/resolve.js';
 import {racingSeed} from '../game/assetLibrary/racingSeed.js';
 import {createRace,startRace,stepRace,TRACK_LENGTH} from '../game/modes/racingRushSimulation.js';
-const need={mode:'racing-rush',kind:'vehicle',family:'arcade-flat',geometry:'car-topdown-upright',states:['drive','turn']};
+const need={mode:'racing-rush',kind:'vehicle',family:'arcade-flat',styleKey:'kenney-racing-flat-v1',geometry:'car-topdown-upright',states:['drive','turn']};
 const plan=planLibraryPack({player:{...need,role:'vehicle',query:'blue car'},opponent:{...need,role:'opponent',query:'black car'}},racingSeed,{scope:'prototype'});
 const initial=()=>({phase:'ready',distance:0,speed:0,health:100,boost:100,rival:0,passed:0});
 export default function RacingRushReview(){
  const canvas=useRef(null),state=useRef(createRace()),input=useRef({}),[hud,setHud]=useState(initial),[ready,setReady]=useState(false),[error,setError]=useState('');
  function restart(){state.current=startRace(createRace());input.current={};setHud({...state.current});}
  useEffect(()=>{
-  let dead=false,raf=0,last=0,display=0;
+  let dead=false,raf=0,last=0,display=0,lastPhase='ready';
   const images={};
   if(plan.missing.length){setError('Missing approved prototype assets');return;}
   const keys={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowDown:'brake',s:'brake',ArrowUp:'boost',' ':'boost'};
@@ -21,7 +21,7 @@ export default function RacingRushReview(){
    const draw=t=>{
     if(dead)return;
     const c=canvas.current,ctx=c?.getContext('2d');if(!ctx)return;
-    const dt=last?Math.min(.05,(t-last)/1000):0;last=t;
+    const dt=last&&!document.hidden?Math.min(.05,(t-last)/1000):0;last=t;
     const s=stepRace(state.current,dt,input.current);
     const W=c.width,H=c.height,roadX=45,roadW=W-90,laneW=roadW/3,playerY=H*.75;
     ctx.fillStyle='#153c37';ctx.fillRect(0,0,W,H);
@@ -36,7 +36,7 @@ export default function RacingRushReview(){
     if(s.cooldown<=0||Math.floor(t/90)%2===0)car(images.player,position(s.x),playerY);
     const finishY=playerY-(TRACK_LENGTH-s.distance)*2.4;
     if(finishY>-20&&finishY<H){for(let i=0;i<15;i++){ctx.fillStyle=i%2?'#ffffff':'#10141c';ctx.fillRect(roadX+i*roadW/15,finishY,roadW/15+1,12);}}
-    if(t-display>80||s.phase!==hud.phase){setHud({...s});display=t;}
+    if(t-display>80||s.phase!==lastPhase){setHud({...s});display=t;lastPhase=s.phase;}
     raf=requestAnimationFrame(draw);
    };raf=requestAnimationFrame(draw);
   }).catch(e=>{if(!dead)setError(e.message)});
@@ -47,6 +47,7 @@ export default function RacingRushReview(){
  <header style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong style={{fontSize:20}}>PlayMint · Racing Rush</strong><small>Lab V0.1</small></header>
  <p style={{fontSize:13,color:'#a2c6c1'}}>Prototype autonome · 0 appel IA · assets CC0</p>
  <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:5,fontSize:13,marginBottom:8}}><span>Course {Math.min(100,Math.floor(hud.distance/TRACK_LENGTH*100))}%</span><span>Vitesse {Math.round(hud.speed)}</span><span>Dépassés {hud.passed}</span><span>Vie {Math.round(hud.health)}%</span><span>Boost {Math.round(hud.boost)}%</span><span>{hud.distance>=hud.rival?'En tête':'Poursuite'}</span></div>
+ <div style={{display:'grid',gap:4,marginBottom:8,fontSize:11}}>{[['Vous',hud.distance,'#6ad3da'],['Rival',hud.rival,'#d7a271']].map(([label,distance,color])=><div key={label} style={{display:'flex',alignItems:'center',gap:6}}><span style={{width:30}}>{label}</span><div style={{flex:1,height:5,background:'#34454d',borderRadius:5}}><div style={{width:Math.min(100,distance/TRACK_LENGTH*100)+'%',height:5,background:color,borderRadius:5}}/></div></div>)}</div>
  <div style={{position:'relative'}}><canvas ref={canvas} width={360} height={480} style={{width:'100%',maxHeight:'56dvh',objectFit:'contain',display:'block',borderRadius:12,background:'#223137'}}/>
  {hud.phase!=='running'&&<div style={{position:'absolute',inset:0,display:'grid',placeContent:'center',textAlign:'center',background:'#10141caa',borderRadius:12,padding:12}}><h2>{error||({ready:'Prêt à courir ?',win:'Victoire !',finish:'Arrivée !',crash:'Voiture accidentée'})[hud.phase]}</h2><button disabled={!ready} onClick={restart} style={{padding:14,border:0,borderRadius:12,background:'#86e0ba',color:'#12201d',fontWeight:700}}>{hud.phase==='ready'?'Démarrer':'Rejouer'}</button></div>}</div>
  <div style={{display:'flex',gap:6,marginTop:10}}>{ctrl('left','←')}{ctrl('right','→')}{ctrl('brake','Frein')}{ctrl('boost','Boost')}</div>

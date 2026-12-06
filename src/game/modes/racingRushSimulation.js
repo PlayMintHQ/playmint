@@ -24,7 +24,7 @@ export function stepRace(s,dt,input={}){
  for(const car of s.traffic){
   car.distance+=car.speed*dt;
   const ahead=car.distance-s.distance;
-  if(!car.hit&&Math.abs(ahead)<15&&Math.abs(s.x-car.lane)<.43&&s.cooldown===0){
+  if(!car.hit&&Math.abs(ahead)<38&&Math.abs(s.x-car.lane)<.54&&s.cooldown===0){
    car.hit=true;s.health=Math.max(0,s.health-25);s.speed*=.46;s.cooldown=.85;s.hitCount++;
   }
   if(ahead<-18&&!car.passed){car.passed=true;s.passed++;}
