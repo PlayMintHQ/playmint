@@ -1,3 +1,4 @@
+import { completeLibraryVisuals } from './game/assetPipeline/libraryCompletion.js';
 import { generateHybridCreator } from './game/assetPipeline/hybridCreator.js';
 import { artworkSourceNotice } from './game/visualQuality/coherence.js';
 import { QuotaOffer } from './components/CommercialPreview';
@@ -11,8 +12,8 @@ import CreatorPanel from './components/CreatorPanel';
 import ScreenZero from './components/ScreenZero';
 import { GAME_PRESETS } from './gameConfig';
 import { generateGameConfig } from './game/geminiService';
-import { regenerateAssetSlots, createCancelToken } from './game/assetPipeline';
-import { generateOrRestoreAssets, forkGameArt, makePromptKey, getGameById, THEME_KEYS, isGuestLimit } from './game/assetCache';
+import { regenerateAssetSlots, createCancelToken, isGeminiConfigured } from './game/assetPipeline';
+import { generateOrRestoreAssets, forkGameArt, makePromptKey, getGameById, THEME_KEYS, isGuestLimit, readCacheOnlyFlag } from './game/assetCache';
 import { frameImageFromSheet } from './game/assetPipeline/postprocess';
 import { encodeShareConfig, decodeShareConfig, hydrateAssetMetaLite, stripForShare } from './game/shareLink';
 import { generateTitle } from './game/promptUtils';
@@ -1098,13 +1099,13 @@ function App({ storedReview = null, reviewInstructions = null }) {
   }, [hasStarted, authStatus, liveParams.saveRunId, liveParams.gameId]);
 
   const handlePromptGenerate = async (promptText) => {
-    if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&liveParams.catalogWorldPreview){
+    if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&(liveParams.catalogWorldPreview||liveParams.assetMeta?.assetPlan)){
       const raw=promptText.trim();if(!raw)return {applied:false,summary:'Enter a new library-world prompt.'};
       const token=beginEdit();setIsMenuOpen(false);setIsQuickEditOpen(false);
       setRegenState({progress:5,logs:['[LIBRARY] Selecting native 2D art...']});
       try{
         const result=await generateGameConfig(raw,()=>{},{mode:findGameMode(liveParams.gameType)?.key});
-        const config=await generateHybridCreator({...result.config,artFamilyChoice:liveParams.artFamilyChoice||liveParams.artFamily||'retro'},raw,{aiEnabled:false,offlinePremium:true,cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
+        const config=await generateHybridCreator({...result.config,artFamilyChoice:liveParams.artFamilyChoice||liveParams.artFamily||'retro'},raw,{aiEnabled:!!import.meta.env.PLAYMINT_HYBRID_PREVIEW&&isGeminiConfigured()&&!readCacheOnlyFlag(),offlinePremium:true,generatePartial:completeLibraryVisuals,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,result.config.gameType)}),cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
         if(token.cancelled)return {applied:false,summary:'Cancelled'};
         setGameKey(k=>k+1);setPresetKey('custom');setLiveParams(withNewGame(config));setIsGameOver(false);setGameOverData(null);
         return {applied:true,summary:'New library world loaded.'};
