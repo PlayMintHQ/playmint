@@ -1157,8 +1157,12 @@ export default class GameManagerScene extends Phaser.Scene {
       actor.setRotation(0);
       const speed=Math.hypot(actor.body.velocity.x,actor.body.velocity.y);
       const elapsed=actor._artAttackAt==null?Infinity:now-actor._artAttackAt;
-      const action=elapsed>=0&&elapsed<300?'attack':speed>8?'walk':'idle';
-      const pose=nativePixelFrame(frames,action,actor._nativeAim,action==='attack'?elapsed:now)||nativePixelFrame(frames,speed>8?'walk':'idle',actor._nativeAim,now);
+      const hurt=(actor._premiumHurtUntil||0)>now;
+      const firing=elapsed>=0&&elapsed<300;
+      const desired=hurt?'hurt':firing?(actor===this.player?'fire':'attack'):speed>8?'walk':'idle';
+      const action=desired==='fire'&&!frames.directions.down?.fire?'attack':desired;
+      const animTime=hurt?Math.max(0,160-(actor._premiumHurtUntil-now)):firing?elapsed:now;
+      const pose=nativePixelFrame(frames,action,actor._nativeAim,animTime)||nativePixelFrame(frames,speed>8?'walk':'idle',actor._nativeAim,now);
       if(pose){actor.anims.stop();actor.setFrame(pose.frame);}
       return;
     }
