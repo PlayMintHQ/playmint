@@ -9,9 +9,9 @@ function hash(text) {
   let n=2166136261; for(const c of String(text)){ n^=c.charCodeAt(0);n=Math.imul(n,16777619); } return n>>>0;
 }
 const matchesSubject=(rec,prompt)=>{
- const p=normalize(prompt),s=normalize(rec.subject);
- if(/\b(crystal|crystals|cristal|cristaux|gem|gems|gemme)\b/.test(p)&&rec.kind==='collectible')return /crystal|gem|treasure/.test(s);
- if(/\b(rock|rocks|stone|stones|rocher|rochers|pierre|pierres)\b/.test(p)&&rec.kind==='obstacle')return /rock|stone|forest obstacle/.test(s);
+ const p=normalize(prompt),s=normalize(rec.subject+' '+rec.member);
+ if(/\b(crystal|crystals|cristal|cristaux|gem|gems|gemme)\b/.test(p)&&rec.kind==='collectible')return /crystal|gem/.test(s);
+ if(/\b(rock|rocks|stone|stones|rocher|rochers|pierre|pierres)\b/.test(p)&&rec.kind==='obstacle')return /rock|stone/.test(s);
  if(/\b(crate|crates|caisse|caisses)\b/.test(p)&&rec.kind==='obstacle')return /crate/.test(s);
  if(/\b(castle|chateau|fortress|forteresse)\b/.test(p)&&rec.role==='exit')return /castle|medieval|stone gate/.test(s);
  if(/\b(vault|airlock|sas|hatch)\b/.test(p)&&rec.role==='exit')return /vault|airlock|hatch/.test(s);
