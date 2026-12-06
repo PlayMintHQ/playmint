@@ -1,0 +1,96 @@
+{
+  "asOf": "2026-12-06",
+  "defaultState": "quarantine",
+  "sources": [
+    {
+      "id": "pixel-art-atlas",
+      "url": "https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m",
+      "download": "https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m/resolve/main/pixel-art-16x16-1.4m.zip",
+      "license": "CC0-1.0 declared",
+      "evidence": "https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m/blob/main/LICENSE",
+      "reportedCount": 1409404,
+      "notes": "16x16 synthetic sprites; review IP and quality",
+      "state": "not downloaded"
+    },
+    {
+      "id": "kenney",
+      "url": "https://kenney.nl/assets",
+      "mirror": "https://github.com/shorepine/kenney/tree/3694c6879e487c108f55677be7dd2ca75b07cc3b",
+      "download": "https://codeload.github.com/shorepine/kenney/zip/3694c6879e487c108f55677be7dd2ca75b07cc3b",
+      "license": "CC0-1.0",
+      "evidence": "https://kenney.nl/support",
+      "notes": "Official free packs or pinned mirror",
+      "state": "indexed"
+    },
+    {
+      "id": "opengameart-cc0",
+      "url": "https://huggingface.co/datasets/nyuuzyou/OpenGameArt-CC0",
+      "license": "CC0 per original submission",
+      "evidence": "https://opengameart.org/content/faq",
+      "state": "verify individual submissions"
+    },
+    {
+      "id": "openclipart",
+      "url": "https://openclipart.org/",
+      "license": "CC0 declared",
+      "evidence": "https://openclipart.org/share?lang=fr",
+      "state": "approved bulk route needed"
+    },
+    {
+      "id": "kitbitz",
+      "url": "https://kitbitz.art/",
+      "license": "CC0 declared",
+      "evidence": "https://github.com/CaptExcellent/kits-library-assets",
+      "state": "verify official repository"
+    },
+    {
+      "id": "quaternius",
+      "url": "https://quaternius.com/assets.html",
+      "license": "mixed CC0/QAL",
+      "evidence": "https://quaternius.com/faq.html",
+      "state": "CC0 packs only"
+    },
+    {
+      "id": "kaykit",
+      "url": "https://github.com/KayKit-Game-Assets",
+      "license": "CC0 for verified packs",
+      "evidence": "https://kaylousberg.com/game-assets/character-animations",
+      "state": "official free packs"
+    },
+    {
+      "id": "polyhaven",
+      "url": "https://polyhaven.com/",
+      "license": "CC0",
+      "evidence": "https://polyhaven.com/license",
+      "access": "https://polyhaven.com/our-api",
+      "state": "respect API terms and attribution"
+    },
+    {
+      "id": "ambientcg",
+      "url": "https://ambientcg.com/",
+      "license": "CC0",
+      "evidence": "https://docs.ambientcg.com/license/",
+      "state": "official download route"
+    },
+    {
+      "id": "bigsoundbank",
+      "url": "https://bigsoundbank.com/",
+      "license": "verify individual rights",
+      "evidence": "https://bigsoundbank.com/licenses.html",
+      "state": "review"
+    },
+    {
+      "id": "freesound",
+      "url": "https://freesound.org/",
+      "license": "mixed",
+      "evidence": "https://freesound.org/docs/api/terms_of_use.html",
+      "state": "hold commercial API permission"
+    },
+    {
+      "id": "playmint-original",
+      "url": "internal:PlayMint_Asset_Starter.zip",
+      "license": "original procedural synthesis",
+      "state": "96 audio files in separate local starter archive"
+    }
+  ]
+}

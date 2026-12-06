@@ -1,0 +1,2 @@
+# External asset acquisition
+Candidates only. The pinned Kenney mirror contains 138 indexed 2D pack directories. Five packs have file-level inventories. No runtime promotion without source and license verification, quality review, art family, perspective, geometry and verified animation states. Keep large archives outside Git and Vercel. No paid calls, no storage deployment. Existing universal reuse contract remains the runtime gate. All external bulk archives remain to be downloaded.
