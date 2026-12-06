@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {selectCreatorCatalog} from '../src/game/assetPipeline/catalogCreator.js';
+import {selectCreatorCatalog,NATIVE_CREATOR_EXAMPLES} from '../src/game/assetPipeline/catalogCreator.js';
 import {catalogSlotSpecs} from '../src/game/assetPipeline/catalogWorldPreview.js';
 const config=gameType=>({gameType,artFamilyChoice:'retro'});
 test('French and English prompts choose different native compositions without switching mode',()=>{
@@ -25,4 +25,9 @@ test('variant uses different actual background or arena ground, not only a new n
   assert.notEqual(a.background_far.sha256,b.background_far.sha256);
   assert.throws(()=>catalogSlotSpecs(m,mode,'space'));
  }
+});
+
+test('every example displayed in the offline Creator is playable in its own mode',()=>{
+ for(const a of NATIVE_CREATOR_EXAMPLES){assert.equal(selectCreatorCatalog(config(a.gameType),a.prompt).matched,true,a.label);}
+ assert.equal(new Set(NATIVE_CREATOR_EXAMPLES.map(a=>a.gameType)).size,3);
 });

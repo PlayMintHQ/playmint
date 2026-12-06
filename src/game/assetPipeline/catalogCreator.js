@@ -13,6 +13,11 @@ const road=/\b(road|path|trail|chemin|sentier|route|clairiere|clearing)\b/;
 const unsupported=/\b(space|espace|astronaut\w*|astronaute\w*|alien\w*|extraterrestre\w*|planet\w*|planete\w*|cyberpunk|futuristic|futuriste|tokyo|japon|japan|afric\w*|afrique|desert|sahara|sand|sable|snow\w*|neige\w*|enneig\w*|glace\w*|glac\w*|ice|icy|winter|hiver|lava|lave|volcan\w*|ocean|oceanique|mer|underwater|subaquatique|sous-marin|pirat\w*|city|ville|urban|urbain|rooftop\w*|toit\w*|castle|chateau|dungeon|donjon|temple|ruin\w*|robot\w*|zombie\w*|skeleton\w*|squelette\w*|ghost\w*|fantome\w*|vampire\w*|car|voiture\w*|tank|gun\w*|fusil\w*|pistol\w*|katana laser|jungle)\b/;
 const unsupportedSide=/\b(archer\w*|archere\w*|mage\w*|magicien\w*|wizard\w*|sorcerer\w*|sorcier\w*|knight\w*|chevalier\w*|treant\w*|tree guardian|gardien des arbres|mole\w*|taupe\w*)\b/;
 const unsupportedArena=/\b(samurai\w*|samourai\w*|ninja\w*|dragon\w*|snake\w*|serpent\w*|lizard\w*|lezard\w*)\b/;
+export const NATIVE_CREATOR_EXAMPLES=Object.freeze([
+ {label:'Action Quest · Mistwood',mode:'action_quest',gameType:'platformer',prompt:'A samurai crosses a misty forest, battles lizards and snakes, and fights a dragon boss.'},
+ {label:'Runner · Forest trail',mode:'standard',gameType:'runner',prompt:'A samurai runs along a forest trail, jumps over obstacles and collects treasure.'},
+ {label:'Shooter Arena · Clearing',mode:'shooter_arena',gameType:'shooter',prompt:'A forest adventurer battles moles in a clearing, then fights an ancient tree guardian.'}
+]);
 export const CATALOG_COVERAGE='Retro library preview: misty forest or forest trail/clearing. Side view: samurai, lizards, snakes, dragon (Quest). Arena: adventurer, moles, tree guardian. Other worlds need new art.';
 export function selectCreatorCatalog(config,prompt){
  const text=normalize(prompt);
