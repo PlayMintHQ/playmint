@@ -19,9 +19,10 @@ export default class TerrainGeometry {
     this.lips = scene.visualDirection ? scene.add.graphics().setDepth(-0.15) : null;
     this.pool = [];
     this.liquids = [];
-    this.flowEnabled = !!this.lips && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.liquidArtEnabled = !!this.lips;
+    this.flowEnabled = this.liquidArtEnabled && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     this.animateLiquids = (_time, delta) => {
-      if (scene.isGamePaused || scene.isGameOver) return;
+      if (!this.flowEnabled || scene.isGamePaused || scene.isGameOver) return;
       for (const tile of this.liquids) {
         if (tile.visible) tile.tilePositionX += Math.min(delta, 67) * tile.flowRate;
       }
@@ -73,12 +74,12 @@ export default class TerrainGeometry {
     let index = 0;
     for (const gap of gaps) {
       this.drawGap(gap, offset);
-      if (!this.flowEnabled || gap.kind === 'void') continue;
+      if (!this.liquidArtEnabled || gap.kind === 'void') continue;
       const key = liquidTexture(scene, gap.kind);
       const width = gap.right - gap.left;
       let tile = this.liquids[index];
       if (!tile) {
-        tile = scene.add.tileSprite(0, 0, width, 128, key).setOrigin(0).setDepth(-0.23).setAlpha(0.48);
+        tile = scene.add.tileSprite(0, 0, width, 128, key).setOrigin(0).setDepth(-0.23).setAlpha(1);
         this.liquids[index] = tile;
       }
       if (tile.displayTexture.key !== key) tile.setTexture(key);
