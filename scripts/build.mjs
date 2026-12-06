@@ -21,7 +21,7 @@ if(fixture&&hybridStagingConfigured(process.env)){
  env.VITE_SUPABASE_ANON_KEY=process.env.PLAYMINT_STAGING_PUBLISHABLE_KEY;
 }
 // The new isolated preview runs its regression tests before compiling.
-if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2-current') {
+if (fixture && ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
   // Deterministic preview-only asset preparation: pinned archive hashes, no credentials.
   const run = (cmd,args) => {const result=spawnSync(cmd,args,{env:{...env,HOME:'/tmp'},stdio:'inherit'});if(result.error)throw result.error;if(result.status!==0)process.exit(result.status??1);};
   run('python3',['-m','venv','/tmp/pm-native-venv']);
