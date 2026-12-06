@@ -29,13 +29,15 @@ export function visualLibraryPlan(config,prompt=config.sourcePrompt){
   if(re.test(p)&&!/\b(no hazards|without hazards|sans danger|sans piege)\b/.test(p)){
    const slot='surface_'+kind;
    const m=meta[slot];
-   const ok=imageOk(imgs[slot],m)&&m.kind===kind&&m.family===family;
-   details.push({slot,status:ok?'library':'contextual-fallback'});
+   const world=contextualWorld(config,config.assetMeta?.visualQuality?.direction).world;
+   const ok=imageOk(imgs[slot],m)&&m.kind===kind&&m.family===family&&m.world===world&&m.view===(mode==='shooter'?'topdown':'side')&&m.tileable===true;
+   details.push({slot,status:ok?'library':'contextual-fallback',explicit:true});
   }
  }
  if(mode==='platformer'||(mode==='runner'&&config.runnerFormat==='finite')){
   const slot=mode==='runner'?'exit_finish':'exit_exit';
-  details.push({slot,status:imageOk(imgs[slot],meta[slot])?'library':'contextual-fallback'});
+  const explicit=/\b(custom gate|custom portal|torii|airlock|porte personnalisee|portail personnalise|sas futuriste)\b/.test(p);
+  details.push({slot,status:imageOk(imgs[slot],meta[slot])?'library':'contextual-fallback',explicit});
  }
  return {required,reused,missing,upgrades,details,complete:required.length>0&&missing.length===0,qualityOk:upgrades.length===0,qualityBasis:'technical metadata and explicit quality requests; artistic review not certified'};
 }
@@ -52,15 +54,15 @@ export function audioLibraryPlan(config,records=[]){
 export async function planLibraryFirst(config,prompt,{fetcher=globalThis.fetch,records}={}){
  const visual=visualLibraryPlan(config,prompt);
  const audio=audioLibraryPlan(config,records??(typeof window!=='undefined'&&fetcher?await loadSourceAudio(fetcher):[]));
- return {version:1,visual,audio,route:visual.complete&&visual.qualityOk?'library-only':'hybrid-partial',world:contextualWorld(config).world};
+ return {version:1,visual,audio,route:visual.complete&&visual.qualityOk&&!visual.details.some(d=>d.explicit&&d.status!=='library')?'library-only':'hybrid-partial',world:contextualWorld(config).world};
 }
-export function partialVisualSlots(plan){return [...new Set([...plan.visual.missing,...plan.visual.upgrades])];}
+export function partialVisualSlots(plan){return [...new Set([...plan.visual.missing,...plan.visual.upgrades,...plan.visual.details.filter(d=>d.explicit&&d.status!=='library').map(d=>d.slot)])];}
 export function preserveLibraryAssets(base,patch,requested){
  const images={...base.preloadedImages},slots={...base.assetMeta.slots};
  const replaced=[];
  for(const slot of requested){
   if(!imageOk(patch.preloadedImages?.[slot],patch.meta?.[slot]))throw Error('Missing or invalid targeted asset: '+slot);
-  images[slot]=patch.preloadedImages[slot];slots[slot]=patch.meta[slot];replaced.push(slot);
+  images[slot]=patch.preloadedImages[slot];const im=images[slot];slots[slot]={...patch.meta[slot],width:im.naturalWidth||im.width,height:im.naturalHeight||im.height};replaced.push(slot);
  }
  return {...base,preloadedImages:images,assetMeta:{...base.assetMeta,slots,cost:patch.cost||base.assetMeta.cost,libraryCompletion:{replaced}}};
 }
