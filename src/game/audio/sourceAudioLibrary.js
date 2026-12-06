@@ -2,7 +2,7 @@
 const ROOT='/assets/audio-library/';
 const valid=r=>r?.license==='CC0-1.0'&&/^[a-f0-9]{24}\.(ogg|wav|mp3)$/.test(r.file)&&/^[a-f0-9]{64}$/.test(r.sha256)&&r.file.startsWith(r.sha256.slice(0,24)+'.')&&Number.isInteger(r.bytes)&&r.bytes>0&&r.bytes<=16*1024*1024;
 const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
-export const audioContextFor=config=>config?.catalogWorldPreview?{family:config.artFamily||'retro',theme:config.themeKey||'default',mode:config.gameType,seed:config.layoutSeed||config.sourcePrompt||''}:null;
+export const audioContextFor=config=>(config?.catalogWorldPreview||config?.assetMeta?.assetPlan)?{family:config.artFamily||'retro',theme:config.themeKey||'default',mode:config.gameType,seed:config.layoutSeed||config.sourcePrompt||''}:null;
 export function selectSourceAudio(records,context,kind,cue='',iteration=0){
  if(!context)return null;
  const matches=(records||[]).filter(r=>valid(r)&&r.kind===kind&&(r.family===context.family||r.family==='any')&&(!r.themes?.length||r.themes.includes(context.theme))&&(!r.modes?.length||r.modes.includes(context.mode))&&(kind!=='effect'||r.cues?.includes(cue)));
