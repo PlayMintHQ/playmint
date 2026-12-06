@@ -50,7 +50,8 @@ export function buildArenaGround(scene, width, height) {
   const slots = cfg.assetMeta?.slots || {};
   const hasPlate = scene.textures.exists('dyn_bg_far');
   const hasFloorTile = scene.textures.exists('dyn_floor');
-  const source = chooseGroundSource({
+  const catalogFloor = !cfg.dynamicAssetUrls && cfg.survivalPreview === true && scene.textures.exists('lab_catalog_floor');
+  const source = catalogFloor ? 'catalog-floor' : chooseGroundSource({
     dynamic: !!cfg.dynamicAssetUrls,
     hasPlate,
     role: slots.background_far?.role,
@@ -81,8 +82,8 @@ export function buildArenaGround(scene, width, height) {
       image = scene.add.image(0, 0, 'pm_arena_ground').setOrigin(0, 0).setScale(BAKE_SCALE).setDepth(-1);
       palette = samplePalette(rgba, bw, bh, 4);
       calmSigma = localContrast(rgba, bw, bh);
-    } else if (source === 'floor') {
-      const src = scene.textures.get('dyn_floor').getSourceImage();
+    } else if (source === 'floor' || source === 'catalog-floor') {
+      const src = scene.textures.get(catalogFloor ? 'lab_catalog_floor' : 'dyn_floor').getSourceImage();
       const c = document.createElement('canvas');
       c.width = src.width; c.height = src.height;
       const ctx = c.getContext('2d', { willReadFrequently: true });

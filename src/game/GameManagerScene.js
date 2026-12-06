@@ -4,7 +4,7 @@ let sceneBootCount = 0;
 import { DEFAULT_CONFIG } from '../gameConfig';
 import { getTheme } from './themes';
 import GameModeManager from './GameModeManager';
-import { previewPickup } from './assetPipeline/previewCatalog.js';
+import { previewPickup, previewWorldArt } from './assetPipeline/previewCatalog.js';
 import MultiCameraManager from './MultiCameraManager';
 import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
@@ -69,6 +69,10 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.image('crate', 'assets/crate.png');
     this.load.svg('coin', 'assets/coin.svg', { width: 32, height: 32 }); // static collectible fallback
     if (this.gameConfig?.survivalPreview === true) {
+      for (const [key,role,subject] of [['lab_catalog_player','player','survivor'],['lab_catalog_enemy','enemy','zombie'],['lab_catalog_floor','floor','grass']]) {
+        const asset = previewWorldArt(this.gameConfig.themeKey || 'forest','survival',role,subject);
+        if (asset) this.load.image(key,new URL(asset.url,window.location.origin).href);
+      }
       for (const [key,subject] of [['lab_catalog_heart','heart'],['lab_catalog_supply','gem']]) {
         const asset = previewPickup(this.gameConfig.themeKey || 'forest', 'survival', subject);
         if (asset) this.load.image(key, new URL(asset.url, window.location.origin).href);
@@ -465,6 +469,8 @@ export default class GameManagerScene extends Phaser.Scene {
     if (this.useDynPlayer) {
       playerTexture = 'dyn_player';
       playerFrame = undefined;
+    } else if (this.gameConfig.survivalPreview === true && this.textures.exists('lab_catalog_player')) {
+      playerTexture = 'lab_catalog_player';
     } else if (this.gameConfig.gameType === 'shooter' && this.textures.exists('topdown_player')) {
       // Static/keyless shooter uses the top-down placeholder — the side-view
       // theme characters read as lying down when rotated toward travel.
@@ -487,6 +493,8 @@ export default class GameManagerScene extends Phaser.Scene {
       const h = frame ? frame.height : 128;
       // Target a standardized height of 64px
       scale = 64 / h;
+    } else if (playerTexture === 'lab_catalog_player') {
+      scale = 52 / this.player.height;
     } else if (playerTexture === 'topdown_player') {
       scale = 1; // the SVG is authored at its in-game size (48px)
     }

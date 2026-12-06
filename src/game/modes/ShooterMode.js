@@ -466,7 +466,8 @@ export default class ShooterMode extends BaseMode {
     // side-view theme sprite (which reads as lying down once rotated).
     const useTopdownPlaceholder = !scene.gameConfig.dynamicAssetUrls && scene.textures.exists('topdown_enemy');
     const useDynEnemy = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy');
-    const enemyTexture = useDynEnemy ? 'dyn_enemy'
+    const useCatalogEnemy = scene.gameConfig.survivalPreview === true && scene.textures.exists('lab_catalog_enemy') && !useDynEnemy;
+    const enemyTexture = useCatalogEnemy ? 'lab_catalog_enemy' : useDynEnemy ? 'dyn_enemy'
       : useTopdownPlaceholder ? 'topdown_enemy'
       : (scene.activeTheme?.enemyTexture || 'dude');
 
@@ -484,7 +485,11 @@ export default class ShooterMode extends BaseMode {
       enemy.health = 3;
       enemy.body.setAllowGravity(false);
 
-      if (scene.gameConfig.dynamicAssetUrls) {
+      if (useCatalogEnemy) {
+        enemy.setScale(46 / enemy.height);
+        enemy.body.setSize(enemy.width, enemy.height);
+        enemy.body.setOffset(0, 0);
+      } else if (scene.gameConfig.dynamicAssetUrls) {
         const textureObj = scene.textures.get(enemyTexture);
         const frame = textureObj?.get(0);
         const h = frame ? frame.height : 128;
