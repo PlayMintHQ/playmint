@@ -28,7 +28,9 @@ export function visualLibraryPlan(config,prompt=config.sourcePrompt){
   if(reused.includes(target))upgrades.push(target);
  }
  const p=norm(prompt);
- const details=[];
+ const pending=[...(config.assetMeta?.contextualVariants?.pending||[]),...(config.assetMeta?.atlasVariants?.pending||[])];
+ const details=pending.filter(d=>['obstacle','collectible'].includes(d.slot)).map(d=>({slot:d.slot,status:'contextual-fallback',explicit:true,subject:d.subject}));
+ const pendingAnimatedOrReward=pending.filter(d=>!['obstacle','collectible'].includes(d.slot));
  for(const [kind,re] of [['water',/\b(rivers?|water pools?|rivieres?|bassins? d'eau)\b/],['lava',/\b(lava pools?|lava pits?|bassins? de lave|fosses? de lave)\b/],['fire',/\b(fire pits?|fire pools?|brasier[s]?|fosses? de feu)\b/],['acid',/\b(acid pools?|bassins? d'acide)\b/]]){
   if(re.test(p)&&!/\b(no hazards|without hazards|sans danger|sans piege)\b/.test(p)&&!new RegExp('\\b(?:no|without|sans)\\s+(?:any\\s+|de\\s+)?'+({water:'(?:water|eau|river)',lava:'(?:lava|lave)',fire:'(?:fire|feu)',acid:'(?:acid|acide)'})[kind]+'\\b').test(p)){
    const slot='surface_'+kind;
@@ -43,7 +45,7 @@ export function visualLibraryPlan(config,prompt=config.sourcePrompt){
   const explicit=/\b(custom gate|custom portal|torii|airlock|porte personnalisee|portail personnalise|sas futuriste)\b/.test(p);
   details.push({slot,status:imageOk(imgs[slot],meta[slot])?'library':'contextual-fallback',explicit});
  }
- return {required,reused,missing,upgrades,details,complete:required.length>0&&missing.length===0,qualityOk:upgrades.length===0,qualityBasis:'technical metadata and explicit quality requests; artistic review not certified'};
+ return {required,reused,missing,upgrades,details,pendingAnimatedOrReward,complete:required.length>0&&missing.length===0,qualityOk:upgrades.length===0,qualityBasis:'technical metadata and explicit quality requests; artistic review not certified'};
 }
 export function audioLibraryPlan(config,records=[]){
  const context={family:config.artFamily||'retro',theme:config.themeKey||'default',mode:config.gameType,seed:config.layoutSeed||config.sourcePrompt||''};
