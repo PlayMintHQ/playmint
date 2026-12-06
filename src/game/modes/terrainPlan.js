@@ -3,15 +3,15 @@ import { buildSurfaceGraph, flightTime, surfaceNear, surfaceRoutes } from './sur
 
 const kinds = ['void', 'water', 'lava'];
 const hazardWords = {
-  lava: '\\b(?:lava|magma|molten (?:river|pool|pit))\\b',
-  water: '\\b(?:water|rivers?|canals?|moats?|deep pools?|flood(?:ed|ing)?)\\b',
+  lava: '\\b(?:lava|lave|magma|molten (?:river|pool|pit)|fire (?:pools?|pits?)|burning ground|bassins? de lave|fosses? de feu|brasier[s]?)\\b',
+  water: '\\b(?:water|eau|rivers?|rivieres?|canals?|moats?|deep pools?|flood(?:ed|ing)?)\\b',
   void: '\\b(?:chasms?|pits?|gaps?|canyons?|ravines?|broken bridges?|voids?|crevices?)\\b',
 };
 
 export function selectTerrain(config) {
   const { gameType, sourcePrompt = '', themeKey, assetMeta } = config;
   if (gameType !== 'runner' && gameType !== 'platformer') return undefined;
-  const prompt = String(sourcePrompt).toLowerCase();
+  const prompt = String(sourcePrompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   if (/\b(?:continuous ground|unbroken ground|flat (?:ground|terrain|floor)|no (?:terrain gaps|gaps|pits|chasms|hazards)|without (?:terrain gaps|gaps|pits|hazards))\b/.test(prompt)) {
     return { version: 1, kind: 'none' };
   }
@@ -19,7 +19,7 @@ export function selectTerrain(config) {
   const tags = Array.isArray(assetMeta?.tags) ? assetMeta.tags.map((tag) => String(tag).toLowerCase()) : [];
   const theme = config.dynamicAssetUrls ? tags : [themeKey];
   const excluded = kinds.filter((kind) =>
-    new RegExp(`\\b(?:no|without|avoid)\\s+(?:any\\s+)?(?:${hazardWords[kind]})`).test(prompt));
+    new RegExp(`\\b(?:no|without|avoid|sans)\\s+(?:any\\s+|de\\s+)?(?:${hazardWords[kind]})`).test(prompt));
   const explicit = kinds.slice().reverse().find((kind) => !excluded.includes(kind) &&
     new RegExp(hazardWords[kind]).test(prompt));
   const volcanic = theme.some((tag) => ['volcanic', 'lava', 'volcano'].includes(tag));
