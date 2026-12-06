@@ -1,4 +1,5 @@
-import {canComposePrompt,chooseEnvironmentComponent,environmentRequests} from './universalPrompt.js';
+import {readAtlasSceneryIndex,loadAtlasSceneryComponents} from './fullPixelAtlas.js';
+import {canComposePrompt,chooseEnvironmentComponent,environmentRequests,openAtlasSceneryPlan} from './universalPrompt.js';
 import {loadCatalogWorld,NATIVE_WORLD_KEY} from './catalogWorldPreview.js';
 import {makeArtDirection} from '../visualQuality/direction.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
@@ -9,6 +10,17 @@ let bank;
 async function loadBank(){
  bank??=fetch('/assets/contextual-variants/environment-bank.json').then(async r=>{if(!r.ok)throw Error('Environment bank unavailable');const d=await r.json();if(d.version!==1||d.archiveSha256!==HASH||d.status!=='preview-candidates-not-commercially-approved'||!Array.isArray(d.records))throw Error('Invalid environment bank');return d.records;}).catch(e=>{bank=null;throw e;});
  return bank;
+}
+export async function resolveOpenPrompt(plan){
+ if(typeof window==='undefined'||plan.family!=='retro'||plan.view!=='side'||plan.recipe||plan.namedCast.length||plan.qualityUpgrade)return null;
+ try{const m=await readAtlasSceneryIndex();return openAtlasSceneryPlan(plan,m.index);}catch{return null;}
+}
+async function loadPromptComponents(plan){
+ const bank=await loadBank();
+ if(!plan.recipe.dynamic)return bank;
+ const missing=environmentRequests(plan).filter(s=>!bank.some(r=>r.subject===s));
+ const extra=await Promise.all(missing.map(s=>loadAtlasSceneryComponents(s,plan.prompt)));
+ return [...bank,...extra.flat()];
 }
 async function decode(r){
  const bytes=Uint8Array.from(atob(r.png),c=>c.charCodeAt(0));
@@ -40,7 +52,7 @@ async function render(plan,components){
  for(let layer=0;layer<2;layer++){
   for(let i=0;i<9;i++){
    const subject=order[(i+layer)%order.length],variants=images[subject],im=variants[(i+layer+seed)%variants.length];
-   const large=/tree|hut|cottage|cabin|pyramid/.test(subject);const scale=large?(layer?2:1):1;
+   const large=!/grass tuft|sand pile/.test(subject);const scale=large?(layer?2:1):1;
    const size=16*scale,px=(i*29+((seed>>>((i%4)*4))&7)+layer*11)%256,py=(layer?112:91)-size;
    x.globalAlpha=layer?1:.70;x.drawImage(im,px,py,size,size);
   }
@@ -54,11 +66,11 @@ async function render(plan,components){
  const sprite=subject=>{const {c,x}=canvas(16,16);x.drawImage(images[subject][0],0,0);return c;};
  return {background_far:await canvasImage(bg,2),floor:await canvasImage(tile(64,32),2),platform:await canvasImage(tile(64,16),2),obstacle:await canvasImage(sprite(w.obstacle),4),exit_exit:await canvasImage(sprite(w.gate),4),exit_finish:await canvasImage(sprite(w.gate),4),exit_boss:await canvasImage(sprite(w.gate),4)};
 }
-export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadBank,renderer=render,details=attachSourceDetails}={}){
+export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails}={}){
  if(!canComposePrompt(plan))throw Error('No compatible modular environment');
  const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
  onProgress?.('[PROMPT] Selecting independent original scenery, materials and props.',74);
- const [base,records]=await Promise.all([load(config.gameType,NATIVE_WORLD_KEY),loadComponents()]);
+ const [base,records]=await Promise.all([load(config.gameType,NATIVE_WORLD_KEY),loadComponents(plan)]);
  const selected=selectEnvironmentComponents(plan,records),rendered=await renderer(plan,selected);stop();
  const images={...base.preloadedImages},slots={...base.assetMeta.slots};
  // Remove previous forest-specific details instead of relabelling them.
