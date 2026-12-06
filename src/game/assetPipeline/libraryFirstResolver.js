@@ -22,7 +22,10 @@ export function visualLibraryPlan(config,prompt=config.sourcePrompt){
  const upgrades=[];
  // Only explicit requests for additional visual quality; selecting Premium
  // alone does not force redraws of the entire library.
- if(qualityRequest(prompt)&&reused.includes('background_far'))upgrades.push('background_far');
+ if(qualityRequest(prompt)){
+  const p=norm(prompt);const target=/\b(obstacle[s]?|barrier[s]?|barriere[s]?)\b/.test(p)?(mode==='shooter'?'cover':'obstacle'):/\b(floor|terrain|ground|sol)\b/.test(p)?'floor':/\b(platform[s]?|plateforme[s]?)\b/.test(p)&&mode!=='shooter'?'platform':'background_far';
+  if(reused.includes(target))upgrades.push(target);
+ }
  const p=norm(prompt);
  const details=[];
  for(const [kind,re] of [['water',/\b(rivers?|water pools?|rivieres?|bassins? d'eau)\b/],['lava',/\b(lava pools?|lava pits?|bassins? de lave|fosses? de lave)\b/],['fire',/\b(fire pits?|fire pools?|brasier[s]?|fosses? de feu)\b/],['acid',/\b(acid pools?|bassins? d'acide)\b/]]){
