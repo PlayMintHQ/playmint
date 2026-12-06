@@ -1101,20 +1101,21 @@ function App({ storedReview = null, reviewInstructions = null }) {
   }, [hasStarted, authStatus, liveParams.saveRunId, liveParams.gameId]);
 
   const canChangeArtFamily=!!(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&isViewerOwner&&liveParams.autoSaveExempt&&!liveParams.savedGameId&&liveParams.sourcePrompt&&liveParams.preloadedImages&&liveParams.assetMeta?.slots);
-  const handleArtFamilyChange=async family=>{
+  const styleAiEnabled=!!import.meta.env.PLAYMINT_HYBRID_PREVIEW&&isGeminiConfigured()&&!readCacheOnlyFlag()&&authStatus==='authed';
+  const handleArtFamilyChange=async (family,refresh=false)=>{
     if(!canChangeArtFamily)return {applied:false,summary:'Style changes are available on generated library preview games.'};
     const base=liveParamsRef.current;
-    if(base.artFamily===family)return {applied:true,summary:'This style is already active.'};
+    if(base.artFamily===family&&!refresh)return {applied:true,summary:'This style is already active.'};
     if(!sameStyleSession(styleSessionRef.current,base))styleSessionRef.current=makeStyleSession(base);
     const session=styleSessionRef.current,token=beginEdit();
     setIsMenuOpen(false);setIsQuickEditOpen(false);
-    setRegenState({progress:5,logs:['[STYLE] Searching compatible art for the original game. No Gemini.']});
+    setRegenState({progress:5,logs:['[STYLE] Checking qualified library and exact cache before any guarded generation.']});
     const progress=(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p??prev.progress,logs:[...prev.logs,msg]});
     try{
-      const changed=await resolveStyleVariant(base,family,{session,allowStudy:true,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:false,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
+      const changed=await resolveStyleVariant(base,family,{session,strictQuality:true,refresh,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:styleAiEnabled,qualifiedOnly:true,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)}),generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
       if(token.cancelled||editTokenRef.current!==token||liveParamsRef.current.saveRunId!==base.saveRunId)return {applied:false,summary:'Cancelled'};
       setLiveParams(changed);setGameKey(k=>k+1);setPresetKey('custom');setIsGameOver(false);setGameOverData(null);
-      return {applied:true,summary:changed.assetMeta?.styleStudy?'Experimental art reconstruction applied to the same game. Premium quality is not certified.':'Style applied to the same game. Level restarts with existing settings.'};
+      return {applied:true,summary:'Matching artwork applied. Level restarts with existing gameplay settings; visual review pending.'};
     }catch(err){
       if(!token.cancelled&&editTokenRef.current===token){setIsMenuOpen(true);}
       return {applied:false,summary:token.cancelled?'Cancelled':err.message||'Matching style unavailable; current game kept.'};
@@ -1453,6 +1454,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
               onSliderChange={handleSliderChange}
               onPromptGenerate={handlePromptGenerate}
               onArtFamilyChange={canChangeArtFamily?handleArtFamilyChange:null}
+              styleAiEnabled={styleAiEnabled}
               onHomeClick={handleGoHome}
               onSave={requestSave}
               saveState={saveState}
