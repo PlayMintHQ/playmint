@@ -13,6 +13,11 @@ import { hasAuthCallbackParams, consumeAuthCallback } from './auth/authBoot.js'
 // if the auth chunk or the network hangs.
 async function boot() {
   const reviewBuild = import.meta.env.DEV || import.meta.env.PLAYMINT_REVIEW_ROUTES
+  if (reviewBuild && /^\/racing-rush-review\/?$/.test(location.pathname)) {
+    const { default: RacingRushReview } = await import('./devtools/RacingRushReview.jsx')
+    createRoot(document.getElementById('root')).render(<RacingRushReview />)
+    return
+  }
   const betaPlay = reviewBuild && /^\/beta-play\/(runner|quest|arena)(?:\/([0-9a-f]{64}))?\/?$/.exec(location.pathname)
   if (betaPlay) {
     const [, mode, secret] = betaPlay
