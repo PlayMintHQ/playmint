@@ -51,7 +51,7 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  const coherence=gen?.assetMeta?.visualQuality?.coherence;
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
- const result=applyNewGameSettings({...gen.config,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+ const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
  const coverage=await plan(result,prompt);
  return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid'}}};
 }
