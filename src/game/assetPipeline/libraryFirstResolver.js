@@ -60,7 +60,7 @@ export function audioLibraryPlan(config,records=[]){
 export async function planLibraryFirst(config,prompt,{fetcher=globalThis.fetch,records}={}){
  const visual=visualLibraryPlan(config,prompt);
  const audio=audioLibraryPlan(config,records??(typeof window!=='undefined'&&fetcher?await loadSourceAudio(fetcher):[]));
- return {version:1,visual,audio,route:visual.complete&&visual.qualityOk&&!visual.details.some(d=>d.explicit&&d.status!=='library')?'library-only':'hybrid-partial',world:contextualWorld(config).world};
+ return {version:1,visual,audio,route:visual.complete&&visual.qualityOk&&!visual.details.some(d=>d.explicit&&d.status!=='library')?(visual.pendingAnimatedOrReward?.length?'library-only-fallback':'library-only'):'hybrid-partial',world:contextualWorld(config).world};
 }
 export function partialVisualSlots(plan){return [...new Set([...plan.visual.missing,...plan.visual.upgrades,...plan.visual.details.filter(d=>d.explicit&&d.status!=='library').map(d=>d.slot)])];}
 export function preserveLibraryAssets(base,patch,requested){
