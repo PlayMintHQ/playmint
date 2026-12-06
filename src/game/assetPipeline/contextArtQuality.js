@@ -18,11 +18,19 @@ export function contextualArtBrief(config,prompt=config.sourcePrompt){
  const genericHero=sahel?'a fictional local adventurer in practical woven clothing and leather travel gear, with West African-inspired textile details, no unrelated samurai or East Asian conical hat':'a hero belonging to this specific world, not a generic imported character';
  const genericEnemy=sahel?'a fictional hostile sand-and-stone creature with a clear quadruped silhouette, organic ochre and stone materials':'a hostile fictional creature native to this specific world';
  const genericBoss=sahel?'a larger armored stone-and-sand guardian of the same creature family':'a distinctive large guardian native to the same world';
- const cast=p.namedCast.length?{
- player:'the hero explicitly requested by the player, with the original prompt as authoritative identity',
- enemy:'the enemy species explicitly requested by the player, never substitute a different species',
- boss:'the requested boss or a large guardian consistent with the named enemies'
- }:{player:genericHero,enemy:genericEnemy,boss:genericBoss};
+ const plain=source.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const roles={samurai:'samurai|samourai|ninja',knight:'knight|chevalier',mage:'mage|wizard|magicien|sorcier',robot:'robots?|androi\\w*',astronaut:'astronaut\\w*|astronaute\\w*',pirate:'pirat\\w*',skeleton:'skeleton\\w*|squelette\\w*',zombie:'zombie\\w*',dragon:'dragon\\w*',lion:'lion\\w*',dinosaur:'dinosaur\\w*|dinosaure\\w*',goblin:'goblin\\w*|gobelin\\w*|orc\\w*',alien:'alien\\w*|extraterrestre\\w*',barbarian:'barbarian|barbare',warrior:'warrior|guerrier|guerriere'};
+ const namesIn=text=>p.namedCast.filter(n=>new RegExp('\\b(?:'+roles[n]+')\\b').test(text));
+ const heroPhrase=plain.match(/^(?:play as|joue en tant que|incarne|a|an|un|une|le|la)\s+([^,.!?]{1,60})/)?.[1]?.split(/\b(?:with|avec|fight|fights|combat|affronte|dans|in|through|traverse)\b/)[0]||'';
+ const hero=namesIn(heroPhrase)[0];
+ const enemyPhrase=plain.match(/\b(?:with|avec|against|contre|fight(?:s|ing)?|combat(?:s|tre)?|affront(?:e|er))\b(.{1,100})/)?.[1]||'';
+ const enemy=namesIn(enemyPhrase).find(n=>n!==hero)||namesIn(plain.match(/(?:^|[,;])\s*(.{1,36})\s+(?:enemies|monsters|ennemis|monstres)\b/)?.[1]||'')[0];
+ const boss=namesIn(plain.match(/\b(?:boss|final guardian|gardien final)\b(.{1,50})/)?.[1]||'')[0];
+ const cast={
+  player:hero?'the requested '+hero+' hero, preserve the exact named appearance and equipment':genericHero,
+  enemy:enemy?'the requested '+enemy+' enemy creature, do not substitute another species':genericEnemy,
+  boss:boss?'the requested '+boss+' final boss':enemy?'a larger distinct guardian of the requested '+enemy+' enemy family':genericBoss
+ };
  const subjects={};
  for(const [slot,desc] of Object.entries(cast))subjects[slot]=desc+'; world and requested roles: '+subject;
  if(sahel){
@@ -40,10 +48,8 @@ export function contextualArtBrief(config,prompt=config.sourcePrompt){
 export function applyContextualArtBrief(design,config,prompt){
  const brief=contextualArtBrief(config,prompt);
  // Preserve specific entity descriptors extracted by the existing prompt designer.
- const named=analyzeUniversalPrompt(config,prompt).namedCast.length>0;
  for(const [slot,subject] of Object.entries(brief.subjects)){
-  if(named&&actorSlots.includes(slot)&&design.subjects[slot])design.subjects[slot]=design.subjects[slot]+'; '+subject;
-  else if(slot==='obstacle'&&design.entities?.hazard)design.subjects[slot]=design.subjects[slot]+'; match this world';
+  if(slot==='obstacle'&&design.entities?.hazard)design.subjects[slot]=design.subjects[slot]+'; match this world';
   else design.subjects[slot]=subject;
  }
  design.styleGuide={...design.styleGuide,styleSummary:brief.style};
