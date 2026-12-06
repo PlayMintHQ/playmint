@@ -1128,6 +1128,19 @@ export default class GameManagerScene extends Phaser.Scene {
     }, 150);
   }
 
+  // Play real source frames on review worlds, not simulated wobble or a
+  // per-frame repaint. A jump is a single sequence, idle is a repeating clip.
+  catalogAuthoredFrame(actor,frames,action,loop){
+    if(!this.catalogWorldPreview||!actor||frames?.directions)return null;
+    const clip=actionFrames(frames,action);
+    if(!clip)return null;
+    const now=this.time.now;
+    if(actor._catalogClipAction!==action){actor._catalogClipAction=action;actor._catalogClipStart=now;}
+    const elapsed=Math.max(0,now-(actor._catalogClipStart??now));
+    const i=Math.floor(elapsed/(action==='jump'?85:170));
+    return clip[loop?i%clip.length:Math.min(i,clip.length-1)];
+  }
+
   playQuestActor(actor,phase='idle'){
     if(!this.coherentWorld||!['platformer','shooter'].includes(this.gameConfig.gameType)||!actor?.active||!actor.body)return;
     const texture=actor.texture?.key;
@@ -1153,7 +1166,12 @@ export default class GameManagerScene extends Phaser.Scene {
     const speed=this.gameConfig.gameType==='shooter'?Math.hypot(actor.body.velocity.x,actor.body.velocity.y):Math.abs(actor.body.velocity.x),hurt=(actor._premiumHurtUntil||0)>now;
     if(!frames.clips){const pose=questActorPose(frames,phase,speed>8,hurt);if(pose.run)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}return;}
     const pose=actionPose(frames,{attackElapsed:actor._artAttackAt==null?null:now-actor._artAttackAt,hurt,hurtElapsed:Math.max(0,160-((actor._premiumHurtUntil||0)-now)),moving:speed>8,walking:speed<110});
-    if(pose.action==='walk'&&this.anims.exists(texture+'-walk'))actor.play(texture+'-walk',true);else if(pose.action)actor.play(key,true);else{actor.anims.stop();actor.setFrame(pose.frame);}
+    if(pose.action==='walk'&&this.anims.exists(texture+'-walk')){actor._catalogClipAction=null;actor.play(texture+'-walk',true);}else if(pose.action){actor._catalogClipAction=null;actor.play(key,true);}else{
+      const idle=!hurt&&!attacking&&speed<=8&&(actor._artAttackAt==null||now-actor._artAttackAt>=300);
+      const frame=idle?this.catalogAuthoredFrame(actor,frames,'idle',true):null;
+      if(!idle)actor._catalogClipAction=null;
+      actor.anims.stop();actor.setFrame(frame??pose.frame);
+    }
   }
 
   playPlayerAnim(animName) {
@@ -1173,19 +1191,20 @@ export default class GameManagerScene extends Phaser.Scene {
         const frames = this.gameConfig.assetMeta?.slots?.player?.frames;
         const elapsed=this.player._artAttackAt==null?null:this.time.now-this.player._artAttackAt;
         if(this.coherentWorld&&frames?.clips&&((elapsed!==null&&elapsed>=0&&elapsed<300)||(this.player._premiumHurtUntil||0)>this.time.now)){
-          const pose=actionPose(frames,{attackElapsed:elapsed,hurt:(this.player._premiumHurtUntil||0)>this.time.now,hurtElapsed:Math.max(0,160-((this.player._premiumHurtUntil||0)-this.time.now))});this.player.anims.stop();this.player.setFrame(pose.frame);return;
+          const pose=actionPose(frames,{attackElapsed:elapsed,hurt:(this.player._premiumHurtUntil||0)>this.time.now,hurtElapsed:Math.max(0,160-((this.player._premiumHurtUntil||0)-this.time.now))});this.player._catalogClipAction=null;this.player.anims.stop();this.player.setFrame(pose.frame);return;
         }
         if (animName === 'run') {
+          this.player._catalogClipAction=null;
           const walk=this.gameConfig.gameType==='platformer'&&Math.abs(this.player.body.velocity.x)<(this.gameModeManager?.activeMode?.moveSpeed||220)*.65&&this.anims.exists('dyn_player-walk');
           this.player.play(walk?'dyn_player-walk':'dyn_player_run', true);
         } else if (animName === 'idle') {
           this.player.anims.stop();
           // Dedicated idle stance when the sheet carries one (idleFrameIndex,
           // added 2026-08-16); else the first run frame.
-          this.player.setFrame(frames?.idleFrameIndex ?? 0);
+          this.player.setFrame(this.catalogAuthoredFrame(this.player,frames,'idle',true)??frames?.idleFrameIndex??0);
         } else if (animName === 'jump') {
           this.player.anims.stop();
-          this.player.setFrame(frames?.jumpFrameIndex ?? 1);
+          this.player.setFrame(this.catalogAuthoredFrame(this.player,frames,'jump',false)??frames?.jumpFrameIndex??1);
         }
       } else {
         // Static generated sprite: no sheet passed the gates AND every rescue
