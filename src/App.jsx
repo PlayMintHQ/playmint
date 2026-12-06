@@ -1,3 +1,4 @@
+import { QuotaOffer } from './components/CommercialPreview';
 import { findGameMode, requirePlayableMode } from './game/modes/catalog.js';
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
@@ -1569,7 +1570,9 @@ function App({ storedReview = null, reviewInstructions = null }) {
             display: 'flex', gap: '10px', alignItems: 'flex-start'
           }}
         >
-          <span style={{ flex: 1 }}>{liveParams.staticNotice}</span>
+          <div style={{ flex: 1, minWidth: 0 }}><span>{liveParams.staticNotice}</span>
+            <QuotaOffer authStatus={authStatus} message={liveParams.staticNotice} />
+          </div>
           {authStatus === 'guest' && isGuestLimit(liveParams.staticNotice) && (
             <button type="button" className="pm-btn pm-btn-primary" data-testid="guest-limit-signin"
               onClick={() => openSignIn()}
@@ -1628,6 +1631,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
             }}>
               {activeError}
             </div>
+            <QuotaOffer authStatus={authStatus} message={activeError} />
 
             <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
               <button

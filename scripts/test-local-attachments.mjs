@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { attachmentKind, validateAttachmentHeader, normalizeReferenceText, appendReferenceText, formatQuotaReset } from '../src/game/localAttachment.js';
+assert.equal(attachmentKind('hero.PNG'),'image');
+assert.equal(attachmentKind('music.wav'),'audio');
+assert.equal(attachmentKind('payload.exe'),null);
+assert.ok(validateAttachmentHeader('hero.png',Uint8Array.of(137,80,78,71,13,10,26,10)));
+assert.ok(!validateAttachmentHeader('hero.png',Uint8Array.of(60,104,116,109,108,62)));
+assert.ok(validateAttachmentHeader('music.mp3',Uint8Array.of(73,68,51,3)));
+assert.ok(validateAttachmentHeader('story.pdf',Uint8Array.of(37,80,68,70,45)));
+assert.ok(!validateAttachmentHeader('story.txt',Uint8Array.of(65,0,66)));
+assert.equal(normalizeReferenceText('  icy\n castle  '),'icy castle');
+assert.equal(appendReferenceText('A forest','  icy\n castle  '),'A forest\n\nReference: icy castle');
+assert.equal(appendReferenceText('a'.repeat(2401),'new'),'a'.repeat(2401));
+assert.equal(appendReferenceText('','abc'),'abc');
+assert.ok(formatQuotaReset('2027-01-01T00:00:00Z').endsWith(' UTC'));
+assert.equal(formatQuotaReset('not a date'),null);
+console.log('PASS local file classification, header checks, bounded text insertion and quota reset formatting');

@@ -825,3 +825,34 @@
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+/* Isolated commercial review and reference-file prototype. */
+.pm-commercial-offer { display: grid; gap: .55rem; margin-block: .6rem; overflow-wrap: anywhere; }
+.pm-commercial-offer p { margin: 0; }
+.pm-commercial-offer .pm-btn { white-space: normal; }
+.pm-commercial-offer small, .pm-attachment-list { font-size: .85rem; }
+.pm-attachment-list { padding-inline-start: 0; list-style: none; }
+.pm-attachment-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.pm-beta-price[id^="plan-"] { scroll-margin-top: 5rem; }
+
+/* Shared attachment picker, including the in-game modal. */
+.pm-attachment-preview { display: grid; gap: .35rem; min-width: 0; color: var(--pm-text-secondary); font-size: .8125rem; }
+.pm-attachment-preview .pm-attachment-add { justify-self: start; display: inline-flex; gap: .5rem; align-items: center; }
+.pm-attachment-preview small { line-height: 1.4; overflow-wrap: anywhere; }
+.pm-attachment-preview .pm-attachment-list { margin: .25rem 0; }
+.pm-attachment-preview .pm-attachment-list span { min-width: 0; overflow-wrap: anywhere; }
+.pm-quick-edit .pm-attachment-preview { flex-shrink: 0; }
+
+.pm-attachment-preview .pm-attachment-review { display: grid; gap: .45rem; width: 100%; }
+.pm-attachment-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.pm-attachment-image { display: block; max-width: 100%; max-height: 120px; object-fit: contain; border-radius: .5rem; }
+.pm-attachment-audio { width: 100%; max-width: 320px; }
+.pm-attachment-text { display: grid; gap: .4rem; min-width: 0; }
+.pm-attachment-text p { max-height: 100px; overflow: auto; overflow-wrap: anywhere; margin: 0; padding: .5rem; border: 1px solid rgba(255,255,255,.15); border-radius: .4rem; }
+
+/* Explicit art direction controls shared by Home and Creator. */
+.pm-beta-art-style { display: grid; gap: .45rem; min-width: 0; margin: 0; padding: .65rem .8rem .8rem; border: 1px solid #55416c; border-radius: 12px; color: #f6efff; }
+.pm-beta-art-style legend { padding-inline: .35rem; font-weight: 700; font-size: .9rem; }
+.pm-beta-art-style select { display: block; min-width: 0; width: 100%; min-height: 44px; color: #f6efff; background-color: #171020; color-scheme: dark; }
+.pm-beta-art-style option { color: #f6efff; background: #171020; }
+.pm-beta-art-style small { color: #c7b7d6; line-height: 1.4; font-size: .75rem; }

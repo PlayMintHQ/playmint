@@ -12,6 +12,9 @@ import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld
 import { withGameAdmission } from '../game/assetPipeline/gameAdmissionClient.js';
 import * as metrics from '../game/metrics';
 import AccountButton from '../auth/AccountButton';
+import { QuotaOffer } from './CommercialPreview';
+import AttachmentPreview from './AttachmentPreview';
+import { appendReferenceText } from '../game/localAttachment.js';
 import { useAuth } from '../auth/authContext';
 import { IconCheck, IconGamepad, IconLock, IconRemix } from './Icons';
 import { BetaHero, PlayMintLogo } from './BetaShell';
@@ -768,6 +771,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   {(isGuestLimit(fallbackChoice.reason) || fallbackChoice.guestLimit) && <strong>Free guest limit reached<br /></strong>}
                   {fallbackChoice.reason}
                 </p>
+                <QuotaOffer authStatus={authStatus} message={fallbackChoice.reason} />
                 <div className="pm-route__actions">
                   {fallbackChoice.guestLimit && canSignIn && (
                     <button type="button" className="pm-btn pm-btn-primary" data-testid="guest-limit-signin" onClick={() => openSignIn()}>Sign in to continue</button>
@@ -811,7 +815,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
-                {page === 'create' && !remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} />}
+                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} disabled={isGenerating} />}
+                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
