@@ -1,3 +1,4 @@
+import { attachSourceDetails } from './sourceDetailLibrary.js';
 import {resolveFamily} from '../visualQuality/families.js';
 import {makeArtDirection} from '../visualQuality/direction.js';
 import {OFFLINE_WORLD_KEYS,loadCatalogWorld} from './catalogWorldPreview.js';
@@ -32,5 +33,5 @@ export async function generateOfflinePremium(config,prompt,{overrides,onProgress
  const base={...config,...art,themeKey:choice.theme,secondaryThemeKey:choice.theme,artFamily:choice.family,artFamilyChoice:choice.family,dynamicAssetUrls:true,catalogWorldPreview:choice.key,sourcePrompt:prompt,gameName:choice.name,layoutSeed:choice.key+'|'+config.gameType+'|'+normalize(prompt),autoSaveExempt:true,loot:{...config.loot,version:1,chests:true},...(config.gameType==='shooter'?{shooterEdge:'wall',shooterHazard:'none'}:{})};
  base.assetMeta={...art.assetMeta,tags:[choice.theme,choice.family==='cinematic'?'science fiction':'fantasy'],...(config.gameType!=='runner'?{bossDesign:choice.boss}:{}),visualQuality:{version:1,direction:makeArtDirection(base,{})},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},catalogCreator:{coverage:'offline-source-candidate',notApproved:true,worldPlan}};
  onProgress?.('[LIBRARY] '+Object.keys(art.preloadedImages).length+' slots verified.',95);
- return applyNewGameSettings(base,{difficulty:5,levelCount:3,...overrides});
+ return attachSourceDetails(applyNewGameSettings(base,{difficulty:5,levelCount:3,...overrides}));
 }
