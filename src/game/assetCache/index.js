@@ -493,7 +493,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   if(exactWorld)verdict={matchId:exactWorld.id,replaceSlots:[],reason:'exact compatible shared world'};
   let matcherCost = null;
   let llmFailed = false;
-  if (!verdict&&!cacheOnly && isGeminiConfigured()) {
+  if (!verdict&&!cacheOnly && isGeminiConfigured()&&!import.meta.env.PLAYMINT_FIXTURE_PREVIEW) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -793,7 +793,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   // Force fresh (or demo mode, which forces it too — showcase art must never be a
   // silent cache reuse): straight to generation, no lookup, no matcher. Persists
   // normally, so an identical demo-mode prompt later exact-hits its own q2 entry.
-  if (!cacheOnly && (readForceFresh() || readDemoMode())) {
+  if (!cacheOnly && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && (readForceFresh() || readDemoMode())) {
     onProgress?.('[CACHE] Force fresh is ON — skipping cache lookup and matching; generating new art for this prompt.', null);
     timeAnnotate({ forcedFresh: true });
     return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0, admission });
