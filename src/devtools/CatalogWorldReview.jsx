@@ -5,6 +5,7 @@ import App from '../App';
 import {generateCatalogCreator,NATIVE_CREATOR_EXAMPLES} from '../game/assetPipeline/catalogCreator.js';
 import {generateOfflinePremium,OFFLINE_PREMIUM_EXAMPLES} from '../game/assetPipeline/offlinePremiumCreator.js';
 const variants=[
+ {family:'retro',world:'variant-open-castle',gameType:'platformer',mode:'action_quest',label:'Action Quest · Château (recherche dans tout l’atlas)',prompt:'Un château avec monstres'},
  {family:'retro',world:'variant-african-village',gameType:'platformer',mode:'action_quest',label:'Action Quest · Village africain avec monstres',prompt:'Village africain avec monstres'},
  {family:'retro',world:'variant-savanna',gameType:'runner',mode:'standard',label:'Runner · Savane',prompt:'Savane avec baobabs'},
  {family:'retro',world:'variant-egypt',gameType:'platformer',mode:'action_quest',label:'Action Quest · Pyramides en Egypte',prompt:'Pyramides en Egypte avec monstres'},
