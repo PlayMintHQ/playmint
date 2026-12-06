@@ -26,6 +26,12 @@ export function catalogSlotSpecs(manifest,mode,variant='mistwood'){
     if(family!=='retro'&&!['library-rendered-2d','library-composite-2d'].includes(rec.medium))throw Error('Unknown premium source medium '+slot);
     if(states&&(!actor||actor.view!==profile.view||actor.cols*actor.frameWidth!==actor.width||actor.rows*actor.frameHeight!==actor.height||!actor.idleBox||(native?(!validClip(actor,actor.clips?.run)||!validClip(actor,actor.clips?.idle,1)):states.some(state=>!validClip(actor,actor.clips?.[state])))))throw Error('Bad animation '+slot);
     if(native&&states&&mode==='shooter'&&['up','down','left','right'].some(d=>!validClip(actor,actor.directions?.[d]?.walk)||!validClip(actor,actor.directions?.[d]?.idle,1)))throw Error('Missing directional art '+slot);
+    // New detail slots are optional for older complete packs. A dedicated
+    // asset must identify its subject and camera before it can replace fallback art.
+    if(slot==='exit'||slot.startsWith('surface_')){
+      const kind=slot==='exit'?rec.kind:slot.slice('surface_'.length);
+      if(actor||!kind||rec.kind!==kind||rec.family!==family||!rec.world||rec.view!==profile.view||rec.tileable!==(slot!=='exit'))throw Error('Incompatible contextual detail '+slot);
+    }
     return [slot,{...rec,actor:!!actor}];
   }));
 }
@@ -71,7 +77,7 @@ export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY,variant='mistwo
     if(globalThis.crypto?.subtle){const bytes=Uint8Array.from(atob(encoded),x=>x.charCodeAt(0));const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==record.sha256)throw Error('Asset checksum mismatch: '+slot);}
     const img=new Image();img.src='data:image/png;base64,'+encoded;await img.decode();
     if(img.naturalWidth!==record.width||img.naturalHeight!==record.height)throw Error('Bad dimensions: '+slot);
-    images[slot]=img;slots[slot]={provider:'catalog',medium:record.medium,sourceSha256:record.sha256,role:slot==='background_far'&&mode==='shooter'?'ground':slot,width:record.width,height:record.height,...(record.actor?{frames:record,facingVerified:record.view==='side'}:{})};
+    images[slot]=img;slots[slot]={provider:'catalog',medium:record.medium,sourceSha256:record.sha256,role:slot==='background_far'&&mode==='shooter'?'ground':slot,width:record.width,height:record.height,...((slot==='exit'||slot.startsWith('surface_'))?{kind:record.kind,family:record.family,world:record.world,view:record.view,tileable:record.tileable}:{}),...(record.actor?{frames:record,facingVerified:record.view==='side'}:{})};
   }));
   return {preloadedImages:images,assetMeta:{slots,catalogWorld:{worldKey:key,variant,status:manifest.status}}};
 }
