@@ -22,6 +22,7 @@ import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
 import { selectMusic } from './audio/selection';
 import { effectProfile } from './audio/effectProfile.js';
+import { audioContextFor } from './audio/sourceAudioLibrary.js';
 import { preloadVisualFixture, validatedFixtureTexture, visualFixture } from './visualQuality/fixtures.js';
 import { readArtDirection } from './visualQuality/direction.js';
 import { EnemyContacts } from './combat/contact.js';
@@ -296,7 +297,8 @@ export default class GameManagerScene extends Phaser.Scene {
     const musicTrack=selectMusic(audioConfig,usesGeneratedArt);
     this.audio = gameAudio.begin(musicTrack,
       !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING),
-      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack));
+      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack),this.catalogWorldPreview?audioContextFor(this.gameConfig):null);
+    this.nextSourceFootstep=0;
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
     if (window.__GAME_IS_TRANSITIONING) {
       window.addEventListener('transition-complete', onAudioTransitionEnd, { once: true });
@@ -1421,6 +1423,11 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.gameModeManager.update(time, delta);
+    if(this.catalogWorldPreview&&!this.isGameOver&&!this.stageComplete&&this.player?.body&&time>=this.nextSourceFootstep){
+      const b=this.player.body,m=this.gameConfig.gameType,grounded=b.blocked?.down||b.touching?.down;
+      const moving=m==='runner'?grounded:m==='shooter'?Math.hypot(b.velocity.x,b.velocity.y)>40:grounded&&Math.abs(b.velocity.x)>40;
+      if(moving){this.audio?.play('footstep');this.nextSourceFootstep=time+(m==='runner'?260:360);}
+    }
     if (this.loot && !this.isGameOver && !this.stageComplete) {
       this.loot.tick(delta, this.gameConfig.gameType === 'runner' ? this.gameModeManager.activeMode : null);
     }
