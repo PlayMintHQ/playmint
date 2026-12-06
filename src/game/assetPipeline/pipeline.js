@@ -30,7 +30,7 @@ import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
 import * as gemini from './providers/geminiImage';
 import { isSharedSpendRestriction, isSpendRestriction, stopsImageRun, generationFailureCause } from './generationErrors';
-import { designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt,isDefaultAssetDirections } from './promptDesigner';
+import { localDesign, designAssetPrompts, buildFinalPrompt, buildPropsGridPrompt, chromaFromPrompt,isDefaultAssetDirections } from './promptDesigner';
 import { parsePromptKeywords } from '../promptUtils';
 import { resolveArenaRules, arenaSurfaceKind, HAZARD_SUBJECTS, arenaKitPlan, isStarryWorld, designedArenaSpec } from '../modes/arenaHazards';
 import { recordSheetAttempt, registerSheetReplayDeps } from './sheetDebug';
@@ -2418,13 +2418,9 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     throw new Error('No Gemini API key configured — AI asset generation requires a key.');
   }
   gemini.resetUsageTally();
-  const design = await designAssetPrompts({
-    admission,
-    userPrompt,
-    gameType: config.gameType,
-    themeKey: config.themeKey,
-    assetDesignDirections: config.assetDesignDirections
-  });
+  const designInput={admission,userPrompt,gameType:config.gameType,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
+  // In the isolated library-first path, build deterministic identities before any paid text call.
+  const design = import.meta.env.PLAYMINT_FIXTURE_PREVIEW ? localDesign(designInput) : await designAssetPrompts(designInput);
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
   if(direction&&isDefaultAssetDirections(config,userPrompt)){
     const normalize=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
@@ -2555,6 +2551,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,reused[s].image]));
   const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
+  if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)onProgress('[LIBRARY] Missing or incompatible visual slots: '+(slots.join(', ')||'none')+'.',null);
   const libraryReferences=await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
   if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
