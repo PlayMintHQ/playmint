@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';import {selectAssets,resolvePack,MODES} from '../public/experimental/racing-rush/library.mjs';import {createRace,stepRace,roadAt,DISTANCE} from '../public/experimental/racing-rush/race.mjs';
+const record={id:'a',status:'preview-approved',license:'CC0-1.0',evidence:'https://example.com',rightsReview:'pass',quality:'pass',roles:['prop'],modes:MODES,family:'arcade-flat',view:'topdown',geometry:'g',pack:'p',themes:['city'],states:[]};
+for(const mode of MODES){const n={mode,role:'prop',family:'arcade-flat',view:'topdown',geometry:'g',theme:'city'};assert.equal(selectAssets([record],n).length,1);for(const bad of [{status:'quarantine'},{license:'unknown'},{quality:'review'},{view:'side'},{geometry:'other'},{family:'retro'},{rightsReview:'pending'}])assert.equal(selectAssets([{...record,...bad}],n).length,0);assert.equal(selectAssets([record],{...n,states:['run']}).length,0);assert.equal(resolvePack([record],[{...n,slot:'prop'}],'wrong').complete,false);}
+const s=createRace();for(let i=0;i<120;i++)stepRace(s,{gas:true,steer:0},1/60);assert.ok(s.speed>0&&s.distance>0);const speed=s.speed;stepRace(s,{brake:true},.05);assert.ok(s.speed<speed);
+const b=createRace();b.speed=150;stepRace(b,{gas:true,boost:true},.05);assert.ok(b.speed>150&&b.boost<100);
+const edge=createRace();edge.x=25;stepRace(edge,{gas:true},.05);assert.ok(edge.health<100);
+const hit=createRace();hit.rivals[0].distance=0;hit.x=roadAt(0)-66;stepRace(hit,{gas:true},.01);assert.ok(hit.health<100);
+const finish=createRace();finish.distance=DISTANCE-1;finish.x=roadAt(finish.distance);finish.speed=100;stepRace(finish,{gas:true},.05);assert.equal(finish.reason,'finish');assert.equal(finish.finished,true);
+console.log('PASS cross-mode selection, quarantine, style/view/geometry gates and racing mechanics');

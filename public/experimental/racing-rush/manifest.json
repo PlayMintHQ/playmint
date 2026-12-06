@@ -1,0 +1,72 @@
+[
+  {
+    "id": "kenney-racing-blue",
+    "file": "car-blue.png",
+    "source": "Kenney Racing Pack / Cars/car_blue_1.png",
+    "license": "CC0-1.0",
+    "evidence": "https://kenney.nl/support",
+    "rightsReview": "pass",
+    "quality": "pass",
+    "status": "preview-approved",
+    "family": "arcade-flat",
+    "view": "topdown",
+    "geometry": "car-topdown-71x131",
+    "roles": [
+      "vehicle",
+      "opponent",
+      "prop"
+    ],
+    "modes": [
+      "racing-rush",
+      "shooter-arena",
+      "rpg-lite",
+      "football-lite"
+    ],
+    "themes": [
+      "road",
+      "city"
+    ],
+    "states": [
+      "idle"
+    ],
+    "pack": "kenney-racing",
+    "width": 71,
+    "height": 131,
+    "sha256": "aae03c3369f00db344182e426876bd9dc59875dc51583379fded2e469e8883cb"
+  },
+  {
+    "id": "kenney-racing-black",
+    "file": "car-black.png",
+    "source": "Kenney Racing Pack / Cars/car_black_1.png",
+    "license": "CC0-1.0",
+    "evidence": "https://kenney.nl/support",
+    "rightsReview": "pass",
+    "quality": "pass",
+    "status": "preview-approved",
+    "family": "arcade-flat",
+    "view": "topdown",
+    "geometry": "car-topdown-71x131",
+    "roles": [
+      "vehicle",
+      "opponent",
+      "prop"
+    ],
+    "modes": [
+      "racing-rush",
+      "shooter-arena",
+      "rpg-lite",
+      "football-lite"
+    ],
+    "themes": [
+      "road",
+      "city"
+    ],
+    "states": [
+      "idle"
+    ],
+    "pack": "kenney-racing",
+    "width": 71,
+    "height": 131,
+    "sha256": "89ca99ba9d360a2f421a733b176112370a3f4c1571d8a51ef35f2894741c81f6"
+  }
+]
