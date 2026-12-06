@@ -1,3 +1,4 @@
+import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
 import { paintSurfaceLip } from '../visualQuality/terrainArt.js';
 import Phaser from 'phaser';
@@ -116,7 +117,7 @@ export default class PlatformerMode extends BaseMode {
     if (this.terrain) this.scene.physics.add.collider(this.scene.player, this.floorTarget);
     this.solidBodies = [...this.floorBodies, ...this.platforms.getChildren().map((block) => block.body)];
 
-    this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig, this.scene.textures);
+    this.encounterRoster = resolveEncounterRoster(this.scene.gameConfig, this.scene.textures, this.scene.catalogWorldPreview);
     if (this.encounterRoster) installEncounterArtwork(this.scene.textures, this.encounterRoster);
     this.requireDefeats = this.scene.gameConfig.questEncounters?.version === 1 && this.scene.progress.levels > 0;
     if (this.encounterRoster || this.requireDefeats) {
@@ -966,7 +967,9 @@ export default class PlatformerMode extends BaseMode {
       enemy.body.setSize(width, height, true).setOffset((enemy.width - width) / 2, enemy.height - height);
       return enemy;
     }
-    if (role) {
+    if (this.scene.catalogWorldPreview && role) {
+      fitCatalogActor(enemy,this.scene.gameConfig.assetMeta.slots[catalogActorSlot(texture,true)].frames,role==='heavy'?60:50,false);
+    } else if (role) {
       attachQuestSkin(enemy, role);
       enemy.body.setSize(enemy.width * 0.68, enemy.height * 0.92, true);
     } else if (texture === 'fox') {

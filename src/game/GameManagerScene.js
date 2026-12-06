@@ -1,3 +1,4 @@
+import { isCatalogWorldPreview, catalogActorSlot, fitCatalogActor } from './assetPipeline/catalogWorldPreview.js';
 import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
 import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
@@ -151,7 +152,8 @@ export default class GameManagerScene extends Phaser.Scene {
     this.visualDirection = readArtDirection(this.gameConfig);
     this.contextualBoss = resolveBoss(this.gameConfig);
     this.premiumWorld=!!this.gameConfig.dynamicAssetUrls && isPremiumFamily(this.visualDirection?.family);
-    this.coherentWorld=this.premiumWorld || (!!this.gameConfig.dynamicAssetUrls && this.visualDirection?.family==='retro' && this.gameConfig.assetMeta?.visualQuality?.coherence?.complete===true && this.gameConfig.assetMeta.visualQuality.coherence.revision>=4);
+    this.catalogWorldPreview=!!(import.meta.env.DEV||import.meta.env.PLAYMINT_REVIEW_ROUTES)&&isCatalogWorldPreview(this.gameConfig);
+    this.coherentWorld=this.catalogWorldPreview || this.premiumWorld || (!!this.gameConfig.dynamicAssetUrls && this.visualDirection?.family==='retro' && this.gameConfig.assetMeta?.visualQuality?.coherence?.complete===true && this.gameConfig.assetMeta.visualQuality.coherence.revision>=4);
     // Premium games never load the old pixel-art boss into a painted world.
     if(this.coherentWorld){
       const profile=this.contextualBoss, generated=this.gameConfig.assetMeta?.bossDesign;
@@ -419,12 +421,12 @@ export default class GameManagerScene extends Phaser.Scene {
       });
     }
 
-    for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
+    for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss'],...(this.catalogWorldPreview?[['enemy_chaser','enemy_chaser'],['enemy_ranged','enemy_ranged']]:[])]){
       const key=texture+'-motion';if(this.anims.exists(key))this.anims.remove(key);
       const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames;
       if(this.coherentWorld&&['platformer','shooter'].includes(this.gameConfig.gameType)&&frames?.runFrameCount>=3&&this.textures.exists(texture)&& (texture!=='dyn_boss_context'||this.contextualBoss?.asset?.key===texture))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:frames.runFrameCount-1}),frameRate:8,repeat:-1});
     }
-    for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss']]){
+    for(const [texture,slot] of [['dyn_player','player'],['dyn_enemy','enemy'],['dyn_boss','boss'],['dyn_boss_context','boss'],...(this.catalogWorldPreview?[['enemy_chaser','enemy_chaser'],['enemy_ranged','enemy_ranged']]:[])]){
       const key=texture+'-walk';if(this.anims.exists(key))this.anims.remove(key);
       const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames,walk=actionFrames(frames,'walk');
       if(this.coherentWorld&&walk&&this.textures.exists(texture))this.anims.create({key,frames:walk.map(frame=>({key:texture,frame})),frameRate:6,repeat:-1});
@@ -627,6 +629,7 @@ export default class GameManagerScene extends Phaser.Scene {
       }
     }
 
+    if(this.catalogWorldPreview)fitCatalogActor(this.player,this.gameConfig.assetMeta.slots.player.frames,isShooter?48:64,isShooter,true);
     // Shooter has no floor body to collide against.
     if (!isShooter) {
       this.physics.add.collider(this.player, this.floor);
@@ -1125,8 +1128,9 @@ export default class GameManagerScene extends Phaser.Scene {
   playQuestActor(actor,phase='idle'){
     if(!this.coherentWorld||!['platformer','shooter'].includes(this.gameConfig.gameType)||!actor?.active||!actor.body)return;
     const texture=actor.texture?.key;
-    if(!['dyn_player','dyn_enemy','dyn_boss','dyn_boss_context'].includes(texture))return;
-    const frames=this.gameConfig.assetMeta?.slots?.[texture==='dyn_player'?'player':texture==='dyn_enemy'?'enemy':'boss']?.frames;
+    const slot=catalogActorSlot(texture,this.catalogWorldPreview);
+    if(!slot)return;
+    const frames=this.gameConfig.assetMeta?.slots?.[slot]?.frames;
     const key=texture+'-motion';if(!frames||!this.anims.exists(key))return;
     const now=this.time.now,attacking=['attack','charge','prepare','windup'].includes(phase);
     if(attacking&&!actor._artWasAttacking)actor._artAttackAt=now;

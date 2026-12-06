@@ -1,3 +1,4 @@
+import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -144,7 +145,7 @@ export default class ShooterMode extends BaseMode {
     this.buildNav();
     // Dev builds only: the no-spend arena harness (arenaDebug.js).
     if (import.meta.env.DEV) this.removeArenaDebug = installArenaDebug(this);
-    this.encounterRoster = resolveEncounterRoster(scene.gameConfig, scene.textures);
+    this.encounterRoster = resolveEncounterRoster(scene.gameConfig, scene.textures, scene.catalogWorldPreview);
     if (this.encounterRoster) {
       installEncounterArtwork(scene.textures, this.encounterRoster);
       this.enemyCombat = new EnemyCombat(scene, {
@@ -556,7 +557,10 @@ export default class ShooterMode extends BaseMode {
     const enemy = this.enemies.create(x, y, texture);
     enemy.health = 3;
     enemy.body.setAllowGravity(false);
-    if (role) {
+    if (scene.catalogWorldPreview && role) {
+      fitCatalogActor(enemy,scene.gameConfig.assetMeta.slots[catalogActorSlot(texture,true)].frames,role==='heavy'?54:44,true);
+      enemy.setCollideWorldBounds(true);
+    } else if (role) {
       enemy.body.setCircle(role === 'heavy' ? 24 : 20, role === 'heavy' ? 3 : 7, role === 'heavy' ? 0 : 4);
       enemy.setCollideWorldBounds(true);
     } else if (scene.gameConfig.dynamicAssetUrls) {
