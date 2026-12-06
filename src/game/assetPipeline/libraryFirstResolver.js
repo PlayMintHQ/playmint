@@ -1,3 +1,4 @@
+import {canSynthesizeCue} from '../audio/proceduralFallback.js';
 import {universalWorldSlots} from './universalWorldContract.js';
 import {selectSourceAudio,loadSourceAudio} from '../audio/sourceAudioLibrary.js';
 import {selectMusic} from '../audio/selection.js';
@@ -50,9 +51,9 @@ export function audioLibraryPlan(config,records=[]){
  const music=record('music'),ambience=record('ambience');
  const effects=Object.fromEntries((cues[context.mode]||[]).map(cue=>{
   const id=record('effect',cue);
-  return [cue,id?{source:'library',id}:legacy.has(resolveEffectCue(cue).cue)?{source:'legacy'}:{source:'unavailable'}];
+  return [cue,id?{source:'library',id}:legacy.has(resolveEffectCue(cue).cue)?{source:'legacy'}:canSynthesizeCue(cue)?{source:'procedural'}:{source:'unavailable'}];
  }));
- return {context,music:music?{source:'library',id:music}:{source:'legacy',track:selectMusic(config,true)},ambience:ambience?{source:'library',id:ambience}:{source:'unavailable'},effects,missing:Object.keys(effects).filter(c=>effects[c].source==='unavailable'),providerAudioEnabled:false};
+ return {context,music:music?{source:'library',id:music}:{source:'legacy',track:selectMusic(config,true)},ambience:ambience?{source:'library',id:ambience}:{source:'procedural'},effects,missing:Object.keys(effects).filter(c=>effects[c].source==='unavailable'),providerAudioEnabled:false,proceduralFallbackEnabled:true};
 }
 export async function planLibraryFirst(config,prompt,{fetcher=globalThis.fetch,records}={}){
  const visual=visualLibraryPlan(config,prompt);
