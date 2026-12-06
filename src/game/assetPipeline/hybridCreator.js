@@ -30,6 +30,10 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
   if(needed.length){
    // No full-world regeneration when a compatible world already exists.
    if(!aiEnabled||typeof generatePartial!=='function'){
+    if(!coverage.visual.missing.length&&!coverage.visual.upgrades.length){
+     onProgress?.('[LIBRARY] Contextual fallback art retained; paid detail completion is disabled.',95);
+     return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:'library-only-fallback',completedSlots:[],pendingSlots:needed}}};
+    }
     const e=Error('Library artwork needs targeted completion: '+needed.join(', ')+'. Paid AI is disabled or unavailable.');e.kind='hybrid-unavailable';e.assetPlan=coverage;throw e;
    }
    onProgress?.('[LIBRARY] Preserving compatible slots; completing only '+needed.join(', '),80);
