@@ -1,3 +1,4 @@
+import { coherentArtProvider } from '../assetLibrary/catalog.js';
 import { normalizeWorldPrompt, canReusePremiumPack } from './coherence.js';
 import { canonicalMode, assetNeed, assetFitsNeed, selectCompatibleAssets, reuseRole } from './assetReuseContract.js';
 import { findGameMode } from '../modes/catalog.js';
@@ -14,7 +15,7 @@ const blocking=new Set(['check-transparency','pale-edge-bar','backdrop-residue',
 const dims=i=>[i?.naturalWidth||i?.width,i?.naturalHeight||i?.height];
 export function acceptableAsset(m,image,kind){
  const [w,h]=dims(image);
- if(!Number.isSafeInteger(w)||w<=0||!Number.isSafeInteger(h)||h<=0||m?.provider!=='gemini'||m.dropped||m.procedural||m.materialFrom||m.fallback||m.groundSource==='procedural'||m.visualQuality?.status==='invalid'||m.visualQuality?.issues?.some(x=>blocking.has(x)))return false;
+ if(!Number.isSafeInteger(w)||w<=0||!Number.isSafeInteger(h)||h<=0||!coherentArtProvider(m)||m.dropped||m.procedural||m.materialFrom||m.fallback||m.groundSource==='procedural'||m.visualQuality?.status==='invalid'||m.visualQuality?.issues?.some(x=>blocking.has(x)))return false;
  if(kind!=='actor')return !m.frames;
  const f=m.frames;
  return !!m.motionVerified&&!!f&&[f.cols,f.rows,f.frameWidth,f.frameHeight].every(n=>Number.isSafeInteger(n)&&n>0)&&f.cols*f.frameWidth===w&&f.rows*f.frameHeight===h;

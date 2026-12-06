@@ -1,3 +1,4 @@
+import { resolveExternalIcons } from '../assetLibrary/engineAdapter.js';
 import { sharedWorldPlan,stampAssetReuseContracts } from '../visualQuality/sharedWorldReuse.js';
 import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates,runtimeNeutralSlot } from './reuseGeometry.js';
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
@@ -2524,6 +2525,11 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const allRequestedSlots=[...slots];
   const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates,neutralFor:runtimeNeutralSlot};
   const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt}):{};
+  if(premium&&!['PM_FORCE_FRESH','PM_DEMO_MODE','PM_QUALITY_MODE'].some(k=>localStorage.getItem(k)==='1')){
+    const external=await resolveExternalIcons({direction,finalPrompts,slots:slots.filter(s=>!reused[s]),adapter});
+    if(cancelToken?.cancelled)throw cancelledError();
+    Object.assign(reused,external);
+  }
   const reusable=Object.keys(reused);
   const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,reused[s].image]));
   const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));

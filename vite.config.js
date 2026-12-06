@@ -71,6 +71,7 @@ export default defineConfig(({ mode }) => {
   if (unsafe) throw new Error(`Isolated builds cannot use ${unsafe}. Configure local test services.`)
   return {
     envDir: fixture ? false : undefined,
+    ...(fixture&&process.env.VERCEL_GIT_COMMIT_REF==='feat/library-racing-lab'?{build:{rollupOptions:{input:{main:'index.html',racing:'racing-lab.html'}}}}:{}),
     plugins: [react(), fixture ? {
       name: 'isolated-visual-preview',
       transformIndexHtml(html) {
