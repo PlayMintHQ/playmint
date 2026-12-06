@@ -3,6 +3,7 @@ import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
 import { preloadCatalogPickups } from './assetPipeline/catalogPickups.js';
+import { preloadStyleTerrain, catalogTerrainTheme } from './assetPipeline/catalogStyleTerrain.js';
 import { lootRules } from './loot/rules';
 import Phaser from 'phaser';
 
@@ -43,6 +44,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.setPath('/');
     preloadVisualFixture(this);
     preloadCatalogPickups(this);
+    if (import.meta.env.PLAYMINT_REVIEW_ROUTES) preloadStyleTerrain(this);
     const bossAsset = this.contextualBoss?.asset;
     if (bossAsset && !this.textures.exists(bossAsset.key)) this.load.image(bossAsset.key, bossAsset.url.slice(1));
 
@@ -55,7 +57,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
-      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('vq-') && !String(fileObj.key).startsWith('dyn_') && !String(fileObj.key).startsWith('catalog-pickup-')) {
+      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('vq-') && !String(fileObj.key).startsWith('dyn_') && !String(fileObj.key).startsWith('catalog-pickup-') && !String(fileObj.key).startsWith('catalog-style-')) {
         window.dispatchEvent(new CustomEvent('playmint-error', { detail: { message: errorMsg } }));
       }
     });
@@ -283,6 +285,7 @@ export default class GameManagerScene extends Phaser.Scene {
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
     this.publishProgress();
     this.activeTheme = getTheme(this.gameConfig.themeKey);
+    if (import.meta.env.PLAYMINT_REVIEW_ROUTES) this.activeTheme = catalogTerrainTheme(this,this.activeTheme);
     this.secondaryTheme = this.gameConfig.secondaryThemeKey ? getTheme(this.gameConfig.secondaryThemeKey) : null;
     const usesGeneratedArt = !!this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_bg_far');
     // A missing theme on an older art set is different from the built-in ice preset.

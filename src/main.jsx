@@ -38,6 +38,11 @@ async function boot() {
     createRoot(document.getElementById('root')).render(<GeminiTrialReview />)
     return
   }
+  if (reviewBuild && /^\/catalog-style-review\/?$/.test(window.location.pathname)) {
+    const { default: CatalogStyleReview } = await import('./devtools/CatalogStyleReview.jsx')
+    createRoot(document.getElementById('root')).render(<AuthProvider><CatalogStyleReview /></AuthProvider>)
+    return
+  }
   if (reviewBuild && /^\/visual-quality-review\/?$/.test(window.location.pathname)) {
     const { default: VisualQualityReview } = await import('./devtools/VisualQualityReview.jsx')
     createRoot(document.getElementById('root')).render(<VisualQualityReview />)

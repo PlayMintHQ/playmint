@@ -15,7 +15,7 @@ const env = fixture ? {
 } : process.env;
 // The new isolated preview runs its regression tests before compiling.
 if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2-current') {
-  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js'], { env, stdio: 'inherit' });
+  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js'], { env, stdio: 'inherit' });
   if (tests.error) throw tests.error;
   if (tests.status !== 0) process.exit(tests.status ?? 1);
 }
