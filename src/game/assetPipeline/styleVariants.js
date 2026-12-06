@@ -43,7 +43,7 @@ export function makeStyleSession(config){
 export function sameStyleSession(session,config){
  return !!session&&session.runId===config.saveRunId&&session.prompt===config.sourcePrompt&&session.mode===config.gameType&&session.variants.get(config.artFamily)?.preloadedImages===config.preloadedImages;
 }
-export async function resolveStyleVariant(base,family,{session,generate,cancelToken,onProgress,redraw=redrawSourceStyle}={}){
+export async function resolveStyleVariant(base,family,{session,generate,cancelToken,onProgress,allowStudy=false,redraw=redrawSourceStyle}={}){
  if(!Object.hasOwn(families,family))throw error('Unknown art style.');
  if(!base.sourcePrompt||!base.preloadedImages||!base.assetMeta?.slots)throw error('Generate a game first.');
  if(base.artFamily===family)return base;
@@ -58,7 +58,7 @@ export async function resolveStyleVariant(base,family,{session,generate,cancelTo
  try{variant=await generate(input,base.sourcePrompt);check();validateStyleVariant(base,variant,family);}
  catch(e){
   check();
-  if(e?.cancelled||!styleRedrawEligible(original,family))throw e;
+  if(e?.cancelled||!allowStudy||!styleRedrawEligible(original,family))throw e;
   onProgress?.('[STYLE] No exact alternate pack. Reconstructing the existing source art locally; experimental style study.',8);
   variant=await redraw(original,family,{cancelToken,onProgress});check();
   validateStyleVariant(original,variant,family);
