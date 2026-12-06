@@ -37,7 +37,7 @@ test('original sound fallback produces bounded finite audio with contextual vari
   assert.ok(x.samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=.8));
   assert.ok(x.samples.some(v=>Math.abs(v)>.001));
   assert.deepEqual(x,generateSoundSamples(kind,cue,a));
-  assert.equal(x.samples[0],0);
+  assert.ok(x.samples[0]===0); // IEEE-754 signed zero is still silence.
  }
  assert.notDeepEqual(generateSoundSamples('effect','footstep',a),generateSoundSamples('effect','footstep',b));
  assert.notDeepEqual(generateSoundSamples('effect','footstep',a,0),generateSoundSamples('effect','footstep',a,1));
