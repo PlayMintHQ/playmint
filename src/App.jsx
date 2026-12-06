@@ -1114,7 +1114,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
       const changed=await resolveStyleVariant(base,family,{session,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:false,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
       if(token.cancelled||editTokenRef.current!==token||liveParamsRef.current.saveRunId!==base.saveRunId)return {applied:false,summary:'Cancelled'};
       setLiveParams(changed);setGameKey(k=>k+1);setPresetKey('custom');setIsGameOver(false);setGameOverData(null);
-      return {applied:true,summary:'Style applied to the same game. Level restarts with existing settings.'};
+      return {applied:true,summary:changed.assetMeta?.styleStudy?'Experimental art reconstruction applied to the same game. Premium quality is not certified.':'Style applied to the same game. Level restarts with existing settings.'};
     }catch(err){
       if(!token.cancelled&&editTokenRef.current===token){setIsMenuOpen(true);}
       return {applied:false,summary:token.cancelled?'Cancelled':err.message||'Matching style unavailable; current game kept.'};
