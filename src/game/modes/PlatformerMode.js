@@ -1,3 +1,4 @@
+import { planQuestObstacles } from './questObstacles.js';
 import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
 import { paintSurfaceLip } from '../visualQuality/terrainArt.js';
@@ -114,6 +115,7 @@ export default class PlatformerMode extends BaseMode {
     this.buildLevel1();
     this.floorTarget = this.terrain?.group || this.scene.floor;
     this.floorBodies = this.terrain?.bodies() || [this.scene.floor.body];
+    this.installContextualObstacles(spawnX);
     if (this.terrain) this.scene.physics.add.collider(this.scene.player, this.floorTarget);
     this.solidBodies = [...this.floorBodies, ...this.platforms.getChildren().map((block) => block.body)];
 
@@ -246,6 +248,25 @@ export default class PlatformerMode extends BaseMode {
       this.scene.cameras.main.startFollow(this.scene.player, true, 0.08, 0.08);
       // Force an immediate snap to prevent the camera from "flying" or being stuck if it lost focus during rotation
       this.scene.cameras.main.centerOn(this.scene.player.x, this.scene.player.y);
+    }
+  }
+
+  installContextualObstacles(spawnX) {
+    const {scene}=this, meta=scene.gameConfig.assetMeta?.slots?.obstacle;
+    if(!scene.catalogWorldPreview||!meta||!(meta.variantId||Number.isInteger(meta.atlasRow))||!scene.gameConfig.preloadedImages?.obstacle||!scene.textures.exists('dyn_obstacle'))return;
+    const floorY=scene.LOGICAL_FLOOR_Y,exitX=this.winZone?.x??this.worldWidth-120;
+    const ground=this.terrainPlan?.ground||[{left:0,right:this.worldWidth,top:scene.floor.body.top,bottom:scene.floor.body.bottom}];
+    const platforms=this.platforms.getChildren().map(b=>({left:b.body.left,right:b.body.right,top:b.body.top,bottom:b.body.bottom}));
+    scene.player.body.updateFromGameObject();
+    const half=scene.player.body.halfWidth+6,shape={left:-half,right:half,top:-scene.player.body.height-4};
+    const motion={speed:this.moveSpeed,jump:this.jumpForce,gravity:this.gravity};
+    const spots=planQuestObstacles({ground,platforms,shape,motion,spawnX,exitX,canRoute:extras=>hasQuestRoute(ground,[...ground,...platforms,...extras],shape,motion,spawnX,floorY)});
+    for(const p of spots){
+      const o=scene.add.image(p.x,p.y,'dyn_obstacle').setDisplaySize(p.width,p.height).setDepth(1);
+      scene.physics.add.existing(o,true);
+      this.platforms.add(o);
+      o.body.updateFromGameObject();
+      o.contextualObstacle=true;
     }
   }
 
