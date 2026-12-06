@@ -133,7 +133,8 @@ export async function redrawSourceStyle(source,family,{cancelToken,onProgress,re
   if(!width||!height)throw Error('Redraw failed: '+slot);
   images[slot]=im;
   const styleDerivation={version:1,sourceFamily:'retro',sourceSha256:meta.sourceSha256||null,sourceWidth:meta.width,sourceHeight:meta.height,method:result.unchanged?'retained-source':slot==='background_far'&&ctx.world==='sahel'?'authored-sahel-landscape':'vector-region-redraw'};
-  slots[slot]={...meta,width,height,family,medium:'source-vector-redraw-2d',styleDerivation,qualification:'experimental-style-study',...(result.frames?{frames:result.frames}:{})};
+  const renderedSha256=typeof im.src==='string'&&im.src.startsWith('data:image/png;base64,')&&globalThis.crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(atob(im.src.split(',')[1]),ch=>ch.charCodeAt(0)))),b=>b.toString(16).padStart(2,'0')).join(''):undefined;
+  slots[slot]={...meta,sourceSha256:renderedSha256,width,height,family,medium:'source-vector-redraw-2d',styleDerivation,qualification:'experimental-style-study',...(result.frames?{frames:result.frames}:{})};
   onProgress?.('[STYLE] Repainting '+slot+' from the original game.',Math.round(10+80*(i+1)/entries.length));
   if(typeof window!=='undefined')await new Promise(r=>setTimeout(r,0));
  }
