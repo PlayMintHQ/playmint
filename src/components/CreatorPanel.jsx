@@ -1,3 +1,4 @@
+import ArtFamilySelect from './ArtFamilySelect';
 import React, { memo, useCallback, useState } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { IconShare, IconExport, IconImport, IconReset, IconHome } from './Icons';
@@ -263,6 +264,7 @@ const CreatorPanel = ({
   setPresetKey,
   onSliderChange,
   onPromptGenerate,
+  onArtFamilyChange = null,
   onHomeClick,
   onSave,
   saveState,
@@ -279,6 +281,17 @@ const CreatorPanel = ({
   const [promptText, setPromptText] = useState('');
   const [promptBusy, setPromptBusy] = useState(false);
   const [promptResult, setPromptResult] = useState(null);
+  const [styleBusy, setStyleBusy] = useState(false);
+  const [styleResult, setStyleResult] = useState('');
+  const [styleDraft, setStyleDraft] = useState(null);
+  const chosenStyle=styleDraft || liveParams.artFamily || 'retro';
+  const handleStyleApply=async()=>{
+    if(!onArtFamilyChange||styleBusy||chosenStyle===liveParams.artFamily)return;
+    setStyleBusy(true);setStyleResult('');
+    try{const result=await onArtFamilyChange(chosenStyle);setStyleResult(result?.summary||'');if(result?.applied)setStyleDraft(null);}
+    catch(e){setStyleResult(e.message||'Style unavailable.');}
+    finally{setStyleBusy(false);}
+  };
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('GEMINI_API_KEY') || '');
   const commitGameName = useCallback((name) => {
     setLiveParams(prev => (prev.gameName === name ? prev : { ...prev, gameName: name }));
@@ -353,6 +366,12 @@ const CreatorPanel = ({
           </form>
         </SettingsGroup>
 
+        {onArtFamilyChange && <SettingsGroup title="Graphical style · current game">
+          <ArtFamilySelect value={chosenStyle} onChange={value=>{setStyleDraft(value);setStyleResult('');}} disabled={styleBusy||promptBusy} inGame />
+          <small>Current style: {liveParams.artFamily || 'retro'} · Library-only preview · No Gemini.</small>
+          <button type="button" className="pm-btn pm-btn-primary" disabled={styleBusy||promptBusy||chosenStyle===liveParams.artFamily} onClick={handleStyleApply}>{styleBusy?'Loading artwork…':'Apply style to this game'}</button>
+          {styleResult && <p className="pm-beta-setting-help" role="status">{styleResult}</p>}
+        </SettingsGroup>}
         <SettingsGroup title="Gameplay & difficulty">
           {isCustom ? (
             <ModeSliders controls={[DIFFICULTY_CONTROL]} liveParams={liveParams} onSliderChange={handleDifficultyChange} />
