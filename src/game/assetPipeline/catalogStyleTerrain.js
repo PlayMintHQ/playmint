@@ -35,6 +35,6 @@ export function catalogTerrainTheme(scene,theme) {
     if(frame?.width!==asset.width||frame?.height!==asset.height) return theme;
   }
   // Existing floor/platform collision and movement settings remain authoritative.
-  return {...theme,floorTexture:key('floor'),floorFrame:0,platformTexture:key('platform'),
+  return {...theme,catalogTerrainOwnLip:true,floorTexture:key('floor'),floorFrame:0,platformTexture:key('platform'),
     floorTileScale:(theme.floorHeight||48)/assets.floor.height};
 }

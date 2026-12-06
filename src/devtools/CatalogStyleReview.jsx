@@ -4,6 +4,7 @@ import { families } from '../game/visualQuality/families.js';
 import { makeArtDirection } from '../game/visualQuality/direction.js';
 import { localDesign } from '../game/assetPipeline/promptDesigner';
 import { premiumCoreSlots } from '../game/visualQuality/coherence.js';
+import { libraryPackReadiness } from '../game/assetPipeline/libraryPackReadiness.js';
 
 const games = {
   quest:{ gameType:'platformer',themeKey:'forest',worldWidth:3400,sourcePrompt:'A knight exploring a medieval forest with rivers, mossy stone platforms, and an ancient gate.',
@@ -20,7 +21,7 @@ const buttons={display:'flex',flexWrap:'wrap',gap:'8px'};
 export default function CatalogStyleReview(){
   const q = new URLSearchParams(location.search);
   const mode=q.get('mode'), variant=q.get('variant');
-  if(Object.hasOwn(games,mode)&&['reference','library'].includes(variant)){
+  if(Object.hasOwn(games,mode)&&variant==='reference'){
     const game={...games[mode],artFamily:'retro',artFamilyChoice:'retro'};
     const direction=makeArtDirection(game,localDesign({...game,userPrompt:game.sourcePrompt}));
     const config=applyNewGameSettings({...game,assetMeta:{visualQuality:{version:1,direction}},
@@ -33,19 +34,16 @@ export default function CatalogStyleReview(){
   return <main style={{height:'100dvh',overflowY:'auto',background:'#0a1018'}}>
     <div style={css}>
       <a href="/" style={{color:'#78e5be'}}>PlayMint home</a>
-      <h1>Universal Library · Style Review</h1>
-      <p>Isolated A/B review. No image-provider calls, no production data, no new mode. These samples are not complete premium packs.</p>
+      <h1>Universal Library · Internal asset qualification</h1>
+      <p>Incomplete visual tests are withdrawn. A complete library world must pass actor, environment, animation and device reviews before a new playable upgrade is offered.</p>
       <section style={section}>
-        <h2>{families.retro}</h2><strong style={{color:'#87e5b3'}}>Playable terrain candidate</strong>
+        <h2>{families.retro}</h2><strong style={{color:'#ffd28d'}}>Terrain samples only · gameplay upgrade withheld</strong>
         <div style={{display:'flex',gap:24,alignItems:'center',flexWrap:'wrap'}}>
           <figure style={{margin:0}}><img src="/assets/catalog-style/retro-floor.png" alt="Kenney grass and soil texture" style={{width:84,height:168,imageRendering:'pixelated'}}/><figcaption>Ground</figcaption></figure>
           <figure style={{margin:0}}><img src="/assets/catalog-style/retro-platform.png" alt="Kenney grass ledge" style={{width:126,height:66,imageRendering:'pixelated'}}/><figcaption>Platform</figcaption></figure>
         </div>
         <p>Kenney · Platformer Assets Pixel. Compare the same seed and gameplay with and without two library terrain textures. Native 21px art: not yet the high-detail 16-bit quality target.</p>
-        {Object.keys(games).map(id=><div key={id}><strong>{id==='quest'?'Action Quest':'Runner'}</strong><div style={buttons}>
-          <a className="pm-btn pm-btn-outline" href={'?mode='+id+'&variant=reference'}>Current reference</a>
-          <a className="pm-btn pm-btn-primary" href={'?mode='+id+'&variant=library'}>Play library terrain</a>
-        </div></div>)}
+        <p>Unqualified world packs: {Object.keys(families).map(f=>families[f]+': '+libraryPackReadiness(null,'platformer',f).missing.length+' missing required roles/slots').join(' · ')}</p>
         <small>Bosses, enemies and animation sheets are not replaced. Full pack requires {premiumCoreSlots('platformer').length} core slots in Action Quest.</small>
       </section>
       <section style={section}>

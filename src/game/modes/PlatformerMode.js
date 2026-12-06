@@ -354,7 +354,7 @@ export default class PlatformerMode extends BaseMode {
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
     this.platformLips?.destroy();
-    this.platformLips = this.scene.visualDirection && !this.scene.coherentWorld ? this.scene.add.graphics().setDepth(0.1) : null;
+    this.platformLips = this.scene.visualDirection && !this.scene.coherentWorld && !this.scene.activeTheme?.catalogTerrainOwnLip ? this.scene.add.graphics().setDepth(0.1) : null;
     layout.forEach((p, index) => {
       const platWidth = p.scaleX * TILE_W;
 
