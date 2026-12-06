@@ -1,3 +1,4 @@
+import {renderGeneratedAudio} from './proceduralFallback.js';
 import { resolveEffectCue } from './effectProfile.js';
 import { loadSourceAudio, selectSourceAudio, sourceAudioUrl } from './sourceAudioLibrary.js';
 const PREFS_KEY = 'playmint-audio-v1';
@@ -224,6 +225,25 @@ export class AudioManager {
     }
     return this.sourceBuffers.get(rec.id);
   }
+  generatedBuffer(session,kind,cue='',iteration=0){
+    if(!session?.sourceContext||!this.context)return null;
+    this.generatedAudioCache??=new Map();
+    const key=JSON.stringify([session.sourceContext,kind,cue,iteration%3]);
+    if(!this.generatedAudioCache.has(key)){
+      if(this.generatedAudioCache.size>=24)this.generatedAudioCache.delete(this.generatedAudioCache.keys().next().value);
+      const b=renderGeneratedAudio(this.context,kind,cue,session.sourceContext,iteration%3);
+      if(b)this.generatedAudioCache.set(key,b);
+    }
+    return this.generatedAudioCache.get(key)||null;
+  }
+  playGenerated(session,cue,startAt=0){
+    const count=session.sourceCounts.get(cue)||0;
+    const buffer=this.generatedBuffer(session,'effect',cue,count);
+    if(!buffer)return false;
+    session.sourceCounts.set(cue,count+1);
+    this.playClip(buffer,[0,buffer.duration],startAt,1);
+    return true;
+  }
   async primeSourceEffects(session){
     if(session.sourcePrimed)return;session.sourcePrimed=true;
     await this.sourceCatalog;
@@ -235,7 +255,7 @@ export class AudioManager {
     if(session.ambience||session.ambiencePending||session.ambienceFailed)return;
     session.ambiencePending=true;await this.sourceCatalog;
     const rec=this.sourceRecord(session,'ambience');
-    const buffer=rec?await this.decodeSource(rec):null;
+    const buffer=(rec?await this.decodeSource(rec):null)||this.generatedBuffer(session,'ambience');
     session.ambiencePending=false;
     if(!buffer){session.ambienceFailed=true;return;}
     if(!this.canPlay(session)||session.ended||!this.prefs.effects||this.context.state!=='running')return;
@@ -269,7 +289,7 @@ export class AudioManager {
       };
     }
     const cache = this.musicCache;
-    const buffer = await cache.load;
+    const buffer = (await cache.load)||this.generatedBuffer(session,'music');
     session.musicPending = false;
     if (!buffer) {
       session.musicFailed = true;
@@ -306,7 +326,9 @@ export class AudioManager {
       if (!buffer) this.victoryLoad = null;
       return buffer;
     });
-    const buffer = await this.victoryLoad;
+    if(session.sourceContext)await this.sourceCatalog;
+    const sourceVictory=this.sourceRecord(session,'effect','victory');
+    const buffer = (sourceVictory?await this.decodeSource(sourceVictory):null)||(await this.victoryLoad)||this.generatedBuffer(session,'effect','victory');
     cue.pending = false;
     if (!buffer) { cue.done = true; return; }
     if (!this.canPlay(session) || !this.prefs.effects || this.context.state !== 'running') return;
@@ -355,11 +377,10 @@ export class AudioManager {
       if(entry)session.sourceCounts.set(cue,count);
       else session.sourceCounts.set(cue,count+1);
     }
-    if(!clip)return;
+    if(!clip){this.playGenerated(session,cue,startAt);return;}
     if (this.effectBuffer) this.playClip(this.effectBuffer, clip, startAt, mapped.rate);
     else this.loadEffects().then((buffer) => {
-      if (buffer && this.scope.performance.now() - now <= COLD_CUE_LIMIT &&
-          this.prefs.effects && this.canPlay(session) && !!session.ended === ending) this.playClip(buffer, clip, startAt, mapped.rate);
+      if (this.scope.performance.now() - now <= COLD_CUE_LIMIT && this.prefs.effects && this.canPlay(session) && !!session.ended === ending){if(buffer)this.playClip(buffer,clip,startAt,mapped.rate);else this.playGenerated(session,cue,startAt);}
     });
   }
 
