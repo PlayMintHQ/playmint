@@ -32,7 +32,7 @@ export function requestedAtlasPickup(index,prompt){
  if(!m||/\b(?:no|without|sans|never)\s+(?:collect|collecting|ramasser|collecter|pickup)/.test(p))return null;
  const phrase=singular(translate(m[1]));
  const labels=Object.keys(index||{}).filter(s=>(' '+phrase+' ').includes(' '+singular(s)+' ')).sort((a,b)=>singular(b).length-singular(a).length||a.localeCompare(b));
- const subject=labels[0];if(!subject)return null;
+ const subject=labels[0]||((' '+phrase+' ').includes(' crystal ')&&Object.hasOwn(index,'crystal shard')?'crystal shard':null);if(!subject)return null;
  const modifiers=phrase.split(' ').filter(x=>['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver','wooden','metal','crystal','ancient','glowing','icy','fire'].includes(x)&&!singular(subject).split(' ').includes(x));
  return {subject,modifiers:[...new Set(modifiers)]};
 }
@@ -80,12 +80,15 @@ export async function loadAtlasSubject(m,subject,fetcher=globalThis.fetch){
  const result=new Uint8Array(total);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length;}
  return parseAtlasRows(result,b.count);
 }
-function decodeImage(row,palette,width,height){
+function decodeImage(row,palette,width,height,collision=false){
  const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;const c=canvas.getContext('2d');const image=c.createImageData(16,16);
  for(let i=0;i<256;i++){const p=row.pixels[i];if(!p)continue;image.data.set([palette[p*3],palette[p*3+1],palette[p*3+2],255],i*4);}
  c.putImageData(image,0,0);
  const target=document.createElement('canvas');target.width=width;target.height=height;const t=target.getContext('2d');t.imageSmoothingEnabled=false;
- const size=Math.max(16,Math.floor(Math.min(width,height)/16)*16);t.drawImage(canvas,Math.floor((width-size)/2),Math.floor((height-size)/2),size,size);
+ const size=Math.max(16,Math.floor(Math.min(width,height)/16)*16);if(collision){
+  let x0=16,y0=16,x1=0,y1=0;for(let i=0;i<256;i++)if(row.pixels[i]){x0=Math.min(x0,i%16);y0=Math.min(y0,Math.floor(i/16));x1=Math.max(x1,i%16+1);y1=Math.max(y1,Math.floor(i/16)+1);}
+  t.drawImage(canvas,x0,y0,x1-x0,y1-y0,0,0,width,height);
+ }else t.drawImage(canvas,Math.floor((width-size)/2),Math.floor((height-size)/2),size,size);
  const img=new Image();img.src=target.toDataURL('image/png');return img.decode().then(()=>img);
 }
 export async function attachAtlasPickup(config,prompt,{fetcher=globalThis.fetch,enabled=typeof window!=='undefined'&&typeof Image!=='undefined',cancelToken,onProgress}={}){
@@ -120,7 +123,7 @@ export function atlasRoleRequest(index,need){
  const subjects=Object.keys(index||{}).filter(s=>need.terms.some(t=>singular(s)===singular(translate(t))));
  if(!subjects.length)return null;
  subjects.sort((a,b)=>a.localeCompare(b));
- const modifiers=norm(need.prompt).split(' ').filter(x=>['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver'].includes(x));
+ const modifiers=norm(need.subjectPhrase||'').split(' ').filter(x=>['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver'].includes(x));
  return {subject:subjects[0],modifiers:[...new Set(modifiers)]};
 }
 export function atlasCollisionReadable(row){
@@ -151,7 +154,7 @@ export async function attachAtlasVariants(config,prompt,{fetcher=globalThis.fetc
    if(!row){pending.push({slot:n.slot,subject:n.subject,reason:'no-qualified-atlas-candidate'});continue;}
    const prev=imgs[n.slot],w=Math.max(16,prev.naturalWidth||prev.width),h=Math.max(16,prev.naturalHeight||prev.height);
    if(w>512||h>512)throw Error('Unsupported asset geometry');
-   const image=await decodeImage(row,await palette(m,fetcher),w,h);
+   const image=await decodeImage(row,await palette(m,fetcher),w,h,n.slot==='obstacle');
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
    imgs[n.slot]=image;slots[n.slot]={provider:'catalog',role:n.slot,width:w,height:h,family:'retro',view:n.slot==='obstacle'?'side':'neutral',atlasRow:row.id,atlasSubject:need.subject,atlasCaption:row.caption,sourceArchiveSha256:SHA,qualification:'preview-candidate-not-commercially-approved'};
    selected.push({slot:n.slot,subject:need.subject,rowId:row.id,source:'atlas'});
