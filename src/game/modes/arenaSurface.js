@@ -204,7 +204,7 @@ export function drawArenaSurface(scene, arena, { width, height, starry = false, 
     objects.push(g);
     return g.createGeometryMask();
   };
-  const surfaceKey = (kind) => contextualAssetKey(scene,'surface',kind) || (hazardKind === kind && scene.textures.exists('dyn_hazard') ? 'dyn_hazard' : paintSurface(scene, kind));
+  const surfaceKey = (kind) => contextualAssetKey(scene,'surface',kind==='deep'?'water':kind) || (hazardKind === kind && scene.textures.exists('dyn_hazard') ? 'dyn_hazard' : paintSurface(scene, kind));
 
   // Only a void/water edge has a drop to show; the camera looks this far past the world.
   const PAD = arenaViewPadFor(arena.edge);
