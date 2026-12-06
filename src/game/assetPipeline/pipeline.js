@@ -2506,6 +2506,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   if (premium) {
     // One painting already includes its own mid/near depth. Do not stack old-style cutout strips.
     slots=slots.filter(s=>!['background_mid','background_near'].includes(s));
+    // Shooter coins now have a real runtime spawn, so the themed texture is required.
+    if(config.gameType==='shooter')slots.push('collectible');
     if (config.gameType==='platformer'||config.gameType==='shooter') {
       const profile=planBoss({...config,progression:{levels:3},bossEnabled:true,assetMeta:{tags:design.taxonomy?.tags||[],visualQuality:{direction}}},{prompt:userPrompt||config.sourcePrompt||''});
       const subject=bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
@@ -2540,7 +2542,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   slots=[...new Set(slots)];
   const allRequestedSlots=[...slots];
   const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates,neutralFor:runtimeNeutralSlot};
-  const libraryIndex=premium&&premiumLibraryFamily(direction?.family)?await readPremiumLibrary():[];
+  const libraryIndex=premium?await readPremiumLibrary():[];
   const catalogRecords=await loadDirectLibraryRecords(libraryIndex,direction,finalPrompts,{slots,adapter,loadImage,cancelToken});
   const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt,catalogRecords}):{};
   const reusable=Object.keys(reused);
@@ -2551,7 +2553,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
-  const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:config.gameType==='runner'?['collectible']:[]).filter(s=>slots.includes(s));
+  const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:['runner','shooter'].includes(config.gameType)?['collectible']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',

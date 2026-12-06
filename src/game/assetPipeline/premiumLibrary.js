@@ -10,7 +10,7 @@ export function selectLibraryReference(records,{direction,slot,prompt='',subject
  return (records||[]).filter(a=>validSource(a)&&a.referenceOnly===true&&a.slot===slot&&(a.themes?.includes(direction.theme)||(direction.theme==='default'&&a.keywords?.some(k=>includesTerm(prompt,k))))&&(!a.subjectTerms?.length||a.subjectTerms.some(k=>includesTerm(subject,k)))).sort(compareLibraryQuality)[0]||null;
 }
 export function directCatalogCandidates(records,need,family){
- if(!premiumLibraryFamily(family)||!need)return [];
+ if(!['retro','illustrated','cinematic'].includes(family)||!need)return [];
  return (records||[]).filter(a=>validSource(a)&&a.referenceOnly===false&&a.family===family&&a.artReview==='pass'&&a.technicalQA==='pass'&&Number.isFinite(a.qualityRank)&&a.qualityRank>=0&&a.qualityRank<=5&&assetFitsNeed(need,a.contract)&&a.contract.width===a.width&&a.contract.height===a.height&&(need.view==='neutral'||!!a.anchor)).sort(compareLibraryQuality);
 }
 export async function readPremiumLibrary(fetcher=fetch){
@@ -26,7 +26,7 @@ export async function loadVerifiedSource(record,fetcher=fetch){
  return 'data:image/png;base64,'+btoa(chunks.join(''));
 }
 export async function loadDirectLibraryRecords(records,direction,finalPrompts,{slots,adapter,loadImage,cancelToken}){
- if(!premiumLibraryFamily(direction?.family))return [];
+ if(!['retro','illustrated','cinematic'].includes(direction?.family))return [];
  const output=[];
  for(const raw of slots){
   if(cancelToken?.cancelled)break;

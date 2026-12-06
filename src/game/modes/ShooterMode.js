@@ -136,6 +136,7 @@ export default class ShooterMode extends BaseMode {
       runChildUpdate: true
     });
     this.collectibles = scene.physics.add.group();
+    this.scorePickupOrdinal=0;
 
     // Arena cover (2026-11-04, client: "the map was almost empty apart from the
     // characters"): solid themed props — the generated obstacle art, drawn from
@@ -920,7 +921,14 @@ export default class ShooterMode extends BaseMode {
     this.awardScore(10);
 
     if (enemy.health <= 0) {
-      if (!boss && scene.loot) scene.loot.dropEnemy(enemy, this.lootLanding(enemy));
+      if(!boss){
+        const landing=this.lootLanding(enemy);
+        if(scene.loot)scene.loot.dropEnemy(enemy,landing);
+        if(landing&&scene.gameConfig.dynamicAssetUrls&&scene.textures.exists('dyn_collectible')&&++this.scorePickupOrdinal%3===0&&this.collectibles.countActive(true)<4){
+          const token=this.collectibles.create(landing.x,landing.y,'dyn_collectible');
+          if(token){token.setDepth(3);token.setScale(28/Math.max(token.width,token.height));token.body.setAllowGravity(false);}
+        }
+      }
       enemy._dying = true;
       if (enemy.body) enemy.body.enable = false;
 

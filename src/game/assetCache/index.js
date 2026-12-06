@@ -776,7 +776,11 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
 };
 
 export function generateOrRestoreAssets(options) {
-  return withGameAdmission(options.admission, (admission) => generateOrRestoreAssetsInRun({ ...options, admission }));
+  return withGameAdmission(options.admission, async (admission) => {
+    const result=await generateOrRestoreAssetsInRun({ ...options, admission });
+    if(result?.preloadedImages?.loot_chest&&result.preloadedImages.loot_chest_open)result.config={...result.config,loot:{...result.config.loot,version:1,chests:true}};
+    return result;
+  });
 }
 
 async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
@@ -886,7 +890,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
 
   // A compatible exact V2 world can be upgraded without redrawing its backdrop or
   // original material. Never fall through to a full paid generation after an attempted upgrade.
-  if(config.gameType==='platformer'&&isCoherentFamily(artFamily)){
+  if(config.gameType==='platformer'&&isCoherentFamily(artFamily)&&premiumPackRevision(config.gameType,artFamily)<5){
     let local=[],remote=[];
     try{local=await backend.listGames()||[];}catch{/* local unavailable */}
     try{remote=await server.listGames()||[];}catch{/* remote unavailable */}
