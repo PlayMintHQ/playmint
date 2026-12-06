@@ -1,3 +1,4 @@
+import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
 import {selectExpandedWorld,generateExpandedWorld} from './expandedWorlds.js';
 import { selectOfflinePremium,generateOfflinePremium } from './offlinePremiumCreator.js';
 import {resolveFamily} from '../visualQuality/families.js';
@@ -15,12 +16,30 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid}={}){
+export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst}={}){
  const choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium});
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
- if(choice.route==='expanded')return generateExpanded(config,prompt,{overrides,onProgress,cancelToken});
- if(choice.route==='native')return generateNative(config,prompt,{overrides,onProgress,cancelToken});
- if(choice.route==='offline-premium')return generateOffline(config,prompt,{overrides,onProgress,cancelToken});
+ if(['expanded','native','offline-premium'].includes(choice.route)){
+  const fn=choice.route==='expanded'?generateExpanded:choice.route==='native'?generateNative:generateOffline;
+  let base=await fn(config,prompt,{overrides,onProgress,cancelToken});
+  // Lightweight injected test fixtures and legacy callers retain their contract.
+  if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
+  const coverage=await plan(base,prompt);
+  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
+  const needed=partialVisualSlots(coverage);
+  if(needed.length){
+   // No full-world regeneration when a compatible world already exists.
+   if(!aiEnabled||typeof generatePartial!=='function'){
+    const e=Error('Library artwork needs targeted completion: '+needed.join(', ')+'. Paid AI is disabled or unavailable.');e.kind='hybrid-unavailable';e.assetPlan=coverage;throw e;
+   }
+   onProgress?.('[LIBRARY] Preserving compatible slots; completing only '+needed.join(', '),80);
+   const patch=await generatePartial({config:base,instruction:prompt,slots:needed,onProgress,cancelToken});
+   if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
+   base=preserveLibraryAssets(base,patch,needed);
+  }
+  onProgress?.('[LIBRARY] '+coverage.visual.reused.length+' core slots reused; audio library and legacy fallbacks planned.',95);
+  return {...base,assetMeta:{...base.assetMeta,assetPlan:{...coverage,route:needed.length?'hybrid-partial':'library-only',completedSlots:needed}}};
+ }
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
  onProgress?.('[LIBRARY] No complete native match. Checking compatible cached and catalog artwork before requesting missing art.',75);
@@ -28,5 +47,7 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  const coherence=gen?.assetMeta?.visualQuality?.coherence;
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
- return applyNewGameSettings({...gen.config,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+ const result=applyNewGameSettings({...gen.config,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+ const coverage=await plan(result,prompt);
+ return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid'}}};
 }
