@@ -10,6 +10,7 @@
 // The surface texture is the generated `dyn_hazard` when the game has one for
 // this kind, else a small built-in texture painted here once.
 import Phaser from 'phaser';
+import { contextualWorld, contextualAssetKey, surfaceColors } from '../visualQuality/contextualWorld.js';
 import { arenaViewPadFor, WALL_VIEW_PAD } from './arenaHazards';
 import { tileCanvas, mixRgb, scaleRgb, toHex, paletteOfSource } from '../assetPipeline/tiling';
 import { planArenaArt, paintChevronTile } from '../assetPipeline/arenaArt';
@@ -25,9 +26,12 @@ const PALETTE = {
 
 // Seamless blotchy surface: soft blobs drawn wrapped on all edges.
 function paintSurface(scene, kind) {
-  const key = `pm_surface_${kind}`;
+  const {family,world}=contextualWorld(scene.gameConfig,scene.visualDirection);
+  const key = `pm_surface_${family}_${world}_${kind}`;
   if (scene.textures.exists(key)) return key;
-  const pal = PALETTE[kind] || PALETTE.water;
+  const original = PALETTE[kind] || PALETTE.water;
+  const colors = surfaceColors(kind,world);
+  const pal = {...original,base:kind==='deep'?colors[3]:colors[2],light:[colors[1],colors[0]],dark:colors[3]};
   const size = 128;
   const tex = scene.textures.createCanvas(key, size, size);
   const ctx = tex.getContext();
@@ -38,6 +42,11 @@ function paintSurface(scene, kind) {
   const blob = (x, y, r, color, alpha) => {
     for (const ox of [-size, 0, size]) {
       for (const oy of [-size, 0, size]) {
+        if (family==='retro') {
+          ctx.globalAlpha=alpha;ctx.fillStyle=color;
+          const q=4;const bx=Math.round((x+ox-r)/q)*q,by=Math.round((y+oy-r)/q)*q;
+          ctx.fillRect(bx,by,Math.max(q,Math.round(r*2/q)*q),Math.max(q,Math.round(r/q)*q));continue;
+        }
         const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
         g.addColorStop(0, color);
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -195,7 +204,7 @@ export function drawArenaSurface(scene, arena, { width, height, starry = false, 
     objects.push(g);
     return g.createGeometryMask();
   };
-  const surfaceKey = (kind) => (hazardKind === kind && scene.textures.exists('dyn_hazard') ? 'dyn_hazard' : paintSurface(scene, kind));
+  const surfaceKey = (kind) => contextualAssetKey(scene,'surface',kind) || (hazardKind === kind && scene.textures.exists('dyn_hazard') ? 'dyn_hazard' : paintSurface(scene, kind));
 
   // Only a void/water edge has a drop to show; the camera looks this far past the world.
   const PAD = arenaViewPadFor(arena.edge);
