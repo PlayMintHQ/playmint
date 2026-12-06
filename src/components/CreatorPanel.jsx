@@ -1,5 +1,5 @@
 import ArtFamilySelect from './ArtFamilySelect';
-import React, { memo, useCallback, useState } from 'react';
+import React, { memo, useCallback, useState, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { IconShare, IconExport, IconImport, IconReset, IconHome } from './Icons';
 import { downloadCostReport } from '../game/assetPipeline/costReport';
@@ -284,6 +284,7 @@ const CreatorPanel = ({
   const [styleBusy, setStyleBusy] = useState(false);
   const [styleResult, setStyleResult] = useState('');
   const [styleDraft, setStyleDraft] = useState(null);
+  useEffect(()=>{setStyleDraft(null);setStyleResult('');},[liveParams.saveRunId]);
   const chosenStyle=styleDraft || liveParams.artFamily || 'retro';
   const handleStyleApply=async()=>{
     if(!onArtFamilyChange||styleBusy||chosenStyle===liveParams.artFamily)return;
