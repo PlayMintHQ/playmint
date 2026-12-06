@@ -19,7 +19,7 @@ test('hybrid forwards exact prompt and mode, keeps selected style, and refuses s
  const result=await generateHybridCreator(config,prompt,{aiEnabled:true,generateHybrid});
  assert.equal(result.loot.chests,true);assert.equal(result.sourcePrompt,prompt);assert.equal(calls,1);
  await assert.rejects(generateHybridCreator(config,prompt,{aiEnabled:true,generateHybrid:async()=>({staticBoot:true})}),/incomplete/);
- await assert.rejects(generateHybridCreator(config,prompt,{aiEnabled:false,generateHybrid}),/not enabled/);
+ await assert.rejects(generateHybridCreator(config,prompt,{aiEnabled:false,generateHybrid}),/Library-only mode is active/);
  assert.equal(calls,1);
 });
 test('native hit never calls paid generator',async()=>{
