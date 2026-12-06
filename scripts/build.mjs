@@ -1,9 +1,10 @@
+import { hybridStagingConfigured } from '../server/paidAiPolicy.js';
 // The visual preview shares a Vercel project with the app. Start Vite in a
 // separate process with an allowlist, before Vite or its plugins read settings.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
-import { isVisualFixturePreview } from '../server/environmentIsolation.js';
+import { isVisualFixturePreview, stagingAuthOrigin } from '../server/environmentIsolation.js';
 
 const fixture = isVisualFixturePreview(process.env);
 const env = fixture ? {
@@ -13,6 +14,12 @@ const env = fixture ? {
   VERCEL_ENV: 'preview',
   VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
 } : process.env;
+// Only public staging credentials and a UI flag may cross the build allowlist.
+if(fixture&&hybridStagingConfigured(process.env)){
+ env.PLAYMINT_STAGING_AI_ENABLED='1';
+ env.VITE_SUPABASE_URL=stagingAuthOrigin;
+ env.VITE_SUPABASE_ANON_KEY=process.env.PLAYMINT_STAGING_PUBLISHABLE_KEY;
+}
 // The new isolated preview runs its regression tests before compiling.
 if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2-current') {
   // Deterministic preview-only asset preparation: pinned archive hashes, no credentials.
@@ -20,7 +27,7 @@ if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2
   run('python3',['-m','venv','/tmp/pm-native-venv']);
   run('/tmp/pm-native-venv/bin/python',['-m','pip','install','--disable-pip-version-check','Pillow==11.3.0']);
   run('/tmp/pm-native-venv/bin/python',['scripts/build_native_pixel_world.py','/tmp/pm-native-sources','public/assets/catalog-native-forest']);
-  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js', 'tests/catalogCreator.test.js', 'tests/universalChests.test.js', 'tests/premiumLibrary.test.js'], { env, stdio: 'inherit' });
+  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js', 'tests/catalogCreator.test.js', 'tests/universalChests.test.js', 'tests/premiumLibrary.test.js', 'tests/hybridCreator.test.js', 'tests/hybridStaging.test.js'], { env, stdio: 'inherit' });
   if (tests.error) throw tests.error;
   if (tests.status !== 0) process.exit(tests.status ?? 1);
 }

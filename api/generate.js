@@ -1,3 +1,4 @@
+import { isHybridStagingPreview } from '../server/environmentIsolation.js';
 import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderResult } from '../src/game/assetPipeline/imageRequestPolicy.js';
 // Server-Side Generation & Usage Protection Endpoint (October 2026 Milestone)
 //
@@ -9,7 +10,7 @@ import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderRes
 
 import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
-import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { geminiPaidAiIsPaused, respondPaidAiPaused, isHybridStagingTester } from '../server/paidAiPolicy.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
@@ -125,7 +126,7 @@ const BUDGET_INPUT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp
 
 // Server-side only. Deliberately NOT falling back to a VITE_ variable: those are
 // compiled into the public client bundle.
-const getApiKey = () => (process.env.GEMINI_API_KEY || '').trim();
+const getApiKey = () => (isHybridStagingPreview()?process.env.PLAYMINT_STAGING_GEMINI_API_KEY||'':process.env.GEMINI_API_KEY||'').trim();
 
 let cachedClient = null;
 let cachedKey = null;
@@ -198,7 +199,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  if (paidAiIsPaused()) return respondPaidAiPaused(res);
+  if (geminiPaidAiIsPaused()) return respondPaidAiPaused(res);
 
   // 2. Validate Request Body
   const { action, prompt, model, aspectRatio, imageSize, referenceImageDataUrls, responseSchema, imageDataUrl } = req.body || {};
@@ -217,6 +218,7 @@ export default async function handler(req, res) {
 
 
   const identity = await resolveAiIdentity(req);
+  if(isHybridStagingPreview()&&!isHybridStagingTester(identity))return res.status(403).json({kind:'paused',error:'Approved staging test account required.'});
   const { isAuth, userId, ip } = identity;
   const rateLimitKey = isAuth ? `user:${userId}` : `ip:${ip}`;
   const isImage = action === 'image';

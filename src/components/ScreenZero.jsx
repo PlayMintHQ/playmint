@@ -1,4 +1,5 @@
-import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES, generateCatalogCreator } from '../game/assetPipeline/catalogCreator.js';
+import { generateHybridCreator } from '../game/assetPipeline/hybridCreator.js';
+import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
 import { classifyGenerationError, generationFailureCause, mayRetryGeneration } from '../game/assetPipeline/generationErrors.js';
@@ -57,7 +58,9 @@ const getRandomDifficulty = () => {
 };
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
-  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (import.meta.env.PLAYMINT_NATIVE_CATALOG_PREVIEW === '1' || new URLSearchParams(location.search).get('library')==='native');
+  const libraryQuery=new URLSearchParams(location.search).get('library');
+  const hybridEnabled=!!import.meta.env.PLAYMINT_HYBRID_PREVIEW&&isGeminiConfigured();
+  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (hybridEnabled||['native','hybrid'].includes(libraryQuery));
   const useNativeCatalog=catalogCreatorPreview|| (!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!currentConfig?.catalogWorldPreview);
   const [catalogError,setCatalogError]=useState('');
   const chooseNativeExample=example=>{setPrompt(example.prompt);setModeChoice(example.mode);setNeedsMode(false);setArtFamilyChoice('retro');setCatalogError('');};
@@ -520,7 +523,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     if(useNativeCatalog){
       setCatalogError('');
       if(!text){setCatalogError('Choose a supported example or enter a forest prompt.');return;}
-      if(resolveFamily(artFamilyChoice,text)!=='retro'){setCatalogError('This isolated preview cannot generate new premium artwork. Your selected style has been preserved. Try a Retro example below to test the current library.');return;}
+      // A catalog miss is a routing decision, never a request to change the prompt.
       if(BANNED_WORDS.some(word=>new RegExp('\\b'+word+'\\b','i').test(text))){setCatalogError('Describe a playable world without prohibited words.');return;}
       const token=beginRun();
       setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
@@ -528,7 +531,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       await nextPaint();
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
-        const config=await generateCatalogCreator({...result.config,artFamilyChoice},text,{overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token});
+        const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
         if(token.cancelled)return;
         if(isOverlay){setTransitionPhase('done');onGenerate('custom',config);}
         else onStartTransition(config);
@@ -859,8 +862,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
-                {useNativeCatalog && <><p role="status">Offline library test · Retro Enhanced · 3 game modes · forest worlds. New AI art is disabled here.</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p><div className="pm-route__actions">{NATIVE_CREATOR_EXAMPLES.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></div>}<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a></>}
-                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setCatalogError('');}} disabled={isGenerating} nativePreview={useNativeCatalog} />}
+                {useNativeCatalog && <><p role="status">{hybridEnabled?'Hybrid library test · all three art styles · missing artwork uses the guarded AI pipeline.':'Offline library test · Retro Enhanced · 3 game modes · forest worlds. New AI art is disabled here.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p><div className="pm-route__actions">{NATIVE_CREATOR_EXAMPLES.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></div>}<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a></>}
+                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setCatalogError('');}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && cacheOnly && <div role="status" className="pm-route__actions"><span>Cache only is on. No new artwork will be generated.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleCacheOnly}>Allow new AI artwork</button></div>}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
                 {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}

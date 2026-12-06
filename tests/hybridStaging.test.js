@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
+import {stagingAuthOrigin} from '../server/environmentIsolation.js';
+const now=Date.parse('2026-12-06T12:00:00Z');
+const id='11111111-2222-4333-8444-555555555555';
+const env={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'engine/universal-assets-v2-current',PLAYMINT_STAGING_AI_ENABLED:'1',SUPABASE_URL:stagingAuthOrigin,PLAYMINT_STAGING_SUPABASE_URL:stagingAuthOrigin,PLAYMINT_STAGING_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_ANON_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'test-only',PLAYMINT_STAGING_GEMINI_API_KEY:'test-only',PLAYMINT_AI_BUDGET_NAMESPACE:'staging-validation',PLAYMINT_GAME_ADMISSION_NAMESPACE:'staging-validation',PLAYMINT_STAGING_TESTER_ID:id,PLAYMINT_STAGING_AI_EXPIRES_AT:'2026-12-20T00:00:00Z'};
+test('hybrid staging fail closed: branch, dedicated provider, independent ledger, expiry and operator pause',()=>{
+ assert.equal(hybridStagingConfigured(env,now),true);
+ assert.equal(geminiPaidAiIsPaused(env,now),false);
+ assert.equal(paidAiIsPaused(env,now),true);
+ for(const patch of [{VERCEL_GIT_COMMIT_REF:'other'},{PLAYMINT_STAGING_AI_ENABLED:'0'},{SUPABASE_URL:'https://pxtpktbykarmrigrvkth.supabase.co'},{PLAYMINT_STAGING_GEMINI_API_KEY:'',GEMINI_API_KEY:'production-only'},{PLAYMINT_GAME_ADMISSION_NAMESPACE:'production'},{PLAYMINT_STAGING_AI_EXPIRES_AT:'2027-01-03T00:00:00Z'},{PLAYMINT_PAID_AI_DISABLED:'1'},{SUPABASE_SERVICE_ROLE_KEY:''}]){
+  assert.equal(hybridStagingConfigured({...env,...patch},now),false);assert.equal(geminiPaidAiIsPaused({...env,...patch},now),true);
+ }
+ assert.equal(isHybridStagingTester({isAuth:true,userId:id},env),true);
+ assert.equal(isHybridStagingTester({isAuth:false,userId:id},env),false);
+ assert.equal(isHybridStagingTester({isAuth:true,userId:'other'},env),false);
+});
