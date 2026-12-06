@@ -44,3 +44,27 @@ export function environmentRequests(plan){
  const w=plan.recipe;if(!w)return [];
  return [...new Set([...w.scenery,w.material,w.obstacle,w.gate])];
 }
+
+
+// Open-vocabulary matching against the real atlas subject index. Only scenery
+// categories with a recognizable landscape/architecture role are eligible.
+const sceneryRole=s=>/^(?:castle|cottage|lighthouse|igloo|windmill|obelisk|fountain|pyramid|haunted house|log cabin|stone hut|tiny house|camping tent|circus tent|water mill|water tower|wizard tower|castle tower|castle keep|memorial monument|rune obelisk|rock arch)$/.test(s)||/^[a-z ]+ tree$/.test(s)&&!/\b(?:cat|gold coin|decorated holiday|starlight|lantern|bonsai|spirit)\b/.test(s);
+const translatedScenery=[
+ [/\b(?:chateaux?|forteresses?)\b/g,'castle'],[/\b(?:phares?)\b/g,'lighthouse'],[/\b(?:moulins? a vent)\b/g,'windmill'],[/\b(?:maisons? hantees?)\b/g,'haunted house'],[/\b(?:igloos?)\b/g,'igloo'],[/\b(?:obelisques?)\b/g,'obelisk'],[/\b(?:fontaines?)\b/g,'fountain'],[/\b(?:cabanes? en bois|chalets?)\b/g,'log cabin'],[/\b(?:tentes? de camping)\b/g,'camping tent'],[/\b(?:baobabs?)\b/g,'baobab tree'],[/\b(?:acacias?)\b/g,'acacia tree'],[/\b(?:palmiers?)\b/g,'palm tree'],[/\b(?:cerisiers?)\b/g,'cherry tree'],[/\b(?:sapins?)\b/g,'fir tree'],[/\b(?:chenes?)\b/g,'oak tree']
+];
+export function openAtlasSceneryPlan(plan,index){
+ if(!plan?.supported||plan.family!=='retro'||plan.view!=='side'||plan.recipe||plan.namedCast.length||plan.qualityUpgrade)return null;
+ let text=norm(plan.prompt);for(const [re,sub] of translatedScenery)text=text.replace(re,sub);
+ // Do not claim a specific unsupported geography, futuristic/underwater world,
+ // or physics mechanic can be satisfied by a generic foreground sprite.
+ if(/\b(?:afric\w*|japan|japon\w*|tokyo|china|chinois\w*|india|indien\w*|cyberpunk|space|espace|underwater|subaquatique|ocean|volcan\w*|lava|lave|flying|volant|floating|flottant|snowstorm|tempete|rain|pluie|red|rouge|blue|bleu|purple|violet)\b/.test(text))return null;
+ const matches=Object.keys(index||{}).filter(s=>sceneryRole(s)&&new RegExp('\\b'+s.replace(/[^a-z ]/g,'')+'s?\\b').test(text)).sort((a,b)=>b.length-a.length||a.localeCompare(b));
+ const subjects=matches.filter((s,i)=>!matches.slice(0,i).some(other=>other.includes(s))).slice(0,4);
+ if(!subjects.length)return null;
+ const cold=subjects.includes('igloo')||/\b(?:snow|neige|winter|hiver|ice|glace)\b/.test(text);
+ const dark=/\b(?:night|nuit|haunted|hante\w*|dark|sombre)\b/.test(text);
+ const scenery=[...subjects];if(!scenery.some(s=>s.endsWith(' tree')))scenery.push(cold?'fir tree':'oak tree');scenery.push('grass tuft');
+ const recipe={id:'atlas-open:'+subjects.join('+'),theme:cold?'ice':'forest',scenery:[...new Set(scenery)],material:'sandstone block',obstacle:'rock pile',gate:'fence gate',palette:dark?['#29334b','#46506b','#5b5960','#37373b']:cold?['#c8dce6','#a4bbcb','#8babb8','#6a8495']:['#b6c8b3','#9eac89','#828f68','#554839'],name:subjects[0].replace(/^./,x=>x.toUpperCase()),dynamic:true};
+ if(![...recipe.scenery,recipe.material,recipe.obstacle,recipe.gate].every(s=>Object.hasOwn(index,s)))return null;
+ return {...plan,world:recipe.id,recipe,mixed:false};
+}
