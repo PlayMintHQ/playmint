@@ -1,4 +1,5 @@
 import { resolveEffectCue } from './effectProfile.js';
+import { loadSourceAudio, selectSourceAudio, sourceAudioUrl } from './sourceAudioLibrary.js';
 const PREFS_KEY = 'playmint-audio-v1';
 const DEFAULTS = { music: 0.35, effects: 0.65, muted: false };
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
@@ -54,9 +55,9 @@ export class AudioManager {
       !(this.scope.AudioContext || this.scope.webkitAudioContext) || this.context?.state === 'running';
   }
 
-  begin(track, paused = false, previous = null, profile = 'default') {
+  begin(track, paused = false, previous = null, profile = 'default', sourceContext = null) {
     track = this.tracks[track] ? track : 'neutral';
-    if (previous && this.session?.handle === previous && this.session.track === track && this.session.profile === profile && !this.session.ended) {
+    if (previous && this.session?.handle === previous && this.session.track === track && this.session.profile === profile && JSON.stringify(this.session.sourceContext)===JSON.stringify(sourceContext) && !this.session.ended) {
       this.scope.clearTimeout(this.session.retireTimer);
       previous.setPaused(paused);
       return previous;
@@ -67,7 +68,8 @@ export class AudioManager {
       this.effectLoad = null;
       this.effectLoadFailed = false;
     }
-    const session = { track, profile, paused, offset: 0, lastCue: new Map() };
+    const session = { track, profile, paused, offset: 0, lastCue: new Map(), sourceContext, sourceCounts:new Map() };
+    if(sourceContext){this.sourceCatalog ??= loadSourceAudio((...args)=>this.scope.fetch(...args)).then(records=>{this.sourceRecords=records;return records;});}
     this.session = session;
     GESTURES.forEach((type) => this.scope.addEventListener(type, this.unlock, true));
     this.scope.document.addEventListener('visibilitychange', this.sync);
@@ -89,6 +91,7 @@ export class AudioManager {
         if (this.session !== session || session.ended) return;
         session.ended = true;
         this.stopMusic(session);
+        this.stopAmbience(session);
         if (impact) this.play(session, impact, true);
       },
       result: (cue) => {
@@ -170,6 +173,8 @@ export class AudioManager {
     if (audible && prefs.effects && !session.ended) this.loadEffects();
     if (audible && prefs.music && !session.ended) this.ensureMusic(session);
     else this.stopMusic(session);
+    if(audible&&prefs.effects&&!session.ended&&session.sourceContext){this.ensureAmbience(session);this.primeSourceEffects(session);}
+    else this.stopAmbience(session);
   };
 
   async decode(url, signal) {
@@ -191,16 +196,76 @@ export class AudioManager {
     return this.effectLoad;
   }
 
+  sourceRecord(session,kind,cue='',iteration=0){
+    return selectSourceAudio(this.sourceRecords,session.sourceContext,kind,cue,iteration);
+  }
+  async decodeSource(rec){
+    const url=sourceAudioUrl(rec);if(!url)return null;
+    // Catalog is public and same-origin; check bytes against the build's digest.
+    try{
+      const response=await this.scope.fetch(url,{cache:'force-cache'});if(!response.ok)return null;
+      const bytes=await response.arrayBuffer();if(bytes.byteLength!==rec.bytes)return null;
+      if(this.scope.crypto?.subtle){
+        const hash=Array.from(new Uint8Array(await this.scope.crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        if(hash!==rec.sha256)return null;
+      }
+      return await this.context.decodeAudioData(bytes);
+    }catch{return null;}
+  }
+  cachedSource(rec){
+    if(!rec)return null;
+    this.sourceBuffers??=new Map();
+    if(!this.sourceBuffers.has(rec.id)){
+      // Bound decoded audio memory on mobile; evicted entries are reloadable.
+      if(this.sourceBuffers.size>=24)this.sourceBuffers.delete(this.sourceBuffers.keys().next().value);
+      const entry={buffer:null};
+      entry.load=this.decodeSource(rec).then(b=>{entry.buffer=b;return b;});
+      this.sourceBuffers.set(rec.id,entry);
+    }
+    return this.sourceBuffers.get(rec.id);
+  }
+  async primeSourceEffects(session){
+    if(session.sourcePrimed)return;session.sourcePrimed=true;
+    await this.sourceCatalog;
+    if(this.session!==session||!this.canPlay(session))return;
+    const cues=session.sourceContext.mode==='shooter'?['arenaShot','projectileImpact','pickup','enemyDamage']:['jump','landing','pickup','melee'];
+    for(const cue of cues)this.cachedSource(this.sourceRecord(session,'effect',cue));
+  }
+  async ensureAmbience(session){
+    if(session.ambience||session.ambiencePending||session.ambienceFailed)return;
+    session.ambiencePending=true;await this.sourceCatalog;
+    const rec=this.sourceRecord(session,'ambience');
+    const buffer=rec?await this.decodeSource(rec):null;
+    session.ambiencePending=false;
+    if(!buffer){session.ambienceFailed=true;return;}
+    if(!this.canPlay(session)||session.ended||!this.prefs.effects||this.context.state!=='running')return;
+    try{
+      const source=this.context.createBufferSource(),gain=this.context.createGain();
+      source.buffer=buffer;source.loop=true;gain.gain.value=.18;source.connect(gain);gain.connect(this.effectsGain);
+      source.start(0,(session.ambienceOffset||0)%buffer.duration);
+      session.ambience={source,gain,startTime:this.context.currentTime,duration:buffer.duration};
+    }catch{session.ambienceFailed=true;}
+  }
+  stopAmbience(session){
+    if(!session?.ambience)return;
+    const {source,gain,startTime,duration}=session.ambience;
+    session.ambienceOffset=((session.ambienceOffset||0)+Math.max(0,this.context.currentTime-startTime))%duration;
+    session.ambience=null;this.stopSource(source);gain.disconnect();
+  }
   async ensureMusic(session) {
     if (session.music || session.musicPending || session.musicFailed) return;
     session.musicPending = true;
-    if (this.musicCache?.track !== session.track) {
+    if(session.sourceContext)await this.sourceCatalog;
+    if(this.session!==session){session.musicPending=false;return;}
+    const chosen=this.sourceRecord(session,'music');
+    const cacheKey=chosen?.id||session.track;
+    if (this.musicCache?.track !== cacheKey) {
       this.musicCache?.controller.abort();
       const controller = new AbortController();
       this.musicCache = {
-        track: session.track,
+        track: cacheKey,
         controller,
-        load: this.decode(this.tracks[session.track], controller.signal),
+        load: chosen ? this.decodeSource(chosen).then(b=>b||this.decode(this.tracks[session.track],controller.signal)) : this.decode(this.tracks[session.track], controller.signal),
       };
     }
     const cache = this.musicCache;
@@ -278,10 +343,19 @@ export class AudioManager {
   play(session, cue, ending = false, startAt = 0) {
     const mapped=resolveEffectCue(cue,session.profile);
     const clip = this.clips[mapped.cue];
-    if (!clip || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
+    if ((!clip&&!session.sourceContext) || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
     const now = this.scope.performance.now();
     if (now - (session.lastCue.get(cue) ?? -Infinity) < CUE_INTERVAL) return;
     session.lastCue.set(cue, now);
+    if(session.sourceContext){
+      const count=session.sourceCounts.get(cue)||0;
+      const rec=this.sourceRecord(session,'effect',cue,count);
+      const entry=this.cachedSource(rec);
+      if(entry?.buffer){session.sourceCounts.set(cue,count+1);this.playClip(entry.buffer,[0,Math.min(entry.buffer.duration,2.0)],startAt,1);return;}
+      if(entry)session.sourceCounts.set(cue,count);
+      else session.sourceCounts.set(cue,count+1);
+    }
+    if(!clip)return;
     if (this.effectBuffer) this.playClip(this.effectBuffer, clip, startAt, mapped.rate);
     else this.loadEffects().then((buffer) => {
       if (buffer && this.scope.performance.now() - now <= COLD_CUE_LIMIT &&
@@ -323,6 +397,7 @@ export class AudioManager {
     GESTURES.forEach((type) => this.scope.removeEventListener(type, this.unlock, true));
     this.scope.document.removeEventListener('visibilitychange', this.sync);
     this.stopMusic(session);
+    this.stopAmbience(session);
     this.stopVoices();
     this.pauseVictory(session.victory);
     if (this.context) {
