@@ -16,11 +16,11 @@ export function contextualWorld(config = {}, direction = null) {
 // and semantic kind. Legacy dyn_hazard has its own existing compatibility gate.
 export function contextualAssetKey(scene, role, kind) {
   const cfg = scene.gameConfig || {};
-  const { family } = contextualWorld(cfg, scene.visualDirection);
+  const { family, world } = contextualWorld(cfg, scene.visualDirection);
   const slot = role === 'exit' ? 'exit' : 'surface_' + kind;
   const meta = cfg.assetMeta?.slots?.[slot];
   const img = cfg.preloadedImages?.[slot];
-  if (!img || !meta || meta.kind !== kind || meta.family !== family || meta.tileable !== (role !== 'exit')) return null;
+  if (!img || !meta || meta.kind !== kind || meta.family !== family || meta.world !== world || meta.tileable !== (role !== 'exit')) return null;
   if (meta.width !== (img.naturalWidth || img.width) || meta.height !== (img.naturalHeight || img.height)) return null;
   return scene.textures.exists(slot) ? slot : null;
 }
