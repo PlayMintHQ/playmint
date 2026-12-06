@@ -1,0 +1,1 @@
+Original Kitbitz CC0 illustrations extracted from user-provided archives. Reviewed only as references for adaptation, NOT as finished Illustrated Premium or Cinematic Premium assets. No direct-approved premium entry yet. Source: https://kitbitz.art/ ; CC0 terms exclude third-party rights.

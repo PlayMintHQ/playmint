@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "id": "kitbitz-ref-0",
+      "archive": "Partie 2.zip",
+      "path": "pirate-kit/TreasureChestClosed-Wood-H-L-Yellow800@2x.png",
+      "slot": "loot_chest",
+      "themes": [
+        "forest",
+        "desert"
+      ],
+      "keywords": [
+        "pirate",
+        "pirates",
+        "medieval",
+        "fantasy",
+        "ruins",
+        "ruines",
+        "chateau",
+        "castle"
+      ],
+      "subjectTerms": [],
+      "width": 596,
+      "height": 470,
+      "sha256": "d85892f839bd315c787db231d6424d049583b06b3034e5fc0070012a0e4b3853",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-0.png"
+    },
+    {
+      "id": "kitbitz-ref-1",
+      "archive": "Partie 2.zip",
+      "path": "pirate-kit/TreasureChestOpened-Wood-H-L-Yellow800@2x.png",
+      "slot": "loot_chest_open",
+      "themes": [
+        "forest",
+        "desert"
+      ],
+      "keywords": [
+        "pirate",
+        "pirates",
+        "medieval",
+        "fantasy",
+        "ruins",
+        "ruines",
+        "chateau",
+        "castle"
+      ],
+      "subjectTerms": [],
+      "width": 596,
+      "height": 736,
+      "sha256": "0f95024e40b17652bdd9f1020287dc82c8787392e1ebf12eacc87828313ba915",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-1.png"
+    },
+    {
+      "id": "kitbitz-ref-2",
+      "archive": "Partie 2.zip",
+      "path": "nature-kit/Rock Large 1@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "forest"
+      ],
+      "keywords": [],
+      "subjectTerms": [
+        "rock",
+        "boulder",
+        "stone",
+        "rocher",
+        "pierre"
+      ],
+      "width": 1184,
+      "height": 1306,
+      "sha256": "6908cf0e09fee6f2cbb850366ac097ba8b852094068a084b70468eebba0b38b7",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-2.png"
+    },
+    {
+      "id": "kitbitz-ref-3",
+      "archive": "Partie 2.zip",
+      "path": "nature-kit/Rock Large 2@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "forest"
+      ],
+      "keywords": [],
+      "subjectTerms": [
+        "rock",
+        "boulder",
+        "stone",
+        "rocher",
+        "pierre"
+      ],
+      "width": 870,
+      "height": 1176,
+      "sha256": "469fd6ab71a9618a435cc98e2080e21733c8006785289f258d0ef810d31d3817",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-3.png"
+    },
+    {
+      "id": "kitbitz-ref-4",
+      "archive": "Partie 1.zip",
+      "path": "city-kit/Barricade-Concrete-H-M-Yellow400@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "city"
+      ],
+      "keywords": [],
+      "subjectTerms": [
+        "barricade",
+        "barrier",
+        "concrete",
+        "barriere",
+        "beton"
+      ],
+      "width": 720,
+      "height": 551,
+      "sha256": "4bb282c2fb6dac9a635e11186c287060402342b986ee10efc7d73d230397ba7e",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-4.png"
+    },
+    {
+      "id": "kitbitz-ref-5",
+      "archive": "Partie 1.zip",
+      "path": "dungeon-kit/Rock formation@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "lava"
+      ],
+      "keywords": [
+        "donjon",
+        "dungeon",
+        "volcano",
+        "volcan"
+      ],
+      "subjectTerms": [
+        "rock",
+        "boulder",
+        "stone",
+        "basalt",
+        "obsidian",
+        "rocher",
+        "pierre"
+      ],
+      "width": 2016,
+      "height": 1928,
+      "sha256": "d6a441b9b0f0495f986e89f52e6d13aa0d206a5eb1af32be898c20b73e325d25",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-5.png"
+    },
+    {
+      "id": "kitbitz-ref-6",
+      "archive": "Partie 3.zip",
+      "path": "winter-kit/Rock Large 1.png",
+      "slot": "obstacle",
+      "themes": [
+        "ice"
+      ],
+      "keywords": [],
+      "subjectTerms": [
+        "rock",
+        "boulder",
+        "stone",
+        "rocher",
+        "pierre"
+      ],
+      "width": 1140,
+      "height": 1348,
+      "sha256": "6ed5f6c84ce4aaf93d7853b9c4583e7c79d23f21ac8a6ba1d856eba1dc879b3f",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-6.png"
+    },
+    {
+      "id": "kitbitz-ref-7",
+      "archive": "Partie 3.zip",
+      "path": "space-kit/SpaceCrate-Metal-H-L-Stone100@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "space"
+      ],
+      "keywords": [],
+      "subjectTerms": [
+        "crate",
+        "cargo",
+        "container",
+        "caisse",
+        "conteneur"
+      ],
+      "width": 614,
+      "height": 798,
+      "sha256": "4910d4f451517713f73197eb2464939f1b43fd4c58ffac4996ce9270498b51e5",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-7.png"
+    }
+  ]
+}
