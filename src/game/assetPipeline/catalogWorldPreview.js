@@ -5,10 +5,12 @@ export const NATIVE_WORLD_KEY='native-mist-forest-v1';
 export const NATIVE_ROOT='/assets/catalog-native-forest/';
 const worldKeys=[WORLD_KEY,NATIVE_WORLD_KEY];
 const own=(o,k)=>Object.hasOwn(o||{},k);
-export function catalogSlotSpecs(manifest,mode){
+export function catalogSlotSpecs(manifest,mode,variant='mistwood'){
   const profile=worldQualityProfile(mode,'retro');
   if(!profile?.playable||manifest?.version!==1||!worldKeys.includes(manifest.worldKey)||manifest.family!=='retro'||manifest.status!=='candidate-not-approved')throw Error('Unknown library preview');
-  const map=manifest.modes?.[mode];
+  const original=manifest.modes?.[mode];
+  if(variant!=='mistwood'&&(manifest.worldKey!==NATIVE_WORLD_KEY||!own(manifest.variants,variant)||!own(manifest.variants[variant],mode)))throw Error('Unknown library variant');
+  const map=original&&{...original,...(variant==='mistwood'?{}:manifest.variants[variant][mode])};
   const required=[...profile.environment,...Object.keys(profile.roles),...profile.items,...(mode==='runner'?[]:['enemy_chaser','enemy_ranged'])];
   if(!map||required.some(slot=>!own(map,slot)))throw Error('Incomplete library world');
   return Object.fromEntries(Object.entries(map).map(([slot,key])=>{
@@ -42,11 +44,11 @@ export function fitCatalogActor(actor,frames,target,topdown,player=false){
   else{if(player)actor.setOrigin(.5,1);const bw=Math.max(12,Math.round(w*.72));actor.body.setSize(bw,h,false).setOffset((actor.width-bw)/2,b.bottom-h);}
 }
 const loadJSON=async (root,name)=>{const r=await fetch(root+name);if(!r.ok)throw Error('Cannot load '+name);return r.json();};
-export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY){
+export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY,variant='mistwood'){
   const root=key===NATIVE_WORLD_KEY?NATIVE_ROOT:ROOT;
   const [manifest,world,actors]=await Promise.all([loadJSON(root,'manifest.json'),loadJSON(root,'world-assets.json'),loadJSON(root,mode==='shooter'?'arena-assets.json':'side-assets.json')]);
   if(manifest.worldKey!==key)throw Error('Wrong preview art pack');
-  const specs=catalogSlotSpecs(manifest,mode);
+  const specs=catalogSlotSpecs(manifest,mode,variant);
   const images={},slots={};
   await Promise.all(Object.entries(specs).map(async([slot,record])=>{
     const encoded=(record.actor?actors:world)[record.path];
@@ -56,7 +58,7 @@ export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY){
     if(img.naturalWidth!==record.width||img.naturalHeight!==record.height)throw Error('Bad dimensions: '+slot);
     images[slot]=img;slots[slot]={provider:'catalog',role:slot==='background_far'&&mode==='shooter'?'ground':slot,width:record.width,height:record.height,...(record.actor?{frames:record,facingVerified:record.view==='side'}:{})};
   }));
-  return {preloadedImages:images,assetMeta:{slots,catalogWorld:{worldKey:key,status:manifest.status}}};
+  return {preloadedImages:images,assetMeta:{slots,catalogWorld:{worldKey:key,variant,status:manifest.status}}};
 }
 
 // Preserve aim math for normal sprites; directional 2D art does not rotate.

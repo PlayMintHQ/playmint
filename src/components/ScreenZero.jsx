@@ -1,3 +1,4 @@
+import { CATALOG_COVERAGE, generateCatalogCreator } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
 import { classifyGenerationError, generationFailureCause, mayRetryGeneration } from '../game/assetPipeline/generationErrors.js';
@@ -56,7 +57,10 @@ const getRandomDifficulty = () => {
 };
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
-  const [artFamilyChoice, setArtFamilyChoice] = useState(currentConfig?.artFamilyChoice || 'auto');
+  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && import.meta.env.PLAYMINT_REVIEW_ROUTES && new URLSearchParams(location.search).get('library')==='native';
+  const useNativeCatalog=catalogCreatorPreview|| (!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!currentConfig?.catalogWorldPreview);
+  const [catalogError,setCatalogError]=useState('');
+  const [artFamilyChoice, setArtFamilyChoice] = useState(useNativeCatalog?'retro':currentConfig?.artFamilyChoice || 'auto');
   const [handoff] = useState(() => {
     if (isOverlay || currentConfig?.remixParentTitle || window.location.hash) return null;
     const params = new URLSearchParams(window.location.search);
@@ -512,6 +516,24 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       showToast('That looks like a link — describe the game you want instead.');
       return;
     }
+    if(useNativeCatalog){
+      setCatalogError('');
+      if(!text){setCatalogError(CATALOG_COVERAGE);return;}
+      if(BANNED_WORDS.some(word=>new RegExp('\\b'+word+'\\b','i').test(text))){setCatalogError('Describe a playable world without prohibited words.');return;}
+      const token=beginRun();
+      setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
+      setTerminalLogs(['[LIBRARY] Reading your prompt — no paid AI calls.']);
+      try{
+        const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
+        const config=await generateCatalogCreator({...result.config,artFamilyChoice},text,{overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token});
+        if(token.cancelled)return;
+        if(isOverlay){setTransitionPhase('done');onGenerate('custom',config);}
+        else onStartTransition(config);
+      }catch(err){
+        if(!token.cancelled){resetToPrompt();setCatalogError(err.message);}
+      }finally{if(!token.cancelled)setIsGenerating(false);}
+      return;
+    }
     if (remixBase && (remixBase.artId || remixBase.config)) {
       // Never fall into the random Quick Start for an empty remix box: an empty
       // remix is a copy of the parent.
@@ -834,6 +856,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
+                {useNativeCatalog && <><p role="status">{CATALOG_COVERAGE}</p>{catalogError&&<p role="alert" style={{color:'#ffb2b2'}}>{catalogError}</p>}</>}
                 {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={setArtFamilyChoice} disabled={isGenerating} />}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && cacheOnly && <div role="status" className="pm-route__actions"><span>Cache only is on. No new artwork will be generated.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleCacheOnly}>Allow new AI artwork</button></div>}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}

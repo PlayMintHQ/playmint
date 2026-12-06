@@ -33,6 +33,11 @@ repeat(bg,side_layer('back-trees'))
 repeat(bg,side_layer('rocks'))
 repeat(bg,side_layer('tree'))
 put('side_background',bg)
+# A separate authored environment from the same pinned native pixel archive.
+road=Image.new('RGBA',(768,224),'#5f8990')
+for layer in ('back','middle','front'):
+    repeat(road,src('side','forest-road-background/PNG/'+layer+'.png'))
+put('side_road_background',road)
 tiles=side_layer('tiles')
 # Native mossy terrain, cropped from the pack's interior tile (no legacy lip).
 floor=tiles.crop((80,28,96,64))
@@ -53,6 +58,19 @@ for yy in range(0,128,16):
     for xx in range(0,128,16):base.alpha_composite(grass,(xx,yy))
 put('arena_floor',base);put('arena_background',base)
 put('cover',src('top','/sliced-objects/rock-monument.png'))
+put('road_cover',src('top','/sliced-objects/tree-orange.png'))
+put('road_obstacle',src('top','/sliced-objects/trunk.png'))
+# The alternative arena uses its own ground layout, native rock and grass
+# tiles. Collision-bearing objects are still created by the original engine.
+road_ground=base.copy()
+for yy in range(0,128,16):
+    for xx in range(48,80,16):
+        # Use the same native grass tile with the source rock prop as a
+        # small decorative marking; no invented collision geometry.
+        if (yy//16+xx//16)%4==0:
+            mark=rock.resize((12,12),N)
+            road_ground.alpha_composite(mark,(xx+2,yy+2))
+put('arena_road_floor',road_ground)
 put('rim',canvas);put('surround',base)
 gem=src('top','/misc/gem.png').crop((0,0,7,7))
 put('collectible',gem)
@@ -152,6 +170,11 @@ quest={**common,'enemy':'side-lizard','enemy_chaser':'side-lizard','enemy_ranged
 runner={**common,**{k:k for k in ['loot_gem','loot_magnet','loot_double']}}
 shooter={'background_far':'arena_background','floor':'arena_floor','cover':'cover','rim':'rim','surround':'surround','hazard':'hazard','player':'arena-hero','enemy':'arena-mole','enemy_chaser':'arena-mole','enemy_ranged':'arena-ranged','boss':'arena-treant','projectile':'arena_projectile','collectible':'collectible',**{k:k for k in ['loot_heart','loot_shield','loot_triple','loot_rapid','loot_pierce']}}
 manifest={'version':1,'worldKey':'native-mist-forest-v1','family':'retro','status':'candidate-not-approved','medium':'native-pixel-2d','modes':{'platformer':quest,'runner':runner,'shooter':shooter},'world':{'records':records},'actors':actors,'sources':SOURCES,'notes':'Native sprites; missing action/death/hurt source clips remain unqualified. Existing combat mechanics remain active. No 3D conversion.'}
+manifest['variants']={'forest-road':{
+ 'platformer':{'background_far':'side_road_background','obstacle':'road_obstacle','enemy':'side-snake','enemy_chaser':'side-lizard','enemy_ranged':'side-snake'},
+ 'runner':{'background_far':'side_road_background','obstacle':'road_obstacle'},
+ 'shooter':{'background_far':'arena_road_floor','floor':'arena_road_floor','surround':'arena_road_floor','cover':'road_cover'}
+}}
 for k,v in bundles.items():(out/(k+'-assets.json')).write_text(json.dumps(v,separators=(',',':')))
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
 print('Native pack:',len(records),'world images;',len(actors),'actor sheets')
