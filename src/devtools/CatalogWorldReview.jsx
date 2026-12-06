@@ -5,6 +5,13 @@ import App from '../App';
 import {generateCatalogCreator,NATIVE_CREATOR_EXAMPLES} from '../game/assetPipeline/catalogCreator.js';
 import {generateOfflinePremium,OFFLINE_PREMIUM_EXAMPLES} from '../game/assetPipeline/offlinePremiumCreator.js';
 const variants=[
+ {family:'retro',world:'variant-quest-crates',gameType:'platformer',mode:'action_quest',label:'Action Quest · Retro contextual obstacles',prompt:'A samurai crosses a forest trail, jumps over crates and fights lizards.'},
+ {family:'illustrated',world:'variant-quest-barrel',gameType:'platformer',mode:'action_quest',label:'Action Quest · Illustrated barrels',prompt:'A knight crosses ancient forest ruins, jumps over barrels and fights enemies.'},
+ {family:'illustrated',world:'variant-arena-mage',gameType:'shooter',mode:'shooter_arena',label:'Shooter Arena · Directional mage and wooden cover',prompt:'A mage battles enemies in ancient forest ruins with magic projectiles and hides behind crates.'},
+ {family:'cinematic',world:'variant-ual-robot-runner',gameType:'runner',mode:'standard',label:'Runner · Universal Animation Library robot',prompt:'A robot runs through a space outpost, jumps over crates and collects energy cells.'},
+ {family:'cinematic',world:'variant-ual-robot-quest',gameType:'platformer',mode:'action_quest',label:'Action Quest · Universal Animation Library robot',prompt:'A robot explores a space outpost, jumps over crates and fights enemy robots.'},
+ {family:'cinematic',world:'variant-ual-robot-arena',gameType:'shooter',mode:'shooter_arena',label:'Shooter Arena · Directional robot and space cargo cover',prompt:'A robot battles enemy robots in a space outpost and hides behind crates.'},
+ {family:'retro',world:'variant-retro-cover',gameType:'shooter',mode:'shooter_arena',label:'Shooter Arena · Retro overhead crate',prompt:'A forest adventurer battles moles in a clearing and hides behind crates.'},
  {family:'retro',world:'variant-atlas',gameType:'runner',mode:'standard',label:'Runner · Atlas obstacles and collectibles',prompt:'A samurai runs through a forest trail, jumps over barrels and collects purple crystals.'},
  {family:'illustrated',world:'variant-barbarian',gameType:'runner',mode:'standard',label:'Runner · KayKit barbarian and barrels',prompt:'A barbarian runs through ancient forest ruins, jumps over barrels and collects coins.'},
  {family:'illustrated',world:'variant-mage',gameType:'runner',mode:'standard',label:'Runner · KayKit mage and dungeon crystals',prompt:'A mage runs through a dungeon, jumps over rocks and collects crystals.'},
