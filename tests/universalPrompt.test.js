@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {analyzeUniversalPrompt,canComposePrompt,environmentRequests,chooseEnvironmentComponent} from '../src/game/assetPipeline/universalPrompt.js';
+import {analyzeUniversalPrompt,canComposePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
 import {composePromptWorld,selectEnvironmentComponents} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
@@ -53,4 +53,14 @@ test('unmatched prompt checks exact cache before any paid provider; disabled AI 
  assert.deepEqual(calls,['cache']);
  await assert.rejects(generateHybridCreator(c,p,{universal:true,aiEnabled:true,restoreExact:async()=>{calls.push('cache');return null;},generateHybrid:async o=>{calls.push('paid');assert.equal(o.userPrompt,p);assert.equal(o.config.gameType,'runner');throw Error('provider simulated');}}),/provider simulated/);
  assert.deepEqual(calls,['cache','cache','paid']);
+});
+
+test('open-vocabulary source index supports scenery not in the original five recipes',()=>{
+ const index=Object.fromEntries(['castle','oak tree','grass tuft','sandstone block','rock pile','fence gate','lighthouse','computer tower'].map(s=>[s,{}]));
+ const p=analyzeUniversalPrompt(base(),'Un château avec monstres');
+ const open=openAtlasSceneryPlan(p,index);
+ assert.ok(canComposePrompt(open));assert.ok(open.recipe.dynamic);assert.ok(open.recipe.scenery.includes('castle'));
+ assert.equal(openAtlasSceneryPlan(analyzeUniversalPrompt(base(),'Floating castle'),index),null);
+ assert.equal(openAtlasSceneryPlan(analyzeUniversalPrompt(base(),'Computer tower'),index),null);
+ assert.ok(openAtlasSceneryPlan(analyzeUniversalPrompt(base(),'Lighthouse at night'),index).recipe.scenery.includes('lighthouse'));
 });
