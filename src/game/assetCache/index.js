@@ -783,12 +783,12 @@ export function generateOrRestoreAssets(options) {
   });
 }
 
-async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
+async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken, cacheOnlyOverride=false,exactOnly=false }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
   if (promptKey && isCoherentFamily(artFamily)) promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType,artFamily) + '|view:' + config.worldComposition;
   const t0 = performance.now();
-  const cacheOnly = readCacheOnly();
+  const cacheOnly = cacheOnlyOverride===true||readCacheOnly();
 
   // Force fresh (or demo mode, which forces it too — showcase art must never be a
   // silent cache reuse): straight to generation, no lookup, no matcher. Persists
@@ -867,6 +867,8 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
       backend.deleteGame(entry.id); // schema mismatch — drop
     }
   }
+
+  if(exactOnly)return null; // No paid matching, generation or unrelated fallback.
 
   // Tier 2 — matched reuse (prompt runs only; presets keep their exact key).
   // `box` carries the matcher call's cost out of a no-match so the fresh run
