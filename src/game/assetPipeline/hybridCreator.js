@@ -1,3 +1,4 @@
+import {requireQualifiedStyle} from './contextArtQuality.js';
 import {analyzeUniversalPrompt,canComposePrompt} from './universalPrompt.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
 import {attachAtlasVariants} from './fullPixelAtlas.js';
@@ -15,8 +16,9 @@ function castFitsRoute(semantic,family,mode){
  const allowed=family==='retro'?(mode==='platformer'?['samurai','dragon']:mode==='runner'?['samurai']:[]):family==='cinematic'?['robot']:mode==='runner'?['knight','mage','barbarian']:mode==='platformer'?['knight','mage']:['mage'];
  return semantic.namedCast.every(s=>allowed.includes(s));
 }
-export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,universal=false}={}){
+export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,universal=false,qualifiedOnly=false}={}){
  const semantic=universal?analyzeUniversalPrompt(config,prompt):null;
+ if(qualifiedOnly)return {route:aiEnabled?'hybrid':'unavailable',family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt)};
  if(universal&&native&&canComposePrompt(semantic))return {route:'modular',family:semantic.family,semantic};
  const expanded=selectExpandedWorld(config,prompt);
  if(expanded&&!semantic?.recipe&&castFitsRoute(semantic,expanded.family,config.gameType)&&(expanded.family==='retro'?native:offlinePremium))return {route:'expanded',world:expanded.id,family:expanded.family};
@@ -28,12 +30,12 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact}={}){
- let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal});
+export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,qualifiedOnly=false}={}){
+ let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  let openBase=null;
- if(universal&&native&&['unavailable','hybrid'].includes(choice.route)){
+ if(!qualifiedOnly&&universal&&native&&['unavailable','hybrid'].includes(choice.route)){
   const open=await resolveOpen(semantic);
   if(open&&canComposePrompt(open)){
    try{openBase=await compose(config,open,{overrides,onProgress,cancelToken});semantic=open;choice={route:'modular',family:open.family,semantic};}
@@ -72,10 +74,11 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
  }
  if(universal&&typeof restoreExact==='function'){
   onProgress?.('[CACHE] Checking exact compatible artwork before requesting new art.',74);
-  let cached;try{cached=await restoreExact({config:{...config,artFamily:semantic.family},userPrompt:prompt,onProgress,cancelToken,cacheOnlyOverride:true,exactOnly:true});}catch(e){if(e?.cancelled)throw e;}
+  let cached;try{cached=await restoreExact({config:{...config,artFamily:semantic.family,...(qualifiedOnly?{contextualArtQuality:true}: {})},userPrompt:prompt,onProgress,cancelToken,cacheOnlyOverride:true,exactOnly:true});}catch(e){if(e?.cancelled)throw e;}
   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
   if(cached?.fromCache&&!cached.staticBoot&&cached.config?.gameType===config.gameType&&cached.config?.artFamily===semantic.family&&cached.assetMeta?.visualQuality?.coherence?.complete&&hasPremiumCoreImages(cached.preloadedImages,semantic.family,config.gameType)&&cached.preloadedImages?.loot_chest&&cached.preloadedImages?.loot_chest_open){
    const restored=applyNewGameSettings({...config,...cached.config,sourcePrompt:prompt,dynamicAssetUrls:true,preloadedImages:cached.preloadedImages,assetMeta:cached.assetMeta,loot:{...config.loot,version:1,chests:true}},overrides);
+   if(qualifiedOnly)requireQualifiedStyle(restored,semantic.family);
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
   }
  }
@@ -83,11 +86,12 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
  onProgress?.('[LIBRARY] No complete native match. Checking compatible cached and catalog artwork before requesting missing art.',75);
- const gen=await generateHybrid({config:{...config,artFamily:choice.family},userPrompt:prompt,onProgress,cancelToken});
+ const gen=await generateHybrid({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}: {})},userPrompt:prompt,onProgress,cancelToken});
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  const coherence=gen?.assetMeta?.visualQuality?.coherence;
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
  const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+ if(qualifiedOnly)requireQualifiedStyle(result,choice.family);
  const coverage=await plan(result,prompt);
  return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
 }
