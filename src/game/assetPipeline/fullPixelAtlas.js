@@ -163,3 +163,22 @@ export async function attachAtlasVariants(config,prompt,{fetcher=globalThis.fetc
  if(selected.length)onProgress?.('[ATLAS] '+selected.length+' contextual obstacles or loot slots matched.',91);
  return {...result,preloadedImages:imgs,assetMeta:{...result.assetMeta,slots,atlasVariants:{selected,pending}}};
 }
+
+
+// Small, on-demand source slices for explicit scenery; no whole-atlas download.
+// The synthetic descriptions and licensing still require artistic/legal approval.
+export async function readAtlasSceneryIndex(fetcher=globalThis.fetch){return manifest(fetcher);}
+export async function loadAtlasSceneryComponents(subject,seed,{fetcher=globalThis.fetch,limit=3}={}){
+ const m=await manifest(fetcher),rows=await loadAtlasSubject(m,subject,fetcher);
+ const colors=await palette(m,fetcher),results=[],seen=new Set();
+ const eligible=rows.filter(r=>r.max<=4096&&r.opaque>=40&&r.opaque<=245);
+ for(let i=0;i<Math.min(12,eligible.length)&&results.length<limit;i++){
+  const row=chooseAtlasRow(eligible,{subject,modifiers:[]},seed+'|'+i);
+  if(!row||seen.has(row.id))continue;seen.add(row.id);
+  const image=await decodeImage(row,colors,16,16);
+  const png=image.src.split(',')[1],bytes=Uint8Array.from(atob(png),x=>x.charCodeAt(0));
+  const tokens=new Uint8Array(512),view=new DataView(tokens.buffer);for(let n=0;n<256;n++)view.setUint16(n*2,row.pixels[n],true);
+  results.push({id:row.id,subject,caption:row.caption,png,sha256:await digest(bytes),tokenSha256:await digest(tokens)});
+ }
+ return results;
+}
