@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {analyzeUniversalPrompt,canComposePrompt,environmentRequests,chooseEnvironmentComponent} from '../src/game/assetPipeline/universalPrompt.js';
+import {composePromptWorld,selectEnvironmentComponents} from '../src/game/assetPipeline/modularPromptWorld.js';
+import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
+import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
+const bank=JSON.parse(readFileSync(new URL('../public/assets/contextual-variants/environment-bank.json',import.meta.url))).records;
+const base=(gameType='platformer',artFamilyChoice='retro')=>({gameType,artFamilyChoice,artFamily:artFamilyChoice});
+test('original African-village prompt has a real modular route, not a renamed forest',()=>{
+ const prompt='Village africain avec monstres',p=analyzeUniversalPrompt(base(),prompt);
+ assert.equal(p.world,'sahel-village');assert.equal(p.monsters,true);assert.equal(p.prompt,prompt);
+ assert.ok(canComposePrompt(p));assert.equal(hybridRoute(base(),prompt,{universal:true}).route,'modular');
+ assert.deepEqual(p.recipe.scenery,['stone hut','baobab tree','acacia tree']);
+ assert.equal(hybridRoute(base('shooter'),prompt,{universal:true}).route,'unavailable');
+ assert.equal(hybridRoute(base('platformer','cinematic'),prompt,{universal:true,aiEnabled:true}).route,'hybrid');
+});
+test('bilingual prompt, exact mode/style, independent source categories and no false named-cast substitution',()=>{
+ for(const [prompt,world] of [['African village with monsters','sahel-village'],['savane','savanna'],['Pyramides en Egypte','egypt'],['Desert trail','desert'],['Un petit village','rural-village']]){
+  const p=analyzeUniversalPrompt(base('runner'),prompt);assert.equal(p.world,world);assert.ok(canComposePrompt(p));
+  assert.ok(environmentRequests(p).every(subject=>chooseEnvironmentComponent(bank,subject,prompt)));
+ }
+ assert.equal(canComposePrompt(analyzeUniversalPrompt(base(),'Village africain avec des zombies')),false);
+ assert.equal(canComposePrompt(analyzeUniversalPrompt(base(),'Village africain cyberpunk')),false);
+ assert.equal(canComposePrompt(analyzeUniversalPrompt(base(),'Village africain plus réaliste')),false);
+ assert.equal(analyzeUniversalPrompt(base('runner','illustrated'),'Shooter in a village cinematic').mode,'runner');
+ assert.equal(analyzeUniversalPrompt(base('runner','illustrated'),'Shooter in a village cinematic').family,'illustrated');
+ assert.equal(canComposePrompt(analyzeUniversalPrompt(base(),'Un village japonais')),false);
+});
+test('environment component PNG hashes and native geometry are real',()=>{
+ assert.equal(bank.length,38);
+ for(const r of bank){const b=Buffer.from(r.png,'base64');assert.equal(b.readUInt32BE(16),16);assert.equal(b.readUInt32BE(20),16);assert.equal(createHash('sha256').update(b).digest('hex'),r.sha256);}
+ const p=analyzeUniversalPrompt(base(),'Village africain avec monstres');
+ const parts=selectEnvironmentComponents(p,bank);
+ assert.ok(parts['stone hut'].length>1);assert.ok(parts['baobab tree'].length>1);
+ assert.ok(parts['mud brick'].every(r=>r.subject==='mud brick'));
+});
+test('modular world attaches independently composed slots, keeps existing animated cast and original prompt',async()=>{
+ const cfg=base(),prompt='Village africain avec monstres',p=analyzeUniversalPrompt(cfg,prompt);
+ const imgs=Object.fromEntries(universalWorldSlots(cfg.gameType,'retro').map(s=>[s,{width:64,height:64}]));
+ imgs.exit={width:64,height:64};
+ const slots=Object.fromEntries(Object.keys(imgs).map(s=>[s,{provider:'catalog',width:64,height:64}]));
+ const out=await composePromptWorld(cfg,p,{load:async()=>({preloadedImages:imgs,assetMeta:{slots,catalogWorld:{status:'candidate-not-approved'}}}),loadComponents:async()=>bank,renderer:async()=>Object.fromEntries(['background_far','floor','platform','obstacle','exit_exit','exit_finish','exit_boss'].map(s=>[s,{width:128,height:64}])),details:async c=>c});
+ assert.equal(out.sourcePrompt,prompt);assert.equal(out.gameType,'platformer');assert.equal(out.artFamily,'retro');assert.equal(out.preloadedImages.player,imgs.player);assert.equal(out.preloadedImages.enemy,imgs.enemy);
+ assert.notEqual(out.preloadedImages.background_far,imgs.background_far);assert.equal(out.preloadedImages.exit,undefined);assert.equal(out.assetMeta.slots.exit_exit.world,'sahel');
+ assert.equal(out.assetMeta.cost.imageCalls,0);assert.equal(out.assetMeta.universalPrompt.commerciallyApproved,false);
+ assert.equal(out.assetMeta.universalPrompt.genericCastReused,true);
+});
+test('unmatched prompt checks exact cache before any paid provider; disabled AI never called',async()=>{
+ const c=base('runner','cinematic'),p='Floating glass kingdom',calls=[];
+ await assert.rejects(generateHybridCreator(c,p,{universal:true,restoreExact:async o=>{calls.push('cache');assert.equal(o.exactOnly,true);assert.equal(o.cacheOnlyOverride,true);return null;},generateHybrid:async()=>{calls.push('paid');throw Error('paid')}}),/Gemini is currently disabled/);
+ assert.deepEqual(calls,['cache']);
+ await assert.rejects(generateHybridCreator(c,p,{universal:true,aiEnabled:true,restoreExact:async()=>{calls.push('cache');return null;},generateHybrid:async o=>{calls.push('paid');assert.equal(o.userPrompt,p);assert.equal(o.config.gameType,'runner');throw Error('provider simulated');}}),/provider simulated/);
+ assert.deepEqual(calls,['cache','cache','paid']);
+});
