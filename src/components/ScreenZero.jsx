@@ -1,4 +1,5 @@
 import { OFFLINE_PREMIUM_EXAMPLES } from '../game/assetPipeline/offlinePremiumCreator.js';
+import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
 import { generateHybridCreator } from '../game/assetPipeline/hybridCreator.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
@@ -12,7 +13,7 @@ import { GAME_PRESETS } from '../gameConfig';
 import { applyNewGameSettings, applyDifficultyPreset } from '../game/gameplaySettings';
 import { NORMAL_DIFFICULTY } from '../game/progression';
 import { generateGameConfig } from '../game/geminiService';
-import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
+import { isGeminiConfigured, createCancelToken, regenerateAssetSlots } from '../game/assetPipeline';
 import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, buildPromptFallback, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
 import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld, recordQuickStartPick, readRecent, quickStartTitle } from '../game/quickStart';
 import { withGameAdmission } from '../game/assetPipeline/gameAdmissionClient.js';
@@ -60,13 +61,13 @@ const getRandomDifficulty = () => {
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
   const libraryQuery=new URLSearchParams(location.search).get('library');
-  const hybridEnabled=false; // Library-only review until the operator explicitly re-enables paid generation in a future release.
-  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (hybridEnabled||['native','hybrid','offline'].includes(libraryQuery));
+  const hybridEnabled=!!import.meta.env.PLAYMINT_HYBRID_PREVIEW && isGeminiConfigured();
+  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (hybridEnabled||libraryQuery!=='legacy');
   const useNativeCatalog=catalogCreatorPreview|| (!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!currentConfig?.catalogWorldPreview);
   const [catalogError,setCatalogError]=useState('');
   const chooseNativeExample=example=>{setPrompt(example.prompt);setModeChoice(example.mode);setNeedsMode(false);setArtFamilyChoice(example.family||'retro');setCatalogError('');};
   const [artFamilyChoice, setArtFamilyChoice] = useState(useNativeCatalog?(currentConfig?.artFamilyChoice||(['retro','illustrated','cinematic'].includes(new URLSearchParams(location.search).get('style'))?new URLSearchParams(location.search).get('style'):'retro')):currentConfig?.artFamilyChoice || 'auto');
-  const offlineExamples=[...NATIVE_CREATOR_EXAMPLES.map(e=>({...e,family:'retro'})),...OFFLINE_PREMIUM_EXAMPLES].filter(e=>artFamilyChoice==='auto'||e.family===artFamilyChoice);
+  const offlineExamples=[...NATIVE_CREATOR_EXAMPLES.map(e=>({...e,family:'retro'})),...OFFLINE_PREMIUM_EXAMPLES,...EXPANDED_WORLD_EXAMPLES].filter(e=>artFamilyChoice==='auto'||e.family===artFamilyChoice);
   const [handoff] = useState(() => {
     if (isOverlay || currentConfig?.remixParentTitle || window.location.hash) return null;
     const params = new URLSearchParams(window.location.search);
@@ -533,7 +534,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       await nextPaint();
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
-        const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:false,offlinePremium:true,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
+        const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),offlinePremium:true,generatePartial:regenerateAssetSlots,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
         if(token.cancelled)return;
         if(isOverlay){setTransitionPhase('done');onGenerate('custom',config);}
         else onStartTransition(config);
@@ -858,13 +859,13 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   placeholder={remixBase ? 'What should change? Try “add dragon enemies”.' : useNativeCatalog ? 'A samurai crossing a misty forest…' : 'A samurai running through a futuristic Tokyo…'} />
                 {!isHome && !remixBase && (
                   <div className="pm-beta-prompt-examples" role="group" aria-label="Example prompts">
-                    {useNativeCatalog ? offlineExamples.map(example=><button key={example.mode} type="button" className="pm-beta-auto" title={example.prompt} onClick={()=>chooseNativeExample(example)}>{example.label}</button>) : PROMPT_EXAMPLES.map(({ label, prompt: example }) => (
+                    {useNativeCatalog ? offlineExamples.map(example=><button key={(example.world||example.family||'base')+'-'+example.mode} type="button" className="pm-beta-auto" title={example.prompt} onClick={()=>chooseNativeExample(example)}>{example.label}</button>) : PROMPT_EXAMPLES.map(({ label, prompt: example }) => (
                       <button key={label} type="button" className="pm-beta-auto" title={example}
                         onClick={() => setPrompt(example)}>{label}</button>
                     ))}
                   </div>
                 )}
-                {useNativeCatalog && <><p role="status">{hybridEnabled?'Hybrid library test · all three art styles · missing artwork uses the guarded AI pipeline.':'Library-only test · all 3 style candidates · 3 game modes · forest ruins and space outpost. Gemini is disabled.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p><div className="pm-route__actions">{offlineExamples.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></div>}<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a></>}
+                {useNativeCatalog && <><p role="status">{hybridEnabled?'Hybrid library test · all three art styles · missing artwork uses the guarded AI pipeline.':'Library-only test · all 3 style candidates · 3 game modes · 21 playable library configurations. Gemini is disabled.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p><div className="pm-route__actions">{offlineExamples.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></div>}<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a></>}
                 {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setCatalogError('');}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && cacheOnly && <div role="status" className="pm-route__actions"><span>Cache only is on. No new artwork will be generated.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleCacheOnly}>Allow new AI artwork</button></div>}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
