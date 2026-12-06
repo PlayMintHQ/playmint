@@ -297,7 +297,7 @@ export default class ShooterMode extends BaseMode {
         const c = document.createElement('canvas');
         c.width = side; c.height = side;
         const cx = c.getContext('2d', { willReadFrequently: true });
-        cx.imageSmoothingEnabled = true;
+        cx.imageSmoothingEnabled = cfg.artFamily!=='retro';
         cx.imageSmoothingQuality = 'high';
         cx.drawImage(src, 0, 0, side, side);
         const px = cx.getImageData(0, 0, side, side).data;
