@@ -13,6 +13,12 @@ const env = fixture ? {
   VERCEL_ENV: 'preview',
   VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
 } : process.env;
+// The new isolated preview runs its regression tests before compiling.
+if (fixture && process.env.VERCEL_GIT_COMMIT_REF === 'engine/universal-assets-v2-current') {
+  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js'], { env, stdio: 'inherit' });
+  if (tests.error) throw tests.error;
+  if (tests.status !== 0) process.exit(tests.status ?? 1);
+}
 const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const result = spawnSync(process.execPath, [vite, 'build', ...process.argv.slice(2)], { env, stdio: 'inherit' });
 if (result.error) throw result.error;
