@@ -1,0 +1,1736 @@
+{
+  "version": 1,
+  "worldKey": "verdant-ruins-candidate-v1",
+  "family": "retro",
+  "status": "candidate-not-approved",
+  "modes": {
+    "platformer": {
+      "background_far": "side_background",
+      "player": "quest-player",
+      "enemy": "quest-enemy",
+      "enemy_chaser": "quest-chaser",
+      "enemy_ranged": "quest-ranged",
+      "boss": "quest-boss",
+      "projectile": "projectile",
+      "floor": "floor",
+      "platform": "platform",
+      "obstacle": "obstacle",
+      "collectible": "collectible",
+      "loot_heart": "loot_heart",
+      "loot_shield": "loot_shield",
+      "loot_melee": "loot_melee",
+      "hazard": "hazard"
+    },
+    "runner": {
+      "background_far": "side_background",
+      "player": "quest-player",
+      "floor": "floor",
+      "platform": "platform",
+      "obstacle": "obstacle",
+      "collectible": "collectible",
+      "loot_shield": "loot_shield",
+      "loot_gem": "loot_gem",
+      "loot_magnet": "loot_magnet",
+      "loot_double": "loot_double",
+      "hazard": "hazard"
+    },
+    "shooter": {
+      "background_far": "arena_background",
+      "floor": "arena_floor",
+      "cover": "cover",
+      "rim": "rim",
+      "surround": "surround",
+      "hazard": "hazard",
+      "player": "arena-player",
+      "enemy": "arena-heavy",
+      "enemy_chaser": "arena-enemy",
+      "enemy_ranged": "arena-ranged",
+      "boss": "arena-boss",
+      "projectile": "arena_projectile",
+      "collectible": "collectible",
+      "loot_heart": "loot_heart",
+      "loot_shield": "loot_shield",
+      "loot_triple": "loot_triple",
+      "loot_rapid": "loot_rapid",
+      "loot_pierce": "loot_pierce"
+    }
+  },
+  "world": {
+    "worldKey": "verdant-ruins-candidate-v1",
+    "family": "retro",
+    "status": "candidate-not-approved",
+    "notes": "Art composed from supplied library resources, except palette, layout, atmospheric decoration and the original magnet icon; loot identity and whole-world QA pending.",
+    "records": {
+      "side_background": {
+        "path": "side_background.png",
+        "width": 1280,
+        "height": 640,
+        "sha256": "2efe7263f7dfccf81709d9439f67994d3f5a6a3f0de0f04feede1f2f71d63283"
+      },
+      "floor": {
+        "path": "floor.png",
+        "width": 128,
+        "height": 64,
+        "sha256": "550516a888c2b583183c0f7a09cf5b03007b5e10694480afff05b8a5abe54e4c"
+      },
+      "platform": {
+        "path": "platform.png",
+        "width": 128,
+        "height": 40,
+        "sha256": "b1675d5f94b61738510765473d0341e268fa53d655b2715d08b984131a16dbb9"
+      },
+      "obstacle": {
+        "path": "obstacle.png",
+        "width": 90,
+        "height": 90,
+        "sha256": "8af4949ce31fe3dddd34011fc76f8c17e617286a2e0ce04e0fa8c916d1f9f8b1"
+      },
+      "arena_background": {
+        "path": "arena_background.png",
+        "width": 768,
+        "height": 576,
+        "sha256": "710dae61e776b9cfcf3a694bd8b4cbe8c912b454d791972f9df3b4a85a6a845f"
+      },
+      "arena_floor": {
+        "path": "arena_floor.png",
+        "width": 128,
+        "height": 128,
+        "sha256": "e022e685f196b1c6d48bfc0ad4f6b26cc3713c4ddc09581ebf37bdee645e0f16"
+      },
+      "cover": {
+        "path": "cover.png",
+        "width": 128,
+        "height": 128,
+        "sha256": "a43ab860092e445f63edc8e45d8c856949efbb23a49bac8c0db3a64681bee447"
+      },
+      "rim": {
+        "path": "rim.png",
+        "width": 128,
+        "height": 24,
+        "sha256": "22433ed16e85bb8293e6d1a94e6e62278c6c9cf9f5edd823c25770cf56051853"
+      },
+      "surround": {
+        "path": "surround.png",
+        "width": 128,
+        "height": 128,
+        "sha256": "fc10e025d5f4dc3fc01237f864a46372f56e0d09d45994e3256665e81b81f946"
+      },
+      "hazard": {
+        "path": "hazard.png",
+        "width": 128,
+        "height": 128,
+        "sha256": "fb2feef00fab5213b7401122823a0129b1d627ab5aa641a277433b49684b94ee"
+      },
+      "collectible": {
+        "path": "collectible.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "44ab5236f26e2078d69d77ef83b49cab592884930fda1297eb705853b73c6542"
+      },
+      "loot_heart": {
+        "path": "loot_heart.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "26600a93bf65e86cf8c3685df4478205d6576aa5971ab64040b015ce6a5e1a50"
+      },
+      "loot_gem": {
+        "path": "loot_gem.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "cacc4323f4e3dbf64274fa60ddefea4e6cf18338a2b74ba826d28190de04b5e0"
+      },
+      "projectile": {
+        "path": "projectile.png",
+        "width": 44,
+        "height": 4,
+        "sha256": "74e00342b620e55f71aad145b08ece28d4f5690687483d56060099b1bda4dc5e"
+      },
+      "loot_shield": {
+        "path": "loot_shield.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "f578b0bc3288386d77de632b6ada7098cc4503cadfeab5875ba30f282460e10b"
+      },
+      "loot_melee": {
+        "path": "loot_melee.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "217664c2203de9cfc7f31af735682ff23ef0dd481b86fd448ee5d07a8aa17b21"
+      },
+      "loot_double": {
+        "path": "loot_double.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "6ce8f4cabbd003fe3883ab358b36ea02b576ed01527d040663b298832f8b5257"
+      },
+      "loot_magnet": {
+        "path": "loot_magnet.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "f05bb58062a02111a0df5397b233d84956c039cbd8878b61a07ba5bc92fc35f8"
+      },
+      "loot_triple": {
+        "path": "loot_triple.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "aa0b8dcb1f9346a1d06f8f147af6a0ce84f14c6eb6c65c9250e4b8e37af19a62"
+      },
+      "loot_rapid": {
+        "path": "loot_rapid.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "c5dd3f9af3ad90aff23b290b3d589eac785c8bf655cc40a3b4aa49b17ee85fd1"
+      },
+      "loot_pierce": {
+        "path": "loot_pierce.png",
+        "width": 28,
+        "height": 28,
+        "sha256": "9a64b9fb0e426c3d4998fd0682fc7c8ee0b281337d63845ed94fa790d8562645"
+      },
+      "arena_projectile": {
+        "path": "arena_projectile.png",
+        "width": 44,
+        "height": 11,
+        "sha256": "77fe9f32441346c96e6836dfbfd87ad85d6ed4ec937142a086d72ba0d16f1d20"
+      }
+    },
+    "sources": [
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Mountain.png",
+        "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+        "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Jungle tree large 1.png",
+        "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Jungle tree large 2.png",
+        "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "nature-kit/Pine detailed 06.png",
+        "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+        "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Ruins.png",
+        "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Ruins-1.png",
+        "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Ruins-2.png",
+        "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Ruins-3.png",
+        "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Pillar large 1.png",
+        "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Pillar large 2.png",
+        "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Fern large.png",
+        "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Rock medium 12.png",
+        "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+        "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Rock formation.png",
+        "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+        "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+        "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+        "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+        "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+        "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+        "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "ruins-kit/Arrows.png",
+        "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+        "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+      },
+      {
+        "archive": "Partie 2.zip",
+        "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+        "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+      },
+      {
+        "archive": "kenney-main.zip",
+        "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+        "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+      }
+    ]
+  },
+  "actors": {
+    "quest-player": {
+      "key": "quest-player",
+      "path": "quest-player-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Adventurers_2.0_FREE.zip",
+      "modelMember": "KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "propMember": "KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Adventurers_2.0_FREE.zip",
+          "member": "KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 132,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "width": 924,
+      "height": 384,
+      "sha256": "45610d5198b6de11789548794dde53c74b07d07275a2d269fc0964f25777d3f8",
+      "liveBox": {
+        "left": 46,
+        "right": 101,
+        "top": 6,
+        "bottom": 89
+      },
+      "idleBox": {
+        "left": 48,
+        "top": 6,
+        "right": 91,
+        "bottom": 88
+      },
+      "technicalQA": "nonempty-distinct-unclipped"
+    },
+    "quest-enemy": {
+      "key": "quest-enemy",
+      "path": "quest-enemy-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 136,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "width": 952,
+      "height": 384,
+      "sha256": "2e5bffe7d4e84bbad4e8dcac7ff3635f8ac8f93c933960a99b95721221557edd",
+      "liveBox": {
+        "left": 44,
+        "right": 101,
+        "top": 3,
+        "bottom": 94
+      },
+      "idleBox": {
+        "left": 44,
+        "top": 4,
+        "right": 91,
+        "bottom": 92
+      },
+      "technicalQA": "nonempty-distinct-unclipped"
+    },
+    "quest-boss": {
+      "key": "quest-boss",
+      "path": "quest-boss-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 136,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "width": 952,
+      "height": 384,
+      "sha256": "f2f3bed4d05a8c910548dbaa06b64dd7e53dd849f354eb0c7d3e6d43ecfa721c",
+      "liveBox": {
+        "left": 39,
+        "right": 106,
+        "top": 1,
+        "bottom": 84
+      },
+      "idleBox": {
+        "left": 40,
+        "top": 2,
+        "right": 97,
+        "bottom": 83
+      },
+      "technicalQA": "nonempty-distinct-unclipped"
+    },
+    "quest-chaser": {
+      "key": "quest-chaser",
+      "path": "quest-chaser-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Sword_Attack",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 140,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "width": 980,
+      "height": 384,
+      "sha256": "b88f825add361189af1d1728a2e2665e4f2ef44157172dc74f057ec0f360e5a8",
+      "liveBox": {
+        "left": 46,
+        "right": 108,
+        "top": 5,
+        "bottom": 93
+      },
+      "idleBox": {
+        "left": 51,
+        "top": 5,
+        "right": 91,
+        "bottom": 92
+      },
+      "technicalQA": "nonempty-distinct-unclipped"
+    },
+    "quest-ranged": {
+      "key": "quest-ranged",
+      "path": "quest-ranged-retro.png",
+      "view": "side",
+      "modelArchive": "KayKit_Skeletons_1.1_FREE.zip",
+      "modelMember": "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Rogue.glb",
+      "propMember": "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Crossbow.gltf",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "jump": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Running_A",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Idle_A",
+          "retargeted": false
+        },
+        {
+          "state": "jump",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Jump_Full_Short",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": true
+        },
+        {
+          "state": "walk",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+          "clip": "Walking_A",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Hit_A",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "KayKit_Skeletons_1.1_FREE.zip",
+          "member": "KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+          "clip": "Death_A",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 120,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "attackFrameIndex": 13,
+      "hurtFrameIndex": 20,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "width": 840,
+      "height": 384,
+      "sha256": "25fa809621438d4e622e8fc9c7fedb7938ef60e75fbe335836440ed0176c3572",
+      "liveBox": {
+        "left": 38,
+        "right": 89,
+        "top": 3,
+        "bottom": 82
+      },
+      "idleBox": {
+        "left": 41,
+        "top": 4,
+        "right": 79,
+        "bottom": 80
+      },
+      "technicalQA": "nonempty-distinct-unclipped"
+    },
+    "arena-player": {
+      "key": "arena-player",
+      "path": "arena-player-retro.png",
+      "view": "topdown",
+      "modelArchive": "Universal Animation Library[Standard].zip",
+      "modelMember": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+      "propMember": "kenney-main/2d/Topdown Shooter/weapon_gun.png",
+      "propArchive": "kenney-main.zip",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "attack": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "walk": [
+          13,
+          14,
+          15
+        ],
+        "hurt": [
+          16,
+          17,
+          18
+        ],
+        "death": [
+          19,
+          20,
+          21,
+          22
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "fire": [
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Jog_Fwd_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Idle_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": false
+        },
+        {
+          "state": "walk",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Walk_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Hit_Chest",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Death01",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 6,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "attackFrameIndex": 10,
+      "hurtFrameIndex": 17,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "technicalQA": "nonempty-distinct-unclipped",
+      "width": 576,
+      "height": 384,
+      "sha256": "54f2d5f91627dd9d2d0187c27f939fafc2740fca39487576b8064a37a30204c8",
+      "liveBox": {
+        "left": 19,
+        "right": 78,
+        "top": 25,
+        "bottom": 67
+      },
+      "idleBox": {
+        "left": 38,
+        "top": 35,
+        "right": 75,
+        "bottom": 58
+      }
+    },
+    "arena-enemy": {
+      "key": "arena-enemy",
+      "path": "arena-enemy-retro.png",
+      "view": "topdown",
+      "modelArchive": "Universal Animation Library[Standard].zip",
+      "modelMember": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+      "propMember": null,
+      "propArchive": null,
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "attack": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "walk": [
+          13,
+          14,
+          15
+        ],
+        "hurt": [
+          16,
+          17,
+          18
+        ],
+        "death": [
+          19,
+          20,
+          21,
+          22
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Jog_Fwd_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Idle_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Punch_Cross",
+          "retargeted": false
+        },
+        {
+          "state": "walk",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Walk_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Hit_Chest",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Death01",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 6,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "attackFrameIndex": 10,
+      "hurtFrameIndex": 17,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "technicalQA": "nonempty-distinct-unclipped",
+      "width": 576,
+      "height": 384,
+      "sha256": "2f36d67875c5b8c4f793a20ad7ca2a7014aaf67b89bcffa7e02ef542aa62bbef",
+      "liveBox": {
+        "left": 19,
+        "right": 78,
+        "top": 29,
+        "bottom": 67
+      },
+      "idleBox": {
+        "left": 38,
+        "top": 35,
+        "right": 66,
+        "bottom": 63
+      }
+    },
+    "arena-ranged": {
+      "key": "arena-ranged",
+      "path": "arena-ranged-retro.png",
+      "view": "topdown",
+      "modelArchive": "Universal Animation Library[Standard].zip",
+      "modelMember": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+      "propMember": "kenney-main/2d/Topdown Shooter/weapon_silencer.png",
+      "propArchive": "kenney-main.zip",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "attack": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "walk": [
+          13,
+          14,
+          15
+        ],
+        "hurt": [
+          16,
+          17,
+          18
+        ],
+        "death": [
+          19,
+          20,
+          21,
+          22
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "fire": [
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Jog_Fwd_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Idle_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": false
+        },
+        {
+          "state": "walk",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Walk_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Hit_Chest",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Death01",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 6,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "attackFrameIndex": 10,
+      "hurtFrameIndex": 17,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "technicalQA": "nonempty-distinct-unclipped",
+      "width": 576,
+      "height": 384,
+      "sha256": "de4dfce74d3096c14d480fe587fcf15326f47502b47518b1b3c6ba4b104c39c8",
+      "liveBox": {
+        "left": 19,
+        "right": 79,
+        "top": 24,
+        "bottom": 67
+      },
+      "idleBox": {
+        "left": 38,
+        "top": 35,
+        "right": 77,
+        "bottom": 58
+      }
+    },
+    "arena-heavy": {
+      "key": "arena-heavy",
+      "path": "arena-heavy-retro.png",
+      "view": "topdown",
+      "modelArchive": "Universal Animation Library[Standard].zip",
+      "modelMember": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+      "propMember": null,
+      "propArchive": null,
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "attack": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "walk": [
+          13,
+          14,
+          15
+        ],
+        "hurt": [
+          16,
+          17,
+          18
+        ],
+        "death": [
+          19,
+          20,
+          21,
+          22
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Jog_Fwd_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Idle_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Punch_Cross",
+          "retargeted": false
+        },
+        {
+          "state": "walk",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Walk_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Hit_Chest",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Death01",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 6,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "attackFrameIndex": 10,
+      "hurtFrameIndex": 17,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "technicalQA": "nonempty-distinct-unclipped",
+      "width": 576,
+      "height": 384,
+      "sha256": "ef26788dc75dfa39e193a69828ed7b20c64118bd9a8fe5afc354cd24e15cf6d4",
+      "liveBox": {
+        "left": 19,
+        "right": 78,
+        "top": 29,
+        "bottom": 67
+      },
+      "idleBox": {
+        "left": 38,
+        "top": 35,
+        "right": 66,
+        "bottom": 63
+      }
+    },
+    "arena-boss": {
+      "key": "arena-boss",
+      "path": "arena-boss-retro.png",
+      "view": "topdown",
+      "modelArchive": "Universal Animation Library[Standard].zip",
+      "modelMember": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+      "propMember": "kenney-main/2d/Topdown Shooter/weapon_machine.png",
+      "propArchive": "kenney-main.zip",
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "attack": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "walk": [
+          13,
+          14,
+          15
+        ],
+        "hurt": [
+          16,
+          17,
+          18
+        ],
+        "death": [
+          19,
+          20,
+          21,
+          22
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "fire": [
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "distinctFrames": {
+        "run": 6,
+        "idle": 3,
+        "attack": 4,
+        "walk": 3,
+        "hurt": 3,
+        "death": 4
+      },
+      "sourceAnimations": [
+        {
+          "state": "run",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Jog_Fwd_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "idle",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Idle_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "attack",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Pistol_Shoot",
+          "retargeted": false
+        },
+        {
+          "state": "walk",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Walk_Loop",
+          "retargeted": false
+        },
+        {
+          "state": "hurt",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Hit_Chest",
+          "retargeted": false
+        },
+        {
+          "state": "death",
+          "archive": "Universal Animation Library[Standard].zip",
+          "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+          "clip": "Death01",
+          "retargeted": false
+        }
+      ],
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 6,
+      "rows": 4,
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "attackFrameIndex": 10,
+      "hurtFrameIndex": 17,
+      "artReview": "candidate",
+      "gameplayReview": "pending",
+      "technicalQA": "nonempty-distinct-unclipped",
+      "width": 576,
+      "height": 384,
+      "sha256": "d64e7f1022ddc177b80491077e4491570eea273ee59ec080deae51f6826d258c",
+      "liveBox": {
+        "left": 16,
+        "right": 82,
+        "top": 22,
+        "bottom": 69
+      },
+      "idleBox": {
+        "left": 37,
+        "top": 33,
+        "right": 79,
+        "bottom": 59
+      }
+    }
+  },
+  "licenseNote": "Source archive notices: CC0; excludes third-party rights. Candidate source art and original adaptations; not a certified premium world."
+}

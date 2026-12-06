@@ -1,0 +1,1 @@
+PlayMint offline catalog world candidate; source provenance in manifest.json. KayKit and Universal Animation Library source license copies in dev/assets/catalog-candidates/licenses. Art and gameplay validation pending. No Gemini calls.
