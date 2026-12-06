@@ -452,9 +452,13 @@ export default class ShooterMode extends BaseMode {
 
   // Places enemies at randomized points on the arena perimeter, clear of the
   // camera's current framing, clamped inside the world bounds.
+  waveSize() {
+    return this.enemiesPerWave + this.currentWave;
+  }
+
   spawnWave() {
     const { scene } = this;
-    const count = this.enemiesPerWave + this.currentWave;
+    const count = this.waveSize();
     const centerX = this.worldWidth / 2;
     const centerY = this.worldHeight / 2;
     const radius = Math.min(this.worldWidth, this.worldHeight) / 2 - 40;
@@ -675,7 +679,11 @@ export default class ShooterMode extends BaseMode {
     if (scene.keyStates) scene.keyStates._shootTrigger = false;
     this.fireTrigger = false;
 
-    // Wave clear / win condition.
+    this.advanceWave(time, delta);
+  }
+
+  // Shared wave progression hook.
+  advanceWave() {
     if (this.enemies.countActive(true) === 0) {
       if (this.currentWave < this.waveCount) {
         this.spawnWave();

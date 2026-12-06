@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
+import SurvivalPreviewHUD from './components/SurvivalPreviewHUD';
 import GameSelectorModal from './components/GameSelectorModal';
 import HudHeader from './components/HudHeader';
 import CreatorPanel from './components/CreatorPanel';
@@ -155,6 +156,20 @@ const getInitialState = () => {
     }
   }
 
+  // Experimental preview entry point; no change to default mode selection.
+  if (typeof window !== 'undefined') {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('lab') === 'survival') {
+      const requested = query.get('theme');
+      const theme = ['forest','city','space','ice','lava'].includes(requested) ? requested : 'forest';
+      const config = { ...GAME_PRESETS.shooter_arena, gameName: 'Survival Lab - ' + theme,
+        themeKey: theme, survivalPreview: true, survivalDurationMs: 60000,
+        worldWidth: 1500, worldHeight: 1100, shooterEnemiesPerWave: 3,
+        shooterFireRate: 350, shooterFireRange: 450, shooterEnemySpeed: 95,
+        shooterEdge: 'wall', shooterHazard: 'none', autoSaveExempt: true, dynamicAssetUrls: null };
+      return { presetKey: 'custom', liveParams: config, isImported: true, pendingRestoreId: null };
+    }
+  }
   // Presets boot on built-in theme art (no AI generation without a prompt).
   const initialPreset = { ...GAME_PRESETS['standard'], gameName: 'PlayMint Core', dynamicAssetUrls: null };
 
@@ -1533,9 +1548,11 @@ function App() {
               onMyGames={handleGoMyGames}
               onSave={requestSave}
               saveState={saveState}
-              canSave={authStatus !== 'disabled' && isViewerOwner}
+              canSave={!liveParams.survivalPreview && authStatus !== 'disabled' && isViewerOwner}
               playerAnimState={repairState === 'done' ? null : repairState}
             />
+
+            {liveParams.survivalPreview && <SurvivalPreviewHUD key={gameKey} />}
 
             {captureMode && (
               <button
@@ -1584,7 +1601,7 @@ function App() {
               onHomeClick={handleGoHome}
               onSave={requestSave}
               saveState={saveState}
-              canSave={authStatus !== 'disabled' && isViewerOwner}
+              canSave={!liveParams.survivalPreview && authStatus !== 'disabled' && isViewerOwner}
               isOwner={isViewerOwner}
               onRemix={canRemix ? () => handleRemix(liveParams) : null}
               prepareShare={prepareShare}

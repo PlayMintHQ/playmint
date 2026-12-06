@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSurvivalState,tickSurvival,hitSurvival,collectSurvival} from '../src/game/modes/survivalState.js';
+import {previewPickup} from '../src/game/assetPipeline/previewCatalog.js';
+test('timer wins at deadline',()=>{let s=createSurvivalState(15000);for(let i=0;i<149;i++)s=tickSurvival(s,100);
+  assert.equal(s.status,'playing');s=tickSurvival(s,100);assert.equal(s.status,'won');assert.equal(hitSurvival(s),s);});
+test('health cooldown, healing and defeat',()=>{let s=hitSurvival(createSurvivalState());assert.equal(s.health,2);assert.equal(hitSurvival(s),s);
+  s=collectSurvival(s,'heal');assert.equal(s.health,3);s=collectSurvival(s,'supply');assert.equal(s.supplies,1);
+  for(let i=0;i<3;i++){for(let j=0;j<10;j++)s=tickSurvival(s,100);s=hitSurvival(s);}assert.equal(s.status,'lost');});
+test('same approved icon across modes, unknown misses',()=>{assert.equal(previewPickup('forest','survival','heart').id,previewPickup('city','rpg','heart').id);
+  assert.equal(previewPickup('forest','runner','unknown'),null);});

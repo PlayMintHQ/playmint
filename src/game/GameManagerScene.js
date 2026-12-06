@@ -4,6 +4,7 @@ let sceneBootCount = 0;
 import { DEFAULT_CONFIG } from '../gameConfig';
 import { getTheme } from './themes';
 import GameModeManager from './GameModeManager';
+import { previewPickup } from './assetPipeline/previewCatalog.js';
 import MultiCameraManager from './MultiCameraManager';
 import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
@@ -62,6 +63,12 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.atlas('fox', 'assets/atlas/atlas.png', 'assets/atlas/atlas.json');
     this.load.image('crate', 'assets/crate.png');
     this.load.svg('coin', 'assets/coin.svg', { width: 32, height: 32 }); // static collectible fallback
+    if (this.gameConfig?.survivalPreview === true) {
+      for (const [key,subject] of [['lab_catalog_heart','heart'],['lab_catalog_supply','gem']]) {
+        const asset = previewPickup(this.gameConfig.themeKey || 'forest', 'survival', subject);
+        if (asset) this.load.image(key, asset.url);
+      }
+    }
     this.load.image('ground', 'assets/ground.png');
     this.load.svg('projectile', 'assets/shuriken.svg', { width: 48, height: 16 }); // Laser bolt
     // Top-down placeholder figures for Shooter Arena's static/keyless path —
