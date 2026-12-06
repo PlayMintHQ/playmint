@@ -82,5 +82,65 @@
     "quality": "unreviewed",
     "status": "downloaded-quarantine",
     "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Characters/character_beige_idle.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Characters/character_beige_idle.png",
+    "gitBlob": "58c896266ef9526802d5120447f495aaba3ec5fe",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Characters/character_beige_jump.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Characters/character_beige_jump.png",
+    "gitBlob": "f07ae3d2429b484cf8f94fe9062e7f2264ddc306",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Characters/character_beige_hit.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Characters/character_beige_hit.png",
+    "gitBlob": "4ed38e895ff335ad24ce2ea42613c4de1007c119",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Backgrounds/background_color_desert.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Backgrounds/background_color_desert.png",
+    "gitBlob": "d08db852a25d4c89d97a24e597ec923a3b514936",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Backgrounds/background_color_hills.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Backgrounds/background_color_hills.png",
+    "gitBlob": "bf1e159504e5195c6f85ce0ca3d007a2b75503c3",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
   }
 ]
