@@ -589,7 +589,7 @@ const GAMEPLAY_SLOTS = new Set(['player', 'player_sheet', 'enemy', 'obstacle', '
 
 // Keyed sprite slots ask for a chroma-key background (see CHROMA_KEYS in
 // slotSpecs): platform and collectible are keyed too but aren't "gameplay accent" slots.
-const KEYED_SPRITE_SLOTS = new Set([...GAMEPLAY_SLOTS, 'platform', 'collectible', 'loot_heart','loot_shield','loot_melee','loot_gem','loot_magnet','loot_double','loot_triple','loot_rapid','loot_pierce']);
+const KEYED_SPRITE_SLOTS = new Set([...GAMEPLAY_SLOTS, 'platform', 'collectible', 'loot_heart','loot_shield','loot_melee','loot_gem','loot_magnet','loot_double','loot_triple','loot_rapid','loot_pierce','loot_chest','loot_chest_open']);
 
 // Palette-collision guard for the chroma color: a green goblin on a green screen
 // gets flood-keyed into nothing, so green-leaning subjects get the magenta screen

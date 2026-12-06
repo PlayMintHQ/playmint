@@ -1,3 +1,4 @@
+import { compareLibraryQuality } from '../assetPipeline/catalogQualification.js';
 import { findGameMode } from '../modes/catalog.js';
 import { worldQualityProfile } from './worldQuality.js';
 export const ASSET_REUSE_REV=1;
@@ -6,6 +7,7 @@ const neutralKinds=new Set(['pickup','effect']);
 export function reuseRole(mode,family,slot){
  const p=worldQualityProfile(mode,family);if(!p)return null;
  if(Object.hasOwn(p.roles,slot))return {key:slot,kind:'actor',states:p.roles[slot]};
+ if(p.playable&&['loot_chest','loot_chest_open'].includes(slot))return {key:slot,kind:'pickup',states:[]};
  if(p.items.includes(slot))return {key:slot,kind:slot==='effect'?'effect':slot==='projectile'?'projectile':'pickup',states:[]};
  if(p.environment.includes(slot))return {key:slot,kind:slot==='background_far'?'scene':['floor','field','road','cover','rim','surround'].includes(slot)?'surface':'prop',states:[]};
  return null;
@@ -31,7 +33,7 @@ export function assetFitsNeed(n,a){
 // View-dependent pieces must share the same world anchor. A certified
 // viewpoint-independent icon can instead be selected from any compatible pack.
 export function selectCompatibleAssets(needs,records){
- const usable=(records||[]).filter(r=>r?.image&&r?.entryId&&r?.contract);
+ const usable=(records||[]).filter(r=>r?.image&&r?.entryId&&r?.contract).sort(compareLibraryQuality);
  let out={};
  for(const bg of usable.filter(r=>r.anchor&&assetFitsNeed(needs.background_far,r.contract))){
   const candidate={background_far:bg};

@@ -898,7 +898,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
         const result=await upgradeQuestPack({entry:loaded.entry,images:loaded.images,config,userPrompt,onProgress,cancelToken,admission});
         const gameId=newGameId(),cost=mergeCosts(box.matcherCost,result.assetMeta.cost);
         const preloadedImages=result.preloadedImages,assetMeta=result.assetMeta;
-        const reusedSlots=Object.keys(preloadedImages).filter(slot=>assetMeta.slots?.[slot]?.source==='cache');
+        const reusedSlots=Object.keys(preloadedImages).filter(slot=>['cache','catalog'].includes(assetMeta.slots?.[slot]?.source));
         assetMeta.cost=cost;assetMeta.run=runInfo('reuse-partial',t0,{matchedGameId:loaded.entry.id,reusedSlots,generatedSlots:Object.keys(preloadedImages).filter(s=>!reusedSlots.includes(s)),estUsd:cost.estUsd});
         const stampedConfig={...artOnlyConfig(loaded.entry.config),...config,gameId,sourcePrompt:userPrompt,dynamicAssetUrls:true};
         await persistRun({id:gameId,promptKey,sourcePrompt:userPrompt,config:stampedConfig,preloadedImages,assetMeta});
@@ -1134,11 +1134,11 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
   for (const m of Object.values(assetMeta.slots || {})) {
-    if (m && !m.dropped && m.source!=='cache') m.source = 'generated';
+    if (m && !m.dropped && !['cache','catalog'].includes(m.source)) m.source = 'generated';
   }
   const cost = mergeCosts(extraCost, assetMeta.cost);
   assetMeta.cost = cost;
-  const reusedSlots=Object.keys(preloadedImages).filter(slot=>assetMeta.slots?.[slot]?.source==='cache');
+  const reusedSlots=Object.keys(preloadedImages).filter(slot=>['cache','catalog'].includes(assetMeta.slots?.[slot]?.source));
   const tier=reusedSlots.length?'reuse-partial':'fresh';
   assetMeta.run = runInfo(tier, started, {
     reusedSlots,generatedSlots:Object.keys(preloadedImages).filter(slot=>!reusedSlots.includes(slot)),
@@ -1146,7 +1146,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   });
   if (trackStats) bumpStats(reusedSlots.length?'reusePartial':'fresh', cost.estUsd, extraCost?.estUsd || 0);
   const gameId = newGameId();
-  const stampedConfig = { ...config, gameId, sourcePrompt: config?.sourcePrompt ?? userPrompt ?? '' };
+  const stampedConfig = { ...config, gameId, sourcePrompt: config?.sourcePrompt ?? userPrompt ?? '', ...(preloadedImages.loot_chest&&preloadedImages.loot_chest_open?{loot:{...config.loot,version:1,chests:true}}:{}) };
   const persist = persistRun(
     { id: gameId, promptKey, sourcePrompt: stampedConfig.sourcePrompt, config: stampedConfig, preloadedImages, assetMeta },
     { awaitServer: awaitPersist }

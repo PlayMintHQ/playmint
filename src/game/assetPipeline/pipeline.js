@@ -1,3 +1,5 @@
+import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
+import { CHEST_SLOTS } from './universalWorldContract.js';
 import { sharedWorldPlan,stampAssetReuseContracts } from '../visualQuality/sharedWorldReuse.js';
 import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates,runtimeNeutralSlot } from './reuseGeometry.js';
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
@@ -728,6 +730,7 @@ async function generateAssetsInRun({
   reuseStaticBase = false,
   initialPreloadedImages = {},
   initialMeta = {},
+  libraryReferences = {},
   boundedQuestUpgrade = false,
   legacyReference = null,
   anchorPremiumPack = false,
@@ -1957,8 +1960,16 @@ async function generateAssetsInRun({
           : null;
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
-        const refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
-        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + (['player','enemy','boss',...QUEST_LOOT_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
+        let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
+        let sourceInstruction='';
+        const source=libraryReferences[slot];
+        if(anchorEnabled&&slot!=='background_far'){
+          const refs=refImage?[refImage]:[];
+          if(slot==='loot_chest_open'&&preloadedImages.loot_chest){const closed=compactReference(preloadedImages.loot_chest);if(closed){refs.push(closed);sourceInstruction+=' Image '+refs.length+' is the exact closed chest. Open its lid, preserve materials, shape, lock, palette and anchor.';}}
+          if(source?.dataUrl){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
+          if(refs.length)refImage=refs.length===1?refs[0]:refs;
+        }
+        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
@@ -2215,7 +2226,7 @@ async function generateAssetsInRun({
     for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
     for(const slot of ['player','enemy','boss']){
       if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
-      if(meta[slot]?.source==='cache'&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)continue;
+      if(['cache','catalog'].includes(meta[slot]?.source)&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)continue;
       const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
       const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
       const actorFrames=meta[slot]?.frames;
@@ -2521,21 +2532,32 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
       if(config.gameType!=='platformer')design.subjects.platform=material+'; raised ledge of the same ground material';
     }
   }
+  if(premium){
+    const chestMaterial=String(direction.material||'the world material').slice(0,160);
+    Object.assign(design.subjects,{loot_chest:'one closed treasure chest, clear lock, solid lid, '+chestMaterial,loot_chest_open:'one open treasure chest with visible reward, same chest material, base, lock and proportions, '+chestMaterial});
+    for(const slot of CHEST_SLOTS){finalPrompts[slot]=buildFinalPrompt(slot,design.subjects,design.styleGuide,{gameType:config.gameType});slots.push(slot);}
+  }
+  slots=[...new Set(slots)];
   const allRequestedSlots=[...slots];
   const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates,neutralFor:runtimeNeutralSlot};
-  const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt}):{};
+  const libraryIndex=premium&&premiumLibraryFamily(direction?.family)?await readPremiumLibrary():[];
+  const catalogRecords=await loadDirectLibraryRecords(libraryIndex,direction,finalPrompts,{slots,adapter,loadImage,cancelToken});
+  const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt,catalogRecords}):{};
   const reusable=Object.keys(reused);
   const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,reused[s].image]));
-  const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));
+  const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
+  const libraryReferences=await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
+  if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
   const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:config.gameType==='runner'?['collectible']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
-    anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,
+    anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,libraryReferences,
   });
+  for(const [slot,ref] of Object.entries(libraryReferences)){if(meta[slot]?.provider==='gemini'&&preloadedImages[slot]){const {dataUrl,...provenance}=ref;meta[slot].libraryReference=provenance;}}
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
   // Which surface the hazard texture shows — the scene only uses it for that kind.
@@ -2543,7 +2565,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   // Which edge kind the kit art was drawn for: the scene only uses it while the rules still match.
   if (kit) for (const slot of kit.slots) if (meta[slot]) meta[slot].kind = kit.kinds[slot];
 
-  const generated = Object.values(meta).filter(m => !m.dropped).length;
+  const generated = Object.values(meta).filter(m => !m.dropped&&m.provider==='gemini'&&m.source!=='cache').length;
   onProgress(
     `[ASSETS] Complete — ${generated} image(s) generated via Gemini. ` +
     `Prompt design: ${design.source}.`,
@@ -2565,7 +2587,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     designSource: design.source,
     design: compactDesign(design),
     ...(reused.background_far?{libraryAnchor:reused.background_far.anchor}:{}),
-    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reused.background_far?.entryId|| (legacyReferenceUsed ? legacyReference?.id : null),requiredExtraSlots:allRequestedSlots.filter(s=>['cover','rim','surround','hazard'].includes(s))}) },
+    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reused.background_far?.entryId|| (legacyReferenceUsed ? legacyReference?.id : null),requiredExtraSlots:allRequestedSlots.filter(s=>['cover','rim','surround','hazard',...CHEST_SLOTS].includes(s))}) },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),

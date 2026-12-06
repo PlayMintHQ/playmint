@@ -536,7 +536,7 @@ export const SLOT_SPECS = {
  */
 // A real boss image is generated with the same sprite contract as the cast.
 SLOT_SPECS.boss = { ...SLOT_SPECS.enemy, textureKey: 'dyn_boss', canvas: {width:256,height:256}, post: {...SLOT_SPECS.enemy.post,outline:false}, optional:false };
-for(const slot of ['loot_heart','loot_shield','loot_melee','loot_gem','loot_magnet','loot_double','loot_triple','loot_rapid','loot_pierce']) SLOT_SPECS[slot]={...SLOT_SPECS.collectible,textureKey:slot,canvas:{width:192,height:192},post:{...SLOT_SPECS.collectible.post,outline:false,crop:false},optional:false};
+for(const slot of ['loot_heart','loot_shield','loot_melee','loot_gem','loot_magnet','loot_double','loot_triple','loot_rapid','loot_pierce','loot_chest','loot_chest_open']) SLOT_SPECS[slot]={...SLOT_SPECS.collectible,textureKey:slot,canvas:{width:192,height:192},post:{...SLOT_SPECS.collectible.post,outline:false,crop:false},optional:false};
 
 export function specForGame(slot, gameType) {
   const spec = SLOT_SPECS[slot];

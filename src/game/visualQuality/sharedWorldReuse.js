@@ -1,3 +1,4 @@
+import { acceptedArtProvider } from '../assetPipeline/catalogQualification.js';
 import { normalizeWorldPrompt, canReusePremiumPack } from './coherence.js';
 import { canonicalMode, assetNeed, assetFitsNeed, selectCompatibleAssets, reuseRole } from './assetReuseContract.js';
 import { findGameMode } from '../modes/catalog.js';
@@ -14,7 +15,7 @@ const blocking=new Set(['check-transparency','pale-edge-bar','backdrop-residue',
 const dims=i=>[i?.naturalWidth||i?.width,i?.naturalHeight||i?.height];
 export function acceptableAsset(m,image,kind){
  const [w,h]=dims(image);
- if(!Number.isSafeInteger(w)||w<=0||!Number.isSafeInteger(h)||h<=0||m?.provider!=='gemini'||m.dropped||m.procedural||m.materialFrom||m.fallback||m.groundSource==='procedural'||m.visualQuality?.status==='invalid'||m.visualQuality?.issues?.some(x=>blocking.has(x)))return false;
+ if(!Number.isSafeInteger(w)||w<=0||!Number.isSafeInteger(h)||h<=0||!acceptedArtProvider(m)||m.dropped||m.procedural||m.materialFrom||m.fallback||m.groundSource==='procedural'||m.visualQuality?.status==='invalid'||m.visualQuality?.issues?.some(x=>blocking.has(x)))return false;
  if(kind!=='actor')return !m.frames;
  const f=m.frames;
  return !!m.motionVerified&&!!f&&[f.cols,f.rows,f.frameWidth,f.frameHeight].every(n=>Number.isSafeInteger(n)&&n>0)&&f.cols*f.frameWidth===w&&f.rows*f.frameHeight===h;
@@ -29,9 +30,9 @@ export function verifiedStates(m){
  return out;
 }
 const makeNeed=(d,s,identity,options,neutral=!!options.neutralFor?.(d.mode,s))=>assetNeed({mode:d.mode,slot:s,direction:d,identity,geometryKey:options.geometryFor(d.mode,s,d.family),requiredStates:options.requiredStatesFor?.(d.mode,s),neutral});
-export function sharedWorldPlan(bases,direction,finalPrompts,{slots=Object.keys(finalPrompts||{}),geometryFor=()=>null,requiredStatesFor,neutralFor,verifiedStatesFor=verifiedStates,userPrompt=null}={}){
+export function sharedWorldPlan(bases,direction,finalPrompts,{slots=Object.keys(finalPrompts||{}),geometryFor=()=>null,requiredStatesFor,neutralFor,verifiedStatesFor=verifiedStates,userPrompt=null,catalogRecords=[]}={}){
  if(!direction||!findGameMode(direction.mode))return {};
- const options={geometryFor,requiredStatesFor,neutralFor,verifiedStatesFor},needs={},records=[];
+ const options={geometryFor,requiredStatesFor,neutralFor,verifiedStatesFor},needs={},records=(catalogRecords||[]).filter(r=>r?.contract&&acceptableAsset(r.meta,r.image,r.contract.kind));
  for(const raw of slots){const s=raw==='player_sheet'?'player':raw;const n=makeNeed(direction,s,finalPrompts[raw],options);if(n)needs[s]=n;}
  for(const base of Array.isArray(bases)?bases:[bases]){
   const e=base?.entry,d=e?.assetMeta?.visualQuality?.direction,pack=e?.assetMeta?.visualQuality?.coherence;

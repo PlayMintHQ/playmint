@@ -1,3 +1,4 @@
+import { acceptedArtProvider } from '../assetPipeline/catalogQualification.js';
 import { findGameMode } from '../modes/catalog.js';
 import { worldQualityProfile } from './worldQuality.js';
 import { isCoherentFamily, qualityComposition, actionFrames, modeLootSlots, validClip } from './worldQuality.js';
@@ -28,17 +29,17 @@ export function premiumPackContract({direction,images,meta,backgroundAnchored=fa
   const core = [...new Set([...premiumCoreSlots(direction.mode),...requiredExtraSlots])];
   const missing = core.filter(slot => !images?.[slot] || !meta?.[slot] || meta[slot].dropped || (slot==='player' && direction.mode!=='shooter' && meta[slot].animationFailed) || meta[slot].procedural || meta[slot].groundSource === 'procedural' || meta[slot].visualQuality?.status === 'invalid' || (['player','enemy','boss'].includes(slot) && meta[slot].visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue))) || meta[slot].fallback === 'procedural');
   if(direction.mode==='platformer'){
-    for(const slot of QUEST_LOOT_SLOTS){if(meta?.[slot]?.provider!=='gemini'||meta?.[slot]?.visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue)))if(!missing.includes(slot))missing.push(slot);}
+    for(const slot of QUEST_LOOT_SLOTS){if(!acceptedArtProvider(meta?.[slot])||meta?.[slot]?.visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue)))if(!missing.includes(slot))missing.push(slot);}
     for(const slot of ['player','enemy','boss']){
       const m=meta?.[slot];
       if(!m?.motionVerified||!validQuestAnimation(m.frames,slot==='player'?5:3)|| (slot==='player'&&(!Number.isInteger(m.frames?.jumpFrameIndex)||m.frames.jumpFrameIndex<m.frames.runFrameCount||m.frames.jumpFrameIndex>=m.frames.cols*m.frames.rows)) || (slot!=='player'&&(!Number.isInteger(m.frames?.attackFrameIndex)||!Number.isInteger(m.frames?.hurtFrameIndex)||m.frames.attackFrameIndex>=m.frames.cols*m.frames.rows||m.frames.hurtFrameIndex>=m.frames.cols*m.frames.rows)))if(!missing.includes(slot))missing.push(slot);
     }
-    for(const slot of ['platform','obstacle'])if(meta?.[slot]?.provider!=='gemini'||meta?.[slot]?.materialFrom||meta?.[slot]?.via==='props_grid')if(!missing.includes(slot))missing.push(slot);
+    for(const slot of ['platform','obstacle'])if(!acceptedArtProvider(meta?.[slot])||meta?.[slot]?.materialFrom||meta?.[slot]?.via==='props_grid')if(!missing.includes(slot))missing.push(slot);
   }
   if(direction.mode==='platformer')for(const s of ['player','enemy','boss']){const m=meta?.[s],fr=m?.frames;if(!m?.actionMotionVerified||!validClip(fr,fr?.clips?.attack,3)||!validClip(fr,fr?.clips?.walk,3)||!validClip(fr,fr?.clips?.hurt,2))if(!missing.includes(s))missing.push(s);}
-  if(direction.mode==='runner'){for(const s of ['platform','obstacle'])if(meta?.[s]?.provider!=='gemini'||meta?.[s]?.materialFrom||meta?.[s]?.via==='props_grid')if(!missing.includes(s))missing.push(s);if((!meta?.player?.motionVerified||!validQuestAnimation(meta.player.frames,5)||!Number.isInteger(meta.player.frames.jumpFrameIndex))&&!missing.includes('player'))missing.push('player');}
+  if(direction.mode==='runner'){for(const s of ['platform','obstacle'])if(!acceptedArtProvider(meta?.[s])||meta?.[s]?.materialFrom||meta?.[s]?.via==='props_grid')if(!missing.includes(s))missing.push(s);if((!meta?.player?.motionVerified||!validQuestAnimation(meta.player.frames,5)||!Number.isInteger(meta.player.frames.jumpFrameIndex))&&!missing.includes('player'))missing.push('player');}
   if(direction.mode==='shooter')for(const s of ['player','enemy','boss']){const m=meta?.[s];if(!m?.motionVerified||!m?.actionMotionVerified||!validQuestAnimation(m.frames,3)||!validClip(m.frames,m.frames.clips?.attack,3)||!validClip(m.frames,m.frames.clips?.walk,3)||!validClip(m.frames,m.frames.clips?.hurt,2))if(!missing.includes(s))missing.push(s);}
-  for(const s of modeLootSlots(direction.mode))if(meta?.[s]?.provider!=='gemini'||meta?.[s]?.visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue)))if(!missing.includes(s))missing.push(s);
+  for(const s of modeLootSlots(direction.mode))if(!acceptedArtProvider(meta?.[s])||meta?.[s]?.visualQuality?.issues?.some(issue=>['check-transparency','pale-edge-bar','backdrop-residue','empty-frame'].includes(issue)))if(!missing.includes(s))missing.push(s);
   if(!findGameMode(direction.mode)?.playable){const profile=worldQualityProfile(direction.mode,direction.family);for(const [s,states] of Object.entries(profile.roles)){const a=meta?.[s]?.reuseContract;if(!a?.motionVerified||a.quality!=='pass'||!states.every(state=>a.states?.includes(state)))if(!missing.includes(s))missing.push(s);}}
   return { revision: premiumPackRevision(direction.mode,direction.family), family: direction.family, mode:direction.mode, view:direction.view, composition:direction.composition, backgroundAnchored:!!backgroundAnchored, legacyReferenceId, complete: missing.length === 0 && backgroundAnchored && ['immersive','panorama','overhead'].includes(direction.composition), missing };
 }
