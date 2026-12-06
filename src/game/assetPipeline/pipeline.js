@@ -1996,7 +1996,7 @@ async function generateAssetsInRun({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome };
+        return { raw, finalImg, outcome, libraryReferenceApplied:!!(anchorEnabled&&slot!=='background_far'&&source?.dataUrl) };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -2056,6 +2056,7 @@ async function generateAssetsInRun({
         provider: result.raw.provider,
         attempts: result.raw.attempts,
         promptUsed: prompt,
+        ...(result.libraryReferenceApplied?{libraryReferenceApplied:true}:{}),
         ...(result.raw.model ? { model: result.raw.model } : {}),
         ...result.outcome
       };
@@ -2093,6 +2094,7 @@ async function generateAssetsInRun({
   // today's behavior plus one wasted lite call.
   const runPropsGrid = async (plan) => {
     const members = plan.cellSlots;
+    const gridReferenceSlots=new Set();
     const fallbackSlots = (list) => {
       for (const s of list) {
         if (SLOT_SPECS[s].optional) queue.push(s); // keeps the retry-then-drop tail position
@@ -2105,8 +2107,11 @@ async function generateAssetsInRun({
     members.forEach((s) => noteSlotProgress(s, 0.25));
     let raw;
     try {
-      raw = await generateSlotImage('props_grid', worldReference ? plan.prompt + ' ' + referenceInstruction('props_grid',false,composition,artFamily) : plan.prompt, seed, report,
-        maxAttemptsPerProvider, runState, onAttempt, worldReference,
+      const gridRefs=worldReference?[worldReference]:[];
+      let gridPrompt=worldReference?plan.prompt+' '+referenceInstruction('props_grid',false,composition,artFamily):plan.prompt;
+      for(const slot of members){const ref=libraryReferences[slot];if(ref?.dataUrl&&gridRefs.length<3){gridRefs.push(ref.dataUrl);gridPrompt+=' Image '+gridRefs.length+' is the source shape reference only for the '+slot+' cell. Redraw it in the requested style and palette.';gridReferenceSlots.add(slot);}}
+      raw = await generateSlotImage('props_grid', gridPrompt, seed, report,
+        maxAttemptsPerProvider, runState, onAttempt, gridRefs.length>1?gridRefs:gridRefs[0]||null,
         { gen: { aspectRatio: plan.layout.aspectRatio, model: PROPS_GRID_SPEC.gen.model } });
     } catch (err) {
       if (err.cancelled || generationFailureCause(err)?.kind==='safety' || stopsImageRun(generationFailureCause(err))) { fatal = true; throw err; }
@@ -2170,6 +2175,7 @@ async function generateAssetsInRun({
           promptUsed: plan.prompt,
           ...(raw.model ? { model: raw.model } : {}),
           via: 'props_grid',
+          ...(gridReferenceSlots.has(slot)?{libraryReferenceApplied:true}:{}),
           ...outcome
         };
         delete slotFraction[slot];
@@ -2559,7 +2565,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,libraryReferences,
   });
-  for(const [slot,ref] of Object.entries(libraryReferences)){if(meta[slot]?.provider==='gemini'&&preloadedImages[slot]){const {dataUrl,...provenance}=ref;meta[slot].libraryReference=provenance;}}
+  for(const [slot,ref] of Object.entries(libraryReferences)){if(meta[slot]?.provider==='gemini'&&meta[slot]?.libraryReferenceApplied&&preloadedImages[slot]){const {dataUrl,...provenance}=ref;meta[slot].libraryReference=provenance;}}
   await auditGeneratedSprites(preloadedImages, meta, direction);
   if (cancelToken?.cancelled) throw cancelledError();
   // Which surface the hazard texture shows — the scene only uses it for that kind.

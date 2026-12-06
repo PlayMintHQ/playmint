@@ -255,6 +255,653 @@
       "sourceReview": "pass",
       "referenceOnly": true,
       "url": "/assets/catalog-premium/references/kitbitz-ref-7.png"
+    },
+    {
+      "id": "kitbitz-ref-8",
+      "archive": "Partie 2.zip",
+      "path": "pirate-kit/TreasureChestClosed-Obsidian-H-L-Slate900@2x.png",
+      "slot": "loot_chest",
+      "themes": [
+        "lava"
+      ],
+      "keywords": [
+        "obsidian",
+        "dungeon",
+        "volcano"
+      ],
+      "subjectTerms": [],
+      "width": 596,
+      "height": 464,
+      "sha256": "0e4d99194b3dd23de4b56f5def33cf544684098f446331ac410303c58cbc3546",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-8.png"
+    },
+    {
+      "id": "kitbitz-ref-9",
+      "archive": "Partie 2.zip",
+      "path": "pirate-kit/TreasureChestOpened-Obsidian-H-L-Slate900@2x.png",
+      "slot": "loot_chest_open",
+      "themes": [
+        "lava"
+      ],
+      "keywords": [
+        "obsidian",
+        "dungeon",
+        "volcano"
+      ],
+      "subjectTerms": [],
+      "width": 596,
+      "height": 736,
+      "sha256": "9fd293d93d8fd16288bce5cd0f80642b5d7a9092ed7af99b6f3c3987bf2344e1",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-9.png"
+    },
+    {
+      "id": "kitbitz-ref-10",
+      "archive": "Partie 2.zip",
+      "path": "medieval-kit/ShieldPointedMoon-Metal-V-M-Slate500@2x.png",
+      "slot": "loot_shield",
+      "themes": [
+        "forest",
+        "desert"
+      ],
+      "keywords": [
+        "medieval",
+        "castle",
+        "knight"
+      ],
+      "subjectTerms": [
+        "shield",
+        "bouclier"
+      ],
+      "width": 278,
+      "height": 432,
+      "sha256": "e996acef75c9e56403db2e7b86466d75090b4a4edf52c8434b1fd9762b18f2f7",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-10.png"
+    },
+    {
+      "id": "kitbitz-ref-11",
+      "archive": "Partie 2.zip",
+      "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+      "slot": "loot_melee",
+      "themes": [
+        "forest",
+        "desert"
+      ],
+      "keywords": [
+        "medieval",
+        "castle",
+        "knight"
+      ],
+      "subjectTerms": [
+        "sword",
+        "blade",
+        "epee"
+      ],
+      "width": 152,
+      "height": 712,
+      "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-11.png"
+    },
+    {
+      "id": "kitbitz-ref-12",
+      "archive": "Partie 2.zip",
+      "path": "ruins-kit/Coin 1.png",
+      "slot": "collectible",
+      "themes": [
+        "forest",
+        "desert"
+      ],
+      "keywords": [
+        "ruins",
+        "temple",
+        "jungle"
+      ],
+      "subjectTerms": [
+        "coin",
+        "token",
+        "gold",
+        "monnaie",
+        "piece"
+      ],
+      "width": 72,
+      "height": 80,
+      "sha256": "6466e53372103a6bf9c67eed97358389d227f3eed8c83af2f84e9c160bb88758",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-12.png"
+    },
+    {
+      "id": "kitbitz-ref-13",
+      "archive": "Partie 2.zip",
+      "path": "nature-kit/Crystal 1@2x.png",
+      "slot": "loot_gem",
+      "themes": [
+        "forest"
+      ],
+      "keywords": [
+        "forest",
+        "cave"
+      ],
+      "subjectTerms": [
+        "gem",
+        "gemstone",
+        "crystal",
+        "gemme",
+        "cristal"
+      ],
+      "width": 174,
+      "height": 502,
+      "sha256": "33bb6f824cd1bea2e077330f222cbe72d16a5c8c0c78ab2fbe4499ca367071b5",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-13.png"
+    },
+    {
+      "id": "kitbitz-ref-14",
+      "archive": "Partie 2.zip",
+      "path": "nature-kit/LogStack-Wood-V-M-Brown600@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "forest"
+      ],
+      "keywords": [
+        "forest"
+      ],
+      "subjectTerms": [
+        "log",
+        "wood",
+        "trunk",
+        "root",
+        "tronc",
+        "bois"
+      ],
+      "width": 360,
+      "height": 638,
+      "sha256": "11901e71e30539a10be20a5a007063bbdedffd89b294a6f37530cbffa1627b94",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-14.png"
+    },
+    {
+      "id": "kitbitz-ref-15",
+      "archive": "Partie 2.zip",
+      "path": "nature-kit/Stone pattern@2x.png",
+      "slot": "floor",
+      "themes": [
+        "forest"
+      ],
+      "keywords": [
+        "forest",
+        "ruins"
+      ],
+      "subjectTerms": [
+        "stone",
+        "rock",
+        "pierre"
+      ],
+      "width": 584,
+      "height": 572,
+      "sha256": "6e94f5017757f7f521804f31360239bc85e5c60b06343060eb695f6eef1d5307",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-15.png"
+    },
+    {
+      "id": "kitbitz-ref-16",
+      "archive": "Partie 2.zip",
+      "path": "ruins-kit/Pillar large 1.png",
+      "slot": "obstacle",
+      "themes": [
+        "forest",
+        "desert"
+      ],
+      "keywords": [
+        "ruins",
+        "temple"
+      ],
+      "subjectTerms": [
+        "pillar",
+        "column",
+        "pilier",
+        "colonne"
+      ],
+      "width": 176,
+      "height": 699,
+      "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-16.png"
+    },
+    {
+      "id": "kitbitz-ref-17",
+      "archive": "Partie 1.zip",
+      "path": "dungeon-kit/Platform 01@2x.png",
+      "slot": "platform",
+      "themes": [
+        "lava"
+      ],
+      "keywords": [
+        "dungeon",
+        "volcano"
+      ],
+      "subjectTerms": [
+        "platform",
+        "ledge",
+        "basalt",
+        "stone",
+        "plateforme"
+      ],
+      "width": 2918,
+      "height": 2264,
+      "sha256": "d728f16cd2bbada71b377805554893668b1bf332827679ec8d342742b6c0eeac",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-17.png"
+    },
+    {
+      "id": "kitbitz-ref-18",
+      "archive": "Partie 1.zip",
+      "path": "dungeon-kit/Crystal 01@2x.png",
+      "slot": "loot_gem",
+      "themes": [
+        "lava"
+      ],
+      "keywords": [
+        "dungeon",
+        "volcano"
+      ],
+      "subjectTerms": [
+        "gem",
+        "gemstone",
+        "crystal",
+        "gemme",
+        "cristal"
+      ],
+      "width": 230,
+      "height": 449,
+      "sha256": "cffc9fd783f723caee18c9339781e751b133715513f064c5350c2e54a042ee8f",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-18.png"
+    },
+    {
+      "id": "kitbitz-ref-19",
+      "archive": "Partie 1.zip",
+      "path": "cyberpunk-kit/Barricade horizontal.png",
+      "slot": "obstacle",
+      "themes": [
+        "city"
+      ],
+      "keywords": [
+        "cyberpunk",
+        "city",
+        "tokyo"
+      ],
+      "subjectTerms": [
+        "barricade",
+        "barrier",
+        "barriere"
+      ],
+      "width": 360,
+      "height": 276,
+      "sha256": "8908e3a372cefc6737efa0b3cb57ac45f5f3bce79d47b495ba44748b616dbf8c",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-19.png"
+    },
+    {
+      "id": "kitbitz-ref-20",
+      "archive": "Partie 1.zip",
+      "path": "city-kit/Street tiles city@2x.png",
+      "slot": "floor",
+      "themes": [
+        "city"
+      ],
+      "keywords": [
+        "city",
+        "tokyo",
+        "urban"
+      ],
+      "subjectTerms": [
+        "street",
+        "road",
+        "asphalt",
+        "pavement",
+        "metal",
+        "rue"
+      ],
+      "width": 1800,
+      "height": 1800,
+      "sha256": "8c27c2e42731fbc3789d0bdf093957ef6a89d1505bdbae486105fe363879b4c4",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-20.png"
+    },
+    {
+      "id": "kitbitz-ref-21",
+      "archive": "Partie 3.zip",
+      "path": "western-kit/Cactus.png",
+      "slot": "obstacle",
+      "themes": [
+        "desert"
+      ],
+      "keywords": [
+        "desert",
+        "western"
+      ],
+      "subjectTerms": [
+        "cactus",
+        "cacti"
+      ],
+      "width": 249,
+      "height": 360,
+      "sha256": "a9980d2992f2d9f3634e526b62d5e1e2fbe4987bc12cf2456fe78605a9aff2e0",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-21.png"
+    },
+    {
+      "id": "kitbitz-ref-22",
+      "archive": "Partie 3.zip",
+      "path": "western-kit/Rock formation.png",
+      "slot": "obstacle",
+      "themes": [
+        "desert"
+      ],
+      "keywords": [
+        "desert",
+        "western"
+      ],
+      "subjectTerms": [
+        "rock",
+        "boulder",
+        "stone",
+        "rocher",
+        "pierre"
+      ],
+      "width": 1898,
+      "height": 1816,
+      "sha256": "0cf371ee2b9b8d03efbb99e6dd91a522595c6d5ebbe0f26c7da11e08a8225b1a",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-22.png"
+    },
+    {
+      "id": "kitbitz-ref-23",
+      "archive": "Partie 3.zip",
+      "path": "space-kit/Platform-Metal-H-L-Slate700@2x.png",
+      "slot": "platform",
+      "themes": [
+        "space"
+      ],
+      "keywords": [
+        "space",
+        "station",
+        "sci-fi"
+      ],
+      "subjectTerms": [
+        "platform",
+        "ledge",
+        "metal",
+        "alloy",
+        "plateforme"
+      ],
+      "width": 1600,
+      "height": 632,
+      "sha256": "e273a53fc0eb64d1b218f0bc050bdfdb30e39f0c187352ed4176aa236a871307",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-23.png"
+    },
+    {
+      "id": "kitbitz-ref-24",
+      "archive": "Partie 3.zip",
+      "path": "space-kit/SingleCrystal-Rock-V-M-Purple500@2x.png",
+      "slot": "loot_gem",
+      "themes": [
+        "space"
+      ],
+      "keywords": [
+        "space",
+        "alien"
+      ],
+      "subjectTerms": [
+        "gem",
+        "gemstone",
+        "crystal",
+        "gemme",
+        "cristal"
+      ],
+      "width": 314,
+      "height": 400,
+      "sha256": "36d2935fc58ff7858b2b47e97acdc29f572b74c371e4ef29ad04283bc7798b05",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-24.png"
+    },
+    {
+      "id": "kitbitz-ref-25",
+      "archive": "Partie 3.zip",
+      "path": "space-kit/AlienCreature-Unknown-H-S-Pink600@2x.png",
+      "slot": "enemy",
+      "themes": [
+        "space"
+      ],
+      "keywords": [
+        "space",
+        "alien"
+      ],
+      "subjectTerms": [
+        "alien",
+        "extraterrestrial",
+        "creature",
+        "extraterrestre"
+      ],
+      "width": 407,
+      "height": 342,
+      "sha256": "191b0d12ff3096df32b2d062f2d1f4fd11d5080491965380fc32d48691c92454",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-25.png"
+    },
+    {
+      "id": "kitbitz-ref-26",
+      "archive": "Partie 3.zip",
+      "path": "winter-kit/Tree 1.png",
+      "slot": "obstacle",
+      "themes": [
+        "ice"
+      ],
+      "keywords": [
+        "snow",
+        "winter"
+      ],
+      "subjectTerms": [
+        "tree",
+        "pine",
+        "fir",
+        "arbre",
+        "sapin"
+      ],
+      "width": 1220,
+      "height": 1808,
+      "sha256": "36790235f87c9b25e74cc20248601036f9f86d930b8763e01dcdaa270ec207d5",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-26.png"
+    },
+    {
+      "id": "kitbitz-ref-27",
+      "archive": "Partie 3.zip",
+      "path": "space-kit/EnergyCrate-Metal-H-L-Teal400@2x.png",
+      "slot": "obstacle",
+      "themes": [
+        "space"
+      ],
+      "keywords": [
+        "space",
+        "station"
+      ],
+      "subjectTerms": [
+        "energy crate",
+        "cargo",
+        "crate",
+        "container",
+        "caisse"
+      ],
+      "width": 556,
+      "height": 768,
+      "sha256": "a3fb7e228527a3cdd4c3947c52a12a8698f0a8827f5501a5404004037edb6424",
+      "source": "Kitbitz",
+      "license": {
+        "id": "CC0-1.0",
+        "reviewed": true,
+        "commercialUse": true,
+        "redistribution": true
+      },
+      "sourceReview": "pass",
+      "referenceOnly": true,
+      "url": "/assets/catalog-premium/references/kitbitz-ref-27.png"
     }
   ]
 }
