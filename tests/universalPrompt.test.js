@@ -64,3 +64,10 @@ test('open-vocabulary source index supports scenery not in the original five rec
  assert.equal(openAtlasSceneryPlan(analyzeUniversalPrompt(base(),'Computer tower'),index),null);
  assert.ok(openAtlasSceneryPlan(analyzeUniversalPrompt(base(),'Lighthouse at night'),index).recipe.scenery.includes('lighthouse'));
 });
+
+test('known backdrop does not authorize an unrelated named enemy or village architecture',()=>{
+ assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true}).route,'unavailable');
+ assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true,aiEnabled:true}).route,'hybrid');
+ assert.equal(hybridRoute(base('platformer','illustrated'),'A medieval village in a forest',{universal:true,offlinePremium:true}).route,'unavailable');
+ assert.equal(hybridRoute(base('platformer','retro'),'A samurai crosses a forest and fights a dragon',{universal:true}).route,'native');
+});
