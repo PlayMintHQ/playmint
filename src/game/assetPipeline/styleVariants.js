@@ -31,7 +31,7 @@ export function mergeStyleVariant(base,variant,family){
  // Only artwork-related fields change. Retain layout seed, progression,
  // physics, difficulty, title, source prompt, and the session identity.
  return {...base,artFamily:family,artFamilyChoice:family,preloadedImages:variant.preloadedImages,
-  assetMeta:variant.assetMeta,catalogWorldPreview:variant.catalogWorldPreview,
+  assetMeta:{...variant.assetMeta,...(base.assetMeta?.bossDesign?{bossDesign:base.assetMeta.bossDesign}:{})},catalogWorldPreview:variant.catalogWorldPreview,
   dynamicAssetUrls:variant.dynamicAssetUrls,worldComposition:variant.worldComposition,
   gameId:variant.gameId||undefined,autoSaveExempt:true,staticNotice:undefined};
 }
