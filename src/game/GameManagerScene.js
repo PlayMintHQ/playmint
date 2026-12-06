@@ -297,7 +297,7 @@ export default class GameManagerScene extends Phaser.Scene {
     const musicTrack=selectMusic(audioConfig,usesGeneratedArt);
     this.audio = gameAudio.begin(musicTrack,
       !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING),
-      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack),this.catalogWorldPreview?audioContextFor(this.gameConfig):null);
+      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack),audioContextFor(this.gameConfig));
     this.nextSourceFootstep=0;
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
     if (window.__GAME_IS_TRANSITIONING) {
@@ -1423,7 +1423,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.gameModeManager.update(time, delta);
-    if(this.catalogWorldPreview&&!this.isGameOver&&!this.stageComplete&&this.player?.body&&time>=this.nextSourceFootstep){
+    if((this.catalogWorldPreview||this.gameConfig.assetMeta?.assetPlan)&&!this.isGameOver&&!this.stageComplete&&this.player?.body&&time>=this.nextSourceFootstep){
       const b=this.player.body,m=this.gameConfig.gameType,grounded=b.blocked?.down||b.touching?.down;
       const moving=m==='runner'?grounded:m==='shooter'?Math.hypot(b.velocity.x,b.velocity.y)>40:grounded&&Math.abs(b.velocity.x)>40;
       if(moving){this.audio?.play('footstep');this.nextSourceFootstep=time+(m==='runner'?260:360);}
