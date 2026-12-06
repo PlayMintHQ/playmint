@@ -1,0 +1,86 @@
+[
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Backgrounds/background_color_trees.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Backgrounds/background_color_trees.png",
+    "gitBlob": "245ccc48d09c466f23389e6a75d1f24af704a0b2",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Characters/character_beige_walk_a.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Characters/character_beige_walk_a.png",
+    "gitBlob": "a415de5e39c7e572a485358da4cd61c1ca5630d9",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/New Platformer Pack/Sprites/Characters/character_beige_walk_b.png",
+    "path": "asset-library/quarantine/kenney/New Platformer Pack/Sprites/Characters/character_beige_walk_b.png",
+    "gitBlob": "0d2e5e9f09a89c5afee172079396aa285b6e6282",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/Racing Pack/Cars/car_black_1.png",
+    "path": "asset-library/quarantine/kenney/Racing Pack/Cars/car_black_1.png",
+    "gitBlob": "0c0c50535ceef2994cf8c36c5448e7a44d4ce212",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/Sports Pack/Blue/characterBlue (1).png",
+    "path": "asset-library/quarantine/kenney/Sports Pack/Blue/characterBlue (1).png",
+    "gitBlob": "5c0eadad7cb23e4f63411eb915fd026d52078cc1",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/Generic Items/Colored/genericItem_color_001.png",
+    "path": "asset-library/quarantine/kenney/Generic Items/Colored/genericItem_color_001.png",
+    "gitBlob": "9f7443d4639a59d49a377f239c016801e8f35d38",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  },
+  {
+    "source": "kenney",
+    "sourceRef": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
+    "sourcePath": "2d/Space Shooter Remastered/Damage/playerShip1_damage1.png",
+    "path": "asset-library/quarantine/kenney/Space Shooter Remastered/Damage/playerShip1_damage1.png",
+    "gitBlob": "bae9f64359c596275eec20a8f0708ef028e10c95",
+    "license": "CC0-1.0",
+    "licenseEvidence": "https://kenney.nl/support",
+    "quality": "unreviewed",
+    "status": "downloaded-quarantine",
+    "runtimeApproved": false
+  }
+]
