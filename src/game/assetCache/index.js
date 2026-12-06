@@ -877,7 +877,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   // `box` carries the matcher call's cost out of a no-match so the fresh run
   // below still owns that spend in its report.
   const box = {};
-  if (String(userPrompt || '').trim()) {
+  if (!config.contextualArtQuality&&String(userPrompt || '').trim()) {
     try {
       const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box, admission });
       if (reused) return reused;
