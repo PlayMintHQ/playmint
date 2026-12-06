@@ -1111,7 +1111,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
     setRegenState({progress:5,logs:['[STYLE] Searching compatible art for the original game. No Gemini.']});
     const progress=(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p??prev.progress,logs:[...prev.logs,msg]});
     try{
-      const changed=await resolveStyleVariant(base,family,{session,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:false,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
+      const changed=await resolveStyleVariant(base,family,{session,allowStudy:true,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:false,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
       if(token.cancelled||editTokenRef.current!==token||liveParamsRef.current.saveRunId!==base.saveRunId)return {applied:false,summary:'Cancelled'};
       setLiveParams(changed);setGameKey(k=>k+1);setPresetKey('custom');setIsGameOver(false);setGameOverData(null);
       return {applied:true,summary:changed.assetMeta?.styleStudy?'Experimental art reconstruction applied to the same game. Premium quality is not certified.':'Style applied to the same game. Level restarts with existing settings.'};
