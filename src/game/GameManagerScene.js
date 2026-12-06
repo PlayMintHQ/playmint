@@ -2,6 +2,7 @@ import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
 import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
+import { preloadCatalogPickups } from './assetPipeline/catalogPickups.js';
 import { lootRules } from './loot/rules';
 import Phaser from 'phaser';
 
@@ -41,6 +42,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // relative '#config=' replaceState.
     this.load.setPath('/');
     preloadVisualFixture(this);
+    preloadCatalogPickups(this);
     const bossAsset = this.contextualBoss?.asset;
     if (bossAsset && !this.textures.exists(bossAsset.key)) this.load.image(bossAsset.key, bossAsset.url.slice(1));
 
@@ -53,7 +55,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
-      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('vq-') && !String(fileObj.key).startsWith('dyn_')) {
+      if (fileObj.key !== bossAsset?.key && !String(fileObj.key).startsWith('vq-') && !String(fileObj.key).startsWith('dyn_') && !String(fileObj.key).startsWith('catalog-pickup-')) {
         window.dispatchEvent(new CustomEvent('playmint-error', { detail: { message: errorMsg } }));
       }
     });

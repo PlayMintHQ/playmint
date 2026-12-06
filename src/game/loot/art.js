@@ -1,3 +1,5 @@
+import { catalogPickupTexture } from '../assetPipeline/catalogPickups.js';
+
 const icons = {
   heart: ['.22..22.', '23322332', '23333332', '.233332.', '..2332..', '...22...'],
   shield: ['..2222..', '.233332.', '.231132.', '.231132.', '..2332..', '...22...'],
@@ -30,6 +32,8 @@ export function lootSkin(config) {
 export function pickupTexture(scene, skin, type) {
   const slot='loot_'+type;
   if(scene.coherentWorld&&slot&&scene.gameConfig.assetMeta?.slots?.[slot]&&scene.textures.exists(slot))return slot;
+  const catalogKey = catalogPickupTexture(scene, type);
+  if (catalogKey) return catalogKey;
   const key = `loot-${skin}-${type}`;
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, 28, 28);
