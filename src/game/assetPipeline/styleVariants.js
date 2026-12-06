@@ -1,3 +1,4 @@
+import {redrawSourceStyle,styleRedrawEligible} from './sourceStyleRedraw.js';
 import {families} from '../visualQuality/families.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {universalWorldSlots} from './universalWorldContract.js';
@@ -18,12 +19,13 @@ export function validateStyleVariant(base,candidate,family){
  if(!required.length||required.some(s=>!candidate.preloadedImages?.[s]||!candidate.assetMeta?.slots?.[s]||candidate.assetMeta.slots[s].dropped))throw error('The requested style has missing artwork.');
  if(candidate.catalogWorldPreview?!isCatalogWorldPreview(candidate):(!candidate.assetMeta?.visualQuality?.coherence?.complete||!hasPremiumCoreImages(candidate.preloadedImages,family,base.gameType)))throw error('The requested style has no qualified complete artwork.');
  const pending=candidate.assetMeta?.assetPlan?.pendingSlots||[];
- if(pending.length)throw error('The requested style has unresolved elements: '+pending.join(', ')+'.');
+ if(pending.length&&!candidate.assetMeta?.styleStudy)throw error('The requested style has unresolved elements: '+pending.join(', ')+'.');
  for(const s of required.filter(isActor)){
   const a=base.assetMeta?.slots?.[s],b=candidate.assetMeta?.slots?.[s];
   const sameBytes=!!a?.sourceSha256&&a.sourceSha256===b?.sourceSha256;
   const sameIdentity=!!identity(base,s)&&identity(base,s)===identity(candidate,s);
-  if(!sameBytes&&!sameIdentity)throw error('The '+s+' has no verified equivalent in '+families[family]+'. The existing game has been kept.');
+  const derived=candidate.assetMeta?.styleStudy?.status==='experimental-not-premium-approved'&&b?.styleDerivation?.sourceFamily==='retro'&&!!a?.sourceSha256&&a.sourceSha256===b.styleDerivation.sourceSha256&&JSON.stringify(a.frames?.clips)===JSON.stringify(b.frames?.clips);
+  if(!sameBytes&&!sameIdentity&&!derived)throw error('The '+s+' has no verified equivalent in '+families[family]+'. The existing game has been kept.');
  }
  return candidate;
 }
@@ -41,7 +43,7 @@ export function makeStyleSession(config){
 export function sameStyleSession(session,config){
  return !!session&&session.runId===config.saveRunId&&session.prompt===config.sourcePrompt&&session.mode===config.gameType&&session.variants.get(config.artFamily)?.preloadedImages===config.preloadedImages;
 }
-export async function resolveStyleVariant(base,family,{session,generate,cancelToken,onProgress}={}){
+export async function resolveStyleVariant(base,family,{session,generate,cancelToken,onProgress,redraw=redrawSourceStyle}={}){
  if(!Object.hasOwn(families,family))throw error('Unknown art style.');
  if(!base.sourcePrompt||!base.preloadedImages||!base.assetMeta?.slots)throw error('Generate a game first.');
  if(base.artFamily===family)return base;
@@ -51,8 +53,16 @@ export async function resolveStyleVariant(base,family,{session,generate,cancelTo
  // Never send the current world's pixels to an unrelated generation path.
  // The existing Library First router gets the exact original prompt and mode.
  const input={...base,artFamily:family,artFamilyChoice:family,preloadedImages:undefined,assetMeta:undefined,catalogWorldPreview:undefined,gameId:undefined};
- const variant=await generate(input,base.sourcePrompt);check();
- validateStyleVariant(base,variant,family);
+ let variant;
+ const original=session?.variants.get('retro')||base;
+ try{variant=await generate(input,base.sourcePrompt);check();validateStyleVariant(base,variant,family);}
+ catch(e){
+  check();
+  if(e?.cancelled||!styleRedrawEligible(original,family))throw e;
+  onProgress?.('[STYLE] No exact alternate pack. Reconstructing the existing source art locally; experimental style study.',8);
+  variant=await redraw(original,family,{cancelToken,onProgress});check();
+  validateStyleVariant(original,variant,family);
+ }
  const result=mergeStyleVariant(base,variant,family);
  session?.variants.set(family,result);
  return result;
