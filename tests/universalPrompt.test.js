@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {defaultCastleCast,nativeHeroRecordOK,castleInteriorSource} from '../src/game/assetPipeline/nativeAnimationLibrary.js';
+import {defaultCastleCast,nativeHeroRecordOK,castleInteriorSource,nativeEnemyRecordOK} from '../src/game/assetPipeline/nativeAnimationLibrary.js';
 import {createHash} from 'node:crypto';
 import {nativeSceneryRecipe,selectNativeScenerySources,rankMasonryTiles,castleStructure} from '../src/game/assetPipeline/nativeSceneryComposition.js';
-import {nativeBackdropLayout,nativeBackdropEnabled} from '../src/game/visualQuality/nativeBackdropLayout.js';
+import {nativeBackdropLayout,nativeBackdropEnabled,nativeBackdropX} from '../src/game/visualQuality/nativeBackdropLayout.js';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
 import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents,planSceneryLayout,makeCastleSourcePreview,applyNativeComposition} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
@@ -142,10 +142,16 @@ test('native castle preview keeps exact scene, chooses generic cast and never qu
  const bg={width:512,height:256};
  const out={...cfg,sourcePrompt:prompt,catalogWorldPreview:'native-mist-forest-v1',dynamicAssetUrls:true,preloadedImages:{background_far:bg,...Object.fromEntries(actors.map(s=>[s,im]))},assetMeta:{universalPrompt:{},slots:{...Object.fromEntries(actors.map(s=>[s,{...m,role:s}]))}}};
  const hero={image:{...im},meta:{...m,subject:'gothic adventurer'}};
- const game=makeCastleSourcePreview(out,plan,hero,actors,null);
+ const ef={...f,cols:5,rows:2,clips:{run:[0,1,2],idle:[3],attack:[4,5,6]},idleBox:f.idleBox};
+ const cast=Object.fromEntries(Object.entries({enemy:'gothic-hound',enemy_chaser:'gothic-hound',enemy_ranged:'gothic-ghost',boss:'gothic-demon'}).map(([slot,id])=>[slot,{image:{width:160,height:64},meta:{...m,role:slot,width:160,height:64,frames:ef,nativeCastId:id,family:'retro',view:'side',sourceArchiveSha256:'081a88f814d1c38b57a97af3659723bb15ed655e00847fcba0d8c08f4b98757f',sourceSha256:'a'.repeat(64)}}]));
+ assert.equal(makeCastleSourcePreview(out,plan,hero,actors,null),null);
+ const game=makeCastleSourcePreview(out,plan,hero,actors,null,cast);
+ assert.ok(game?.assetMeta.nativeCastPreview.sameArchiveCast);
+ assert.equal(game.preloadedImages.enemy,cast.enemy.image);
+ assert.equal(makeCastleSourcePreview(out,plan,hero,actors,null,{...cast,boss:null}),null);
  assert.ok(game);assert.equal(game.sourcePrompt,prompt);assert.equal(game.preloadedImages.background_far,bg);assert.equal(game.preloadedImages.player,hero.image);assert.equal(game.autoSaveExempt,true);assert.equal(game.assetMeta.nativeCastPreview.commerciallyApproved,false);assert.ok(game.assetMeta.nativeCastPreview.motionPending.some(x=>x.action==='death'));
- assert.equal(makeCastleSourcePreview(out,plan,hero,[...actors,'collectible'],null),null);
- assert.equal(makeCastleSourcePreview(out,{...plan,namedCast:['pirate']},hero,actors,null),null);
+ assert.equal(makeCastleSourcePreview(out,plan,hero,[...actors,'collectible'],null,cast),null);
+ assert.equal(makeCastleSourcePreview(out,{...plan,namedCast:['pirate']},hero,actors,null,cast),null);
 });
 test('known backdrop does not authorize an unrelated named enemy or village architecture',()=>{
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true}).route,'unavailable');
@@ -201,8 +207,13 @@ test('masonry selection rejects transparent and untextured cells; architecture s
 test('portrait framing keeps entire castle visible and parallax depths distinct',()=>{
  for(const [w,h] of [[320,720],[360,780],[780,360],[1280,720]]){
   const far=nativeBackdropLayout(w,h,h-100,768,224,'far'),mid=nativeBackdropLayout(w,h,h-100,768,184,'mid'),near=nativeBackdropLayout(w,h,h-100,768,152,'near');
-  assert.ok(far.displayHeight>=h);assert.ok(224*mid.scale<=w);assert.equal(mid.y,h-100);
+  assert.ok(far.displayHeight<h);assert.equal(far.displayHeight,224*far.scale);assert.ok(224*mid.scale<=w);assert.equal(mid.y,h-100);
   assert.ok(far.speed<mid.speed&&mid.speed<near.speed);
+  for(const layout of [far,mid,near])for(const scroll of [0,100,10000,-200]){
+    const xs=Array.from({length:layout.copies},(_,i)=>nativeBackdropX(layout,scroll,i));
+    assert.ok(xs[0]<=0&&xs.at(-1)+layout.period>=w);
+    assert.ok(xs.every((x,i)=>i===0||Math.abs(x-xs[i-1]-layout.period)<1e-6));
+  }
   const center=(mid.offset+w/(2*mid.scale));if(w/mid.scale<=768)assert.ok(Math.abs(center-384)<.001);
  }
 });
@@ -216,4 +227,17 @@ test('layered composition preserves actor frame metadata and is confined to prev
  assert.equal(next.assetMeta.nativeScenery.gradedActors[0],'player');assert.equal(nativeBackdropEnabled(next,true),true);
  assert.equal(nativeBackdropEnabled(next,false),false);assert.equal(nativeBackdropEnabled({...next,gameType:'shooter'},true),false);
  const other={...game,artFamily:'illustrated'};assert.equal(await applyNativeComposition(other,composition),other); 
+});
+
+test('Gothic enemy source candidates are integrity checked, with genuine attack and explicit motion aliases',()=>{
+ const path=new URL('../public/assets/native-animation-library/index.json',import.meta.url);
+ if(!existsSync(path))return;
+ const records=JSON.parse(readFileSync(path,'utf8')).records;
+ if(!records.some(r=>r.id==='gothic-hero'))return;
+ for(const id of ['gothic-hound','gothic-ghost','gothic-demon']){
+  const r=records.find(r=>r.id===id);assert.ok(nativeEnemyRecordOK(r,id),id);
+  assert.equal(createHash('sha256').update(readFileSync(new URL('../public'+r.url,import.meta.url))).digest('hex'),r.sha256);
+  assert.equal(nativeEnemyRecordOK({...r,archiveSha256:'wrong'},id),false);
+  assert.equal(r.motionAliases[id==='gothic-hound'?'attack':'run'],id==='gothic-hound'?'jump':'idle');
+ }
 });
