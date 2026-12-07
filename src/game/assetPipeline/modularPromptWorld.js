@@ -5,6 +5,7 @@ import {makeArtDirection} from '../visualQuality/direction.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {universalWorldSlots} from './universalWorldContract.js';
+import {mayReuseDefaultProp} from './preparedSourcePlan.js';
 import {attachSourceDetails} from './sourceDetailLibrary.js';
 const HASH='6c9771d1f0db422d7f360f3104bef1fc3cfebf87b6caba2dc7b1a6c1bcb7f24b';
 let bank;
@@ -116,6 +117,13 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
   // Keep the actual verified reusable assets; actor substitutions are not
   // considered resolved, even when the baseline has a working animation.
   const excluded=new Set(['player','enemy','enemy_chaser','enemy_ranged','boss','hazard','projectile','collectible']);
+  // Reuse the verified default neutral icon, not an unrelated named prop.
+  for(const s of ['collectible','projectile']){
+   const m=out.assetMeta.slots[s];
+   if(mayReuseDefaultProp(s,plan.prompt)&&m?.medium==='native-pixel-2d'&&m.role===s&&/^[a-f0-9]{64}$/.test(m.sourceSha256||'')&&!m.frames){
+    excluded.delete(s);out.assetMeta.slots[s]={...m,defaultFunctionalProp:true};
+   }
+  }
   const required=universalWorldSlots(config.gameType,plan.family);
   const ready=required.filter(s=>!excluded.has(s)&&out.preloadedImages?.[s]&&out.assetMeta.slots[s]);
   const missing=required.filter(s=>!ready.includes(s));
