@@ -1,4 +1,5 @@
 import { actorAim, setActorAim, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
+import {weaponProfile,weaponMuzzle,launchWeaponProjectile,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
@@ -44,7 +45,7 @@ export default class ArenaBoss {
       boss.setTexture('dyn_boss').setScale(size/Math.max(boss.width,boss.height));
       const radius=Math.min(boss.width,boss.height)*0.32;
       boss.body.setCircle(radius,(boss.width-radius*2)/2,(boss.height-radius*2)/2);
-      if(scene.catalogWorldPreview&&scene.gameConfig.assetMeta?.slots?.boss?.frames)fitCatalogActor(boss,scene.gameConfig.assetMeta.slots.boss.frames,76,true);
+      if(scene.catalogWorldPreview&&scene.gameConfig.assetMeta?.slots?.boss?.frames)fitCatalogActor(boss,scene.gameConfig.assetMeta.slots.boss.frames,scene.gameConfig.assetMeta?.modeReview==='cyber-arena'?100:76,true);
     }else{boss.setScale(boss.scaleX*1.6);if(!scene.coherentWorld)boss.setTint(0xf3a1ff);}
     boss.setDepth(3).setCollideWorldBounds(true);
     boss.health = this.tuning.health;
@@ -98,7 +99,7 @@ export default class ArenaBoss {
 
   impact(projectile, player = false) {
     if (!projectile.active) return;
-    this.mode.scene.fx?.projectileImpact(projectile.x, projectile.y);
+    projectileImpactFx(this.mode.scene,projectile);
     projectile.deactivate();
     if (player) this.mode.scene.damagePlayer();
   }
@@ -187,6 +188,11 @@ export default class ArenaBoss {
       const dx = Math.cos(direction), dy = Math.sin(direction);
       const projectile = this.projectiles.get();
       if (!projectile) break;
+      if(mode.scene.gameConfig.assetMeta?.modeReview==='cyber-arena'){
+        const p=weaponProfile('fire'),aim={x:fighter.x+dx*400,y:fighter.y+dy*400};
+        if(!launchWeaponProjectile(mode.scene,projectile,p,weaponMuzzle(fighter.body,aim,p),aim,245))projectile.deactivate();
+        continue;
+      }
       projectile.setTexture(BOLT_TEXTURE).setDepth(6);
       projectile.fireAt(fighter.x + dx * 36, fighter.y + dy * 36, fighter.x + dx * 100, fighter.y + dy * 100,
         Phaser.Math.Clamp(mode.moveSpeed * 1.08, 180, 300));
