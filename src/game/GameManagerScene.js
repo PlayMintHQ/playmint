@@ -1221,6 +1221,11 @@ export default class GameManagerScene extends Phaser.Scene {
       // pose when the sheet carries one (jumpFrameIndex), else a mid-stride frame
       if (this.anims.exists('dyn_player_run')) {
         const frames = this.gameConfig.assetMeta?.slots?.player?.frames;
+        const castElapsed=this.time.now-(this.player._powerCastAt??-1000);
+        if(this.gameConfig.projectilePowersEnabled&&castElapsed>=0&&castElapsed<300&&!(this.player._premiumHurtUntil>this.time.now)){
+          const clip=frames?.clips?.cast||frames?.clips?.fire;
+          this.player.anims.stop();this.player.setFrame(clip?.length?clip[Math.min(clip.length-1,Math.floor(castElapsed*clip.length/300))]:frames?.idleFrameIndex??0);return;
+        }
         const elapsed=this.player._artAttackAt==null?null:this.time.now-this.player._artAttackAt;
         if(this.coherentWorld&&frames?.clips&&((elapsed!==null&&elapsed>=0&&elapsed<300)||(this.player._premiumHurtUntil||0)>this.time.now)){
           const pose=actionPose(frames,{attackElapsed:elapsed,hurt:(this.player._premiumHurtUntil||0)>this.time.now,hurtElapsed:Math.max(0,160-((this.player._premiumHurtUntil||0)-this.time.now))});this.player._catalogClipAction=null;this.player.anims.stop();this.player.setFrame(pose.frame);return;
