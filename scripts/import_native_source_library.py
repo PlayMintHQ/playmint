@@ -40,6 +40,7 @@ for key,source in SOURCES.items():
 try:
     with urllib.request.urlopen(gothic_url,timeout=25) as f:data=f.read(12*1024*1024+1)
     if len(data)>12*1024*1024:raise ValueError('Archive size bound')
+    if sha(data)!='081a88f814d1c38b57a97af3659723bb15ed655e00847fcba0d8c08f4b98757f':raise ValueError('Gothic archive hash mismatch')
     scan('gothic',data,{'page':gothic_page,'view':'side'})
 except Exception as e:reports.append(dict(source='gothic',error=str(e)[:160]))
 (out/'index.json').write_text(json.dumps(dict(version=1,status='source-candidates-only',records=rows,sources=reports),separators=(',',':')))
