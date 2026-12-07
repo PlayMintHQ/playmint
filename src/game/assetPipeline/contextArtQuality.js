@@ -27,14 +27,14 @@ export function contextualArtBrief(config,prompt=config.sourcePrompt){
  const enemy=namesIn(enemyPhrase).find(n=>n!==hero)||namesIn(plain.match(/(?:^|[,;])\s*(.{1,36})\s+(?:enemies|monsters|ennemis|monstres)\b/)?.[1]||'')[0];
  const boss=namesIn(plain.match(/\b(?:boss|final guardian|gardien final)\b(.{1,50})/)?.[1]||'')[0];
  const cast={
-  player:hero?'the requested '+hero+' hero, preserve the exact named appearance and equipment':genericHero,
+  player:hero?(p.regionalHero?'the requested African warrior, fictional West African-inspired practical armor and textiles, preserve the exact named appearance and equipment; no unrelated samurai':'the requested '+hero+' hero, preserve the exact named appearance and equipment'):genericHero,
   enemy:enemy?'the requested '+enemy+' enemy creature, do not substitute another species':genericEnemy,
   boss:boss?'the requested '+boss+' final boss':enemy?'a larger distinct guardian of the requested '+enemy+' enemy family':genericBoss
  };
  const subjects={};
  for(const [slot,desc] of Object.entries(cast))subjects[slot]=desc+'; world and requested roles: '+subject;
  if(sahel){
-  subjects.background_far='A ground-level West African Sahel-inspired fictional village with earthen homes, thatched roofs, baobab and acacia trees, pathways and layered nearby architecture; inhabited landscape fills most of the picture, sky at most upper third; '+subject;
+  subjects.background_far=(p.environmentInferred?'A ground-level fictional savanna landscape with acacia and baobab trees, ochre paths and layered nearby vegetation; sky at most upper third; ':'A ground-level West African Sahel-inspired fictional village with earthen homes, thatched roofs, baobab and acacia trees, pathways and layered nearby architecture; inhabited landscape fills most of the picture, sky at most upper third; ')+subject;
   subjects.floor='Continuous walkable ochre laterite soil cross-section with compressed earthen surface, layered clay and fine stones; '+subject;
   subjects.platform='A raised earthen or sandstone ledge of the same village material, clear walkable lip; '+subject;
   subjects.obstacle='One compact earthen rock or termite mound with a clear collision-readable silhouette; '+subject;
