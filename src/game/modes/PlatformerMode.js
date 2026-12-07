@@ -989,7 +989,13 @@ export default class PlatformerMode extends BaseMode {
       return enemy;
     }
     if (this.scene.catalogWorldPreview && role) {
-      fitCatalogActor(enemy,this.scene.gameConfig.assetMeta.slots[catalogActorSlot(texture,true)].frames,role==='heavy'?60:50,false);
+      const slot=catalogActorSlot(texture,true),meta=this.scene.gameConfig.assetMeta.slots[slot];
+      // The Gothic sprites have real detail at a different native height.
+      // Keep the hound shorter than the hero, and use the visible body,
+      // not the padded animation-sheet rectangle, for collision.
+      const nativeCast=this.scene.gameConfig.assetMeta.nativeCastPreview?.sameArchiveCast;
+      const target=nativeCast?(meta.nativeCastId==='gothic-hound'?(role==='heavy'?44:38):56):(role==='heavy'?60:50);
+      fitCatalogActor(enemy,meta.frames,target,false);
     } else if (role) {
       attachQuestSkin(enemy, role);
       enemy.body.setSize(enemy.width * 0.68, enemy.height * 0.92, true);
@@ -1009,6 +1015,11 @@ export default class PlatformerMode extends BaseMode {
     } else {
       enemy.setFrame(5).setTint(0xff0000);
       enemy.body.setSize(20, 42).setOffset(6, 6);
+    }
+    if (boss && texture==='dyn_boss' && this.scene.catalogWorldPreview && this.scene.gameConfig.assetMeta.nativeCastPreview?.sameArchiveCast) {
+      fitCatalogActor(enemy,this.scene.gameConfig.assetMeta.slots.boss.frames,100,false);
+      enemy.setDepth(3);
+      return enemy;
     }
     if (boss) {
       enemy.setScale(Math.min((this.scene.coherentWorld?86:73) / enemy.height, (this.scene.coherentWorld?110:100) / enemy.width)).setDepth(3);
