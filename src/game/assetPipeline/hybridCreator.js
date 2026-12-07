@@ -1,6 +1,7 @@
 import {searchImportedLibraries,stampLibrarySearch} from './librarySearch.js';
 import {requireQualifiedStyle} from './contextArtQuality.js';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt} from './universalPrompt.js';
+import {recoverExpandedPreview} from './expandedPreviewRecovery.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
 import {attachAtlasVariants,readAtlasSceneryIndex} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
@@ -75,6 +76,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
   base=await attachVariants(base,prompt,{onProgress,cancelToken});
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
+  if(allowSourcePreview)base=await recoverExpandedPreview(base);
   if(allowSourcePreview&&!aiEnabled&&choice.route==='expanded'){
    base=await refineExpandedMode(base);
    if(base.assetMeta?.modeReview)onProgress?.('[LIBRARY] Mode-specific composition ready for gameplay review.',93);
