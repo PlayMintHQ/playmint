@@ -372,3 +372,44 @@ test('source vehicle integrity and differentiated weapons',async()=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),pin);
  }
 });
+
+test('permanent genre contract covers all declared modes without enabling unimplemented modes',async()=>{
+ const {genreContract,auditGenreAssets}=await import('../src/game/modes/genreQuality.js');
+ const {gameModes,requirePlayableMode}=await import('../src/game/modes/catalog.js');
+ for(const mode of gameModes){
+  const c=genreContract(mode.id);assert.ok(c,mode.id);assert.equal(c.view,mode.view);assert.ok(c.roles.length&&c.slots.length&&c.mechanics.length);assert.ok(c.common.includes('no-silent-substitution'));
+  if(mode.playable)assert.equal(requirePlayableMode(mode.id),mode);else assert.throws(()=>requirePlayableMode(mode.id));
+ }
+ assert.equal(genreContract('platformer').id,'action-quest');assert.equal(genreContract('shooter').id,'shooter-arena');
+ assert.equal(genreContract('unregistered'),null);
+ assert.ok(genreContract('runner').mechanics.includes('independent-collectibles'));
+ assert.ok(genreContract('shooter').mechanics.includes('manual-fire'));
+ assert.ok(genreContract('platformer').mechanics.includes('boss'));
+ const incomplete=auditGenreAssets({gameType:'runner',artFamily:'retro'});
+ assert.ok(incomplete.issues.includes('missing:collectible'));assert.equal(incomplete.releaseReady,false);
+});
+test('runner gaps exceed the visible actor width only when physically reachable, and spawn positions seek safe terrain',async()=>{
+ const {runnerGapGeometry,runnerSpawnPosition}=await import('../src/game/modes/genreQuality.js');
+ const fit=runnerGapGeometry({speed:290,jump:750,gravity:1800,bodyWidth:40,visualWidth:75,tier:0});
+ assert.ok(fit.width>=94&&fit.width<=fit.max);assert.ok(fit.width>75);
+ const impossible=runnerGapGeometry({speed:100,jump:400,gravity:1800,bodyWidth:40,visualWidth:75});
+ assert.equal(impossible.width,0);assert.equal(impossible.reason,'insufficient-jump-reach');
+ assert.equal(runnerSpawnPosition({start:400,limit:1000,step:20,last:440,spacing:100,allows:x=>x>700}),720);
+ assert.equal(runnerSpawnPosition({start:400,limit:500,allows:()=>false}),null);
+ assert.equal(runnerSpawnPosition({start:400,limit:500,last:500,spacing:80}),null);
+});
+test('cyber preview refuses a blurred or mixed actor set and requires full animation geometry',async()=>{
+ const {coherentArenaCast,attachGenreQuality}=await import('../src/game/modes/genreQuality.js');
+ const {vehicleFrames}=await import('../src/game/assetPipeline/modePreviewRefinement.js');
+ const f=vehicleFrames();assert.equal(f.frameWidth,192);assert.equal(f.frameHeight,192);
+ const roles=['player','enemy','enemy_chaser','enemy_ranged','boss'];
+ const slots=Object.fromEntries(roles.map(role=>[role,{family:'cinematic',view:'topdown',artSetId:'cyber-hd',width:768,height:768,frames:f}]));
+ const preloadedImages=Object.fromEntries(roles.map(role=>[role,{width:768,height:768}]));
+ const cfg={gameType:'shooter',artFamily:'cinematic',preloadedImages,assetMeta:{modeReview:'cyber-arena',slots}};
+ assert.equal(coherentArenaCast(cfg),true);
+ assert.equal(attachGenreQuality(cfg).assetMeta.genreQuality.releaseReady,false);
+ const broken={...cfg,assetMeta:{...cfg.assetMeta,slots:{...slots,enemy:{...slots.enemy,artSetId:'unrelated'}}}};
+ assert.equal(coherentArenaCast(broken),false);assert.throws(()=>attachGenreQuality(broken),/mixed visual substitution/);
+ const blur={...cfg,assetMeta:{...cfg.assetMeta,slots:{...slots,player:{...slots.player,frames:{...f,idleBox:{left:53,right:77,top:52,bottom:83}}}}}};
+ assert.equal(coherentArenaCast(blur),false);
+});
