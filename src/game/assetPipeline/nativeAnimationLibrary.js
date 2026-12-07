@@ -20,14 +20,14 @@ export function nativeHeroRecordOK(r,mode){
  return f.runFrameCount===f.clips.run.length&&f.clips.run.every((n,i)=>n===i)&&f.clips.idle.includes(f.idleFrameIndex)&&f.clips.jump.includes(f.jumpFrameIndex);
 }
 let nativeIndex;
-async function readIndex(fetcher,path){
+export async function readNativeSourceIndex(fetcher,path){
  if(path==='animations'){
   nativeIndex??=fetcher('/assets/native-animation-library/index.json').then(async r=>{if(!r.ok)throw Error('Animation library unavailable');const d=await r.json();if(d.version!==1||d.status!=='source-animation-candidates-only'||!Array.isArray(d.records))throw Error('Invalid animation library');return d.records;}).catch(e=>{nativeIndex=null;throw e;});
   return nativeIndex;
  }
  const r=await fetcher('/assets/native-source-library/index.json');if(!r.ok)throw Error('Native source unavailable');const d=await r.json();return d.version===1&&d.status==='source-candidates-only'&&Array.isArray(d.records)?d.records:[];
 }
-async function verifiedImage(r,fetcher){
+export async function verifiedNativeImage(r,fetcher){
  const res=await fetcher(r.url);if(!res.ok)throw Error('Source image unavailable');
  const bytes=new Uint8Array(await res.arrayBuffer());
  if(bytes.length>4*1024*1024||!globalThis.crypto?.subtle)throw Error('Source verification unavailable');
@@ -41,9 +41,9 @@ async function verifiedImage(r,fetcher){
 export async function resolveNativeCastleHero(plan,{fetcher=globalThis.fetch,enabled=typeof window!=='undefined'&&typeof Image!=='undefined'}={}){
  if(!enabled||!defaultCastleCast(plan))return null;
  try{
-  const r=(await readIndex(fetcher,'animations')).find(x=>nativeHeroRecordOK(x,plan.mode));
+  const r=(await readNativeSourceIndex(fetcher,'animations')).find(x=>nativeHeroRecordOK(x,plan.mode));
   if(!r)return null;
-  const image=await verifiedImage(r,fetcher);
+  const image=await verifiedNativeImage(r,fetcher);
   return {image,meta:{provider:'catalog',role:'player',medium:r.medium,family:'retro',view:'side',width:r.width,height:r.height,sourceSha256:r.sha256,sourceArchiveSha256:PIN,sourceClips:r.sourceClips,subject:r.subject,frames:r.frames,qualification:'preview-candidate-not-commercially-approved',artReview:'pending',gameplayReview:'pending',motionMissing:['walk','death']}};
  }catch{return null;}
 }
@@ -55,8 +55,8 @@ export function castleInteriorSource(records,plan){
 export async function resolveCastleInterior(plan,{fetcher=globalThis.fetch,enabled=typeof window!=='undefined'&&typeof Image!=='undefined'}={}){
  if(!enabled||!defaultCastleCast(plan))return null;
  try{
-  const r=castleInteriorSource(await readIndex(fetcher,'sources'),plan);
+  const r=castleInteriorSource(await readNativeSourceIndex(fetcher,'sources'),plan);
   if(!r)return null;
-  return {image:await verifiedImage(r,fetcher),record:r};
+  return {image:await verifiedNativeImage(r,fetcher),record:r};
  }catch{return null;}
 }
