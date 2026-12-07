@@ -9,6 +9,7 @@ import {mayReuseDefaultProp} from './preparedSourcePlan.js';
 import {attachSourceDetails} from './sourceDetailLibrary.js';
 import {resolveNativeCastleHero,resolveCastleInterior,defaultCastleCast} from './nativeAnimationLibrary.js';
 import {validClip} from '../visualQuality/worldQuality.js';
+import {composeNativeScenery,gradeSourceActor,nativeSceneryRecipe} from './nativeSceneryComposition.js';
 const HASH='6c9771d1f0db422d7f360f3104bef1fc3cfebf87b6caba2dc7b1a6c1bcb7f24b';
 let bank;
 async function loadBank(){
@@ -151,7 +152,24 @@ export function makeCastleSourcePreview(out,plan,hero,missing,interior){
  if(actors.includes('boss'))motionPending.push({slot:'boss',action:'distinct locomotion not verified'});
  return {...out,autoSaveExempt:true,preloadedImages:images,assetMeta:{...out.assetMeta,slots,sourcePreviewOnly:true,universalPrompt:{...out.assetMeta.universalPrompt,pending:[],genericCastReused:true,commerciallyApproved:false},nativeCastPreview:{hero:'Gothic adventurer',enemies:plan.mode==='runner'?[]:['lizard','snake','dragon'],motionPending,commerciallyApproved:false,interior:!!interior},bossDesign:plan.mode==='platformer'?{label:'dragon',name:'Castle Dragon'}:out.assetMeta.bossDesign,assetPlan:{route:'native-cast-preview',pendingSlots:[],motionPending}}};
 }
-export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,attachPickup=attachAtlasPickup,loadHero=resolveNativeCastleHero,loadInterior=resolveCastleInterior,prepareOnly=false}={}){
+export async function applyNativeComposition(game,composition,{grade=gradeSourceActor,cancelToken}={}){
+ if(!game||!composition||composition.commerciallyApproved!==false||game.artFamily!=='retro'||!['platformer','runner'].includes(game.gameType)||game.assetMeta?.sourcePreviewOnly!==true)return game;
+ const required=['background_far','background_mid','background_near','floor','platform'];
+ if(!required.every(s=>composition.images?.[s]&&composition.sourceMeta?.[s]?.length))return game;
+ const images={...game.preloadedImages},slots={...game.assetMeta.slots};
+ const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
+ for(const slot of required){
+  const im=composition.images[slot];images[slot]=im;
+  slots[slot]={provider:'catalog',role:slot,family:'retro',view:'side',width:im.naturalWidth||im.width,height:im.naturalHeight||im.height,medium:'native-layer-composite-preview',sources:composition.sourceMeta[slot],qualification:'preview-candidate-not-commercially-approved',...(slot==='floor'||slot==='platform'?{masonryCell:composition.masonryCell}:{})};
+ }
+ const actorSlots=['player','enemy','enemy_chaser','enemy_ranged','boss'].filter(s=>images[s]&&slots[s]?.frames);
+ let graded=[];
+ // A failed colour adjustment must not discard the original animation.
+ for(const s of actorSlots){stop();try{const im=await grade(images[s]);if((im.naturalWidth||im.width)===slots[s].width&&(im.naturalHeight||im.height)===slots[s].height){images[s]=im;slots[s]={...slots[s],derivedColourTreatment:'shared-neutral-palette-v1',sourceReview:'pending'};graded.push(s);}}catch(e){if(e?.cancelled)throw e;}}
+ stop();
+ return {...game,preloadedImages:images,assetMeta:{...game.assetMeta,slots,nativeScenery:{version:1,recipe:composition.recipe,layers:3,commerciallyApproved:false,masonryCell:composition.masonryCell,gradedActors:graded,sourceReview:'pending'}}};
+}
+export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,attachPickup=attachAtlasPickup,loadHero=resolveNativeCastleHero,loadInterior=resolveCastleInterior,composeNative=composeNativeScenery,prepareOnly=false}={}){
  if(!(prepareOnly?canPreparePrompt(plan):canComposePrompt(plan)))throw Error('No compatible modular environment');
  const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
  onProgress?.('[PROMPT] Selecting independent original scenery, materials and props.',74);
@@ -204,6 +222,11 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
   if(defaultCastleCast(plan)){
    const [hero,interior]=await Promise.all([loadHero(plan),loadInterior(plan)]);stop();
    previewGame=makeCastleSourcePreview(out,plan,hero,missing,interior);
+   if(previewGame&&nativeSceneryRecipe(plan)){
+    const composition=await composeNative(plan,selected,{cancelToken});stop();
+    if(composition)previewGame=await applyNativeComposition(previewGame,composition,{cancelToken});
+    else onProgress?.('[LIBRARY] Detailed source composition unavailable; retaining previous preview artwork.',93);
+   }
    if(previewGame)onProgress?.('[LIBRARY] Selected a source-native Gothic adventurer and default fantasy cast; preview only, no Gemini.',94);
   }
   return {version:1,mode:config.gameType,family:plan.family,prompt:String(plan.prompt).trim(),themeKey:w.theme,environment:plan.world,environmentInferred:plan.environmentInferred,action:plan.action,regionalHero:plan.regionalHero,ready,missing,preloadedImages:images,meta,commerciallyApproved:false,previewGame};
