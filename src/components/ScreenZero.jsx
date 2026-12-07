@@ -1,6 +1,7 @@
 import { OFFLINE_PREMIUM_EXAMPLES } from '../game/assetPipeline/offlinePremiumCreator.js';
 import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.js';
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
+import {withProjectilePowers} from '../game/combat/weaponProfiles.js';
 import { generateHybridCreator, getPreparedCandidates } from '../game/assetPipeline/hybridCreator.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
@@ -543,8 +544,9 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
-        const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(artFamilyChoice),allowSourcePreview:true,preparePartial:true,offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),resolveLibraryOnly:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),generatePartial:completeLibraryVisuals,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
+        let config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(artFamilyChoice),allowSourcePreview:true,preparePartial:true,offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),resolveLibraryOnly:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),generatePartial:completeLibraryVisuals,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
         if(token.cancelled)return;
+        if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
         if(missing.length)showToast('Preview: some requested elements are not available ('+missing.join(', ')+'). Compatible art is retained.');
