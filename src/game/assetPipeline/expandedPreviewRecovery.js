@@ -107,11 +107,13 @@ async function cyberWorld(game,fetcher){
  if(robot?.variantId!=='ual-robot-topdown'||!robot.frames?.directions||!game.preloadedImages.player)return game;
  const [drone,tank]=await Promise.all(['ranged','heavy'].map(async role=>vehicleSheet(await loadVehicle(role,fetcher),role)));
  const images={...game.preloadedImages},slots={...game.assetMeta.slots};
- images.enemy_chaser=images.player;slots.enemy_chaser={...robot,role:'enemy_chaser',variantSubject:'robot',hostilePalette:true};
+ const hostile=canvas(robot.width,robot.height);hostile.x.drawImage(images.player,0,0);
+ hostile.x.globalCompositeOperation='source-atop';hostile.x.fillStyle='rgba(232,77,105,.34)';hostile.x.fillRect(0,0,robot.width,robot.height);
+ images.enemy_chaser=await image(hostile.c);slots.enemy_chaser={...robot,role:'enemy_chaser',variantSubject:'robot',hostilePalette:true};
  for(const [slot,item,subject] of [['enemy_ranged',drone,'sentry drone'],['enemy',tank,'combat tank'],['boss',tank,'command tank']]){
   images[slot]=item.image;slots[slot]={...item.meta,role:slot,variantSubject:subject};
  }
- return {...game,autoSaveExempt:true,preloadedImages:images,assetMeta:{...game.assetMeta,slots,sourcePreviewOnly:true,previewRecovery:'cyber-arena',combatProfiles:{version:1,slots:{player:'firearm',enemy_chaser:'firearm',enemy_ranged:'firearm',enemy:'firearm',boss:'firearm'}},bossDesign:{label:'tank',name:'Command Tank'}}};
+ return {...game,autoSaveExempt:true,preloadedImages:images,assetMeta:{...game.assetMeta,slots,sourcePreviewOnly:true,previewRecovery:'cyber-arena',modeReview:'cyber-arena',reviewCast:{player:'source robot',enemy:'tank',enemy_chaser:'robot',enemy_ranged:'drone',boss:'command tank',commerciallyApproved:false},combatProfiles:{version:1,slots:{player:'firearm',enemy_chaser:'firearm',enemy_ranged:'firearm',enemy:'firearm',boss:'firearm'}},bossDesign:{label:'tank',name:'Command Tank'}}};
 }
 export async function recoverExpandedPreview(game,{fetcher=globalThis.fetch,enabled=typeof document!=='undefined'&&typeof Image!=='undefined'}={}){
  if(!enabled)return game;
