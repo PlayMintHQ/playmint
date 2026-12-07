@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {weaponProfile,actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../src/game/combat/weaponProfiles.js';
+import {generateSoundSamples} from '../src/game/audio/proceduralFallback.js';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {defaultCastleCast,nativeHeroRecordOK,castleInteriorSource,nativeEnemyRecordOK} from '../src/game/assetPipeline/nativeAnimationLibrary.js';
@@ -240,4 +242,35 @@ test('Gothic enemy source candidates are integrity checked, with genuine attack 
   assert.equal(nativeEnemyRecordOK({...r,archiveSha256:'wrong'},id),false);
   assert.equal(r.motionAliases[id==='gothic-hound'?'attack':'run'],id==='gothic-hound'?'jump':'idle');
  }
+});
+
+test('weapon profiles distinguish swords from ranged attacks and require actor animation metadata',()=>{
+ const config={assetMeta:{sourcePreviewOnly:true,combatProfiles:{version:1,slots:{player:'sword',enemy_ranged:'spectral',boss:'fire'}},slots:{player:{frames:{clips:{attack:[1,2,3]}}},enemy_ranged:{frames:{clips:{attack:[1,2]}}}}}};
+ assert.equal(actorWeapon(config).kind,'melee');
+ assert.equal(actorWeapon(config).projectile,undefined);
+ assert.equal(actorWeapon(config,'enemy_ranged').projectile,'spectral');
+ assert.equal(actorWeapon(config,'boss'),null);
+ assert.equal(actorWeapon({assetMeta:{...config.assetMeta,sourcePreviewOnly:false}}),null);
+ for(const id of ['bow','crossbow','staff','spectral','fire','firearm']){
+  const p=weaponProfile(id);assert.equal(p.kind,'ranged');assert.ok(releaseDelay(p)>0&&releaseDelay(p)<300);assert.ok(p.width>=20);
+ }
+ assert.equal(weaponProfile('unknown'),null);
+ const body={center:{x:50,y:80},halfWidth:12,halfHeight:25};
+ const p=weaponProfile('spectral'),right=weaponMuzzle(body,{x:500,y:80},p),left=weaponMuzzle(body,{x:-500,y:80},p);
+ assert.ok(right.x>62&&left.x<38);assert.equal(right.y,80);assert.equal(left.y,80);
+});
+test('weapon-specific local audio is deterministic, distinct and audible',()=>{
+ const ctx={family:'retro',theme:'forest',mode:'platformer',seed:'castle'};
+ const samples=['swordSlash','biteAttack','bowRelease','magicCast','spectralCast','fireCast'].map(c=>generateSoundSamples('effect',c,ctx));
+ for(const s of samples){assert.ok(s.samples.some(x=>Math.abs(x)>.01));assert.equal(s.sampleRate,22050);}
+ assert.notDeepEqual(samples[4].samples,samples[5].samples);
+});
+test('profile projectile renderer gives distinct visible shapes with consistent collision sizing',()=>{
+ const calls=[],keys=new Map();
+ const scene={textures:{exists:k=>keys.has(k),createCanvas:(k,w,h)=>{const a=[];keys.set(k,{w,h,a});return {context:{fillStyle:'',fillRect(x,y,w,h){a.push([x,y,w,h,this.fillStyle]);}},refresh(){},setFilter(){}};}},audio:{play(c){calls.push(c);}}};
+ const body={position:{x:1,y:2},setSize(w,h){this.width=w;this.height=h;},updateFromGameObject(){},prev:{copy(){}},prevFrame:{copy(){}},autoFrame:{copy(){}}};
+ const bolt={body,setTexture(k){this.key=k;return this;},setScale(){return this;},setFlipX(){return this;},setDepth(){return this;},fireAt(...args){this.args=args;}};
+ for(const id of ['bow','spectral','fire']){const p=weaponProfile(id);assert.ok(launchWeaponProjectile(scene,bolt,p,{x:20,y:20},{x:200,y:20}));assert.equal(bolt.key,'pm-weapon-'+p.projectile);assert.ok(body.width<p.width&&body.height<=p.height);assert.ok(keys.get(bolt.key).a.length>0);}
+ assert.equal(keys.size,3);assert.deepEqual(calls,['bowRelease','spectralCast','fireCast']);
+ assert.equal(launchWeaponProjectile(scene,bolt,weaponProfile('sword'),{x:0,y:0},{x:1,y:0}),false);
 });
