@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getGroundLift } from './uiZones';
+import {reviewArenaZoom} from './assetPipeline/modePreviewRefinement.js';
 import { resolveArenaRules, arenaViewPadFor, arenaZoom } from './modes/arenaHazards';
 
 /**
@@ -141,7 +142,7 @@ export default class MultiCameraManager {
     // region wider/taller than the arena, and Phaser's bounds clamp then shows
     // raw background beyond the world edge. The 0.5 floor keeps huge arenas
     // readable on small screens (the camera follows the player instead).
-    camera.setZoom(arenaZoom(width, height, worldWidth, worldHeight));
+    camera.setZoom(reviewArenaZoom(width,height,worldWidth,worldHeight,arenaZoom(width,height,worldWidth,worldHeight),this.scene.gameConfig.assetMeta?.modeReview==='cyber-arena'));
   }
 
   /**
@@ -175,7 +176,7 @@ export default class MultiCameraManager {
       this.applyArenaBounds();
       
       // Cover zoom — must match configureFixedArena (see comment there).
-      camera.setZoom(arenaZoom(width, height, worldWidth, worldHeight));
+      camera.setZoom(reviewArenaZoom(width,height,worldWidth,worldHeight,arenaZoom(width,height,worldWidth,worldHeight),this.scene.gameConfig.assetMeta?.modeReview==='cyber-arena'));
 
       if (this.target) {
         camera.centerOn(this.target.x, this.target.y);
