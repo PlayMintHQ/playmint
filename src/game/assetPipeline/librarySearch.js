@@ -44,7 +44,7 @@ export function assetReuseReport(config,search){
  const pending=new Set([...(config.assetMeta?.assetPlan?.pendingSlots||[]),...(config.assetMeta?.universalPrompt?.pending||[]).map(x=>x.slot)]);
  const slots=Object.entries(config.preloadedImages||{}).filter(([s,img])=>img&&config.assetMeta?.slots?.[s]&&!pending.has(s));
  let library=0,cache=0,gemini=0,other=0;
- for(const [s] of slots){const m=config.assetMeta.slots[s];if(m.source==='cache')cache++;else if(m.provider==='catalog'||m.source==='catalog')library++;else if(m.provider==='gemini')gemini++;else other++;}
+ for(const [s] of slots){const m=config.assetMeta.slots[s];if(m.originalLocalArt===true)other++;else if(m.source==='cache')cache++;else if(m.provider==='catalog'||m.source==='catalog')library++;else if(m.provider==='gemini')gemini++;else other++;}
  const total=slots.length;
  return {version:1,scope:'resolved visual slots, not API calls or total asset library',library,cache,gemini,other,total,reuseRate:total?(library+cache)/total:null,geminiRate:total?gemini/total:null,target:REUSE_TARGET,pending:[...pending],search};
 }
