@@ -36,7 +36,7 @@ export default class RunnerMode extends BaseMode {
     const theme = this.scene.activeTheme || {};
     // Prioritize gameConfig (prompt modifiers) -> theme defaults -> hardcoded fallback
     this.baseSpeed = this.scene.gameConfig.runSpeed || theme.moveSpeed || 350;
-    if(this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner')this.baseSpeed=Math.min(this.baseSpeed,Math.max(180,(this.scene.scale.width-this.scene.player.x-30)/1.15));
+    if(this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner')this.baseSpeed=Math.min(this.baseSpeed,Math.max(180,(this.scene.scale.width-(this.scene.player?.x??80)-30)/1.15));
     this.runSpeed = this.baseSpeed;
     this.obstacles = null;
     this.obstacleTimer = null;
