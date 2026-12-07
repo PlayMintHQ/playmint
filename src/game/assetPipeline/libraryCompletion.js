@@ -8,14 +8,17 @@ import {qualityStyle} from '../visualQuality/worldQuality.js';
 import {GEMINI_SLOT_MODEL,SLOT_SPECS} from './slotSpecs.js';
 
 const staticSlots=new Set(['background_far','floor','platform','obstacle','collectible','projectile','cover','rim','surround','hazard']);
+const animatedSlots=new Set(['player','enemy','boss']);
 const special=s=>/^surface_(water|lava|fire|acid)$|^exit_(exit|finish|boss)$/.test(s);
 export async function completeLibraryVisuals({config,instruction='',slots,onProgress,cancelToken}){
  if(!isGeminiConfigured())throw Error('Guarded Gemini is disabled.');
- if(slots.some(s=>!staticSlots.has(s)&&!special(s)))throw Error('An animated or unsupported slot needs its own qualified completion pipeline.');
+ if(slots.some(s=>!staticSlots.has(s)&&!animatedSlots.has(s)&&!special(s)))throw Error('Unsupported completion slot.');
+ const animated=slots.filter(s=>animatedSlots.has(s));
+ if(animated.length&&config.catalogWorldPreview&&(config.gameType==='shooter'||animated.some(s=>s!=='player')))throw Error('This catalog cast requires camera-specific or differentiated enemy sheets; the original game is kept.');
  if(slots.length>6)throw Error('Too many targeted improvements for one preview generation.');
  return withGameAdmission(undefined,async admission=>{
-  const regular=slots.filter(s=>staticSlots.has(s));
-  const result=regular.length?await regenerateAssetSlots({config,instruction,slots:regular,onProgress,cancelToken,admission,maxImageCalls:Math.max(1,6-slots.filter(s=>special(s)).length)}):{preloadedImages:{},meta:{},cost:null};
+  const regular=slots.filter(s=>staticSlots.has(s)||animatedSlots.has(s)).map(s=>s==='player'&&config.gameType!=='shooter'?'player_sheet':s);
+  const result=regular.length?await regenerateAssetSlots({config,instruction,slots:regular,onProgress,cancelToken,admission,targetedAnimation:animated.length>0,maxImageCalls:Math.max(1,(animated.length?12:6)-slots.filter(s=>special(s)).length)}):{preloadedImages:{},meta:{},cost:null};
   // Separate details use the same guarded image gateway, not an unrestricted key.
   if(!regular.length)resetUsageTally();
   const direction=config.assetMeta?.visualQuality?.direction;
