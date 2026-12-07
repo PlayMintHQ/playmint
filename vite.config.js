@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import process from 'node:process'
-import { isVisualFixturePreview, unsafeServiceSetting, isHybridStagingPreview, stagingAuthOrigin } from './server/environmentIsolation.js'
+import { isVisualFixturePreview, unsafeServiceSetting, isHybridStagingPreview, isStagingAuthPreview, stagingAuthOrigin } from './server/environmentIsolation.js'
 import { Buffer } from 'node:buffer'
 
 // Dev-only Blob endpoints (2026-11-07). Plain `npm run dev` has no /api, so the
@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), fixture ? {
       name: 'isolated-visual-preview',
       transformIndexHtml(html) {
-        const csp = "default-src 'self'; connect-src 'self' blob: data:" + (hybrid ? ' '+stagingAuthOrigin : '') + "; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'";
+        const csp = "default-src 'self'; connect-src 'self' blob: data:" + ((hybrid || isStagingAuthPreview()) ? ' '+stagingAuthOrigin : '') + "; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'";
         return html.replace(/<link[^>]+https:\/\/fonts\.g(?:oogleapis|static)\.com[^>]*>/g, '')
           .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + csp + '">');
       },
