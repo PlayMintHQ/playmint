@@ -1,5 +1,5 @@
 // Deterministic rewards on already reachable ground lanes. Never change physics.
-export function planQuestRouteLoot({ lanes=[], solids=[], startX=0, endX, stage=1, chests=false }) {
+export function planQuestRouteLoot({ lanes=[], solids=[], startX=0, endX, stage=1, chests=false, powers=false }) {
   if (!Number.isFinite(endX) || endX <= startX+90) return [];
   const min=startX+75, max=endX-55, width=max-min;
   const candidates=[];
@@ -15,9 +15,11 @@ export function planQuestRouteLoot({ lanes=[], solids=[], startX=0, endX, stage=
   }
   const order=stage===1?['melee','heart','shield']:['heart','melee','shield'];
   if(chests)order.push('chest');
+  if(powers)order.push(stage===1?'power_fire':'power_ice',stage===1?'power_ice':'power_lightning');
   const placed=[];
   order.forEach((type,index)=>{
-    const target=min+width*(chests?[.18,.45,.82,.65]:[.18,.5,.82])[index];
+    const fractions=powers?(chests?[.12,.47,.86,.67,.28,.72]:[.12,.47,.86,.28,.72]):(chests?[.18,.45,.82,.65]:[.18,.5,.82]);
+    const target=min+width*fractions[index];
     const valid=candidates.filter(p=>placed.every(q=>Math.abs(p.x-q.x)>=75));
     valid.sort((a,b)=>Math.abs(a.x-target)-Math.abs(b.x-target)||a.y-b.y);
     if(valid.length)placed.push({...valid[0],type});
