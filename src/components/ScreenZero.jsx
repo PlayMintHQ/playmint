@@ -233,7 +233,11 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     gameAudio.prepare(e.nativeEvent);
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
-    processPrompt(prompt).catch(console.error);
+    // Read the submitted field, including mobile keyboard/autofill updates.
+    const submitted = new FormData(e.currentTarget).get('gamePrompt');
+    const text = typeof submitted === 'string' ? submitted : prompt;
+    setPrompt(text);
+    processPrompt(text).catch(console.error);
   };
 
   // Terminal pipeline failure never dead-ends the flow: boot the game on built-in
@@ -527,15 +531,17 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     }
     if(useNativeCatalog){
       setCatalogError('');setPartialReport(null);
-      if(!text){setCatalogError('Choose a supported example or describe a matching library world.');return;}
+      if(!text){setCatalogError('Enter your own game description above, then press Generate. No example is required.');return;}
       // A catalog miss is a routing decision, never a request to change the prompt.
       if(BANNED_WORDS.some(word=>new RegExp('\\b'+word+'\\b','i').test(text))){setCatalogError('Describe a playable world without prohibited words.');return;}
       const token=beginRun();
       setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
-      setTerminalLogs(['[LIBRARY] Reading your prompt — no paid AI calls.']);
+      setTerminalLogs(['[LIBRARY] Reading your prompt — checking reusable resources first.']);
       await nextPaint();
+      let previewConfig=null;
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
+        previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
         const config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(artFamilyChoice),allowSourcePreview:true,preparePartial:true,offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),resolveLibraryOnly:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),generatePartial:completeLibraryVisuals,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
         if(token.cancelled)return;
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
@@ -543,7 +549,18 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         if(isOverlay){setTransitionPhase('done');onGenerate('custom',config);}
         else onStartTransition(config);
       }catch(err){
-        if(!token.cancelled){resetToPrompt();setPartialReport(err.partialReport||null);const searched=err.librarySearch?.sourceCount;const details=searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'';setCatalogError((err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message)+details);}
+        if(!token.cancelled){
+          const kind=classifyGenerationError(generationFailureCause(err));
+          const searched=err.librarySearch?.sourceCount;
+          const details=searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'';
+          const reason=(err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message||describeFailure(err))+details;
+          setPartialReport(err.partialReport||null);setCatalogError(reason);
+          // Offer the same explicit playable fallback as the release, never
+          // claim built-in art matches the requested world or save it as a new asset.
+          if(previewConfig&&kind!=='safety'&&kind!=='invalid-request'){
+            setFallbackChoice({reason,kind,config:previewConfig,retry:()=>{setFallbackChoice(null);processPrompt(text);},themeKey:THEME_KEYS.includes(previewConfig.themeKey)?previewConfig.themeKey:pickRandomTheme(),guestLimit:isGuestLimit(err),boot:cfg=>{const safe=applyNewGameSettings({...cfg,autoSaveExempt:true},creationOverrides);if(isOverlay){setTransitionPhase('done');onGenerate('custom',safe);}else onStartTransition(safe);}});
+          }else resetToPrompt();
+        }
       }finally{if(!token.cancelled)setIsGenerating(false);}
       return;
     }
@@ -838,7 +855,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     const { reason, themeKey, config, boot } = fallbackChoice;
                     setFallbackChoice(null);
                     boot(buildPromptFallback(config, themeKey, reason).config);
-                  }}>Play with built-in artwork</button>
+                  }}>Play with built-in artwork (not the requested visuals)</button>
                   <button type="button" className="pm-btn pm-btn-muted" onClick={resetToPrompt}>Back</button>
                 </div>
               </div>
@@ -859,7 +876,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
               <form className="pm-beta-prompt" onSubmit={handleGenerate}>
                 {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
                 <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
-                <textarea id="pm-beta-prompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
+                <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
                   placeholder={remixBase ? 'What should change? Try “add dragon enemies”.' : useNativeCatalog ? 'A samurai crossing a misty forest…' : 'A samurai running through a futuristic Tokyo…'} />
                 {!isHome && !remixBase && (
                   <div className="pm-beta-prompt-examples" role="group" aria-label="Example prompts">
