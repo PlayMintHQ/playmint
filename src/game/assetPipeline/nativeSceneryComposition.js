@@ -153,6 +153,7 @@ export async function composeNativeScenery(plan,selected,{fetcher=globalThis.fet
   const far=canvas(W,224);far.x.fillStyle='#93b8c2';far.x.fillRect(0,0,W,224);
   repeat(far.x,art.sky,W,0);repeat(far.x,art.mountains,W,0);repeat(far.x,art.hills,W,0);
   const px=far.x.getImageData(0,0,1,1).data,skyColor=(px[0]<<16)|(px[1]<<8)|px[2];
+  const groundColor=0x354f38;
   const mid=canvas(W,144),near=canvas(W,64);
   const {tile,cell}=getTile(art.masonry),castle=renderCastle(tile);
   // One grounded architectural silhouette per period, with room for its
@@ -179,7 +180,7 @@ export async function composeNativeScenery(plan,selected,{fetcher=globalThis.fet
   const refsBySlot={background_far:['sky','mountains','hills'],background_mid:['trees','masonry'],background_near:[],floor:['masonry'],platform:['masonry']};
   const sourceMeta=Object.fromEntries(Object.entries(refsBySlot).map(([s,keys])=>[s,keys.map(k=>stampSource(refs[k]))]));
   sourceMeta.background_near=oakRows.map(r=>({rowId:r.id,subject:r.subject,sha256:r.sha256,tokenSha256:r.tokenSha256,archiveSha256:ATLAS}));
-  return {version:1,recipe:'castle-exterior',images:result,sourceMeta,masonryCell:{x:cell.x,y:cell.y,size:16},skyColor,commerciallyApproved:false};
+  return {version:1,recipe:'castle-exterior',images:result,sourceMeta,masonryCell:{x:cell.x,y:cell.y,size:16},skyColor,groundColor,commerciallyApproved:false};
  }catch(e){if(e?.cancelled)throw e;return null;}
 }
 // One uniform, modest palette treatment for source actors. Pixel and alpha
