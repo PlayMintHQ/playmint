@@ -47,7 +47,7 @@ export default class TerrainGeometry {
         this.group.add(solid);
         const tile = scene.add.tileSprite(0, 0, width, cap, artwork.texture, artwork.frame).setOrigin(0);
         tile.setDepth(-0.2);
-        tile.setTileScale(artwork.scaleX, artwork.scaleY);
+        tile.setTileScale(artwork.scaleX,scene.gameConfig?.assetMeta?.modeReview==='winter-runner'?cap/(scene.textures.get(artwork.texture).getSourceImage().height||cap):artwork.scaleY);
         slot = { solid, tile };
         this.pool.push(slot);
       }
@@ -59,7 +59,7 @@ export default class TerrainGeometry {
       tile.setVisible(true).setPosition(x, record.top);
       if (tile.width !== width) tile.setSize(width, cap);
       graphics.fillStyle(artwork.shade).fillRect(x, record.top + cap, width, record.bottom - record.top - cap);
-      if (this.lips && !scene.coherentWorld && !scene.activeTheme?.catalogTerrainOwnLip) {
+      if (this.lips && !scene.coherentWorld && !scene.activeTheme?.catalogTerrainOwnLip && scene.gameConfig?.assetMeta?.modeReview!=='winter-runner') {
         const camera = scene.cameras.main;
         const left = this.scrolling ? Math.max(x, camera.scrollX - 160) : x;
         const right = this.scrolling ? Math.min(x + width, camera.scrollX + camera.width / camera.zoom + 160) : x + width;
@@ -108,6 +108,7 @@ export default class TerrainGeometry {
     const width = gap.right - gap.left;
     const g = this.graphics;
     if (this.lips) {
+      if(this.scene.gameConfig?.assetMeta?.modeReview==='winter-runner'&&gap.kind==='void')g.fillStyle(0x172638,.96).fillRect(x,gap.top-35,width,35);
       paintHazard(g, { x, top: gap.top, width, kind: gap.kind }, this.artwork.shade);
       return;
     }
