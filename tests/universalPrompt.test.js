@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {analyzeUniversalPrompt,canComposePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
+import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
 import {composePromptWorld,selectEnvironmentComponents} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
@@ -70,4 +70,23 @@ test('known backdrop does not authorize an unrelated named enemy or village arch
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true,aiEnabled:true}).route,'hybrid');
  assert.equal(hybridRoute(base('platformer','illustrated'),'A medieval village in a forest',{universal:true,offlinePremium:true}).route,'unavailable');
  assert.equal(hybridRoute(base('platformer','retro'),'A samurai crosses a forest and fights a dragon',{universal:true}).route,'native');
+});
+
+test('African warrior pursuit separates actor, action and suggested setting; named cast never blocks source preparation',()=>{
+ const cfg=base(),p=analyzeUniversalPrompt(cfg,'An african warrior chasing monsters');
+ assert.equal(p.regionalHero,true);assert.equal(p.monsters,true);assert.equal(p.action,'pursuit');assert.equal(p.world,'savanna');assert.equal(p.environmentInferred,true);assert.deepEqual(p.namedCast,['warrior']);
+ assert.ok(canPreparePrompt(p));assert.equal(canComposePrompt(p),false);
+ const fr=analyzeUniversalPrompt(cfg,'Un guerrier africain poursuit des monstres');assert.equal(fr.action,'pursuit');assert.equal(fr.world,p.world);
+ assert.equal(analyzeUniversalPrompt(cfg,'An African warrior in a snowy forest').recipe,null);
+ assert.equal(analyzeUniversalPrompt(cfg,'An African warrior in a village of the Sahel').environmentInferred,false);
+});
+test('partial preparation decodes usable terrain and loot independently, without a falsely resolved hero',async()=>{
+ const cfg=base(),prompt='An african warrior chasing monsters',p=analyzeUniversalPrompt(cfg,prompt);
+ const imgs=Object.fromEntries(universalWorldSlots(cfg.gameType,'retro').map(s=>[s,{width:64,height:64}]));
+ const slots=Object.fromEntries(Object.keys(imgs).map(s=>[s,{provider:'catalog',width:64,height:64}]));
+ const partial=await composePromptWorld(cfg,p,{prepareOnly:true,load:async()=>({preloadedImages:imgs,assetMeta:{slots,catalogWorld:{status:'candidate-not-approved'}}}),loadComponents:async()=>bank,renderer:async()=>Object.fromEntries(['background_far','floor','platform','obstacle','exit_exit','exit_finish','exit_boss'].map(s=>[s,{width:128,height:64}])),details:async c=>c});
+ assert.ok(partial.ready.includes('background_far'));assert.ok(partial.ready.includes('loot_chest'));assert.ok(partial.missing.includes('player'));assert.equal(partial.preloadedImages.player,undefined);assert.equal(partial.preloadedImages.loot_chest,imgs.loot_chest);assert.equal(partial.ready.length+partial.missing.length,universalWorldSlots(cfg.gameType,'retro').length);
+ const log=[];
+ await assert.rejects(generateHybridCreator(cfg,prompt,{universal:true,preparePartial:true,aiEnabled:false,compose:async(c,p,o)=>{log.push('prepare');assert.equal(o.prepareOnly,true);return partial;},restoreExact:async()=>{log.push('cache');return null;},readAtlasIndex:async()=>({index:{warrior:{count:252}}}),resolveLibraryOnly:async()=>{log.push('qualified');throw Object.assign(Error('no qualified set'),{reusedSlots:[]});},generateHybrid:async()=>{log.push('paid');}}),e=>e.kind==='library-partial'&&e.partialReport.ready.includes('floor')&&e.partialReport.staticActors[0].count===252&&e.partialReport.missing.includes('player'));
+ assert.deepEqual(log,['cache','prepare','qualified']);
 });
