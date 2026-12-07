@@ -67,6 +67,7 @@ export function referenceInstruction(slot, hasLegacy, composition='immersive',fa
 }
 
 export function artworkSourceNotice(config) {
+  if(config?.assetMeta?.sourcePreviewOnly)return 'Source library preview: actual matching artwork, artistic approval pending.';
   if(config?.assetMeta?.styleStudy?.status==='experimental-not-premium-approved')return 'Artwork: experimental local reconstruction of the original game. Premium quality pending.';
   const p=config?.assetMeta?.visualQuality?.coherence;
   const tier=config?.assetMeta?.run?.tier;
