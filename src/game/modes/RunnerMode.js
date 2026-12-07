@@ -308,8 +308,8 @@ export default class RunnerMode extends BaseMode {
     this.obstacles.add(obstacle);
 
     if (this.scene.gameConfig.dynamicAssetUrls) {
-      obstacle.body.setSize(obstacle.width, obstacle.height);
-      obstacle.body.setOffset(0, 0);
+      if(this.scene.gameConfig.assetMeta?.modeReview==='winter-runner'&&frameWidth===64&&frameHeight===64){obstacle.body.setSize(48,40,false).setOffset(8,21);}
+      else{obstacle.body.setSize(obstacle.width, obstacle.height);obstacle.body.setOffset(0, 0);}
     }
 
     const theme = this.scene.activeTheme || {};
@@ -431,6 +431,7 @@ export default class RunnerMode extends BaseMode {
 
     // Progressive speed
     this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
+    if(this.scene.gameConfig.assetMeta?.modeReview==='winter-runner')this.runSpeed=Math.min(this.runSpeed,320);
     if (this.terrain) {
       for (const obstacle of this.obstacles.getChildren()) if (obstacle.active) obstacle.body?.setVelocityX(-this.runSpeed);
     }
