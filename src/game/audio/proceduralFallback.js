@@ -10,7 +10,7 @@ const profiles={
  waveComplete:[.58,440,880,.02],gameOver:[.75,300,65,.08],victory:[.85,392,784,.01],
  footstep:[.11,130,48,.72],heal:[.40,360,760,.01],ward:[.35,170,440,.08],
  upgrade:[.50,330,880,.04],water:[.35,260,90,.65],fire:[.28,150,60,.75],
- swordSlash:[.24,620,130,.72],biteAttack:[.16,180,55,.77],bowRelease:[.20,420,115,.34],magicCast:[.36,360,950,.08],spectralCast:[.38,730,180,.14],fireCast:[.32,210,65,.60],
+ swordSlash:[.24,620,130,.72],biteAttack:[.16,180,55,.77],bowRelease:[.20,420,115,.34],magicCast:[.36,360,950,.08],spectralCast:[.38,730,180,.14],fireCast:[.32,210,65,.60],iceCast:[.27,940,380,.16],lightningCast:[.18,1200,240,.48],
  explosion:[.55,120,35,.84],door:[.36,180,60,.47],chest:[.32,230,620,.15]
 };
 export const canSynthesizeCue=cue=>Object.hasOwn(profiles,cue);
