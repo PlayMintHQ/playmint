@@ -12,6 +12,10 @@ export const isHybridStagingPreview = (env = process.env) =>
  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' &&
  ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF) &&
  env.PLAYMINT_STAGING_AI_ENABLED === '1';
+export const isStagingAuthPreview = (env = process.env) =>
+ env.VERCEL === '1' && env.VERCEL_ENV === 'preview' &&
+ ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF) &&
+ env.PLAYMINT_STAGING_AUTH_ENABLED === '1';
 export const isVisualFixturePreview = (env = process.env) =>
   env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current', 'feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF);
 
@@ -22,7 +26,7 @@ export function unsafeServiceSetting(env = process.env) {
   if (!isIsolatedEnvironment(env)) return null;
   for (const key of ['SUPABASE_URL', 'VITE_SUPABASE_URL', 'VITE_BLOB_BASE_URL']) {
     if (!env[key]) continue;
-    if(key==='VITE_SUPABASE_URL'&&isHybridStagingPreview(env)&&env[key]===stagingAuthOrigin)continue;
+    if(key==='VITE_SUPABASE_URL'&&(isHybridStagingPreview(env)||isStagingAuthPreview(env))&&env[key]===stagingAuthOrigin)continue;
     const url = URL.canParse(env[key]) && new URL(env[key]);
     if (!url || !['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return key;
   }
