@@ -97,7 +97,7 @@ const Joystick = ({ action, accent, ariaLabel }) => {
   );
 };
 
-const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, weapon, projectilePowersEnabled }) => {
+const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, weapon, projectilePowersEnabled, activePower }) => {
   const accent = THEME_ACCENTS[themeKey] || THEME_ACCENTS.default;
   const overlayRef = React.useRef(null);
   const dpadRef = React.useRef(null);
@@ -234,13 +234,14 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, wea
                   onTouchStart={(e) => handleTouchStart('shoot', e)}
                   onTouchEnd={(e) => handleTouchEnd('shoot', e)}
                   onMouseDown={() => triggerInput('shoot', 'down')}
-                  aria-label={projectilePowersEnabled?'Projectile power':'Shoot'}
+                  aria-label={activePower?'Projectile: '+activePower.id+(activePower.seconds?' '+activePower.seconds+' seconds':''):'Shoot'}
+                  style={activePower?{position:'relative',borderColor:activePower.color,color:activePower.color}:undefined}
                 >
-                  <svg viewBox="0 0 24 24">
+                  {activePower?<><span style={{fontSize:'24px',lineHeight:1}}>{activePower.symbol}</span>{activePower.seconds!==null&&<span style={{position:'absolute',bottom:1,right:3,fontSize:'10px',fontWeight:700,color:'#fff',textShadow:'0 1px 3px #000'}}>{activePower.seconds}s</span>}</>:<svg viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" fill="none"/>
                     <circle cx="12" cy="12" r="3" fill="currentColor"/>
                     <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" strokeWidth="2"/>
-                  </svg>
+                  </svg>}
                 </button>
               )}
 
