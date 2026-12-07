@@ -13,16 +13,25 @@ async function loadBank(){
  bank??=fetch('/assets/contextual-variants/environment-bank.json').then(async r=>{if(!r.ok)throw Error('Environment bank unavailable');const d=await r.json();if(d.version!==1||d.archiveSha256!==HASH||d.status!=='preview-candidates-not-commercially-approved'||!Array.isArray(d.records))throw Error('Invalid environment bank');return d.records;}).catch(e=>{bank=null;throw e;});
  return bank;
 }
-export async function resolveOpenPrompt(plan){
- if(typeof window==='undefined'||plan.family!=='retro'||plan.view!=='side'||plan.recipe||plan.namedCast.length||plan.qualityUpgrade)return null;
- try{const m=await readAtlasSceneryIndex();return openAtlasSceneryPlan(plan,m.index);}catch{return null;}
+export async function resolveOpenPrompt(plan,{allowNamedCast=false}={}){
+ if(typeof window==='undefined'||plan.family!=='retro'||plan.view!=='side'||plan.recipe||(!allowNamedCast&&plan.namedCast.length)||plan.qualityUpgrade)return null;
+ try{const m=await readAtlasSceneryIndex();return openAtlasSceneryPlan(plan,m.index,{allowNamedCast});}catch{return null;}
 }
-async function loadPromptComponents(plan){
- const bank=await loadBank();
- if(!plan.recipe.dynamic)return bank;
- const missing=environmentRequests(plan).filter(s=>!bank.some(r=>r.subject===s));
- const extra=await Promise.all(missing.map(s=>loadAtlasSceneryComponents(s,plan.prompt)));
- return [...bank,...extra.flat()];
+// Known recipes and open recipes both consult the full indexed subject range.
+// Curated source bank remains a verified fallback, not an exclusive universe.
+export async function loadPromptComponents(plan,{cancelToken,onProgress,loadCurated=loadBank,loadSubject=loadAtlasSceneryComponents}={}){
+ const bank=await loadCurated().catch(()=>[]);
+ const result=[];
+ for(const subject of environmentRequests(plan)){
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  let extra=[];
+  try{extra=await loadSubject(subject,plan.prompt,{limit:3,cancelToken});}
+  catch(e){if(e?.cancelled)throw e;}
+  const rows=extra.length?extra:bank.filter(r=>r.subject===subject);
+  result.push(...rows);
+  onProgress?.('[LIBRARY] '+subject+': '+rows.length+' verified source candidate(s)'+(extra.length?' from full atlas subject range.':' from curated fallback.'),null);
+ }
+ return result;
 }
 async function decode(r){
  const bytes=Uint8Array.from(atob(r.png),c=>c.charCodeAt(0));
@@ -93,7 +102,7 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
  if(!(prepareOnly?canPreparePrompt(plan):canComposePrompt(plan)))throw Error('No compatible modular environment');
  const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
  onProgress?.('[PROMPT] Selecting independent original scenery, materials and props.',74);
- const [base,records]=await Promise.all([load(config.gameType,NATIVE_WORLD_KEY),loadComponents(plan)]);
+ const [base,records]=await Promise.all([load(config.gameType,NATIVE_WORLD_KEY),loadComponents(plan,{cancelToken,onProgress})]);
  const selected=selectEnvironmentComponents(plan,records),rendered=await renderer(plan,selected);stop();
  const images={...base.preloadedImages},slots={...base.assetMeta.slots};
  // Remove previous forest-specific details instead of relabelling them.
