@@ -7,7 +7,7 @@ import {applyNewGameSettings} from '../gameplaySettings.js';
 import {universalWorldSlots} from './universalWorldContract.js';
 import {mayReuseDefaultProp} from './preparedSourcePlan.js';
 import {attachSourceDetails} from './sourceDetailLibrary.js';
-import {resolveNativeCastleHero,resolveCastleInterior,defaultCastleCast} from './nativeAnimationLibrary.js';
+import {resolveNativeCastleHero,resolveCastleInterior,defaultCastleCast,resolveNativeCastleEnemies,compatibleCastleEnemies} from './nativeAnimationLibrary.js';
 import {validClip} from '../visualQuality/worldQuality.js';
 import {composeNativeScenery,gradeSourceActor,nativeSceneryRecipe} from './nativeSceneryComposition.js';
 const HASH='6c9771d1f0db422d7f360f3104bef1fc3cfebf87b6caba2dc7b1a6c1bcb7f24b';
@@ -131,11 +131,15 @@ async function render(plan,components){
 }
 // Reuse a source-native fantasy cast only where the prompt explicitly leaves
 // character selection open. Never promote these previews to qualified cache.
-export function makeCastleSourcePreview(out,plan,hero,missing,interior){
+export function makeCastleSourcePreview(out,plan,hero,missing,interior,cast){
  if(!defaultCastleCast(plan)||!hero?.image||!hero.meta?.frames)return null;
  const actors=plan.mode==='runner'?['player']:['player','enemy','enemy_chaser','enemy_ranged','boss'];
  if(missing.some(s=>!actors.includes(s)))return null;
  const images={...out.preloadedImages,player:hero.image},slots={...out.assetMeta.slots,player:hero.meta};
+ if(plan.mode==='platformer'){
+  if(!compatibleCastleEnemies(cast))return null;
+  for(const [s,item] of Object.entries(cast)){if(!actors.includes(s)||s==='player')continue;images[s]=item.image;slots[s]=item.meta;}
+ }
  for(const slot of actors){
   const m=slots[slot],im=images[slot],f=m?.frames;
   if(m?.provider!=='catalog'||m.medium!=='native-pixel-2d'||!im||f?.view!=='side'||!validClip(f,f.clips?.run)||!validClip(f,f.clips?.idle,1)||f.cols*f.frameWidth!==(im.naturalWidth||im.width)||f.rows*f.frameHeight!==(im.naturalHeight||im.height)||!f.idleBox)return null;
@@ -150,7 +154,7 @@ export function makeCastleSourcePreview(out,plan,hero,missing,interior){
   return actions.filter(a=>!validClip(f,f.clips?.[a],a==='idle'?1:2)).map(action=>({slot,action}));
  });
  if(actors.includes('boss'))motionPending.push({slot:'boss',action:'distinct locomotion not verified'});
- return {...out,autoSaveExempt:true,preloadedImages:images,assetMeta:{...out.assetMeta,slots,sourcePreviewOnly:true,universalPrompt:{...out.assetMeta.universalPrompt,pending:[],genericCastReused:true,commerciallyApproved:false},nativeCastPreview:{hero:'Gothic adventurer',enemies:plan.mode==='runner'?[]:['lizard','snake','dragon'],motionPending,commerciallyApproved:false,interior:!!interior},bossDesign:plan.mode==='platformer'?{label:'dragon',name:'Castle Dragon'}:out.assetMeta.bossDesign,assetPlan:{route:'native-cast-preview',pendingSlots:[],motionPending}}};
+ return {...out,autoSaveExempt:true,preloadedImages:images,assetMeta:{...out.assetMeta,slots,sourcePreviewOnly:true,universalPrompt:{...out.assetMeta.universalPrompt,pending:[],genericCastReused:true,commerciallyApproved:false},nativeCastPreview:{hero:'Gothic adventurer',enemies:plan.mode==='runner'?[]:['hell hound','castle ghost','castle demon'],sameArchiveCast:true,motionPending,commerciallyApproved:false,interior:!!interior},bossDesign:plan.mode==='platformer'?{label:'demon',name:'Castle Demon'}:out.assetMeta.bossDesign,assetPlan:{route:'native-cast-preview',pendingSlots:[],motionPending}}};
 }
 export async function applyNativeComposition(game,composition,{grade=gradeSourceActor,cancelToken}={}){
  if(!game||!composition||composition.commerciallyApproved!==false||game.artFamily!=='retro'||!['platformer','runner'].includes(game.gameType)||game.assetMeta?.sourcePreviewOnly!==true)return game;
@@ -167,9 +171,9 @@ export async function applyNativeComposition(game,composition,{grade=gradeSource
  // A failed colour adjustment must not discard the original animation.
  for(const s of actorSlots){stop();try{const im=await grade(images[s]);if((im.naturalWidth||im.width)===slots[s].width&&(im.naturalHeight||im.height)===slots[s].height){images[s]=im;slots[s]={...slots[s],derivedColourTreatment:'shared-neutral-palette-v1',sourceReview:'pending'};graded.push(s);}}catch(e){if(e?.cancelled)throw e;}}
  stop();
- return {...game,preloadedImages:images,assetMeta:{...game.assetMeta,slots,nativeScenery:{version:1,recipe:composition.recipe,layers:3,commerciallyApproved:false,masonryCell:composition.masonryCell,gradedActors:graded,sourceReview:'pending'}}};
+ return {...game,preloadedImages:images,assetMeta:{...game.assetMeta,slots,nativeScenery:{version:1,recipe:composition.recipe,layers:3,commerciallyApproved:false,masonryCell:composition.masonryCell,gradedActors:graded,skyColor:composition.skyColor,sourceReview:'pending'}}};
 }
-export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,attachPickup=attachAtlasPickup,loadHero=resolveNativeCastleHero,loadInterior=resolveCastleInterior,composeNative=composeNativeScenery,prepareOnly=false}={}){
+export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,attachPickup=attachAtlasPickup,loadHero=resolveNativeCastleHero,loadInterior=resolveCastleInterior,loadEnemies=resolveNativeCastleEnemies,composeNative=composeNativeScenery,prepareOnly=false}={}){
  if(!(prepareOnly?canPreparePrompt(plan):canComposePrompt(plan)))throw Error('No compatible modular environment');
  const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
  onProgress?.('[PROMPT] Selecting independent original scenery, materials and props.',74);
@@ -220,8 +224,8 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
   const meta=Object.fromEntries(ready.map(s=>[s,out.assetMeta.slots[s]]));
   let previewGame=null;
   if(defaultCastleCast(plan)){
-   const [hero,interior]=await Promise.all([loadHero(plan),loadInterior(plan)]);stop();
-   previewGame=makeCastleSourcePreview(out,plan,hero,missing,interior);
+   const [hero,interior,cast]=await Promise.all([loadHero(plan),loadInterior(plan),loadEnemies(plan)]);stop();
+   previewGame=makeCastleSourcePreview(out,plan,hero,missing,interior,cast);
    if(previewGame&&nativeSceneryRecipe(plan)){
     const composition=await composeNative(plan,selected,{cancelToken});stop();
     if(composition)previewGame=await applyNativeComposition(previewGame,composition,{cancelToken});
