@@ -45,14 +45,14 @@ export function isCatalogWorldPreview(c){
   const required=c.catalogWorldPreview!==WORLD_KEY?universalWorldSlots(c.gameType,family):[...p.environment,...Object.keys(p.roles),...p.items,...(c.gameType==='runner'?[]:['enemy_chaser','enemy_ranged'])];
   return required.every(slot=>{const img=c.preloadedImages?.[slot],m=c.assetMeta?.slots?.[slot];const completed=c.assetMeta?.libraryCompletion?.replaced?.includes(slot)&&['background_far','floor','platform','obstacle','collectible','projectile','cover','rim','surround','hazard','player'].includes(slot)&&(slot!=='player'||(c.gameType!=='shooter'&&m?.motionVerified&&m?.frames?.idleBox&&(c.gameType==='runner'||m.actionMotionVerified)))&&m?.provider==='gemini'&&!m.dropped&&m.visualQuality?.status!=='invalid';return img&&(m?.provider==='catalog'||completed)&&(img.naturalWidth||img.width)===m.width&&(img.naturalHeight||img.height)===m.height;});
 }
-export function fitCatalogActor(actor,frames,target,topdown,player=false){
+export function fitCatalogActor(actor,frames,target,topdown,player=false,maxScale=1.35){
   if(!frames?.idleBox||!actor.body)return;
   if(topdown&&frames.directions){actor._nativeDirectional=true;actor._nativeAim=Number.isFinite(actor._nativeAim)?actor._nativeAim:-Math.PI/2;actor.setRotation(0);}
   const b=frames.idleBox,w=b.right-b.left,h=b.bottom-b.top;
   actor.setFrame(frames.idleFrameIndex);
-  const scale=topdown?Math.min(1.35,target/Math.max(w,h)):target/h;
+  const scale=topdown?Math.min(maxScale,target/Math.max(w,h)):target/h;
   actor.setScale(scale);
-  if(topdown){const radius=Math.max(8,Math.min(24/scale,Math.min(w,h)*.55));actor.body.setCircle(radius,actor.width/2-radius,actor.height/2-radius);}
+  if(topdown){const radius=Math.max(8,Math.min(24/scale,Math.min(w,h)*.55));actor.body.setCircle(radius,(maxScale>1.35?(b.left+b.right)/2:actor.width/2)-radius,(maxScale>1.35?(b.top+b.bottom)/2:actor.height/2)-radius);}
   else{if(player)actor.setOrigin(.5,1);const k=frames.sourceGeometry?.scale||1;const bw=Math.max(12,Math.round(w/k*.72))*k;actor.body.setSize(bw,h,false).setOffset((actor.width-bw)/2,b.bottom-h);}
 }
 const loadJSON=async (root,name)=>{const r=await fetch(root+name);if(!r.ok)throw Error('Cannot load '+name);return r.json();};
