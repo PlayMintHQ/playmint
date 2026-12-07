@@ -96,7 +96,7 @@ export default class EnemyCombat {
       const pending=state.weaponWindup;
       if(this.scene.time.now>=pending.releaseAt){
         state.weaponWindup=null;
-        if(enemy.active&&!enemy._dying&&enemy.body.enable&&this.clearLine(enemy.body.center,pending.aim,5))this.fire(enemy,pending.aim,pending.weapon);
+        if(canAttack&&enemy.active&&!enemy._dying&&enemy.body.enable&&this.clearLine(enemy.body.center,pending.aim,5))this.fire(enemy,pending.aim,pending.weapon);
         state.wait=questAttackCooldown(this.scene.gameConfig.difficulty,role);
       }
       return true;
