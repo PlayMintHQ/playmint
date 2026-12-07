@@ -1,4 +1,4 @@
-import {readAtlasSceneryIndex,loadAtlasSceneryComponents} from './fullPixelAtlas.js';
+import {readAtlasSceneryIndex,loadAtlasSceneryComponents,attachAtlasPickup} from './fullPixelAtlas.js';
 import {canComposePrompt,canPreparePrompt,chooseEnvironmentComponent,environmentRequests,openAtlasSceneryPlan} from './universalPrompt.js';
 import {loadCatalogWorld,NATIVE_WORLD_KEY} from './catalogWorldPreview.js';
 import {makeArtDirection} from '../visualQuality/direction.js';
@@ -98,7 +98,7 @@ async function render(plan,components){
  const sprite=subject=>{const {c,x}=canvas(16,16);x.drawImage(images[subject][0],0,0);return c;};
  return {background_far:await canvasImage(bg,2),floor:await canvasImage(tile(64,32),2),platform:await canvasImage(tile(64,16),2),obstacle:await canvasImage(sprite(w.obstacle),4),exit_exit:await canvasImage(sprite(w.gate),4),exit_finish:await canvasImage(sprite(w.gate),4),exit_boss:await canvasImage(sprite(w.gate),4)};
 }
-export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,prepareOnly=false}={}){
+export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,attachPickup=attachAtlasPickup,prepareOnly=false}={}){
  if(!(prepareOnly?canPreparePrompt(plan):canComposePrompt(plan)))throw Error('No compatible modular environment');
  const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
  onProgress?.('[PROMPT] Selecting independent original scenery, materials and props.',74);
@@ -120,7 +120,7 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
  // Generic source actors are explicitly marked as reused, never claimed as a
  // new culturally specific animated cast.
  next.assetMeta={...base.assetMeta,slots,tags:[w.id,w.theme],visualQuality:{version:1,direction},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},catalogCreator:{coverage:'modular-original-sprite-composition',notApproved:true},universalPrompt:{world:w.id,sourceSubjects:Object.keys(selected),genericCastReused:true,pending,commerciallyApproved:false}};
- const out=await details(applyNewGameSettings(next,{difficulty:config.difficulty||5,...overrides}));stop();
+ let out=await details(applyNewGameSettings(next,{difficulty:config.difficulty||5,...overrides}));stop();
  if(prepareOnly){
   // Never publish or play an unrelated hero as if it were the requested one.
   // Keep the actual verified reusable assets; actor substitutions are not
@@ -131,6 +131,15 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
    const m=out.assetMeta.slots[s];
    if(mayReuseDefaultProp(s,plan.prompt)&&m?.medium==='native-pixel-2d'&&m.role===s&&/^[a-f0-9]{64}$/.test(m.sourceSha256||'')&&!m.frames){
     excluded.delete(s);out.assetMeta.slots[s]={...m,defaultFunctionalProp:true};
+   }
+  }
+  // Resolve an explicit pickup before paid completion, even if the hero is missing.
+  if(excluded.has('collectible')){
+   out=await attachPickup(out,plan.prompt,{cancelToken,onProgress});stop();
+   const a=out.assetMeta?.fullPixelAtlas,m=out.assetMeta?.slots?.collectible;
+   if(a?.status==='selected-preview-candidate'&&m?.provider==='catalog'&&m.role==='collectible'&&m.atlasRow===a.rowId&&m.atlasSubject===a.subject&&m.sourceArchiveSha256===HASH&&m.qualification==='preview-candidate-not-commercially-approved'&&!m.frames){
+    excluded.delete('collectible');
+    out.assetMeta.slots.collectible={...m,preparedExplicitPickup:true};
    }
   }
   const required=universalWorldSlots(config.gameType,plan.family);
