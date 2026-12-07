@@ -60,7 +60,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  if(aiEnabled&&preparePartial&&!qualifiedOnly&&choice.route==='modular')choice={route:'hybrid',family:semantic.family};
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  let openBase=null;
- if(!qualifiedOnly&&universal&&native&&['unavailable','hybrid'].includes(choice.route)){
+ if(!qualifiedOnly&&universal&&native&&!preparePartial&&['unavailable','hybrid'].includes(choice.route)){
   const open=await resolveOpen(semantic);
   if(open&&canComposePrompt(open)){
    try{openBase=await compose(config,open,{overrides,onProgress,cancelToken});semantic=open;choice={route:'modular',family:open.family,semantic};}
@@ -112,6 +112,12 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   }
  }
  let preparedForGeneration=null;
+ // Resolve scenery independently of a named cast, after checking exact cache.
+ // An open scene is still only a partial candidate until actors are validated.
+ if(['unavailable','hybrid'].includes(choice.route)&&universal&&native&&preparePartial&&!qualifiedOnly&&!canPreparePrompt(semantic)){
+  const open=await resolveOpen(semantic,{allowNamedCast:true});
+  if(open&&canPreparePrompt(open))semantic=open;
+ }
  if(['unavailable','hybrid'].includes(choice.route)&&universal&&preparePartial&&!qualifiedOnly&&canPreparePrompt(semantic)){
   // A named cast miss must not discard the independently resolved scenery.
   // This is a staged candidate set, not a completed or playable game.
