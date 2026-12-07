@@ -922,8 +922,8 @@ export default class ShooterMode extends BaseMode {
       const aim={x:player.x+Math.max(200,this.fireRange)*Math.cos(angle),y:player.y+Math.max(200,this.fireRange)*Math.sin(angle)};
       if(power){
         const muzzle=weaponMuzzle(player.body,aim,power);
-        if(!this.hasLineOfSight(player.body.center.x,player.body.center.y,muzzle.x,muzzle.y))continue;
-        if(!launchWeaponProjectile(scene,projectile,power,muzzle,aim,Math.max(power.speed,this.projectileSpeed)))continue;
+        if(!this.hasLineOfSight(player.body.center.x,player.body.center.y,muzzle.x,muzzle.y)){projectile.deactivate();continue;}
+        if(!launchWeaponProjectile(scene,projectile,power,muzzle,aim,Math.max(power.speed,this.projectileSpeed))){projectile.deactivate();continue;}
       }else{
         projectile.setTexture(textureKey);
         projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1).setFlipX(false);
