@@ -34,14 +34,14 @@ export function activeProjectilePower(config,state){
  const effect=state?.effects?.projectile;
  const bonus=effect?.ms>0&&Object.hasOwn(projectilePowerItems,effect.type)?projectilePowerItems[effect.type]:null;
  const primary=actorWeapon(config);
- const fallback=primary?.kind==='ranged'?primary.id:primary?.kind==='melee'?'bladeWave':({ice:'ice',lava:'fire',space:'firearm',city:'firearm'}[config.themeKey]||'staff');
+ const fallback=primary?.kind==='ranged'?primary.id:primary?.kind==='melee'?'bladeWave':({ice:'ice',lava:'fire',space:'staff',city:'staff'}[config.themeKey]||'staff');
  return weaponProfile(bonus||fallback);
 }
 export function releaseDelay(profile,duration=300){return Math.round(duration*(profile?.release??0));}
 export function weaponMuzzle(body,aim,profile){
  const from=body.center,dx=aim.x-from.x,dy=aim.y-from.y,d=Math.hypot(dx,dy)||1;
  const ux=Math.abs(dx/d),uy=Math.abs(dy/d);
- const extent=Math.min(ux>0?(body.halfWidth||0)/ux:Infinity,uy>0?(body.halfHeight||0)/uy:Infinity);
+ const extent=ux||uy?Math.min(ux>0?(body.halfWidth||0)/ux:Infinity,uy>0?(body.halfHeight||0)/uy:Infinity):0;
  const offset=extent+(profile.width||0)/2+3;
  return {x:from.x+dx/d*offset,y:from.y+dy/d*offset};
 }
