@@ -206,8 +206,8 @@ export default class HitFx {
 
   /** Fatal hit. The loudest thing in the game, deliberately. */
   playerHit(player, x, y) {
-    this.flash(220, 50, 50, 170);
-    this.shake(0.009, 220);
+    if(!this.scene.gameConfig?.projectilePowersEnabled)this.flash(220, 50, 50, 170);
+    this.shake(this.scene.gameConfig?.projectilePowersEnabled ? .003 : .009, 120);
     this.flashSprite(player, 140);
     this.burst(x ?? player?.body?.center?.x ?? player?.x, y ?? player?.body?.center?.y ?? player?.y, {
       color: 0xff5555, count: 14, speed: 260, scale: 1.2
