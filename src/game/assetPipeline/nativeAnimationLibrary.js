@@ -60,3 +60,36 @@ export async function resolveCastleInterior(plan,{fetcher=globalThis.fetch,enabl
   return {image:await verifiedNativeImage(r,fetcher),record:r};
  }catch{return null;}
 }
+
+const castleEnemyIds=Object.freeze({enemy:'gothic-hound',enemy_chaser:'gothic-hound',enemy_ranged:'gothic-ghost',boss:'gothic-demon'});
+export function nativeEnemyRecordOK(r,id){
+ const f=r?.frames;
+ if(!Object.values(castleEnemyIds).includes(id)||r?.id!==id||r.archiveSha256!==PIN||r.status!=='preview-candidate'||r.family!=='retro'||r.view!=='side'||r.medium!=='native-pixel-2d'||r.referenceOnly!==true||r.technicalQA!=='source-grid-checked'||!hex(r.sha256)||r.url!=='/assets/native-animation-library/'+id+'.png'||r.slot!==(id==='gothic-demon'?'boss':'enemy')||f?.view!=='side')return false;
+ if(![f.cols,f.rows,f.frameWidth,f.frameHeight].every(n=>Number.isSafeInteger(n)&&n>0)||f.cols*f.frameWidth!==r.width||f.rows*f.frameHeight!==r.height||r.width>2048||r.height>2048)return false;
+ const b=f.idleBox;if(!b||![b.left,b.top,b.right,b.bottom].every(Number.isFinite)||b.left<0||b.top<0||b.right>f.frameWidth||b.bottom>f.frameHeight||b.left>=b.right||b.top>=b.bottom)return false;
+ if(!['run','idle','attack'].every(a=>validClip(f,f.clips?.[a],a==='idle'?1:3)&&hex(r.sourceClips?.[a]?.sha256)&&r.sourceClips[a].count===f.clips[a].length))return false;
+ const expected=id==='gothic-hound'?{attack:'jump'}:{run:'idle'};
+ if(Object.entries(expected).some(([a,v])=>r.motionAliases?.[a]!==v||r.sourceClips[a]?.authoredAction!==v))return false;
+ return f.runFrameCount===f.clips.run.length&&f.clips.run.every((n,i)=>n===i)&&f.clips.idle.includes(f.idleFrameIndex)&&f.clips.attack.includes(f.attackFrameIndex);
+}
+export async function resolveNativeCastleEnemies(plan,{fetcher=globalThis.fetch,enabled=typeof window!=='undefined'&&typeof Image!=='undefined'}={}){
+ if(!enabled||plan.mode!=='platformer'||!defaultCastleCast(plan))return null;
+ try{
+  const records=await readNativeSourceIndex(fetcher,'animations');
+  const unique=[...new Set(Object.values(castleEnemyIds))];
+  const loaded=Object.fromEntries(await Promise.all(unique.map(async id=>{
+   const r=records.find(x=>nativeEnemyRecordOK(x,id));if(!r)throw Error('Missing compatible enemy '+id);
+   return [id,{image:await verifiedNativeImage(r,fetcher),record:r}];
+  })));
+  return Object.fromEntries(Object.entries(castleEnemyIds).map(([slot,id])=>{
+   const {image,record:r}=loaded[id];
+   return [slot,{image,meta:{provider:'catalog',role:slot,medium:r.medium,family:'retro',view:'side',width:r.width,height:r.height,sourceSha256:r.sha256,sourceArchiveSha256:PIN,sourceClips:r.sourceClips,subject:r.subject,nativeCastId:id,frames:r.frames,motionAliases:r.motionAliases,qualification:'preview-candidate-not-commercially-approved',artReview:'pending',gameplayReview:'pending'}}];
+  }));
+ }catch{return null;}
+}
+export function compatibleCastleEnemies(cast){
+ return Object.entries(castleEnemyIds).every(([slot,id])=>{
+  const m=cast?.[slot]?.meta,im=cast?.[slot]?.image;
+  return !!(im&&m?.provider==='catalog'&&m.role===slot&&m.nativeCastId===id&&m.sourceArchiveSha256===PIN&&m.family==='retro'&&m.view==='side'&&hex(m.sourceSha256)&&m.frames&&validClip(m.frames,m.frames.clips?.run,3)&&validClip(m.frames,m.frames.clips?.attack,3)&&validClip(m.frames,m.frames.clips?.idle,1)&&(im.naturalWidth||im.width)===m.width&&(im.naturalHeight||im.height)===m.height);
+ });
+}
