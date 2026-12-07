@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {preparedSourcePlan,targetedMotionSlots} from '../src/game/assetPipeline/preparedSourcePlan.js';
+import {preparedSourcePlan,targetedMotionSlots,mayReuseDefaultProp} from '../src/game/assetPipeline/preparedSourcePlan.js';
 import {generateHybridCreator} from '../src/game/assetPipeline/hybridCreator.js';
 import {premiumCoreSlots,premiumPackContract,canReusePremiumPack} from '../src/game/visualQuality/coherence.js';
 const prompt='An African warrior chasing monsters in the savanna';
@@ -22,6 +22,24 @@ test('partial source preparation keeps scenery and neutral loot, never treats a 
  assert.throws(()=>preparedSourcePlan(p,{...config,artFamily:'cinematic'},prompt,requested),/does not match/);
  const missingOpen={...p,preloadedImages:{...p.preloadedImages,loot_chest_open:undefined}};
  assert.equal(preparedSourcePlan(missingOpen,config,prompt,requested).images.loot_chest,undefined);
+});
+test('default neutral props are reused only when no specific object is requested and source provenance is present',()=>{
+ const p=prepared();const img={width:64,height:64};
+ p.ready.push('collectible','projectile');
+ for(const s of ['collectible','projectile']){
+  p.preloadedImages[s]=img;
+  p.meta[s]={provider:'catalog',role:s,medium:'native-pixel-2d',width:64,height:64,sourceSha256:'b'.repeat(64),defaultFunctionalProp:true};
+ }
+ assert.equal(mayReuseDefaultProp('collectible',prompt),true);
+ assert.equal(mayReuseDefaultProp('projectile',prompt),true);
+ assert.equal(mayReuseDefaultProp('collectible','Un guerrier ramasse des cristaux'),false);
+ assert.equal(mayReuseDefaultProp('projectile','A warrior fires arrows'),false);
+ assert.equal(mayReuseDefaultProp('projectile','Un guerrier lance des boules de feu'),false);
+ assert.deepEqual(preparedSourcePlan(p,config,prompt,['collectible','projectile','player_sheet']).reused,['collectible','projectile']);
+ const explicit='A warrior collects coins and fires arrows';
+ assert.deepEqual(preparedSourcePlan({...p,prompt:explicit},config,explicit,['collectible','projectile']).reused,[]);
+ delete p.meta.projectile.defaultFunctionalProp;
+ assert.deepEqual(preparedSourcePlan(p,config,prompt,['collectible','projectile']).reused,['collectible']);
 });
 test('existing actor motion pipeline is scoped to the requested runtime role',()=>{
  assert.deepEqual(targetedMotionSlots('platformer',['player_sheet','floor','enemy','enemy']),['player','enemy']);
