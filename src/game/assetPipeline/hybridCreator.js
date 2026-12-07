@@ -4,6 +4,7 @@ import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt} from './univer
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
 import {attachAtlasVariants,readAtlasSceneryIndex} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
+import {refineExpandedMode} from './modePreviewRefinement.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
 import {selectExpandedWorld,generateExpandedWorld,EXPANDED_WORLD_EXAMPLES} from './expandedWorlds.js';
 import { selectOfflinePremium,generateOfflinePremium,OFFLINE_PREMIUM_EXAMPLES } from './offlinePremiumCreator.js';
@@ -74,6 +75,10 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
   base=await attachVariants(base,prompt,{onProgress,cancelToken});
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
+  if(allowSourcePreview&&!aiEnabled&&choice.route==='expanded'){
+   base=await refineExpandedMode(base);
+   if(base.assetMeta?.modeReview)onProgress?.('[LIBRARY] Mode-specific composition ready for gameplay review.',93);
+  }
   const coverage=await plan(base,prompt);
   if(qualifiedOnly&&allowSourcePreview){
    if(!matchingSourcePreview(config,prompt)||!isCatalogWorldPreview(base)||base.assetMeta?.styleStudy)throw Error('The matching source preview failed its integrity checks.');
