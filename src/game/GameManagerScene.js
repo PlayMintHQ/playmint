@@ -856,6 +856,16 @@ export default class GameManagerScene extends Phaser.Scene {
     const nativeSky=nativeBackdropEnabled(this.gameConfig,this.catalogWorldPreview)?this.gameConfig.assetMeta.nativeScenery.skyColor:null;
     this.bgGraphics.fillStyle(Number.isInteger(nativeSky)&&nativeSky>=0&&nativeSky<=0xffffff?nativeSky:0x0a0f16, 1);
     this.bgGraphics.fillRect(-width, -height, width * 3, height * 3);
+    this.drawNativeGroundBackdrop();
+  }
+
+  drawNativeGroundBackdrop(){
+    if(!nativeBackdropEnabled(this.gameConfig,this.catalogWorldPreview))return;
+    const color=this.gameConfig.assetMeta.nativeScenery.groundColor;
+    if(!Number.isInteger(color))return;
+    if(!this.nativeGroundBackdrop?.scene)this.nativeGroundBackdrop=this.add.graphics().setScrollFactor(0).setDepth(-11);
+    const camera=this.cameras.main,y=this.LOGICAL_FLOOR_Y-(camera?.scrollY||0),w=this.scale.width/(camera?.zoom||1),h=this.scale.height/(camera?.zoom||1);
+    this.nativeGroundBackdrop.clear().fillStyle(color,1).fillRect(-w,y,w*3,Math.max(h*3,1000));
   }
 
   useSegmentedGround() {
@@ -1445,6 +1455,7 @@ export default class GameManagerScene extends Phaser.Scene {
     const scrollX = this.gameConfig.gameType === 'runner' ? this.virtualScrollX : (this.cameras?.main?.scrollX || 0);
 
     if (this.bgLayers && this.bgLayers.length) {
+      this.drawNativeGroundBackdrop();
       const screenWidth = this.scale.width;
       const groundY = this.LOGICAL_FLOOR_Y - (this.cameras?.main?.scrollY || 0);
       this.bgLayers.forEach((layer) => {
