@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
-import {composePromptWorld,selectEnvironmentComponents} from '../src/game/assetPipeline/modularPromptWorld.js';
+import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
 const bank=JSON.parse(readFileSync(new URL('../public/assets/contextual-variants/environment-bank.json',import.meta.url))).records;
@@ -65,6 +65,22 @@ test('open-vocabulary source index supports scenery not in the original five rec
  assert.ok(openAtlasSceneryPlan(analyzeUniversalPrompt(base(),'Lighthouse at night'),index).recipe.scenery.includes('lighthouse'));
 });
 
+test('known recipes also load full atlas subject candidates; curated rows are only fallback',async()=>{
+ const p=analyzeUniversalPrompt(base(),'Village africain avec monstres'),calls=[];
+ const records=await loadPromptComponents(p,{loadCurated:async()=>bank,loadSubject:async s=>{calls.push(s);return s==='stone hut'?[{id:999,subject:s}]:[];}});
+ assert.deepEqual(calls,environmentRequests(p));assert.ok(records.some(r=>r.id===999));
+ assert.equal(records.filter(r=>r.subject==='stone hut').length,1);
+ assert.ok(records.some(r=>r.subject==='acacia tree'));
+});
+test('named actors no longer prevent preparation of independent open atlas scenery',()=>{
+ const index=Object.fromEntries(['castle','oak tree','grass tuft','sandstone block','rock pile','fence gate'].map(s=>[s,{}]));
+ const p=analyzeUniversalPrompt(base(),'A pirate in a castle');
+ assert.equal(openAtlasSceneryPlan(p,index),null);
+ const open=openAtlasSceneryPlan(p,index,{allowNamedCast:true});
+ assert.ok(canPreparePrompt(open));assert.equal(canComposePrompt(open),false);
+ assert.deepEqual(open.namedCast,['pirate']);
+ assert.equal(open.prompt,p.prompt);
+});
 test('known backdrop does not authorize an unrelated named enemy or village architecture',()=>{
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true}).route,'unavailable');
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true,aiEnabled:true}).route,'hybrid');
