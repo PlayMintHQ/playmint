@@ -1,4 +1,4 @@
-import {actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../combat/weaponProfiles.js';
+import {actorWeapon,activeProjectilePower,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../combat/weaponProfiles.js';
 import { planQuestObstacles } from './questObstacles.js';
 import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
@@ -36,7 +36,7 @@ export default class PlatformerMode extends BaseMode {
     // Feature hooks for future combat implementation
     this.enemyCount = this.scene.gameConfig.actionEnemyCount ?? 5;
     this.weapon=actorWeapon(this.scene.gameConfig);
-    this.projectilesEnabled = this.weapon?this.weapon.kind==='ranged':this.scene.gameConfig.actionProjectileEnabled || false;
+    this.projectilesEnabled = this.scene.gameConfig.projectilePowersEnabled===true || (this.weapon?this.weapon.kind==='ranged':this.scene.gameConfig.actionProjectileEnabled || false);
     
     // World width. The CONFIG owns it, not the theme: the level is generated
     // from config.worldWidth (geminiService builds the chain out to
@@ -144,7 +144,7 @@ export default class PlatformerMode extends BaseMode {
     
     if (this.scene.loot) {
       const ground = this.questPursuit ? this.questPursuit.reachableLanes.filter(l=>this.floorBodies.includes(l.support)) : this.floorBodies.map(b=>({left:b.left,right:b.right,y:b.top}));
-      const rewards=planQuestRouteLoot({lanes:ground,solids:this.solidBodies,startX:spawnX,endX:this.winZone?.x ?? this.worldWidth-120,stage:this.scene.progress.stage,chests:this.scene.loot.chestsEnabled});
+      const rewards=planQuestRouteLoot({lanes:ground,solids:this.solidBodies,startX:spawnX,endX:this.winZone?.x ?? this.worldWidth-120,stage:this.scene.progress.stage,chests:this.scene.loot.chestsEnabled,powers:this.scene.gameConfig.projectilePowersEnabled===true});
       for(const reward of rewards) this.scene.loot.spawn(reward.type,reward.x,reward.y,Infinity);
     }
     // Enable collision
@@ -644,8 +644,8 @@ export default class PlatformerMode extends BaseMode {
     this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
   }
 
-  fireWeapon(){
-    const scene=this.scene,player=scene.player,p=this.weapon;
+  fireWeapon(p=this.weapon){
+    const scene=this.scene,player=scene.player;
     if(p?.kind!=='ranged'||scene.isGameOver||scene.isGamePaused||scene.stageComplete||this.meleeCooldown>0||!player?.active)return;
     this.meleeCooldown=this.MELEE_COOLDOWN_MS;
     player._artAttackAt=scene.time.now;
@@ -660,6 +660,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   shoot() {
+    const power=activeProjectilePower(this.scene.gameConfig,this.scene.loot?.state);
+    if(power)return this.fireWeapon(power);
     if(this.weapon)return this.weapon.kind==='ranged'?this.fireWeapon():undefined;
     if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete || !this.projectilesEnabled) return;
     
@@ -907,7 +909,7 @@ export default class PlatformerMode extends BaseMode {
     this.jumpForce = newConfig.actionJumpHeight || 600;
     this.enemyCount = newConfig.actionEnemyCount ?? 5;
     this.weapon=actorWeapon(newConfig);
-    this.projectilesEnabled = this.weapon?this.weapon.kind==='ranged':!!newConfig.actionProjectileEnabled;
+    this.projectilesEnabled = newConfig.projectilePowersEnabled===true || (this.weapon?this.weapon.kind==='ranged':!!newConfig.actionProjectileEnabled);
     this.moveSpeed = newConfig.actionWalkSpeed || ACTION_WALK_SPEED_DEFAULT;
     
     if (newConfig.actionGravity !== oldConfig.actionGravity) {
