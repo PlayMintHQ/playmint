@@ -681,7 +681,7 @@ export default class ShooterMode extends BaseMode {
       const b = enemy.body;
       if (!b) continue;
       const role = enemy.encounter?.role;
-      if (role && role !== 'chaser' && this.enemyCombat.update(enemy, delta)) {
+      if (role && (role !== 'chaser'||scene.gameConfig.assetMeta?.modeReview==='cyber-arena') && this.enemyCombat.update(enemy, delta)) {
         const { aim } = enemy.encounter;
         setActorAim(enemy, Phaser.Math.Angle.Between(enemy.x, enemy.y, aim.x, aim.y));
         b.setVelocity(0, 0);
