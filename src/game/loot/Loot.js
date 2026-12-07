@@ -98,7 +98,7 @@ export default class Loot {
     if(!reviewType&&canPlaceChest({enabled:this.chestsEnabled,placed:this.chestPlaced,mode:'runner',attempt:++this.chestAttempts})){
       const chest=this.spawn('chest',x,y,lifetime);if(chest)return chest;
     }
-    const reward = reviewType || runnerReward(this.policy, this.roll(), this.state.shield);
+    const reward = reviewType || runnerReward(this.policy, this.roll(), this.state.shield,this.scene.gameConfig.projectilePowersEnabled===true);
     return reward ? this.spawn(reward, x, y, lifetime) : null;
   }
 
