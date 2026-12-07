@@ -5,6 +5,9 @@ export const items = Object.freeze({
   heart: { label: 'Heal', glyph: '♥', modes: ['platformer', 'shooter'] },
   shield: { label: 'Shield', glyph: '◇', modes: ['platformer', 'shooter', 'runner'] },
   melee: { label: 'Power Sword · double melee damage', glyph: '⚔', slot: 'weapon', ms: 15000, modes: ['platformer'] },
+  power_fire: { label: 'Fireball', glyph: '🔥', slot: 'projectile', ms: 20000, modes: ['platformer'] },
+  power_ice: { label: 'Ice shard', glyph: '❄', slot: 'projectile', ms: 20000, modes: ['platformer'] },
+  power_lightning: { label: 'Lightning', glyph: 'ϟ', slot: 'projectile', ms: 20000, modes: ['platformer'] },
   triple: { label: 'Triple Shot', glyph: 'Ⅲ', slot: 'weapon', ms: 12000, modes: ['shooter'] },
   rapid: { label: 'Rapid Fire', glyph: '»', slot: 'weapon', ms: 15000, modes: ['shooter'] },
   pierce: { label: 'Piercing Shot', glyph: '➤', slot: 'weapon', ms: 10000, modes: ['shooter'] },
@@ -44,6 +47,7 @@ export function enemyReward({ config, progress, shield, policy, elite, random })
   if (sample < heal) return 'heart';
   if (sample < heal + ward) return 'shield';
   if (sample >= heal + ward + weapon) return null;
+  if(config.gameType==='platformer'&&config.projectilePowersEnabled===true){const choices=['melee','power_fire','power_ice','power_lightning'];return choices[Math.min(3,Math.floor(random()*4))];}
   return config.gameType === 'platformer' ? 'melee' : arenaWeapons[Math.floor(random() * arenaWeapons.length)];
 }
 
