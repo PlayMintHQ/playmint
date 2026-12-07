@@ -2751,13 +2751,16 @@ export function regenerateAssetSlots(options) {
   return withGameAdmission(options.admission, (admission) => regenerateAssetSlotsInRun({ ...options, admission }));
 }
 
-async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onProgress = () => {}, cancelToken = null, maxImageCalls = null, reuseStaticBase = false, admission }) {
+async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onProgress = () => {}, cancelToken = null, maxImageCalls = null, reuseStaticBase = false, admission, targetedAnimation=false }) {
   if (!gemini.isGeminiConfigured()) {
     throw new Error('No Gemini API key configured — asset regeneration requires a key.');
   }
   gemini.resetUsageTally();
+  const motionTargets=targetedAnimation?targetedMotionSlots(config.gameType,slots):null;
+  if(targetedAnimation&&!import.meta.env.PLAYMINT_HYBRID_PREVIEW)throw Error('Targeted animation is restricted to guarded staging.');
   const design = await designRedraw({ config, instruction, slots, admission });
   const direction = makeArtDirection(config, design);
+  if(targetedAnimation&&motionTargets.length){for(const slot of motionTargets)design.subjects[slot]=String(design.subjects[slot]||'')+'; explicit requested correction: '+String(instruction).slice(0,400)+'; preserve the current world and requested role.';}
   design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
@@ -2815,7 +2818,11 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
     gameType: config.gameType,
     maxImageCalls,
     reuseStaticBase,
-    initialPreloadedImages: reuseStaticBase ? (config.preloadedImages || {}) : {},
+    anchorPremiumPack:targetedAnimation&&motionTargets.length>0,
+    motionTargets,
+    composition:direction?.composition,
+    initialMeta:targetedAnimation&&config.preloadedImages?.background_far&&!slots.includes('background_far')?{background_far:config.assetMeta?.slots?.background_far||{}}:{},
+    initialPreloadedImages: reuseStaticBase ? (config.preloadedImages || {}) : targetedAnimation&&config.preloadedImages?.background_far&&!slots.includes('background_far')?{background_far:config.preloadedImages.background_far}:{},
     playerSubject: design.subjects?.player || ''
   });
   await auditGeneratedSprites(preloadedImages, meta, direction);
@@ -2835,5 +2842,10 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
     onProgress(`[DESIGN] Tags: ${design.taxonomy.tags.join(', ')}`, null);
   }
   assertSlotCompleteness(slots, preloadedImages, meta);
+  if(targetedAnimation){
+    const outputs=slots.map(s=>s==='player_sheet'?'player':s);
+    for(const slot of motionTargets){const m=meta[slot];if(!m?.motionVerified||!m.frames||(config.gameType!=='runner'&&!m.actionMotionVerified))throw Error('Targeted animation failed: '+slot);}
+    return {preloadedImages:Object.fromEntries(outputs.filter(s=>preloadedImages[s]).map(s=>[s,preloadedImages[s]])),meta:Object.fromEntries(outputs.filter(s=>meta[s]).map(s=>[s,meta[s]])),design,cost};
+  }
   return { preloadedImages, meta, design, cost };
 }
