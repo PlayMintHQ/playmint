@@ -5,21 +5,38 @@ import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
 import {attachAtlasVariants} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
-import {selectExpandedWorld,generateExpandedWorld} from './expandedWorlds.js';
-import { selectOfflinePremium,generateOfflinePremium } from './offlinePremiumCreator.js';
+import {selectExpandedWorld,generateExpandedWorld,EXPANDED_WORLD_EXAMPLES} from './expandedWorlds.js';
+import { selectOfflinePremium,generateOfflinePremium,OFFLINE_PREMIUM_EXAMPLES } from './offlinePremiumCreator.js';
 import {resolveFamily} from '../visualQuality/families.js';
 import {selectCreatorCatalog,generateCatalogCreator} from './catalogCreator.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
+import {isCatalogWorldPreview} from './catalogWorldPreview.js';
 // A named unsupported cast must not pass simply because the background matches.
 function castFitsRoute(semantic,family,mode){
  if(!semantic)return true;
  const allowed=family==='retro'?(mode==='platformer'?['samurai','dragon']:mode==='runner'?['samurai']:[]):family==='cinematic'?['robot']:mode==='runner'?['knight','mage','barbarian']:mode==='platformer'?['knight','mage']:['mage'];
  return semantic.namedCast.every(s=>allowed.includes(s));
 }
-export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,universal=false,qualifiedOnly=false}={}){
+// Source-backed preview packs are not commercially qualified packs. Only a
+// known matching prompt can use this explicit test-only route; never restyle
+// an unrelated world or call a pixel reconstruction "premium".
+const cleanPrompt=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+export function matchingSourcePreview(config,prompt){
+ const family=resolveFamily(config.artFamilyChoice||config.artFamily,prompt);
+ if(!['illustrated','cinematic'].includes(family))return false;
+ const p=cleanPrompt(prompt);
+ if([...EXPANDED_WORLD_EXAMPLES,...OFFLINE_PREMIUM_EXAMPLES].some(e=>e.family===family&&e.gameType===config.gameType&&cleanPrompt(e.prompt)===p))return true;
+ // Bilingual free-text equivalents of the actual available scene/cast. No
+ // broad wildcard: additional unsupported requests must remain a miss.
+ if(config.gameType==='runner'&&family==='illustrated'&&/^(?:un chevalier dans une foret enneigee qui ramasse des cristaux|a knight in a snowy forest collecting crystals)$/.test(p))return true;
+ if(config.gameType==='shooter'&&family==='cinematic'&&/^(?:un robot dans une ville futuriste avec des ennemis|a robot in a futuristic city with enemies)$/.test(p))return true;
+ return false;
+}
+export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,universal=false,qualifiedOnly=false,allowSourcePreview=false}={}){
  const semantic=universal?analyzeUniversalPrompt(config,prompt):null;
- if(qualifiedOnly)return {route:aiEnabled?'hybrid':'unavailable',family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt)};
+ const candidatePreview=allowSourcePreview&&!aiEnabled&&matchingSourcePreview(config,prompt);
+ if(qualifiedOnly&&!candidatePreview)return {route:aiEnabled?'hybrid':'unavailable',family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt)};
  if(universal&&native&&canComposePrompt(semantic))return {route:'modular',family:semantic.family,semantic};
  const expanded=selectExpandedWorld(config,prompt);
  if(expanded&&!semantic?.recipe&&castFitsRoute(semantic,expanded.family,config.gameType)&&(expanded.family==='retro'?native:offlinePremium))return {route:'expanded',world:expanded.id,family:expanded.family};
@@ -31,8 +48,8 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false}={}){
- let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly});
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false}={}){
+ let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  let openBase=null;
@@ -51,6 +68,10 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   base=await attachVariants(base,prompt,{onProgress,cancelToken});
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
   const coverage=await plan(base,prompt);
+  if(qualifiedOnly&&allowSourcePreview){
+   if(!matchingSourcePreview(config,prompt)||!isCatalogWorldPreview(base)||base.assetMeta?.styleStudy)throw Error('The matching source preview failed its integrity checks.');
+   base={...base,autoSaveExempt:true,assetMeta:{...base.assetMeta,sourcePreviewOnly:true}};
+  }
   if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
   const needed=partialVisualSlots(coverage);
   const pendingNonStatic=[...(coverage.visual.pendingAnimatedOrReward||[]),...(base.assetMeta?.universalPrompt?.pending||[])];
