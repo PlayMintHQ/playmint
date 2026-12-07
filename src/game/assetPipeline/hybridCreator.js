@@ -76,9 +76,10 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
   base=await attachVariants(base,prompt,{onProgress,cancelToken});
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
-  if(allowSourcePreview)base=await recoverExpandedPreview(base);
   if(allowSourcePreview&&!aiEnabled&&choice.route==='expanded'){
-   base=await refineExpandedMode(base);
+   // Prefer the existing vehicle sources; fall back to the explicit local preview if unavailable.
+   if(base.assetMeta?.expandedWorld?.id==='cinematic-cybercity'&&base.gameType==='shooter')base=await recoverExpandedPreview(base);
+   if(!base.assetMeta?.modeReview)base=await refineExpandedMode(base);
    if(base.assetMeta?.modeReview)onProgress?.('[LIBRARY] Mode-specific composition ready for gameplay review.',93);
   }
   const coverage=await plan(base,prompt);
