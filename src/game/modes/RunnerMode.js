@@ -3,6 +3,7 @@ import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import {activeProjectilePower,weaponMuzzle,launchWeaponProjectile,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { readTerrain } from './terrainPlan';
+import {runnerSpawnPosition} from './genreQuality.js';
 import { RunnerTerrain } from './TerrainGeometry';
 import { createLevelMarker } from './levelMarker';
 import { normalizeRunnerPacing } from '../../game/promptUtils';
@@ -54,6 +55,7 @@ export default class RunnerMode extends BaseMode {
     this.timingWarned = false;
     this._spawnedAny = false;
     this.distance = 0;
+    this.nextObstacleDistance=0;this.nextPickupDistance=0;this.lastObstacleWorld=-Infinity;this.rewardOrdinal=0;
     this.finishDistance = this.scene.progress.levels ? 4200 + (this.scene.progress.stage - 1) * 1200 : null;
   }
 
@@ -72,7 +74,15 @@ export default class RunnerMode extends BaseMode {
         obstacle.destroy();if(--shot._powerRemaining<=0)shot.deactivate();
       });
     }
-    const terrain = readTerrain(this.scene.gameConfig);
+    // Ensure the minimum visible gap fits the real jump budget, even for a wide sprite.
+    const cfg=this.scene.gameConfig,p=this.scene.player;
+    const box=cfg.assetMeta?.slots?.player?.frames?.idleBox;
+    this.runnerVisualWidth=box?Math.max(p.body.width,(box.right-box.left)*Math.abs(p.scaleX)):Math.max(p.body.width,p.displayWidth||0);
+    const minGap=Math.max(70,this.runnerVisualWidth*1.25,p.body.width*1.6);
+    const gravity=cfg.gravity||RUNNER_GRAVITY;
+    const needed=Math.ceil((minGap+p.body.width+18)*gravity/(2*.82*Math.max(1,this.baseSpeed)));
+    cfg.jumpForce=Math.max(cfg.jumpForce||RUNNER_JUMP_FORCE,needed);
+    const terrain = readTerrain(cfg);
     if (terrain) {
       this.scene.useSegmentedGround();
       this.terrain = new RunnerTerrain(this, terrain.kind, this.scene.groundArt);
@@ -100,12 +110,14 @@ export default class RunnerMode extends BaseMode {
         }
         this._collisionsEnabled = true;
         // Start obstacle pacing with a generous runway once game becomes visible
-        this.armObstacleTimer(FIRST_OBSTACLE_DELAY_MS);
+        this.nextObstacleDistance=this.distance+this.runSpeed*.75;
+        this.nextPickupDistance=this.distance;
       };
       window.addEventListener('transition-complete', this._transitionListener);
     } else {
       // Normal start (retry, direct URL, or preset)
-      this.armObstacleTimer(FIRST_OBSTACLE_DELAY_MS);
+      this.nextObstacleDistance=this.distance+this.runSpeed*.75;
+      this.nextPickupDistance=this.distance;
     }
 
     this.scene.physics.add.collider(this.obstacles, this.terrain?.field.group || this.scene.floor);
@@ -281,12 +293,40 @@ export default class RunnerMode extends BaseMode {
     });
   }
 
+  // Schedule against world distance, independently of timers and treasure.
+  updateRouteContent(){
+    if(!this._collisionsEnabled||this.finishMarker||this.scene.stageComplete)return;
+    if(this.distance>=this.nextObstacleDistance){
+      const spawned=this.spawnObstacle();
+      this.nextObstacleDistance=this.distance+(spawned?this.runSpeed*this.nextObstacleDelay()/1000:Math.max(30,this.runSpeed*.16));
+    }
+    if(this.distance>=this.nextPickupDistance){
+      const x=this.safeRouteX(this.nextSpawnX(),false);
+      if(x!==null){
+        this.spawnCoinArc(x,true,true);
+        this.rewardOrdinal++;
+        if(this.rewardOrdinal%3===0&&this.scene.loot){
+          const type=this.scene.gameConfig.projectilePowersEnabled?['power_fire','power_ice','power_lightning','shield'][Math.floor(this.rewardOrdinal/3-1)%4]:'shield';
+          this.scene.loot.rewardRunner(x+36,this.scene.LOGICAL_FLOOR_Y-Math.max(22,this.scene.player.body.halfHeight),Math.max(this.scene.loot.policy.lifetime,(x-this.scene.player.x)/this.runSpeed*1000+2000),type);
+        }
+      }
+      this.nextPickupDistance=this.distance+this.runSpeed*(x===null?.22:1.55);
+    }
+  }
+  safeRouteX(start,obstacle){
+    const p=this.scene.player,offset=this.distance-p.x;
+    const last=obstacle?this.lastObstacleWorld-offset:-Infinity;
+    const spacing=obstacle?this.runSpeed*this.nextObstacleDelay()/1000:0;
+    const limit=Math.min(start+Math.max(650,this.runSpeed*3),this.finishDistance?this.finishDistance-offset-180:Infinity);
+    return runnerSpawnPosition({start,limit,last,spacing,allows:x=>!this.terrain||(obstacle?this.terrain.allowsObstacle(x):this.terrain.allowsPickup(x))});
+  }
   spawnObstacle() {
-    if (this.scene.isGameOver) return;
+    if (this.scene.isGameOver||!this._collisionsEnabled) return false;
 
     const scale = Phaser.Math.FloatBetween(this.scene.gameConfig.obstacleScaleMin || 0.8, this.scene.gameConfig.obstacleScaleMax || 1.2);
-    const spawnX = this.nextSpawnX();
-    if (this.terrain && !this.terrain.allowsObstacle(spawnX)) return;
+    const spawnX = this.safeRouteX(this.nextSpawnX(),true);
+    if(spawnX===null)return false;
+    this.lastObstacleWorld=spawnX-this.scene.player.x+this.distance;
     this._spawnedAny = true;
 
     const useDynObstacle = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_obstacle');
@@ -298,8 +338,8 @@ export default class RunnerMode extends BaseMode {
     const frameWidth = frame ? frame.width : 64;
     const frameHeight = frame ? frame.height : 64;
 
-    const targetSize = this.scene.gameConfig.dynamicAssetUrls ? 54 : 64;
-    const nativeWinter=this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner';
+    const targetSize = Math.max(54,Math.min(76,this.runnerVisualWidth*.85||64));
+    const nativeWinter=true;
     const normalizedScaleX = (targetSize / (nativeWinter?Math.max(frameWidth,frameHeight):frameWidth)) * scale;
     const normalizedScaleY = (targetSize / (nativeWinter?Math.max(frameWidth,frameHeight):frameHeight)) * scale;
 
@@ -318,16 +358,17 @@ export default class RunnerMode extends BaseMode {
     obstacle.body.setGravityY(this.scene.gameConfig.gravity || (theme.gravity || 1800));
     obstacle.body.setVelocityX(-this.runSpeed);
 
-    this.spawnCoinArc(spawnX);
+    this.spawnCoinArc(spawnX,true);
     if (this.scene.loot) this.spawnLootArc(spawnX, targetSize * scale);
+    return true;
   }
 
   // A 3-coin arc traced over the obstacle so collecting rewards the jump the
   // obstacle forces anyway. Piggybacks on the obstacle spawn — no second timer,
   // so pause handling (which reaches into obstacleTimer by name) needs no changes
   // and physics.pause() freezes coins like everything else.
-  spawnCoinArc(obstacleX) {
-    if (!this.coins || Math.random() > 0.7) return; // ~70% of obstacles carry coins
+  spawnCoinArc(obstacleX,guaranteed=false,ground=false) {
+    if (!this.coins || (!guaranteed&&Math.random() > 0.7)) return; // ~70% of obstacles carry coins
     const useDyn = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_collectible');
     const textureKey = useDyn ? 'dyn_collectible' : 'coin';
     const frame = this.scene.textures.get(textureKey)?.get(0);
@@ -335,7 +376,11 @@ export default class RunnerMode extends BaseMode {
     // any aspect; the static coin.svg is square. Target ~28px either way.
     const coinScale = 28 / Math.max(frame?.width || 28, frame?.height || 28);
     const floorY = this.scene.LOGICAL_FLOOR_Y;
-    [[-70, -110], [0, -150], [70, -110]].forEach(([dx, dy]) => {
+    const {jumpForce=RUNNER_JUMP_FORCE,gravity=RUNNER_GRAVITY}=this.scene.gameConfig;
+    const apex=jumpForce*jumpForce/(2*gravity),half=this.scene.player.body.halfHeight;
+    const lift=Math.min(half+apex*.64,115),peak=Math.min(half+apex*.80,155);
+    const positions=ground?[[-34,-half],[0,-half],[34,-half]]:[[-52,-lift],[0,-peak],[52,-lift]];
+    positions.forEach(([dx, dy]) => {
       const coin = this.coins.create(obstacleX + dx, floorY + dy, textureKey);
       coin.setScale(coinScale);
       coin.body.setAllowGravity(false);
@@ -391,8 +436,8 @@ export default class RunnerMode extends BaseMode {
     this.lastVy = player.body.velocity.y;
 
     // Scroll every active terrain body and its actual artwork together.
+    if (this._collisionsEnabled) this.distance += this.runSpeed * delta / 1000;
     if (this.terrain) {
-      if (this._collisionsEnabled) this.distance += this.runSpeed * delta / 1000;
       const cause = this.terrain.update();
       if (cause && this._collisionsEnabled) {
         this.scene.hitObstacle(player, null, cause);
@@ -413,6 +458,7 @@ export default class RunnerMode extends BaseMode {
       this.scene.floor.tilePositionX += (this.runSpeed * (delta / 1000)) / this.scene.floor.tileScaleX;
     }
 
+    this.updateRouteContent();
     // Cleanup off-screen obstacles
     if (this.obstacles && this.obstacles.children) {
       this.obstacles.children.iterate((obstacle) => {
@@ -443,7 +489,7 @@ export default class RunnerMode extends BaseMode {
     } else if (this.terrain) {
       for (const coin of this.coins.getChildren()) if (coin.active) coin.body?.setVelocityX(-this.runSpeed);
     }
-    if (this.finishDistance && this._collisionsEnabled) this.updateFinish(this.terrain ? 0 : delta);
+    if (this.finishDistance && this._collisionsEnabled) this.updateFinish(0);
   }
 
   updateFinish(delta) {
@@ -531,7 +577,7 @@ export default class RunnerMode extends BaseMode {
       // The new config may be playable where the old one was not — let it
       // report its own clamps.
       this.timingWarned = false;
-      this.armObstacleTimer();
+      this.nextObstacleDistance=Math.max(this.distance,this.nextObstacleDistance);
     }
   }
 
