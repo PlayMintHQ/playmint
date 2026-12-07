@@ -55,7 +55,7 @@ export default class RunnerMode extends BaseMode {
     this.timingWarned = false;
     this._spawnedAny = false;
     this.distance = 0;
-    this.nextObstacleDistance=0;this.nextPickupDistance=0;this.lastObstacleWorld=-Infinity;this.rewardOrdinal=0;
+    this.nextObstacleDistance=0;this.nextPickupDistance=0;this.lastObstacleWorld=-Infinity;this.lastPickupWorld=-Infinity;this.rewardOrdinal=0;this.obstacleOrdinal=0;
     this.finishDistance = this.scene.progress.levels ? 4200 + (this.scene.progress.stage - 1) * 1200 : null;
   }
 
@@ -303,6 +303,7 @@ export default class RunnerMode extends BaseMode {
     if(this.distance>=this.nextPickupDistance){
       const x=this.safeRouteX(this.nextSpawnX(),false);
       if(x!==null){
+        this.lastPickupWorld=x-this.scene.player.x+this.distance;
         this.spawnCoinArc(x,true,true);
         this.rewardOrdinal++;
         if(this.rewardOrdinal%3===0&&this.scene.loot){
@@ -315,10 +316,14 @@ export default class RunnerMode extends BaseMode {
   }
   safeRouteX(start,obstacle){
     const p=this.scene.player,offset=this.distance-p.x;
-    const last=obstacle?this.lastObstacleWorld-offset:-Infinity;
-    const spacing=obstacle?this.runSpeed*this.nextObstacleDelay()/1000:0;
+    const last=(obstacle?this.lastObstacleWorld:this.lastPickupWorld)-offset;
+    const spacing=obstacle?this.runSpeed*this.nextObstacleDelay()/1000:112;
     const limit=Math.min(start+Math.max(650,this.runSpeed*3),this.finishDistance?this.finishDistance-offset-180:Infinity);
-    return runnerSpawnPosition({start,limit,last,spacing,allows:x=>!this.terrain||(obstacle?this.terrain.allowsObstacle(x):this.terrain.allowsPickup(x))});
+    return runnerSpawnPosition({start,limit,last,spacing,allows:x=>{
+      if(!obstacle&&this.obstacles.getChildren().some(o=>o.active&&Math.abs(o.x-x)<112))return false;
+      if(obstacle&&this.coins.getChildren().some(o=>o.active&&Math.abs(o.x-x)<96&&o.y>this.scene.LOGICAL_FLOOR_Y-60))return false;
+      return !this.terrain||(obstacle?this.terrain.allowsObstacle(x):this.terrain.allowsPickup(x));
+    }});
   }
   spawnObstacle() {
     if (this.scene.isGameOver||!this._collisionsEnabled) return false;
@@ -330,7 +335,10 @@ export default class RunnerMode extends BaseMode {
     this._spawnedAny = true;
 
     const useDynObstacle = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_obstacle');
-    const obstacleTexture = useDynObstacle ? 'dyn_obstacle' : (this.scene.activeTheme?.obstacleTexture || 'crate');
+    const cfg=this.scene.gameConfig;
+    const variants=useDynObstacle?Object.entries(cfg.assetMeta?.slots||{}).filter(([k,m])=>k.startsWith('runner_obstacle_')&&m.family===cfg.artFamily&&m.view==='side'&&m.collisionBox&&this.scene.textures.exists(k)).map(([k])=>k):[];
+    const textures=useDynObstacle?['dyn_obstacle',...variants] : [this.scene.activeTheme?.obstacleTexture || 'crate'];
+    const obstacleTexture=textures[this.obstacleOrdinal++%textures.length];
 
     // Obtain frame dimensions for proper obstacle scaling normalization
     const textureObj = this.scene.textures.get(obstacleTexture);
@@ -339,9 +347,8 @@ export default class RunnerMode extends BaseMode {
     const frameHeight = frame ? frame.height : 64;
 
     const targetSize = Math.max(54,Math.min(76,this.runnerVisualWidth*.85||64));
-    const nativeWinter=true;
-    const normalizedScaleX = (targetSize / (nativeWinter?Math.max(frameWidth,frameHeight):frameWidth)) * scale;
-    const normalizedScaleY = (targetSize / (nativeWinter?Math.max(frameWidth,frameHeight):frameHeight)) * scale;
+    const normalizedScaleX = targetSize / Math.max(frameWidth,frameHeight) * scale;
+    const normalizedScaleY = normalizedScaleX;
 
     // Center origin and adjust position based on scaled height so it sits on the ground
     const obstacle = this.scene.add.sprite(spawnX, this.scene.LOGICAL_FLOOR_Y - frameHeight*normalizedScaleY/2, obstacleTexture);
@@ -350,7 +357,8 @@ export default class RunnerMode extends BaseMode {
     this.obstacles.add(obstacle);
 
     if (this.scene.gameConfig.dynamicAssetUrls) {
-      if(this.scene.gameConfig.assetMeta?.modeReview==='winter-runner'&&frameWidth===64&&frameHeight===64){obstacle.body.setSize(48,40,false).setOffset(8,21);}
+      const b=cfg.assetMeta?.slots?.[obstacleTexture==='dyn_obstacle'?'obstacle':obstacleTexture]?.collisionBox;
+      if(b&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.x>=0&&b.y>=0&&b.w>0&&b.h>0&&b.x+b.w<=frameWidth&&b.y+b.h<=frameHeight){obstacle.body.setSize(b.w,b.h,false).setOffset(b.x,b.y);}
       else{obstacle.body.setSize(obstacle.width, obstacle.height);obstacle.body.setOffset(0, 0);}
     }
 
@@ -478,15 +486,13 @@ export default class RunnerMode extends BaseMode {
     }
 
     // Progressive speed
-    this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
+    this.runSpeed += (this.scene.gameConfig.speedIncrement || 0.05)*Math.min(delta,67)/(1000/60);
     if(this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner')this.runSpeed=Math.min(this.runSpeed,Math.max(180,(this.scene.scale.width-player.x-30)/1.0));
     if(this.scene.gameConfig.assetMeta?.modeReview==='winter-runner')this.runSpeed=Math.min(this.runSpeed,320);
-    if (this.terrain) {
-      for (const obstacle of this.obstacles.getChildren()) if (obstacle.active) obstacle.body?.setVelocityX(-this.runSpeed);
-    }
+    for (const obstacle of this.obstacles.getChildren()) if (obstacle.active) obstacle.body?.setVelocityX(-this.runSpeed);
     if (this.scene.loot) {
       for (const coin of this.coins.getChildren()) if (coin.active) this.scene.loot.attract(coin, this.runSpeed);
-    } else if (this.terrain) {
+    } else {
       for (const coin of this.coins.getChildren()) if (coin.active) coin.body?.setVelocityX(-this.runSpeed);
     }
     if (this.finishDistance && this._collisionsEnabled) this.updateFinish(0);
