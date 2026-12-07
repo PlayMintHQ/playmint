@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {findAtlasSubjects,requestedAtlasPickup,parseAtlasRows,chooseAtlasRow,validateAtlasManifest,attachAtlasPickup} from '../src/game/assetPipeline/fullPixelAtlas.js';
+import {findAtlasSubjects,requestedAtlasPickup,parseAtlasRows,chooseAtlasRow,rankSceneryRows,validateAtlasManifest,attachAtlasPickup} from '../src/game/assetPipeline/fullPixelAtlas.js';
 import {generateSoundSamples,canSynthesizeCue,renderGeneratedAudio} from '../src/game/audio/proceduralFallback.js';
 const index={'crystal shard':{},'crystal':{},'apple':{},'mushroom':{},'coin':{}};
 test('atlas subject search supports exact and translated terms, pickup only when explicit',()=>{
@@ -22,6 +22,15 @@ test('atlas decoder validates bounds, and requested caption modifiers never beco
  assert.equal(chooseAtlasRow(parseAtlasRows(row(1,'purple crystal',1),1),{subject:'crystal',modifiers:['purple']}),null);
  assert.throws(()=>parseAtlasRows(row(42,'crystal').subarray(0,517),1),/Truncated/);
  assert.throws(()=>validateAtlasManifest({rows:1409404}),/Invalid/);
+});
+test('scenery ranking considers all variants, including late matches, and rejects unreadable rows',()=>{
+ const rows=Array.from({length:250},(_,i)=>({id:i,caption:'castle with stone walls',max:100,opaque:80}));
+ rows.push({id:250,caption:'castle in golden sunset',max:100,opaque:80},{id:251,caption:'castle in golden sunset',max:100,opaque:2});
+ const ranked=rankSceneryRows(rows,'castle','castle in golden sunset');
+ assert.equal(ranked[0].id,250);
+ assert.equal(ranked.length,251);
+ assert.ok(!ranked.some(r=>r.id===251));
+ assert.deepEqual(ranked,rankSceneryRows(rows,'castle','castle in golden sunset'));
 });
 test('atlas never changes illustrated or cinematic worlds',async()=>{
  for(const family of ['illustrated','cinematic']){
