@@ -53,7 +53,7 @@ async function winterRunner(config,fetcher){
  // A sparse foreground with transparent surroundings, not a second panorama.
  for(const x of [40,300,550])near.x.drawImage(art.rocks,0,art.rocks.height-96,art.rocks.width,96,x,0,art.rocks.width,96);
  for(const x of [140,460])mid.x.drawImage(art.front,x,0);
- const floor=canvas(128,64);floor.x.drawImage(config.preloadedImages.floor,0,0,128,64);
+ const floor=canvas(128,64);floor.x.drawImage(winterize(config.preloadedImages.floor,'near'),0,0,128,64);
  floor.x.fillStyle='#536b82';floor.x.fillRect(0,9,128,3);
  floor.x.fillStyle='#e2f4fb';floor.x.fillRect(0,0,128,7);
  floor.x.fillStyle='#b9dbe9';for(let i=0;i<128;i+=8)floor.x.fillRect(i,7,5,2+(i%3));
@@ -113,7 +113,7 @@ async function cyberArena(config){
   const a=await vehicle(kind);
   images[slot]=a.image;slots[slot]={provider:'catalog',role:slot,family:'cinematic',view:'topdown',medium:'original-local-2d-preview',originalLocalArt:true,subject:kind==='boss'?'armored command tank':kind,qualification:'preview-candidate-not-commercially-approved',width:a.width,height:a.height,frames:a.frames};
  }
- return {...config,preloadedImages:images,assetMeta:{...config.assetMeta,slots,sourcePreviewOnly:true,modeReview:'cyber-arena',bossDesign:{label:'tank',name:'District Command Tank'},reviewCast:{player:existingRobot?'source robot':'local armed robot',enemy:'tank',enemy_chaser:'robot',enemy_ranged:'drone',boss:'command tank',commerciallyApproved:false}}};
+ return {...config,preloadedImages:images,assetMeta:{...config.assetMeta,slots,sourcePreviewOnly:true,modeReview:'cyber-arena',combatProfiles:{version:1,slots:{player:'firearm',enemy_chaser:'firearm',enemy_ranged:'dronePulse',enemy:'tankCannon',boss:'tankCannon'}},bossDesign:{label:'tank',name:'District Command Tank'},reviewCast:{player:existingRobot?'source robot':'local armed robot',enemy:'tank',enemy_chaser:'robot',enemy_ranged:'drone',boss:'command tank',commerciallyApproved:false}}};
 }
 export async function refineExpandedMode(config,{fetcher=globalThis.fetch,enabled=typeof document!=='undefined'&&typeof Image!=='undefined'}={}){
  if(!enabled)return config;
