@@ -14,7 +14,7 @@ def add(path,records,status):
         if r.get('frames'):row['animations']=list(r['frames'].get('clips',{}))
         rows.append(row)
     sources.append({'source':str(path.relative_to(root)),'status':status,'records':rows})
-for folder in ('contextual-variants','source-detail-library','expanded-worlds','catalog-premium','catalog-offline','catalog-native-forest','catalog-retro-ruins','audio-library','native-source-library'):
+for folder in ('contextual-variants','source-detail-library','expanded-worlds','catalog-premium','catalog-offline','catalog-native-forest','catalog-retro-ruins','audio-library','native-source-library','native-animation-library'):
     paths=sorted((root/folder).rglob('*.json'))
     for path in paths:
         if path.name.endswith('-assets.json'):continue
