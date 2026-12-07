@@ -298,7 +298,7 @@ export default class GameManagerScene extends Phaser.Scene {
     const musicTrack=selectMusic(audioConfig,usesGeneratedArt);
     this.audio = gameAudio.begin(musicTrack,
       !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING),
-      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack),audioContextFor(this.gameConfig));
+      this.continuingStage ? this.audio : null,effectProfile(this.gameConfig.gameType,musicTrack),(()=>{const ctx=audioContextFor(this.gameConfig);return ctx?{...ctx,stage:this.progress.stage}:null;})());
     this.nextSourceFootstep=0;
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
     if (window.__GAME_IS_TRANSITIONING) {
