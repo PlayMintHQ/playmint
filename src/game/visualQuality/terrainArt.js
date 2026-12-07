@@ -60,6 +60,15 @@ export function paintArenaMarkings(scene, width, height, palette) {
   const shade = (palette.avg.r << 16) | (palette.avg.g << 8) | palette.avg.b;
   const light = mix(shade, 0x62bbd9, 0.44);
   const bright = mix(shade, 0xa46bcc, 0.54);
+  if(scene.gameConfig?.assetMeta?.modeReview==='cyber-arena'){
+    // Non-colliding painted street markings: never depict walls or walkable voids.
+    for(let x=70;x<width-70;x+=230){
+      g.fillStyle(0x152635,.26).fillRect(x-48,20,96,height-40);
+      g.fillStyle(0x78a9c5,.48).fillRect(x-46,20,2,height-40).fillRect(x+46,20,2,height-40);
+      for(let y=42;y<height-42;y+=86)g.fillStyle(0xc5c6ad,.58).fillRect(x-2,y,4,36);
+      for(let y=70;y<height-70;y+=255){g.fillStyle(0x40b8d4,.52).fillRect(x-46,y,18,3);g.fillStyle(0xc255b5,.50).fillRect(x+28,y,18,3);}
+    }
+  }
   const step = Math.max(104, Math.ceil(width / 24));
   const rowStep = Math.max(132, Math.ceil(height / 24));
   for (let x = 26; x < width - 18; x += step) {
