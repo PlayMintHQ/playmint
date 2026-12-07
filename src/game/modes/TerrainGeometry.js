@@ -164,7 +164,7 @@ export class RunnerTerrain {
     const { gameConfig, progress, LOGICAL_FLOOR_Y, player } = mode.scene;
     const width = runnerGapWidth({
       speed: mode.baseSpeed, jump: gameConfig.jumpForce, gravity: gameConfig.gravity,
-      playerWidth: player.body.width, visualWidth: player.displayWidth, difficulty: gameConfig.difficulty, stage: progress.stage,
+      playerWidth: player.body.width, visualWidth: mode.runnerVisualWidth||player.body.width, difficulty: gameConfig.difficulty, stage: progress.stage,
     });
     const spacing = runnerGapSpacing(mode.baseSpeed, gameConfig.difficulty, progress.stage);
     while (!this.finished && (!this.ground.length || this.ground.at(-1).right < through)) {
@@ -199,6 +199,15 @@ export class RunnerTerrain {
     return hazardCause(scene.player.body, this.gaps, distance + scene.player.body.center.x - scene.player.x, scene.LOGICAL_FLOOR_Y);
   }
 
+  allowsPickup(x) {
+    const {mode}=this,worldX=x-mode.scene.player.x+mode.distance;
+    // Includes the full three-coin line and the optional reward beside it.
+    const margin=76;
+    this.ensure(worldX+margin);
+    return this.ground.some(g=>worldX-margin>=g.left&&worldX+margin<=g.right)
+      && !this.gaps.some(g=>worldX+margin>g.left&&worldX-margin<g.right);
+  }
+
   allowsObstacle(x) {
     const { mode } = this;
     const worldX = x - mode.scene.player.x + mode.distance;
@@ -213,7 +222,7 @@ export class RunnerTerrain {
     const { gameConfig, progress, player } = mode.scene;
     const width = runnerGapWidth({
       speed: mode.baseSpeed, jump: gameConfig.jumpForce, gravity: gameConfig.gravity,
-      playerWidth: player.body.width, visualWidth: player.displayWidth, difficulty: gameConfig.difficulty, stage: progress.stage,
+      playerWidth: player.body.width, visualWidth: mode.runnerVisualWidth||player.body.width, difficulty: gameConfig.difficulty, stage: progress.stage,
     });
     for (const gap of this.gaps.slice()) {
       if (gap.right < mode.distance || gap.right - gap.left <= width) continue;
