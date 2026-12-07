@@ -11,7 +11,7 @@ const specs={
  sky:[SIDE,'sunny-rocky-mountains/PNG/sunny-mountains-sky.png',256,224],
  mountains:[SIDE,'sunny-rocky-mountains/PNG/sunny-mountains-far-back.png',256,224],
  hills:[SIDE,'sunny-rocky-mountains/PNG/sunny-mountains-hills.png',256,224],
- trees:[SIDE,'Day-Platformer/PNG/trees.png',144,130],
+ trees:[SIDE,'sunny-rocky-mountains/PNG/sunny-mountains-trees.png',66,106],
  masonry:[GOTHIC,'Gothic-Castle-Files/PNG/layers/gothic-castle-tileset.png',336,240]
 };
 export function nativeSceneryRecipe(plan){
@@ -60,7 +60,7 @@ export function rankMasonryTiles(data,w,h,cell=16){
   const mean=sum/opaque,dev=Math.sqrt(Math.max(0,sum2/opaque-mean*mean)),chroma=sat/opaque;
   if(mean<27||mean>204||dev<5||chroma>85)continue;
   const border=edge/(4*cell-4);
-  out.push({x,y,cell,score:Math.min(dev,34)-chroma*.22-Math.abs(mean-105)*.16-Math.abs(border-mean)*.12});
+  out.push({x,y,cell,score:Math.min(dev,34)-chroma*.60-Math.abs(mean-105)*.16-Math.abs(border-mean)*.12});
  }
  return out.sort((a,b)=>b.score-a.score||a.y-b.y||a.x-b.x);
 }
@@ -113,6 +113,11 @@ function getTile(im){
  if(!choices.length)throw Error('No opaque masonry tile');
  const best=choices[0],{c:t,x:tx}=canvas(16,16);
  tx.drawImage(im,best.x,best.y,16,16,0,0,16,16);
+ // The source is textured but its brown/gold ramp clashes with stonework.
+ // Preserve pixel detail, derive a muted slate palette for this recipe.
+ const d=tx.getImageData(0,0,16,16);
+ for(let i=0;i<d.data.length;i+=4){const l=.2126*d.data[i]+.7152*d.data[i+1]+.0722*d.data[i+2];const v=Math.round(36+l*.83);d.data[i]=Math.max(0,Math.min(255,v-5));d.data[i+1]=Math.max(0,Math.min(255,v+1));d.data[i+2]=Math.max(0,Math.min(255,v+9));}
+ tx.putImageData(d,0,0);
  return {tile:t,cell:best};
 }
 function floorTexture(tile,height){
@@ -147,26 +152,34 @@ export async function composeNativeScenery(plan,selected,{fetcher=globalThis.fet
   const W=768;
   const far=canvas(W,224);far.x.fillStyle='#93b8c2';far.x.fillRect(0,0,W,224);
   repeat(far.x,art.sky,W,0);repeat(far.x,art.mountains,W,0);repeat(far.x,art.hills,W,0);
-  const mid=canvas(W,184),near=canvas(W,152);
+  const px=far.x.getImageData(0,0,1,1).data,skyColor=(px[0]<<16)|(px[1]<<8)|px[2];
+  const mid=canvas(W,144),near=canvas(W,64);
   const {tile,cell}=getTile(art.masonry),castle=renderCastle(tile);
   // One grounded architectural silhouette per period, with room for its
   // surroundings. At x=384 it is also centred on the first mobile frame.
-  mid.x.drawImage(castle,(W-castle.width)/2,184-castle.height+16);
+  mid.x.drawImage(castle,(W-castle.width)/2,144-castle.height+16);
   // Native tree layer at its own pixel scale, not a scaled-up 16px icon.
   // Leave the central castle visible. Exact oak sprites remain foreground
   // details; the native trees are not asserted to be botanically identified.
-  for(const x of [18,116,516,614])mid.x.drawImage(art.trees,x,184-130);
+  // Reject opaque rectangular background sources. Only an isolated tree
+  // with transparent corners can be overlaid over the panorama.
+  const tree=canvas(66,106);tree.x.drawImage(art.trees,0,0);
+  const a=tree.x.getImageData(0,0,66,106).data;
+  const corners=[0,65,105*66,106*66-1];
+  if(corners.every(i=>a[4*i+3]<32)){
+   for(const x of [30,110,180,520,600,680])mid.x.drawImage(art.trees,x,144-106);
+  }
   for(const [i,x] of [8,96,183,540,633,712].entries()){
-   const im=oaks[i%oaks.length];const size=i%2?32:48;near.x.drawImage(im,x,152-size,size,size);
+   const im=oaks[i%oaks.length];const size=i%2?32:40;near.x.drawImage(im,x,64-size,size,size);
   }
   // Restrained original foreground grass silhouettes at the common baseline.
-  near.x.fillStyle='#354f38';for(let i=0;i<W;i+=9){const h=2+(i*17%7);near.x.fillRect(i,152-h,2,h);}
+  near.x.fillStyle='#354f38';for(let i=0;i<W;i+=9){const h=2+(i*17%7);near.x.fillRect(i,64-h,2,h);}
   const layers={background_far:far.c,background_mid:mid.c,background_near:near.c,floor:floorTexture(tile,48),platform:floorTexture(tile,16)};
   const result={};for(const [slot,c] of Object.entries(layers))result[slot]=await image(c);
   const refsBySlot={background_far:['sky','mountains','hills'],background_mid:['trees','masonry'],background_near:[],floor:['masonry'],platform:['masonry']};
   const sourceMeta=Object.fromEntries(Object.entries(refsBySlot).map(([s,keys])=>[s,keys.map(k=>stampSource(refs[k]))]));
   sourceMeta.background_near=oakRows.map(r=>({rowId:r.id,subject:r.subject,sha256:r.sha256,tokenSha256:r.tokenSha256,archiveSha256:ATLAS}));
-  return {version:1,recipe:'castle-exterior',images:result,sourceMeta,masonryCell:{x:cell.x,y:cell.y,size:16},commerciallyApproved:false};
+  return {version:1,recipe:'castle-exterior',images:result,sourceMeta,masonryCell:{x:cell.x,y:cell.y,size:16},skyColor,commerciallyApproved:false};
  }catch(e){if(e?.cancelled)throw e;return null;}
 }
 // One uniform, modest palette treatment for source actors. Pixel and alpha
