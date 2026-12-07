@@ -42,17 +42,24 @@ def split(im,min_frames=3):
     options.sort(key=lambda t:-t[0]);best=options[0]
     if any(best[0]%x[0]!=0 for x in options[1:]):raise ValueError('Ambiguous frame geometry '+str([(x[0],x[1]) for x in options]))
     return best
-def actor(name,subject,files):
+def actor(name,subject,files,role='player',aliases=None):
+    aliases=aliases or {}
     clips={};source_rows={};frames={}
     for action,suffix in files.items():
         try:
             im,r=source(suffix);n,cell,arr,boxes=split(im,2 if action in ('idle','hurt') else 3)
             frames[action]=arr;source_rows[action]={'member':r['sourceMember'],'sha256':r['sha256'],'frameWidth':cell,'frameHeight':im.height,'count':n}
         except Exception as e:print('NATIVE_ANIMATION_MISS '+name+' '+action+' '+str(e),flush=True)
-    if not all(x in frames for x in ('run','idle','jump')):return None
+    # Gameplay aliases are explicit: a hovering ghost uses its hover loop
+    # while moving, and the hound's original leap is its contact attack.
+    for target,original in aliases.items():
+        if original in frames:
+            frames[target]=frames[original];source_rows[target]={**source_rows[original],'authoredAction':original}
+    required=('run','idle','jump') if role=='player' else ('run','idle','attack')
+    if not all(x in frames for x in required):return None
     fw=max(f.width for arr in frames.values() for f in arr);fh=max(f.height for arr in frames.values() for f in arr)
     sequence=[]
-    for action in ('run','idle','jump','attack','hurt'):
+    for action in ('run','idle','jump','attack','hurt','walk','death'):
         if action not in frames:continue
         clips[action]=[]
         for f in frames[action]:
@@ -62,10 +69,17 @@ def actor(name,subject,files):
     sheet=Image.new('RGBA',(fw*cols,fh*rows))
     for i,f in enumerate(sequence):sheet.alpha_composite(f,((i%cols)*fw,(i//cols)*fh))
     idle=clips['idle'][0];box=sequence[idle].getbbox();buf=io.BytesIO();sheet.save(buf,format='PNG');data=buf.getvalue();path=name+'.png';(out/path).write_bytes(data)
-    rec={'id':name,'label':subject,'subject':subject,'family':'retro','view':'side','slot':'player','medium':'native-pixel-2d','kind':'actor','referenceOnly':True,'status':'preview-candidate','width':sheet.width,'height':sheet.height,'url':'/assets/native-animation-library/'+path,'sha256':sha(data),'archiveSha256':PIN,'sourceClips':source_rows,'license':'CC0-1.0','frames':{'view':'side','frameWidth':fw,'frameHeight':fh,'cols':cols,'rows':rows,'clips':clips,'runFrameCount':len(clips['run']),'idleFrameIndex':idle,'idleBox':dict(zip(['left','top','right','bottom'],box)),'jumpFrameIndex':clips['jump'][0],**({'attackFrameIndex':clips['attack'][0]} if 'attack' in clips else {}),**({'hurtFrameIndex':clips['hurt'][0]} if 'hurt' in clips else {})},'worlds':['gothic','castle','medieval','fantasy'],'artReview':'pending','technicalQA':'source-grid-checked','gameplayReview':'pending'}
+    rec={'id':name,'label':subject,'subject':subject,'family':'retro','view':'side','slot':role,'medium':'native-pixel-2d','kind':'actor','referenceOnly':True,'status':'preview-candidate','width':sheet.width,'height':sheet.height,'url':'/assets/native-animation-library/'+path,'sha256':sha(data),'archiveSha256':PIN,'sourceClips':source_rows,'license':'CC0-1.0','frames':{'view':'side','frameWidth':fw,'frameHeight':fh,'cols':cols,'rows':rows,'clips':clips,'runFrameCount':len(clips['run']),'idleFrameIndex':idle,'idleBox':dict(zip(['left','top','right','bottom'],box)),**({'jumpFrameIndex':clips['jump'][0]} if 'jump' in clips else {}),**({'attackFrameIndex':clips['attack'][0]} if 'attack' in clips else {}),**({'hurtFrameIndex':clips['hurt'][0]} if 'hurt' in clips else {})},'worlds':['gothic','castle','medieval','fantasy'],'motionAliases':aliases,'artReview':'pending','technicalQA':'source-grid-checked','gameplayReview':'pending'}
     return rec
 records=[]
 r=actor('gothic-hero','gothic adventurer',{'run':'Gothic-hero-Files/PNG/gothic-hero-run.png','idle':'Gothic-hero-Files/PNG/gothic-hero-idle.png','jump':'Gothic-hero-Files/PNG/gothic-hero-jump.png','attack':'Gothic-hero-Files/PNG/gothic-hero-attack.png','hurt':'Gothic-hero-p2-Files/PNG/spritesheets/gothic-hero-hurt.png'})
 if r:records.append(r)
+for name,subject,files,aliases in [
+ ('gothic-hound','hell hound',{'run':'Hell-Hound-Files/PNG/hell-hound-run.png','idle':'Hell-Hound-Files/PNG/hell-hound-idle.png','walk':'Hell-Hound-Files/PNG/hell-hound-walk.png','jump':'Hell-Hound-Files/PNG/hell-hound-jump.png'},{'attack':'jump'}),
+ ('gothic-ghost','castle ghost',{'idle':'Ghost-Files/PNG/ghost-idle.png','attack':'Ghost-Files/PNG/ghost-shriek.png'},{'run':'idle'}),
+ ('gothic-demon','castle demon',{'idle':'demon-Files/PNG/demon-idle.png','attack':'demon-Files/PNG/demon-attack-no-breath.png'},{'run':'idle'})
+]:
+    candidate=actor(name,subject,files,'boss' if name=='gothic-demon' else 'enemy',aliases)
+    if candidate:records.append(candidate)
 (out/'index.json').write_text(json.dumps({'version':1,'status':'source-animation-candidates-only','records':records},separators=(',',':')))
 print('NATIVE_ANIMATION_REPORT '+json.dumps([{'id':r['id'],'clips':{k:v['count'] for k,v in r['sourceClips'].items()},'geometry':[r['frames']['frameWidth'],r['frames']['frameHeight']]} for r in records]),flush=True)
