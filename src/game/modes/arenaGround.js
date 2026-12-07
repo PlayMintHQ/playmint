@@ -65,7 +65,15 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    if (source === 'plate') {
+    if(cfg.assetMeta?.modeReview==='cyber-arena'&&!groundKillSwitch()){
+      // Original low-contrast technical pavement: no painted obstacles or false walkable geometry.
+      // Render once into the existing half-resolution ground texture, not per frame.
+      const c=document.createElement('canvas');c.width=bw;c.height=bh;const x=c.getContext('2d',{willReadFrequently:true});
+      const tint=x.createLinearGradient(0,0,bw,bh);tint.addColorStop(0,'#202d3d');tint.addColorStop(.5,'#28394a');tint.addColorStop(1,'#202b3b');x.fillStyle=tint;x.fillRect(0,0,bw,bh);
+      let s=seed>>>0;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};
+      const size=48;for(let y=0;y<bh;y+=size)for(let a=0;a<bw;a+=size){const q=rand();x.fillStyle=q>.75?'#304051':q>.4?'#28394a':'#253344';x.fillRect(a+1,y+1,size-2,size-2);x.fillStyle='#192837';x.fillRect(a,y,size,1);x.fillRect(a,y,1,size);x.fillStyle='#3a4b5c';x.fillRect(a+2,y+2,size-4,1);if(q>.75){x.fillStyle='#34495a';for(let j=7;j<40;j+=5)x.fillRect(a+j,y+32,2,9);}}
+      const rgba=calmGround(x.getImageData(0,0,bw,bh).data,bw,bh);putCanvasTexture(scene,'pm_arena_ground',rgba,bw,bh);image=scene.add.image(0,0,'pm_arena_ground').setOrigin(0,0).setScale(BAKE_SCALE).setDepth(-1);palette=samplePalette(rgba,bw,bh,4);calmSigma=localContrast(rgba,bw,bh);
+    } else if (source === 'plate') {
       // A gate-approved ground picture (role 'ground'), cover-cropped to the arena and baked through
       // the CALM pass (arenaArt.js): the picture's broad shape and colour stay, the detail that reads
       // as objects (pipes, grates, conduits: none of it collides) is pulled down.
