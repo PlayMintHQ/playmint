@@ -149,7 +149,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
      }
     }catch(e){if(e?.cancelled)throw e;report.qualifiedReusedSlots=e.reusedSlots||[];}
    }
-   const e=Object.assign(Error('Library preparation: '+report.ready.length+' source slots ready for review; '+report.missing.length+' still need compatible artwork. No Gemini calls. The requested character will not be replaced silently.'),{kind:'library-partial',partialReport:report,missingSlots:report.missing,reusedSlots:report.ready});
+   const e=Object.assign(Error('Library preparation: '+report.ready.length+' source slots ready for review; '+report.missing.length+' still need compatible artwork ('+report.missing.map(s=>s.replaceAll('_',' ')).join(', ')+'). No Gemini calls. The requested character will not be replaced silently.'),{kind:'library-partial',partialReport:report,missingSlots:report.missing,reusedSlots:report.ready});
    throw e;
   }
  }
