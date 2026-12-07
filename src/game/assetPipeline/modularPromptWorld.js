@@ -1,9 +1,10 @@
 import {readAtlasSceneryIndex,loadAtlasSceneryComponents} from './fullPixelAtlas.js';
-import {canComposePrompt,chooseEnvironmentComponent,environmentRequests,openAtlasSceneryPlan} from './universalPrompt.js';
+import {canComposePrompt,canPreparePrompt,chooseEnvironmentComponent,environmentRequests,openAtlasSceneryPlan} from './universalPrompt.js';
 import {loadCatalogWorld,NATIVE_WORLD_KEY} from './catalogWorldPreview.js';
 import {makeArtDirection} from '../visualQuality/direction.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
+import {universalWorldSlots} from './universalWorldContract.js';
 import {attachSourceDetails} from './sourceDetailLibrary.js';
 const HASH='6c9771d1f0db422d7f360f3104bef1fc3cfebf87b6caba2dc7b1a6c1bcb7f24b';
 let bank;
@@ -87,8 +88,8 @@ async function render(plan,components){
  const sprite=subject=>{const {c,x}=canvas(16,16);x.drawImage(images[subject][0],0,0);return c;};
  return {background_far:await canvasImage(bg,2),floor:await canvasImage(tile(64,32),2),platform:await canvasImage(tile(64,16),2),obstacle:await canvasImage(sprite(w.obstacle),4),exit_exit:await canvasImage(sprite(w.gate),4),exit_finish:await canvasImage(sprite(w.gate),4),exit_boss:await canvasImage(sprite(w.gate),4)};
 }
-export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails}={}){
- if(!canComposePrompt(plan))throw Error('No compatible modular environment');
+export async function composePromptWorld(config,plan,{overrides,onProgress,cancelToken,load=loadCatalogWorld,loadComponents=loadPromptComponents,renderer=render,details=attachSourceDetails,prepareOnly=false}={}){
+ if(!(prepareOnly?canPreparePrompt(plan):canComposePrompt(plan)))throw Error('No compatible modular environment');
  const stop=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};stop();
  onProgress?.('[PROMPT] Selecting independent original scenery, materials and props.',74);
  const [base,records]=await Promise.all([load(config.gameType,NATIVE_WORLD_KEY),loadComponents(plan)]);
@@ -110,6 +111,18 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
  // new culturally specific animated cast.
  next.assetMeta={...base.assetMeta,slots,tags:[w.id,w.theme],visualQuality:{version:1,direction},cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]},catalogCreator:{coverage:'modular-original-sprite-composition',notApproved:true},universalPrompt:{world:w.id,sourceSubjects:Object.keys(selected),genericCastReused:true,pending,commerciallyApproved:false}};
  const out=await details(applyNewGameSettings(next,{difficulty:config.difficulty||5,...overrides}));stop();
+ if(prepareOnly){
+  // Never publish or play an unrelated hero as if it were the requested one.
+  // Keep the actual verified reusable assets; actor substitutions are not
+  // considered resolved, even when the baseline has a working animation.
+  const excluded=new Set(['player','enemy','enemy_chaser','enemy_ranged','boss','hazard','projectile','collectible']);
+  const required=universalWorldSlots(config.gameType,plan.family);
+  const ready=required.filter(s=>!excluded.has(s)&&out.preloadedImages?.[s]&&out.assetMeta.slots[s]);
+  const missing=required.filter(s=>!ready.includes(s));
+  const images=Object.fromEntries(ready.map(s=>[s,out.preloadedImages[s]]));
+  const meta=Object.fromEntries(ready.map(s=>[s,out.assetMeta.slots[s]]));
+  return {version:1,environment:plan.world,environmentInferred:plan.environmentInferred,action:plan.action,regionalHero:plan.regionalHero,ready,missing,preloadedImages:images,meta,commerciallyApproved:false};
+ }
  onProgress?.('[PROMPT] '+Object.keys(selected).length+' source categories assembled; animated cast remains a placeholder pending contextual qualification.',92);
  return out;
 }
