@@ -33,8 +33,23 @@ export function auditGenreAssets(config){
  }
  return {revision:GENRE_QUALITY_REV,mode:contract.id,family,issues,mechanics:contract.mechanics,common:contract.common,metadataComplete:issues.length===0,runtimeVerified:false,artReview:'pending',releaseReady:false};
 }
+export function coherentArenaCast(config){
+ const slots=config?.assetMeta?.slots||{},images=config?.preloadedImages||{};
+ const roles=contracts['shooter-arena'].roles;
+ const set=slots.player?.artSetId;
+ if(!set)return false;
+ return roles.every(role=>{
+  const m=slots[role],im=images[role],f=m?.frames,b=f?.idleBox;
+  if(!m||!im||m.artSetId!==set||m.family!==config.artFamily||m.view!=='topdown'||!b)return false;
+  if(Math.max(b.right-b.left,b.bottom-b.top)<(config.artFamily==='retro'?16:64))return false;
+  if(f.frameWidth*f.cols!==m.width||f.frameHeight*f.rows!==m.height||(im.naturalWidth||im.width)!==m.width||(im.naturalHeight||im.height)!==m.height)return false;
+  const clip=f.clips?.fire||f.clips?.attack;
+  return Array.isArray(clip)&&clip.length>=2&&clip.every(n=>Number.isInteger(n)&&n>=0&&n<f.cols*f.rows);
+ });
+}
 export function attachGenreQuality(config){
  if(!config?.assetMeta||!config.preloadedImages)return config;
+ if(config.assetMeta.modeReview==='cyber-arena'&&!coherentArenaCast(config))throw Error('Cyber arena cast is incomplete or inconsistent; no mixed visual substitution.');
  return {...config,assetMeta:{...config.assetMeta,genreQuality:auditGenreAssets(config)}};
 }
 // Geometry derived from actual jump and actor body, not the prompt's theme.
