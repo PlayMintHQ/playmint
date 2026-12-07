@@ -2,6 +2,7 @@ import { catalogActorSlot, fitCatalogActor, actorAim, setActorAim } from '../ass
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
+import {activeProjectilePower,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { buildNavGrid, computeFlowField, cellOf, segmentClear, steerPoint } from './arenaNav';
 import { COVER_BLOCK_PX, layoutArenaCover, resolveArenaRules, layoutArenaHazards, surfaceAt, navBlockRects, spawnRimPoints, SURFACE, isLethalSurface, arenaSurfaceKind, isStarryWorld } from './arenaHazards';
 import { drawArenaSurface, getArenaArtPlan } from './arenaSurface';
@@ -160,7 +161,7 @@ export default class ShooterMode extends BaseMode {
       scene.physics.add.collider(this.enemies, this.cover);
       scene.physics.add.overlap(this.projectiles, this.cover, (proj) => {
         if (!proj.active) return;
-        scene.fx?.projectileImpact(proj.x, proj.y);
+        projectileImpactFx(scene,proj);
         if (proj.deactivate) proj.deactivate();
       });
     }
@@ -178,7 +179,22 @@ export default class ShooterMode extends BaseMode {
         }
         shot.volley.hitBoss = true;
       }
-      scene.fx?.projectileImpact(proj.x, proj.y);
+      const power=proj._weaponPower;
+      projectileImpactFx(scene,proj);
+      if(power){
+        const origin={x:enemy.body.center.x,y:enemy.body.center.y};
+        applyPowerStatus(enemy,power,scene.time.now,proj.body.velocity.x);
+        if(power==='wind'&&enemy._powerStatus?.push){
+          const v=proj.body.velocity,mag=Math.hypot(v.x,v.y)||1;
+          enemy._powerStatus.push.vector={x:v.x/mag,y:v.y/mag};
+        }
+        if(power==='lightning'){
+          for(const target of chainTargets(origin,this.enemies.getChildren(),enemy,(a,b)=>this.hasLineOfSight(a.x,a.y,b.x,b.y))){
+            scene.fx?.burst(target.body.center.x,target.body.center.y,{color:powerEffect(power).color,count:6,speed:100,lifespan:200,gravityY:0});
+            this.damageEnemy(target);
+          }
+        }
+      }
       if (!shot?.targets || --shot.remaining === 0) proj.deactivate();
       else shot.targets.add(enemy);
       this.damageEnemy(enemy);
@@ -725,6 +741,16 @@ export default class ShooterMode extends BaseMode {
       setActorAim(enemy, heading);
     }
     this.boss?.update(time, delta);
+    // Same status rules as Action Quest; push follows the top-down shot vector.
+    for(const enemy of enemies){
+      if(!enemy.active||enemy._dying||!enemy.body?.enable||!enemy._powerStatus)continue;
+      const effect=advancePowerStatus(enemy,time);
+      for(let i=0;i<effect.damage&&enemy.active&&!enemy._dying;i++)this.damageEnemy(enemy);
+      if(!enemy.active||enemy._dying||!enemy.body?.enable)continue;
+      if(effect.slow<1)enemy.body.setVelocity(enemy.body.velocity.x*effect.slow,enemy.body.velocity.y*effect.slow);
+      const push=enemy._powerStatus.push?.vector;
+      if(push&&enemy!==this.boss?.fighter&&this.hasLineOfSight(enemy.x,enemy.y,enemy.x+push.x*28,enemy.y+push.y*28))enemy.body.setVelocity(push.x*190,push.y*190);
+    }
 
     // Hazards (the player). One-hit death is unchanged; a fall is instant, a burn
     // or drowning needs `lethalAfter` ms on the surface, so brushing an edge of a
@@ -886,20 +912,27 @@ export default class ShooterMode extends BaseMode {
     const textureKey = useDynamic ? 'dyn_projectile' : 'projectile';
     const center = Phaser.Math.Angle.Between(player.x, player.y, targetX, targetY);
     const volley = scene.loot?.has('triple') ? { hitBoss: false } : null;
-    const piercing = scene.loot?.has('pierce');
+    const power=activeProjectilePower(scene.gameConfig,scene.loot?.state);
+    const piercing = scene.loot?.has('pierce')||(power&&powerEffect(power.id).pierce>1);
     let fired = false;
     for (const offset of volley ? [0, -0.17, 0.17] : [0]) {
       const projectile = this.projectiles.get();
       if (!projectile) break;
-      projectile.setTexture(textureKey);
-      projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
       const angle = center + offset;
-      projectile.fireAt(player.x, player.y,
-        player.x + 100 * Math.cos(angle), player.y + 100 * Math.sin(angle), this.projectileSpeed);
-      projectile.lootShot = piercing ? { targets: new WeakSet(), remaining: 3 } : volley ? { volley } : null;
+      const aim={x:player.x+Math.max(200,this.fireRange)*Math.cos(angle),y:player.y+Math.max(200,this.fireRange)*Math.sin(angle)};
+      if(power){
+        const muzzle=weaponMuzzle(player.body,aim,power);
+        if(!this.hasLineOfSight(player.body.center.x,player.body.center.y,muzzle.x,muzzle.y))continue;
+        if(!launchWeaponProjectile(scene,projectile,power,muzzle,aim,Math.max(power.speed,this.projectileSpeed)))continue;
+      }else{
+        projectile.setTexture(textureKey);
+        projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1).setFlipX(false);
+        projectile.fireAt(player.x,player.y,aim.x,aim.y,this.projectileSpeed);
+      }
+      projectile.lootShot = piercing ? { targets:new WeakSet(),remaining:3,volley } : volley ? {volley} : null;
       fired = true;
     }
-    if (fired) {player._artAttackAt=scene.time.now;scene.audio?.play('arenaShot');}
+    if (fired) {player._artAttackAt=scene.time.now;if(!power)scene.audio?.play('arenaShot');}
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.
