@@ -1,3 +1,4 @@
+import {actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../combat/weaponProfiles.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import { questAttackCooldown } from '../combat/questAttackTiming.js';
 import { meleeSpacing } from '../combat/contact.js';
@@ -73,7 +74,8 @@ export default class EnemyCombat {
     const to = this.scene.player.body.center;
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     const { role } = state;
-    const ranged = role === 'ranged';
+    const weapon=actorWeapon(this.scene.gameConfig,role==='ranged'?'enemy_ranged':role==='chaser'?'enemy_chaser':'enemy');
+    const ranged = weapon?weapon.kind==='ranged':role === 'ranged';
     const { reach } = enemyRoles[role];
     const spacing = !ranged && this.sideView
       ? meleeSpacing(enemy.body, this.scene.player.body, reach) : null;
@@ -90,15 +92,31 @@ export default class EnemyCombat {
       } else state.swing = null;
     }
 
+    if(this.sideView&&state.weaponWindup){
+      const pending=state.weaponWindup;
+      if(this.scene.time.now>=pending.releaseAt){
+        state.weaponWindup=null;
+        if(enemy.active&&!enemy._dying&&enemy.body.enable&&this.clearLine(enemy.body.center,pending.aim,5))this.fire(enemy,pending.aim,pending.weapon);
+        state.wait=questAttackCooldown(this.scene.gameConfig.difficulty,role);
+      }
+      return true;
+    }
     if (this.sideView) {
       if (!canAttack || state.wait > 0 || !inReach || !this.clearLine(from, to, ranged ? 5 : 0)) return false;
       if (ranged) {
-        if (distance < MIN_SHOT_DISTANCE || !this.fire(enemy, to)) return false;
+        if(distance<MIN_SHOT_DISTANCE)return false;
+        if(weapon?.kind==='ranged'){
+          enemy._artAttackAt=this.scene.time.now;
+          state.weaponWindup={aim:{x:to.x,y:to.y},weapon,releaseAt:this.scene.time.now+releaseDelay(weapon)};
+          return true;
+        }
+        if(!this.fire(enemy,to))return false;
       } else {
         // Physics overlap already deals contact damage and respects shields.
         if (this.scene.physics.world.intersects(enemy.body, this.scene.player.body)) return false;
         state.swing = { angle: Math.atan2(to.y - from.y, to.x - from.x), time: 150 };
         this.scene.damagePlayer();
+        if(weapon)this.scene.audio?.play(weapon.sound);
       }
       state.wait = questAttackCooldown(this.scene.gameConfig.difficulty, role);
       state.justAttacked = true;
@@ -142,7 +160,13 @@ export default class EnemyCombat {
     return true;
   }
 
-  fire(enemy, aim) {
+  fire(enemy, aim, weapon=null) {
+    if(weapon?.kind==='ranged'){
+      const muzzle=weaponMuzzle(enemy.body,aim,weapon);
+      if(!this.clearLine(enemy.body.center,aim,5)||Math.hypot(aim.x-enemy.body.center.x,aim.y-enemy.body.center.y)<=Math.hypot(muzzle.x-enemy.body.center.x,muzzle.y-enemy.body.center.y))return false;
+      const bolt=this.shots.get();
+      return launchWeaponProjectile(this.scene,bolt,weapon,muzzle,aim);
+    }
     const from = enemy.body.center;
     const distance = Math.hypot(aim.x - from.x, aim.y - from.y);
     const offset = Math.max(enemy.body.halfWidth, enemy.body.halfHeight) + 12;
@@ -153,7 +177,7 @@ export default class EnemyCombat {
     };
     const bolt = this.shots.get();
     if (!bolt) return false;
-    bolt.setTexture(this.bolt).setDepth(5);
+    bolt.setTexture(this.bolt).setScale(1).setFlipX(false).setDepth(5);
     const speed = Math.min(this.pressure.projectileSpeed, Math.max(120, this.playerSpeed() * 1.35));
     bolt.fireAt(muzzle.x, muzzle.y, aim.x, aim.y, speed);
     const { body } = bolt;
