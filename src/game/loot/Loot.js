@@ -63,6 +63,7 @@ export default class Loot {
 
   spawn(type, x, y, lifetime = this.policy.lifetime) {
     if (type==='chest' && (!this.chestsEnabled||this.chestPlaced)) return null;
+    if (items[type]?.localArt&&this.scene.gameConfig.projectilePowersEnabled!==true)return null;
     if (!items[type]?.modes.includes(this.scene.gameConfig.gameType) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     const texture = pickupTexture(this.scene, this.skin, type);
     const pickup = this.group.get(x, y, texture);
