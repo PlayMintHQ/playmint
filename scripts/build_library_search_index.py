@@ -11,7 +11,12 @@ def add(path,records,status):
         row={'id':str(r.get('id',key)),'label':str(r.get('subject') or r.get('name') or r.get('path') or key)}
         for k in ('family','view','slot','role','kind','worlds','themes','aliases','keywords','subjectTerms','qualification','status','referenceOnly','artReview','technicalQA','width','height','sourcePage','sourceMember','medium'):
             if k in r:row[k]=r[k]
-        if r.get('frames'):row['animations']=list(r['frames'].get('clips',{}))
+        f=r.get('frames') or (r if isinstance(r.get('idleBox'),dict) else {})
+        if f:
+            row['animations']=list(f.get('clips',{}))
+            b=f.get('idleBox',{})
+            if all(isinstance(b.get(k),(float,int)) for k in ('left','right','top','bottom')):
+                row['nativeVisibleWidth']=b['right']-b['left'];row['nativeVisibleHeight']=b['bottom']-b['top']
         rows.append(row)
     sources.append({'source':str(path.relative_to(root)),'status':status,'records':rows})
 for folder in ('contextual-variants','source-detail-library','expanded-worlds','catalog-premium','catalog-offline','catalog-native-forest','catalog-retro-ruins','audio-library','native-source-library','native-animation-library'):
@@ -35,3 +40,22 @@ sources.append({'source':'full-pixel-atlas/manifest.json','status':'static-retro
 out={'version':1,'scope':'imported-runtime-indexes-only','sources':sources}
 (root/'library-search-index.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')))
 print('LIBRARY_SEARCH_REPORT '+json.dumps({'sources':len(sources),'records':sum(len(s['records']) for s in sources),'atlasRows':d['rows']}))
+
+# Diagnostic across all imported metadata. No claim that raw archives, artwork
+# quality, licensing or actual runtime animation have been fully validated.
+import re
+queries={'robot':r'robot|mech|android|trooper|soldier','drone':r'drone|uav|sentry','tank':r'tank|armored vehicle|armoured vehicle|panzer','boss':r'command tank|boss|heavy mech'}
+report={}
+for role,pattern in queries.items():
+    found=[]
+    for source in sources:
+        for record in source['records']:
+            text=' '.join(str(record.get(k,'')) for k in ('id','label','keywords','subjectTerms','sourceMember','aliases'))
+            if not re.search(pattern,text,re.I):continue
+            f=record.get('family');v=record.get('view')
+            if f!='cinematic' or v!='topdown':continue
+            visible=max(record.get('nativeVisibleWidth',0),record.get('nativeVisibleHeight',0))
+            found.append({'source':source['source'],'id':record['id'],'visible':visible,'referenceOnly':bool(record.get('referenceOnly')),'animations':record.get('animations',[])})
+    found.sort(key=lambda r:(-r['visible'],r['id']))
+    report[role]={'matches':len(found),'resolutionAndMotionCandidates':sum(r['visible']>=64 and ('attack' in r['animations'] or 'fire' in r['animations']) and not r['referenceOnly'] for r in found),'examples':found[:3]}
+print('CYBER_CAST_INVENTORY '+json.dumps({'scope':'imported metadata only; not art approval', 'roles':report},ensure_ascii=False),flush=True)
