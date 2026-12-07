@@ -1,3 +1,5 @@
+import {correctLibraryGame} from './game/assetPipeline/libraryCorrection.js';
+import {searchImportedLibraries,stampLibrarySearch} from './game/assetPipeline/librarySearch.js';
 import {makeStyleSession,sameStyleSession,resolveStyleVariant} from './game/assetPipeline/styleVariants.js';
 import { completeLibraryVisuals } from './game/assetPipeline/libraryCompletion.js';
 import { generateHybridCreator } from './game/assetPipeline/hybridCreator.js';
@@ -1112,7 +1114,8 @@ function App({ storedReview = null, reviewInstructions = null }) {
     setRegenState({progress:5,logs:['[STYLE] Checking qualified library and exact cache before any guarded generation.']});
     const progress=(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p??prev.progress,logs:[...prev.logs,msg]});
     try{
-      const changed=await resolveStyleVariant(base,family,{session,strictQuality:true,refresh,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:styleAiEnabled,qualifiedOnly:true,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)}),generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)})})});
+      const search=await searchImportedLibraries({...base,artFamily:family,artFamilyChoice:family},base.sourcePrompt,{onProgress:progress,cancelToken:token});
+      const changed=stampLibrarySearch(await resolveStyleVariant(base,family,{session,strictQuality:true,refresh,cancelToken:token,onProgress:progress,generate:(input,raw)=>generateHybridCreator(input,raw,{aiEnabled:styleAiEnabled,qualifiedOnly:true,offlinePremium:true,universal:true,cancelToken:token,onProgress:progress,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)}),generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,input.gameType)}),searchOptions:{enabled:false}})}),search);
       if(token.cancelled||editTokenRef.current!==token||liveParamsRef.current.saveRunId!==base.saveRunId)return {applied:false,summary:'Cancelled'};
       setLiveParams(changed);setGameKey(k=>k+1);setPresetKey('custom');setIsGameOver(false);setGameOverData(null);
       return {applied:true,summary:'Matching artwork applied. Level restarts with existing gameplay settings; visual review pending.'};
@@ -1124,16 +1127,17 @@ function App({ storedReview = null, reviewInstructions = null }) {
 
   const handlePromptGenerate = async (promptText) => {
     if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&(liveParams.catalogWorldPreview||liveParams.assetMeta?.assetPlan)){
-      const raw=promptText.trim();if(!raw)return {applied:false,summary:'Enter a new library-world prompt.'};
-      const token=beginEdit();setIsMenuOpen(false);setIsQuickEditOpen(false);
-      setRegenState({progress:5,logs:['[LIBRARY] Selecting native 2D art...']});
+      const raw=promptText.trim();if(!raw)return {applied:false,summary:'Enter a correction to the current game.'};
+      const token=beginEdit(),base=liveParamsRef.current;setIsMenuOpen(false);setIsQuickEditOpen(false);
+      setRegenState({progress:5,logs:['[LIBRARY] Searching imported resources for a targeted correction...']});
       try{
-        const result=await generateGameConfig(raw,()=>{},{mode:findGameMode(liveParams.gameType)?.key});
-        const config=await generateHybridCreator({...result.config,artFamilyChoice:liveParams.artFamilyChoice||liveParams.artFamily||'retro'},raw,{aiEnabled:!!import.meta.env.PLAYMINT_HYBRID_PREVIEW&&isGeminiConfigured()&&!readCacheOnlyFlag(),offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,result.config.gameType)}),generatePartial:completeLibraryVisuals,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(raw,result.config.gameType)}),cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p,logs:[...prev.logs,msg]})});
-        if(token.cancelled)return {applied:false,summary:'Cancelled'};
-        setGameKey(k=>k+1);setPresetKey('custom');setLiveParams(withNewGame(config));setIsGameOver(false);setGameOverData(null);
-        return {applied:true,summary:'New library world loaded.'};
-      }catch(err){if(!token.cancelled)window.dispatchEvent(new CustomEvent('playmint-error',{detail:{message:err.message}}));return {applied:false,summary:err.message};}
+        const result=await correctLibraryGame(base,raw,{aiEnabled:styleAiEnabled,generatePartial:completeLibraryVisuals,cancelToken:token,onProgress:(msg,p)=>setRegenState(prev=>prev&&{...prev,progress:p??prev.progress,logs:[...prev.logs,msg]})});
+        if(token.cancelled||editTokenRef.current!==token||liveParamsRef.current.saveRunId!==base.saveRunId)return {applied:false,summary:'Cancelled'};
+        if(!result.applied){setIsMenuOpen(true);return result;}
+        setLiveParams(result.config);setPresetKey('custom');
+        if(result.restart){setGameKey(k=>k+1);setIsGameOver(false);setGameOverData(null);}
+        return {applied:true,summary:result.summary};
+      }catch(err){if(!token.cancelled)setIsMenuOpen(true);return {applied:false,summary:err.message};}
       finally{endEdit(token);}
     }
     if (storedReview && liveParams.gameId === storedReview.gameId) {
