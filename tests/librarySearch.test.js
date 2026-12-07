@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {searchLibraryIndex,searchImportedLibraries,assetReuseReport,REUSE_TARGET} from '../src/game/assetPipeline/librarySearch.js';
+import {generateHybridCreator} from '../src/game/assetPipeline/hybridCreator.js';
+const config={gameType:'runner',artFamily:'retro',artFamilyChoice:'retro',themeKey:'forest',sourcePrompt:'forest'};
+const index={version:1,scope:'imported-runtime-indexes-only',sources:[{source:'atlas',rows:1409404,records:[{id:'baobab tree',label:'baobab tree',family:'retro'},{id:'rock',label:'rock',family:'retro'}]},{source:'audio',records:[{id:'jump',label:'jump',kind:'effect'}]},{source:'animations',records:[{id:'run',label:'run'}]}]};
+test('every prompt scans each source, with explicit scope and unchanged mode',async()=>{
+ let loads=0;const load=async()=>{loads++;return index;};
+ const a=await searchImportedLibraries(config,'village africain',{enabled:true,load});
+ const b=await searchImportedLibraries(config,'rochers',{enabled:true,load});
+ assert.equal(loads,2);assert.equal(a.sources.length,3);assert.equal(b.sources.length,3);
+ assert.equal(a.mode,'runner');assert.equal(a.sources[0].indexed,1409404);assert.ok(a.sources[0].candidates.some(x=>x.id==='baobab tree'));assert.ok(b.sources[0].candidates.some(x=>x.id==='rock'));assert.equal(a.rawArchivesFullyImported,false);
+});
+test('unavailable library index aborts before provider; no hidden spend',async()=>{
+ let paid=0;
+ await assert.rejects(generateHybridCreator(config,'unknown world',{universal:true,aiEnabled:true,searchOptions:{enabled:true,load:async()=>{throw Error('index unavailable');}},generateHybrid:async()=>{paid++;}}),/index unavailable/);
+ assert.equal(paid,0);
+});
+test('90/10 target is telemetry not a random spend quota; pending resources excluded',()=>{
+ const images={player:{},floor:{},enemy:{},collectible:{}};
+ const c={...config,preloadedImages:images,assetMeta:{slots:{player:{provider:'gemini',source:'cache'},floor:{provider:'catalog'},enemy:{provider:'gemini'},collectible:{provider:'catalog'}},assetPlan:{pendingSlots:['collectible']}}};
+ const r=assetReuseReport(c,null);
+ assert.equal(r.cache,1);assert.equal(r.library,1);assert.equal(r.gemini,1);assert.equal(r.total,3);assert.equal(r.reuseRate,2/3);assert.equal(r.target.reuse,.9);assert.equal(REUSE_TARGET.gemini,.1);
+});
+test('compiled metadata includes every imported source family and the entire atlas index',()=>{
+ const file=new URL('../public/assets/library-search-index.json',import.meta.url);
+ if(!existsSync(file))return;
+ const d=JSON.parse(readFileSync(file,'utf8'));
+ assert.equal(d.scope,'imported-runtime-indexes-only');
+ const atlas=d.sources.find(s=>s.source==='full-pixel-atlas/manifest.json');
+ assert.equal(atlas.rows,1409404);assert.equal(atlas.records.length,6194);
+ for(const prefix of ['catalog-native-forest','catalog-offline/illustrated','catalog-offline/cinematic','catalog-premium','contextual-variants','audio-library','source-detail-library','expanded-worlds'])assert.ok(d.sources.some(s=>s.source.startsWith(prefix)),prefix);
+ for(const s of d.sources)assert.ok(s.records.every(r=>!('png' in r)&&!('dataUrl' in r)));
+ const report=searchLibraryIndex(d,config,'Village africain avec monstres');
+ assert.equal(report.sources.length,d.sources.length);
+});
