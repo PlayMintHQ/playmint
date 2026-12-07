@@ -62,8 +62,8 @@ const sceneryRole=s=>/^(?:castle|cottage|lighthouse|igloo|windmill|obelisk|fount
 const translatedScenery=[
  [/\b(?:chateaux?|forteresses?)\b/g,'castle'],[/\b(?:phares?)\b/g,'lighthouse'],[/\b(?:moulins? a vent)\b/g,'windmill'],[/\b(?:maisons? hantees?)\b/g,'haunted house'],[/\b(?:igloos?)\b/g,'igloo'],[/\b(?:obelisques?)\b/g,'obelisk'],[/\b(?:fontaines?)\b/g,'fountain'],[/\b(?:cabanes? en bois|chalets?)\b/g,'log cabin'],[/\b(?:tentes? de camping)\b/g,'camping tent'],[/\b(?:baobabs?)\b/g,'baobab tree'],[/\b(?:acacias?)\b/g,'acacia tree'],[/\b(?:palmiers?)\b/g,'palm tree'],[/\b(?:cerisiers?)\b/g,'cherry tree'],[/\b(?:sapins?)\b/g,'fir tree'],[/\b(?:chenes?)\b/g,'oak tree']
 ];
-export function openAtlasSceneryPlan(plan,index){
- if(!plan?.supported||plan.family!=='retro'||plan.view!=='side'||plan.recipe||plan.namedCast.length||plan.qualityUpgrade)return null;
+export function openAtlasSceneryPlan(plan,index,{allowNamedCast=false}={}){
+ if(!plan?.supported||plan.family!=='retro'||plan.view!=='side'||plan.recipe||(!allowNamedCast&&plan.namedCast.length)||plan.qualityUpgrade)return null;
  let text=norm(plan.prompt);for(const [re,sub] of translatedScenery)text=text.replace(re,sub);
  // Do not claim a specific unsupported geography, futuristic/underwater world,
  // or physics mechanic can be satisfied by a generic foreground sprite.
