@@ -100,8 +100,12 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
       this.rotation = 0;
     }
 
+    if(this.active&&this._powerAnimation?.length&&!this.scene.isGamePaused&&!this.scene.isGameOver&&!this.scene.stageComplete){
+      const frame=Math.floor(Math.max(0,time-this._powerAnimationStart)/65)%this._powerAnimation.length;
+      if(frame!==this._powerFrame){this.setTexture(this._powerAnimation[frame]);this._powerFrame=frame;}
+    }
     if(this.active&&this._weaponPower&&time>=(this._powerTrailAt||0)&&!this.scene.isGamePaused&&!this.scene.isGameOver&&!this.scene.stageComplete){
-      this._powerTrailAt=time+110;
+      this._powerTrailAt=time+(this._powerAnimation?85:110);
       const a=this.rotation||0;
       this.scene.fx?.burst(this.x-Math.cos(a)*this.width*.35,this.y-Math.sin(a)*this.width*.35,{color:powerEffect(this._weaponPower).color,count:2,speed:25,lifespan:150,gravityY:0,scale:.34});
     }
@@ -119,7 +123,7 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
    */
   deactivate() {
     this.lootShot = null;
-    this._weaponPower=null;this._powerHits=null;this._powerRemaining=0;
+    this._weaponPower=null;this._powerAnimation=null;this._powerHits=null;this._powerRemaining=0;
     this.setActive(false);
     this.setVisible(false);
 
