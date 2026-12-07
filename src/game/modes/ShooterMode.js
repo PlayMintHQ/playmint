@@ -2,7 +2,7 @@ import { catalogActorSlot, fitCatalogActor, actorAim, setActorAim } from '../ass
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
-import {activeProjectilePower,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileImpactFx} from '../combat/weaponProfiles.js';
+import {activeProjectilePower,weaponProfile,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { buildNavGrid, computeFlowField, cellOf, segmentClear, steerPoint } from './arenaNav';
 import { COVER_BLOCK_PX, layoutArenaCover, resolveArenaRules, layoutArenaHazards, surfaceAt, navBlockRects, spawnRimPoints, SURFACE, isLethalSurface, arenaSurfaceKind, isStarryWorld } from './arenaHazards';
 import { drawArenaSurface, getArenaArtPlan } from './arenaSurface';
@@ -137,6 +137,7 @@ export default class ShooterMode extends BaseMode {
       runChildUpdate: true
     });
     this.collectibles = scene.physics.add.group();
+    if(scene.gameConfig.assetMeta?.modeReview==='cyber-arena'&&scene.gameConfig.assetMeta.reviewCast?.player==='source robot')this.playerWeaponArt=scene.add.graphics().setDepth(4);
     this.scorePickupOrdinal=0;
 
     // Arena cover (2026-11-04, client: "the map was almost empty apart from the
@@ -575,7 +576,8 @@ export default class ShooterMode extends BaseMode {
     enemy.health = 3;
     enemy.body.setAllowGravity(false);
     if (scene.catalogWorldPreview && role) {
-      fitCatalogActor(enemy,scene.gameConfig.assetMeta.slots[catalogActorSlot(texture,true)].frames,role==='heavy'?54:44,true);
+      const cyber=scene.gameConfig.assetMeta?.modeReview==='cyber-arena';
+      fitCatalogActor(enemy,scene.gameConfig.assetMeta.slots[catalogActorSlot(texture,true)].frames,cyber?(role==='heavy'?76:60):role==='heavy'?54:44,true,false,cyber?3.2:1.35);
       enemy.setCollideWorldBounds(true);
     } else if (role) {
       enemy.body.setCircle(role === 'heavy' ? 24 : 20, role === 'heavy' ? 3 : 7, role === 'heavy' ? 0 : 4);
@@ -662,6 +664,10 @@ export default class ShooterMode extends BaseMode {
       setActorAim(player, Phaser.Math.Angle.RotateTo(actorAim(player), travelAngle, this.turnRate * dt));
     }
     this.drawLockReticle(autoTarget);
+    if(this.playerWeaponArt){
+      const a=actorAim(player),dx=Math.cos(a),dy=Math.sin(a),x=player.body.center.x+dx*10-dy*7,y=player.body.center.y+dy*10+dx*7;
+      const g=this.playerWeaponArt;g.clear().lineStyle(10,0x142536,1).lineBetween(x,y,x+dx*23,y+dy*23).lineStyle(6,0x869eae,1).lineBetween(x,y,x+dx*21,y+dy*21).lineStyle(3,0x74e6ff,1).lineBetween(x+dx*14,y+dy*14,x+dx*25,y+dy*25);
+    }
 
     // Enemy AI: chase the player around cover (flow field, arenaNav.js), facing
     // its travel direction (rotate-at-render-time, like the player). Heading is
@@ -912,7 +918,7 @@ export default class ShooterMode extends BaseMode {
     const textureKey = useDynamic ? 'dyn_projectile' : 'projectile';
     const center = Phaser.Math.Angle.Between(player.x, player.y, targetX, targetY);
     const volley = scene.loot?.has('triple') ? { hitBoss: false } : null;
-    const power=activeProjectilePower(scene.gameConfig,scene.loot?.state);
+    const power=activeProjectilePower(scene.gameConfig,scene.loot?.state)||(scene.gameConfig.assetMeta?.modeReview==='cyber-arena'?weaponProfile('firearm'):null);
     const piercing = scene.loot?.has('pierce')||(power&&powerEffect(power.id).pierce>1);
     let fired = false;
     for (const offset of volley ? [0, -0.17, 0.17] : [0]) {
@@ -1036,6 +1042,7 @@ export default class ShooterMode extends BaseMode {
   }
 
   cleanup() {
+    this.playerWeaponArt?.destroy();this.playerWeaponArt=null;
     this.enemyCombat?.destroy();
     this.enemyCombat = null;
     if (this.removeArenaDebug) { this.removeArenaDebug(); this.removeArenaDebug = null; }
