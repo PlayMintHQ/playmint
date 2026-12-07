@@ -164,7 +164,7 @@ export class RunnerTerrain {
     const { gameConfig, progress, LOGICAL_FLOOR_Y, player } = mode.scene;
     const width = runnerGapWidth({
       speed: mode.baseSpeed, jump: gameConfig.jumpForce, gravity: gameConfig.gravity,
-      playerWidth: player.body.width, difficulty: gameConfig.difficulty, stage: progress.stage,
+      playerWidth: player.body.width, visualWidth: player.displayWidth, difficulty: gameConfig.difficulty, stage: progress.stage,
     });
     const spacing = runnerGapSpacing(mode.baseSpeed, gameConfig.difficulty, progress.stage);
     while (!this.finished && (!this.ground.length || this.ground.at(-1).right < through)) {
@@ -203,7 +203,7 @@ export class RunnerTerrain {
     const { mode } = this;
     const worldX = x - mode.scene.player.x + mode.distance;
     const { jumpForce, gravity } = mode.scene.gameConfig;
-    const safety = mode.runSpeed * (2 * jumpForce / gravity * 0.68 + 0.47) + 57;
+    const safety = mode.runSpeed * (2 * (jumpForce||750) / (gravity||1800) * 0.68 + 0.30) + Math.max(40,mode.scene.player.body.halfWidth);
     this.ensure(worldX + safety);
     return !this.gaps.some((gap) => worldX >= gap.left - safety && worldX <= gap.right + safety);
   }
@@ -213,7 +213,7 @@ export class RunnerTerrain {
     const { gameConfig, progress, player } = mode.scene;
     const width = runnerGapWidth({
       speed: mode.baseSpeed, jump: gameConfig.jumpForce, gravity: gameConfig.gravity,
-      playerWidth: player.body.width, difficulty: gameConfig.difficulty, stage: progress.stage,
+      playerWidth: player.body.width, visualWidth: player.displayWidth, difficulty: gameConfig.difficulty, stage: progress.stage,
     });
     for (const gap of this.gaps.slice()) {
       if (gap.right < mode.distance || gap.right - gap.left <= width) continue;
