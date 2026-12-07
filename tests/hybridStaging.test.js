@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
+import {hybridStagingReadiness,hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
 import {stagingAuthOrigin} from '../server/environmentIsolation.js';
 const now=Date.parse('2026-12-06T12:00:00Z');
 const id='11111111-2222-4333-8444-555555555555';
@@ -18,3 +18,10 @@ test('hybrid staging fail closed: branch, dedicated provider, independent ledger
 });
 
 test('library only is the default until explicit opt-in after recharge',()=>{assert.equal(hybridStagingConfigured({...env,PLAYMINT_LIBRARY_ONLY:undefined},now),false);assert.equal(geminiPaidAiIsPaused({...env,PLAYMINT_LIBRARY_ONLY:'1'},now),true);});
+
+test('staging readiness returns only missing requirement names and rejects reuse of a production key',()=>{
+ assert.deepEqual(hybridStagingReadiness(env,now),{ready:true,missing:[]});
+ const r=hybridStagingReadiness({...env,PLAYMINT_STAGING_GEMINI_API_KEY:'same-key',GEMINI_API_KEY:'same-key',PLAYMINT_LIBRARY_ONLY:'1'},now);
+ assert.equal(r.ready,false);assert.ok(r.missing.includes('dedicatedGeminiKey'));assert.ok(r.missing.includes('libraryOnlyOff'));assert.ok(!JSON.stringify(r).includes('same-key'));
+ assert.equal(hybridStagingConfigured({...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details'},now),true);
+});
