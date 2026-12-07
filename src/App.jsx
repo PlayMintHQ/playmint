@@ -25,7 +25,7 @@ import GameOverOverlay from './components/GameOverOverlay';
 import RegenOverlay from './components/RegenOverlay';
 import QuickEditOverlay from './components/QuickEditOverlay';
 import MobileControls from './components/MobileControls';
-import {actorWeapon} from './game/combat/weaponProfiles.js';
+import {actorWeapon,projectileHud} from './game/combat/weaponProfiles.js';
 import * as metrics from './game/metrics';
 import AuthDialog from './auth/AuthDialog';
 import { useAuth } from './auth/authContext';
@@ -1478,6 +1478,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
                 projectilesEnabled={!!liveParams.actionProjectileEnabled}
                 projectilePowersEnabled={liveParams.projectilePowersEnabled===true}
                 weapon={actorWeapon(liveParams)}
+                activePower={projectileHud(liveParams,runProgress?.loot||[])}
                 manualAim={!!liveParams.shooterManualAim}
               />
             )}
