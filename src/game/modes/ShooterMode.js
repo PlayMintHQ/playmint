@@ -534,8 +534,9 @@ export default class ShooterMode extends BaseMode {
     const { player } = this.scene;
     const roles = planEncounter(this.enemiesPerWave, this.currentWave + 1, this.encounterRoster);
     const p = this.arena?.platform || { x: 0, y: 0, width: this.worldWidth, height: this.worldHeight };
-    const initialRadius = Math.min(p.width, p.height) * 0.34;
-    const centerX = p.x + p.width / 2, centerY = p.y + p.height / 2;
+    const cyberReview=this.scene.gameConfig.assetMeta?.modeReview==='cyber-arena';
+    const initialRadius = cyberReview?Math.min(290,Math.min(p.width,p.height)*.34):Math.min(p.width,p.height)*.34;
+    const centerX = cyberReview?player.x:p.x+p.width/2, centerY = cyberReview?player.y:p.y+p.height/2;
     const grid = this.navGrid;
     const reachable = grid && computeFlowField(grid, player.x, player.y);
     const placed = [];
@@ -550,7 +551,7 @@ export default class ShooterMode extends BaseMode {
     // blind point that could overlap a hazard, cover, the player or another actor.
     const shift = this.currentWave * 0.71;
     let slot = 0;
-    for (const radius of [initialRadius, initialRadius * 1.25, initialRadius * 0.72]) {
+    for (const radius of [initialRadius, initialRadius * 1.25, initialRadius * 0.72,...(cyberReview?[initialRadius*1.7]:[])]) {
       for (let i = 0; i < 48 && slot < roles.length; i++) {
         const angle = shift + i * Math.PI * 2 / 48;
         const x = centerX + Math.cos(angle) * radius;
