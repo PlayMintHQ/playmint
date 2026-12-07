@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {weaponProfile,actorWeapon,activeProjectilePower,withProjectilePowers,releaseDelay,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileHud} from '../src/game/combat/weaponProfiles.js';
+import {weaponProfile,actorWeapon,activeProjectilePower,withProjectilePowers,releaseDelay,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileHud,modeProjectileProfile,installWeaponProjectile} from '../src/game/combat/weaponProfiles.js';
 import {generateSoundSamples} from '../src/game/audio/proceduralFallback.js';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -267,11 +267,11 @@ test('weapon-specific local audio is deterministic, distinct and audible',()=>{
 });
 test('profile projectile renderer gives distinct visible shapes with consistent collision sizing',()=>{
  const calls=[],keys=new Map();
- const scene={textures:{exists:k=>keys.has(k),createCanvas:(k,w,h)=>{const a=[];keys.set(k,{w,h,a});return {context:{fillStyle:'',fillRect(x,y,w,h){a.push([x,y,w,h,this.fillStyle]);}},refresh(){},setFilter(){}};}},audio:{play(c){calls.push(c);}}};
+ const scene={textures:{get:k=>keys.get(k),exists:k=>keys.has(k),createCanvas:(k,w,h)=>{const a=[];keys.set(k,{w,h,a});return {context:{fillStyle:'',fillRect(x,y,w,h){a.push([x,y,w,h,this.fillStyle]);}},refresh(){},setFilter(){}};}},audio:{play(c){calls.push(c);}}};
  const body={position:{x:1,y:2},setSize(w,h){this.width=w;this.height=h;},updateFromGameObject(){},prev:{copy(){}},prevFrame:{copy(){}},autoFrame:{copy(){}}};
  const bolt={body,setTexture(k){this.key=k;return this;},setScale(){return this;},setFlipX(){return this;},setDepth(){return this;},fireAt(...args){this.args=args;}};
  for(const id of ['bow','spectral','fire']){const p=weaponProfile(id);assert.ok(launchWeaponProjectile(scene,bolt,p,{x:20,y:20},{x:200,y:20}));assert.equal(bolt.key,'pm-weapon-'+p.projectile);assert.ok(body.width<p.width&&body.height<=p.height);assert.ok(keys.get(bolt.key).a.length>0);}
- assert.equal(keys.size,3);assert.deepEqual(calls,['bowRelease','spectralCast','fireCast']);
+ assert.equal(keys.size,6);assert.deepEqual(calls,['bowRelease','spectralCast','fireCast']);
  assert.equal(launchWeaponProjectile(scene,bolt,weaponProfile('sword'),{x:0,y:0},{x:1,y:0}),false);
 });
 
@@ -288,7 +288,8 @@ test('all preview quest heroes can fire secondary powers without losing their pr
  const unnamed=withProjectilePowers({gameType:'platformer',themeKey:'ice'});
  assert.equal(activeProjectilePower(unnamed).id,'ice');
  assert.equal(activeProjectilePower(unnamed,{effects:{projectile:{type:'power_fire',ms:1}}}).id,'fire');
- const other={gameType:'runner'};assert.equal(withProjectilePowers(other),other);
+ const runner=withProjectilePowers({gameType:'runner'});assert.equal(runner.projectilePowersEnabled,true);assert.equal(activeProjectilePower(runner),null);
+ const other={gameType:'unsupported'};assert.equal(withProjectilePowers(other),other);
 });
 
 
@@ -310,4 +311,33 @@ test('six elemental powers keep independent, bounded effects and live HUD',()=>{
  const target=x=>({active:true,body:{enable:true,center:{x,y:0}}});
  const near=target(40),next=target(80),far=target(200),blocked=target(10);
  assert.deepEqual(chainTargets({x:0,y:0},[far,next,near,blocked],null,(_,b)=>b.x!==10),[near,next]);
+});
+
+test('elemental tuning is shared across art families and adapted to mode pacing',()=>{
+ const old={fire:240,ice:410,lightning:560,poison:350,wind:440,energy:490,staff:360};
+ for(const [id,speed] of Object.entries(old)){
+  const p=weaponProfile(id);assert.equal(p.speed,Math.round(speed*1.30));assert.ok(releaseDelay(p)<=117);assert.equal(p.animated,true);
+  for(const mode of ['platformer','shooter','runner']){
+   const cfg=withProjectilePowers({gameType:mode,artFamily:'retro'});
+   const state={effects:{projectile:{type:'power_fire',ms:20000}}};
+   const a=activeProjectilePower(cfg,state);
+   for(const family of ['retro','illustrated','cinematic'])assert.deepEqual(activeProjectilePower({...cfg,artFamily:family},state),a);
+   assert.equal(a.id,'fire');assert.equal(a.speed,mode==='platformer'?312:mode==='shooter'?500:600);
+   assert.equal(releaseDelay(a),mode==='platformer'?117:0);
+  }
+  assert.equal(modeProjectileProfile(p,'platformer'),p);
+ }
+ assert.equal(activeProjectilePower(withProjectilePowers({gameType:'shooter'})),null);
+ assert.equal(activeProjectilePower(withProjectilePowers({gameType:'runner'})),null);
+ assert.equal(activeProjectilePower({gameType:'shooter',projectilePowersEnabled:false},{effects:{projectile:{type:'power_fire',ms:1000}}}),null);
+});
+test('four cached frames keep identical geometry and change the visible projectile',()=>{
+ const keys=new Map();const scene={visualDirection:{family:'retro'},textures:{exists:k=>keys.has(k),createCanvas:(k,w,h)=>{const a=[];keys.set(k,{w,h,a});return{context:{fillStyle:'',fillRect(...args){a.push([...args,this.fillStyle]);}},refresh(){},setFilter(){}};}}};
+ for(const id of ['fire','ice','lightning','poison','wind','energy']){
+  const p=weaponProfile(id),frames=Array.from({length:4},(_,i)=>installWeaponProjectile(scene,p,i));
+  assert.equal(new Set(frames).size,4);
+  assert.ok(frames.every(k=>keys.get(k).w===p.width&&keys.get(k).h===p.height));
+  assert.notDeepEqual(keys.get(frames[0]).a,keys.get(frames[1]).a);
+  assert.equal(installWeaponProjectile(scene,p,2),frames[2]);
+ }
 });
