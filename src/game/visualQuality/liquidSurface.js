@@ -6,7 +6,8 @@ export function liquidTexture(scene, kind) {
   // A flame pit uses existing burn physics, but its art is semantically fire.
   const prompt=String(scene.gameConfig?.sourcePrompt||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   if(kind==='lava'&&/\b(fire pits?|fire pools?|burning ground|fosses? de feu|brasier[s]?)\b/.test(prompt)&&!/\b(lava|lave|magma)\b/.test(prompt))kind='fire';
-  const supplied = contextualAssetKey(scene, 'surface', kind);
+  const nativeCastle=scene.gameConfig?.assetMeta?.nativeScenery?.recipe==='castle-exterior';
+  const supplied = nativeCastle&&kind==='water'?null:contextualAssetKey(scene, 'surface', kind);
   if (supplied) return supplied;
   const { family, world } = contextualWorld(scene.gameConfig, scene.visualDirection);
   const key = 'surface-flow-' + family + '-' + world + '-' + kind;
