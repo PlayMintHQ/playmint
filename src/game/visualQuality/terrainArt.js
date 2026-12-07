@@ -62,12 +62,20 @@ export function paintArenaMarkings(scene, width, height, palette) {
   const bright = mix(shade, 0xa46bcc, 0.54);
   if(scene.gameConfig?.assetMeta?.modeReview==='cyber-arena'){
     // Non-colliding painted street markings: never depict walls or walkable voids.
-    for(let x=70;x<width-70;x+=230){
-      g.fillStyle(0x152635,.26).fillRect(x-48,20,96,height-40);
-      g.fillStyle(0x78a9c5,.48).fillRect(x-46,20,2,height-40).fillRect(x+46,20,2,height-40);
-      for(let y=42;y<height-42;y+=86)g.fillStyle(0xc5c6ad,.58).fillRect(x-2,y,4,36);
-      for(let y=70;y<height-70;y+=255){g.fillStyle(0x40b8d4,.52).fillRect(x-46,y,18,3);g.fillStyle(0xc255b5,.50).fillRect(x+28,y,18,3);}
+    // Interconnected industrial districts rather than repeated motorway strips.
+    for(let x=100;x<width-65;x+=320){
+      g.fillStyle(0x111d2a,.22).fillRect(x-28,0,56,height);
+      g.fillStyle(0x4c879e,.24).fillRect(x-29,0,2,height).fillRect(x+27,0,2,height);
+      for(let y=90;y<height-90;y+=260){
+        g.fillStyle(0x203445,.58).fillRect(x-63,y-52,126,104);
+        g.lineStyle(2,0x597c91,.52).strokeRect(x-63,y-52,126,104);
+        g.fillStyle(0x41c7de,.65).fillRect(x-63,y-52,26,3).fillRect(x+37,y+49,26,3);
+        g.fillStyle(0xc255b5,.43).fillRect(x+60,y-38,3,18);
+        for(let i=0;i<5;i++)g.fillStyle(0x7694a4,.30).fillRect(x-18+i*9,y-12,5,24);
+      }
     }
+    for(let y=145;y<height-80;y+=300){g.fillStyle(0x182634,.27).fillRect(0,y-18,width,36);for(let x=28;x<width-15;x+=95)g.fillStyle(0x56b2c5,.36).fillRect(x,y,24,2);}
+    return;
   }
   const step = Math.max(104, Math.ceil(width / 24));
   const rowStep = Math.max(132, Math.ceil(height / 24));
