@@ -341,3 +341,19 @@ test('four cached frames keep identical geometry and change the visible projecti
   assert.equal(installWeaponProjectile(scene,p,2),frames[2]);
  }
 });
+
+test('mode review is isolated to exact expanded preview worlds; camera and runner speed stay bounded',async()=>{
+ const {reviewMode,reviewArenaZoom,runnerReviewSpeed,vehicleFrames,selectWinterForest}=await import('../src/game/assetPipeline/modePreviewRefinement.js');
+ const cfg={gameType:'shooter',autoSaveExempt:true,catalogWorldPreview:'offline-cinematic-v1',assetMeta:{expandedWorld:{id:'cinematic-cybercity'}}};
+ assert.equal(reviewMode(cfg),'cyber-arena');
+ assert.equal(reviewMode({...cfg,autoSaveExempt:false}),null);
+ assert.equal(reviewMode({...cfg,gameType:'platformer'}),null);
+ assert.equal(reviewMode({...cfg,gameType:'runner',assetMeta:{expandedWorld:{id:'retro-winter'}}}),'winter-runner');
+ assert.equal(reviewArenaZoom(360,720,2000,1500,.5,false),.5);
+ assert.ok(reviewArenaZoom(360,720,2000,1500,.5,true)>.8);
+ assert.equal(runnerReviewSpeed(350),290);assert.equal(runnerReviewSpeed(100),180);
+ const f=vehicleFrames();for(const a of ['run','walk','move','idle','fire','attack','hurt','death'])assert.ok(f.clips[a].every(i=>i>=0&&i<f.cols*f.rows));
+ assert.equal(selectWinterForest([]),null);
+ const layout=nativeBackdropLayout(360,720,620,768,240,'far',true);
+ assert.ok(layout.displayHeight>=620);
+});
