@@ -1,8 +1,8 @@
 import {searchImportedLibraries,stampLibrarySearch} from './librarySearch.js';
 import {requireQualifiedStyle} from './contextArtQuality.js';
-import {analyzeUniversalPrompt,canComposePrompt} from './universalPrompt.js';
+import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt} from './universalPrompt.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
-import {attachAtlasVariants} from './fullPixelAtlas.js';
+import {attachAtlasVariants,readAtlasSceneryIndex} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
 import {selectExpandedWorld,generateExpandedWorld,EXPANDED_WORLD_EXAMPLES} from './expandedWorlds.js';
@@ -21,6 +21,9 @@ function castFitsRoute(semantic,family,mode){
 // Source-backed preview packs are not commercially qualified packs. Only a
 // known matching prompt can use this explicit test-only route; never restyle
 // an unrelated world or call a pixel reconstruction "premium".
+// Keep a bounded staging-only set of decoded candidates for subsequent work.
+const preparedCandidates=new Map();
+export const getPreparedCandidates=(config,prompt)=>preparedCandidates.get(JSON.stringify([config.gameType,resolveFamily(config.artFamilyChoice||config.artFamily,prompt),prompt]));
 const cleanPrompt=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 export function matchingSourcePreview(config,prompt){
  const family=resolveFamily(config.artFamilyChoice||config.artFamily,prompt);
@@ -48,7 +51,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false}={}){
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,readAtlasIndex=readAtlasSceneryIndex}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
@@ -102,6 +105,40 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    const restored=applyNewGameSettings({...config,...cached.config,sourcePrompt:prompt,dynamicAssetUrls:true,preloadedImages:cached.preloadedImages,assetMeta:cached.assetMeta,loot:{...config.loot,version:1,chests:true}},overrides);
    if(qualifiedOnly)requireQualifiedStyle(restored,semantic.family);
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
+  }
+ }
+ if(choice.route==='unavailable'&&universal&&preparePartial&&!qualifiedOnly&&canPreparePrompt(semantic)){
+  // A named cast miss must not discard the independently resolved scenery.
+  // This is a staged candidate set, not a completed or playable game.
+  let partial;
+  try{
+   partial=await compose(config,semantic,{overrides,onProgress,cancelToken,prepareOnly:true});
+   const key=JSON.stringify([config.gameType,semantic.family,prompt]);
+   preparedCandidates.set(key,partial);
+   while(preparedCandidates.size>3)preparedCandidates.delete(preparedCandidates.keys().next().value);
+  }catch(e){if(e?.cancelled)throw e;onProgress?.('[LIBRARY] Partial environment unavailable; checking qualified slots.',76);}
+  if(partial?.ready?.length){
+   let staticActors=[];
+   try{
+    const m=await readAtlasIndex();
+    staticActors=semantic.namedCast.filter(s=>m.index?.[s]).map(s=>({subject:s,count:m.index[s].count,animated:false}));
+   }catch{/* Index unavailable: do not invent candidate counts. */}
+   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+   const report={environment:partial.environment,environmentInferred:!!partial.environmentInferred,action:partial.action,ready:partial.ready,missing:partial.missing,staticActors,commerciallyApproved:false};
+   // Query the qualified per-slot resolver too. If it finds a full pack,
+   // prefer that pack; otherwise retain the decoded source candidates.
+   if(typeof resolveLibraryOnly==='function'){
+    try{
+     const gen=await resolveLibraryOnly({config:{...config,artFamily:semantic.family},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true});
+     if(gen?.config?.gameType===config.gameType&&gen?.config?.artFamily===semantic.family&&gen?.assetMeta?.visualQuality?.coherence?.complete&&hasPremiumCoreImages(gen.preloadedImages,semantic.family,config.gameType)&&gen.preloadedImages?.loot_chest&&gen.preloadedImages?.loot_chest_open){
+      const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+      const coverage=await plan(result,prompt);
+      return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'library-cache-slots'}}};
+     }
+    }catch(e){if(e?.cancelled)throw e;report.qualifiedReusedSlots=e.reusedSlots||[];}
+   }
+   const e=Object.assign(Error('Library preparation: '+report.ready.length+' source slots ready for review; '+report.missing.length+' still need compatible artwork. No Gemini calls. The requested character will not be replaced silently.'),{kind:'library-partial',partialReport:report,missingSlots:report.missing,reusedSlots:report.ready});
+   throw e;
   }
  }
  if(choice.route==='unavailable'&&universal&&typeof resolveLibraryOnly==='function'){
