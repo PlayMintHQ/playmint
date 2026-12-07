@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hybridStagingReadiness,hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
-import {stagingAuthOrigin} from '../server/environmentIsolation.js';
+import {stagingAuthOrigin,isStagingAuthPreview,unsafeServiceSetting,isHybridStagingPreview} from '../server/environmentIsolation.js';
 const now=Date.parse('2026-12-06T12:00:00Z');
 const id='11111111-2222-4333-8444-555555555555';
 const env={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'engine/universal-assets-v2-current',PLAYMINT_STAGING_AI_ENABLED:'1',PLAYMINT_LIBRARY_ONLY:'0',SUPABASE_URL:stagingAuthOrigin,PLAYMINT_STAGING_SUPABASE_URL:stagingAuthOrigin,PLAYMINT_STAGING_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_ANON_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'test-only',PLAYMINT_STAGING_GEMINI_API_KEY:'test-only',PLAYMINT_AI_BUDGET_NAMESPACE:'staging-validation',PLAYMINT_GAME_ADMISSION_NAMESPACE:'staging-validation',PLAYMINT_STAGING_TESTER_ID:id,PLAYMINT_STAGING_AI_EXPIRES_AT:'2026-12-20T00:00:00Z'};
@@ -15,6 +15,17 @@ test('hybrid staging fail closed: branch, dedicated provider, independent ledger
  assert.equal(isHybridStagingTester({isAuth:true,userId:id},env),true);
  assert.equal(isHybridStagingTester({isAuth:false,userId:id},env),false);
  assert.equal(isHybridStagingTester({isAuth:true,userId:'other'},env),false);
+});
+
+test('staging auth can be bootstrapped without enabling paid AI or production services',()=>{
+ const auth={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_AUTH_ENABLED:'1',VITE_SUPABASE_URL:stagingAuthOrigin};
+ assert.equal(isStagingAuthPreview(auth),true);
+ assert.equal(isHybridStagingPreview(auth),false);
+ assert.equal(unsafeServiceSetting(auth),null);
+ assert.equal(geminiPaidAiIsPaused(auth,now),true);
+ assert.equal(unsafeServiceSetting({...auth,VITE_SUPABASE_URL:'https://pxtpktbykarmrigrvkth.supabase.co'}),'VITE_SUPABASE_URL');
+ assert.equal(unsafeServiceSetting({...auth,VERCEL_GIT_COMMIT_REF:'other'}),'VITE_SUPABASE_URL');
+ assert.equal(unsafeServiceSetting({...auth,BLOB_READ_WRITE_TOKEN:'blocked'}),'BLOB_READ_WRITE_TOKEN');
 });
 
 test('library only is the default until explicit opt-in after recharge',()=>{assert.equal(hybridStagingConfigured({...env,PLAYMINT_LIBRARY_ONLY:undefined},now),false);assert.equal(geminiPaidAiIsPaused({...env,PLAYMINT_LIBRARY_ONLY:'1'},now),true);});
