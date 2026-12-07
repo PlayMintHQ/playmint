@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import {powerEffect} from '../combat/weaponProfiles.js';
 
 export default class Projectile extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, x, y) {
@@ -99,6 +100,11 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
       this.rotation = 0;
     }
 
+    if(this.active&&this._weaponPower&&time>=(this._powerTrailAt||0)&&!this.scene.isGamePaused&&!this.scene.isGameOver&&!this.scene.stageComplete){
+      this._powerTrailAt=time+110;
+      const a=this.rotation||0;
+      this.scene.fx?.burst(this.x-Math.cos(a)*this.width*.35,this.y-Math.sin(a)*this.width*.35,{color:powerEffect(this._weaponPower).color,count:2,speed:25,lifespan:150,gravityY:0,scale:.34});
+    }
     if (this.lifespan > 0) {
       this.lifespan -= delta;
 
@@ -113,6 +119,7 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
    */
   deactivate() {
     this.lootShot = null;
+    this._weaponPower=null;this._powerHits=null;this._powerRemaining=0;
     this.setActive(false);
     this.setVisible(false);
 
