@@ -75,9 +75,9 @@ export default class EnemyCombat {
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     const { role } = state;
     const cyber=this.scene.gameConfig.assetMeta?.modeReview==='cyber-arena';
-    const weapon=actorWeapon(this.scene.gameConfig,role==='ranged'?'enemy_ranged':role==='chaser'?'enemy_chaser':'enemy')||(cyber&&role!=='chaser'?weaponProfile(role==='heavy'?'fire':'firearm'):null);
+    const weapon=actorWeapon(this.scene.gameConfig,role==='ranged'?'enemy_ranged':role==='chaser'?'enemy_chaser':'enemy')||(cyber&&role!=='chaser'?weaponProfile(role==='heavy'?'tankCannon':'dronePulse'):null);
     const ranged = weapon?weapon.kind==='ranged':role === 'ranged';
-    const reach=cyber&&role==='heavy'?315:enemyRoles[role].reach;
+    const reach=cyber?(role==='heavy'?315:role==='chaser'?260:enemyRoles[role].reach):enemyRoles[role].reach;
     const spacing = !ranged && this.sideView
       ? meleeSpacing(enemy.body, this.scene.player.body, reach) : null;
     const inReach = spacing ? spacing.distance <= spacing.reach : distance <= reach;
