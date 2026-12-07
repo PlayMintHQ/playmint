@@ -197,8 +197,8 @@ export const arenaViewPadFor = (edge) => (edge && edge !== 'wall' ? ARENA_VIEW_P
  * shows raw background past the world; the 0.5 floor keeps huge arenas readable on
  * small screens. Bounds extend ARENA_VIEW_PAD past the world on a void/water edge.
  */
-export function arenaZoom(viewW, viewH, worldW, worldH) {
-  return Math.max(viewW / worldW, viewH / worldH, 0.5);
+export function arenaZoom(viewW, viewH, worldW, worldH,minZoom=0.5) {
+  return Math.max(viewW / worldW, viewH / worldH, minZoom);
 }
 
 export function arenaViewport({ viewW, viewH, worldW, worldH, edge = 'wall' }) {
