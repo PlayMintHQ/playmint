@@ -1,6 +1,6 @@
 import {renderGeneratedAudio} from './proceduralFallback.js';
 import { resolveEffectCue } from './effectProfile.js';
-import { loadSourceAudio, selectSourceAudio, sourceAudioUrl } from './sourceAudioLibrary.js';
+import { loadSourceAudio, selectSourceAudio, sourceAudioUrl, sourceAudioPool } from './sourceAudioLibrary.js';
 const PREFS_KEY = 'playmint-audio-v1';
 const DEFAULTS = { music: 0.35, effects: 0.65, muted: false };
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
@@ -70,7 +70,13 @@ export class AudioManager {
       this.effectLoadFailed = false;
     }
     const session = { track, profile, paused, offset: 0, lastCue: new Map(), sourceContext, sourceCounts:new Map() };
-    if(sourceContext){this.sourceCatalog ??= loadSourceAudio((...args)=>this.scope.fetch(...args)).then(records=>{this.sourceRecords=records;return records;});}
+    if(sourceContext){
+      this.musicRotations??=new Map();
+      const key=[sourceContext.family,sourceContext.theme,sourceContext.mode].join('|');
+      session.musicRotationKey=key;session.musicIteration=this.musicRotations.get(key)||0;
+      if(!this.musicRotations.has(key)&&this.musicRotations.size>=64)this.musicRotations.delete(this.musicRotations.keys().next().value);
+      this.musicRotations.set(key,session.musicIteration+1);
+      this.sourceCatalog ??= loadSourceAudio((...args)=>this.scope.fetch(...args)).then(records=>{this.sourceRecords=records;return records;});}
     this.session = session;
     GESTURES.forEach((type) => this.scope.addEventListener(type, this.unlock, true));
     this.scope.document.addEventListener('visibilitychange', this.sync);
@@ -277,7 +283,8 @@ export class AudioManager {
     session.musicPending = true;
     if(session.sourceContext)await this.sourceCatalog;
     if(this.session!==session){session.musicPending=false;return;}
-    const chosen=this.sourceRecord(session,'music');
+    const pool=sourceAudioPool(this.sourceRecords,session.sourceContext,'music');
+    const chosen=this.sourceRecord(session,'music','',session.musicIteration||0);
     const cacheKey=chosen?.id||session.track;
     if (this.musicCache?.track !== cacheKey) {
       this.musicCache?.controller.abort();
@@ -285,11 +292,20 @@ export class AudioManager {
       this.musicCache = {
         track: cacheKey,
         controller,
-        load: chosen ? this.decodeSource(chosen).then(b=>b||this.decode(this.tracks[session.track],controller.signal)) : this.decode(this.tracks[session.track], controller.signal),
+        load: chosen ? this.decodeSource(chosen) : this.decode(this.tracks[session.track], controller.signal),
       };
     }
     const cache = this.musicCache;
-    const buffer = (await cache.load)||this.generatedBuffer(session,'music');
+    let buffer=await cache.load,libraryPlayed=!!(buffer&&chosen);
+    if(!buffer&&chosen){
+      for(let i=1;i<Math.min(pool.length,3);i++){
+        if(this.session!==session){session.musicPending=false;return;}
+        const alternate=this.sourceRecord(session,'music','',(session.musicIteration||0)+i);
+        buffer=await this.decodeSource(alternate);if(buffer){session.musicIteration+=i;libraryPlayed=true;break;}
+      }
+      if(!buffer)buffer=await this.decode(this.tracks[session.track],cache.controller.signal);
+    }
+    buffer ||= this.generatedBuffer(session,'music');
     session.musicPending = false;
     if (!buffer) {
       session.musicFailed = true;
@@ -300,10 +316,16 @@ export class AudioManager {
     try {
       const source = this.context.createBufferSource();
       source.buffer = buffer;
-      source.loop = true;
+      source.loop = !libraryPlayed || pool.length<2;
       source.connect(this.musicGain);
       session.music = { source, startTime: this.context.currentTime, duration: buffer.duration };
-      source.start(0, session.offset);
+      if(!source.loop)source.onended=()=>{
+        if(session.music?.source!==source)return;
+        session.music=null;source.disconnect();session.offset=0;session.musicIteration++;
+        if(session.musicRotationKey)this.musicRotations.set(session.musicRotationKey,session.musicIteration+1);
+        if(this.canPlay(session)&&!session.ended&&this.prefs.music)this.ensureMusic(session);
+      };
+      source.start(0, session.offset%buffer.duration);
     } catch {
       this.stopMusic(session);
       session.musicFailed = true;
