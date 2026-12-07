@@ -357,3 +357,18 @@ test('mode review is isolated to exact expanded preview worlds; camera and runne
  const layout=nativeBackdropLayout(360,720,620,768,240,'far',true);
  assert.ok(layout.displayHeight>=620);
 });
+
+test('source vehicle integrity and differentiated weapons',async()=>{
+ const {previewRecoveryKind,selectWinterLayers}=await import('../src/game/assetPipeline/expandedPreviewRecovery.js');
+ const cfg={gameType:'shooter',artFamily:'cinematic',assetMeta:{expandedWorld:{id:'cinematic-cybercity'}}};
+ assert.equal(previewRecoveryKind(cfg),'cyber-arena');assert.equal(previewRecoveryKind({...cfg,artFamily:'retro'}),null);
+ assert.equal(previewRecoveryKind({...cfg,gameType:'platformer'}),null);
+ assert.equal(selectWinterLayers([]),null);
+ const shots=['firearm','tankCannon','dronePulse'].map(weaponProfile);
+ assert.equal(new Set(shots.map(p=>p.projectile)).size,3);
+ assert.ok(shots[1].width>shots[0].width&&shots[1].speed<shots[0].speed);
+ for(const [role,pin] of [['heavy','55538623c85efbfc230d85c07027075f06245d06'],['ranged','e714b62eda985620da9bd764431c8cf36564ffce']]){
+  const bytes=readFileSync(new URL('../public/assets/visual-quality/arena-'+role+'.png',import.meta.url));
+  assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),pin);
+ }
+});
