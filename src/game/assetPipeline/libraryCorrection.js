@@ -6,7 +6,7 @@ import {preserveLibraryAssets} from './libraryFirstResolver.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const staticSlots=new Set(['background_far','floor','platform','obstacle','collectible','projectile','cover','rim','surround','hazard']);
+const staticSlots=new Set(['player','enemy','boss','background_far','floor','platform','obstacle','collectible','projectile','cover','rim','surround','hazard']);
 const cache=new WeakMap();
 const check=t=>{if(t?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
 export function correctionSearchPrompt(instruction,targets){
