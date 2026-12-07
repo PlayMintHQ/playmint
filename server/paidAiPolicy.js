@@ -26,21 +26,26 @@ export const paidAiIsPaused = (env = process.env, now = Date.now()) => isIsolate
 
 // Strictly opt-in, separate credentials, independent ledger, one approved tester.
 // Never turn on production AI or PixelLab from this staging policy.
-export function hybridStagingConfigured(env=process.env,now=Date.now()){
+// Diagnostic names only; never return environment values, keys or tester IDs.
+export function hybridStagingReadiness(env=process.env,now=Date.now()){
  const expiry=Date.parse(env.PLAYMINT_STAGING_AI_EXPIRES_AT||'');
  const nextMonth=new Date(now);nextMonth.setUTCDate(1);nextMonth.setUTCHours(0,0,0,0);nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
- return isHybridStagingPreview(env)&&env.PLAYMINT_LIBRARY_ONLY==='0'&&!operatorPausedAi(env)&&
- env.SUPABASE_URL===stagingAuthOrigin&&
- env.PLAYMINT_STAGING_SUPABASE_URL===stagingAuthOrigin&&
- /^sb_publishable_[a-zA-Z0-9_-]+$/.test(env.PLAYMINT_STAGING_PUBLISHABLE_KEY||'')&&
- env.SUPABASE_ANON_KEY===env.PLAYMINT_STAGING_PUBLISHABLE_KEY&&
- !!String(env.SUPABASE_SERVICE_ROLE_KEY||'').trim()&&
- !!String(env.PLAYMINT_STAGING_GEMINI_API_KEY||'').trim()&&
- env.PLAYMINT_AI_BUDGET_NAMESPACE==='staging-validation'&&
- env.PLAYMINT_GAME_ADMISSION_NAMESPACE==='staging-validation'&&
- /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.PLAYMINT_STAGING_TESTER_ID||'')&&
- Number.isFinite(expiry)&&expiry>now&&expiry<=nextMonth.getTime();
+ const requirements={
+  deployment:isHybridStagingPreview(env),
+  libraryOnlyOff:env.PLAYMINT_LIBRARY_ONLY==='0',
+  operatorNotPaused:!operatorPausedAi(env),
+  stagingDatabase:env.SUPABASE_URL===stagingAuthOrigin&&env.PLAYMINT_STAGING_SUPABASE_URL===stagingAuthOrigin,
+  stagingPublicKey:/^sb_publishable_[a-zA-Z0-9_-]+$/.test(env.PLAYMINT_STAGING_PUBLISHABLE_KEY||'')&&env.SUPABASE_ANON_KEY===env.PLAYMINT_STAGING_PUBLISHABLE_KEY,
+  stagingServiceRole:!!String(env.SUPABASE_SERVICE_ROLE_KEY||'').trim(),
+  dedicatedGeminiKey:!!String(env.PLAYMINT_STAGING_GEMINI_API_KEY||'').trim()&&(!env.GEMINI_API_KEY||env.PLAYMINT_STAGING_GEMINI_API_KEY!==env.GEMINI_API_KEY),
+  independentLedger:env.PLAYMINT_AI_BUDGET_NAMESPACE==='staging-validation'&&env.PLAYMINT_GAME_ADMISSION_NAMESPACE==='staging-validation',
+  authorizedTester:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.PLAYMINT_STAGING_TESTER_ID||''),
+  validExpiry:Number.isFinite(expiry)&&expiry>now&&expiry<=nextMonth.getTime()
+ };
+ const missing=Object.keys(requirements).filter(k=>!requirements[k]);
+ return {ready:missing.length===0,missing};
 }
+export function hybridStagingConfigured(env=process.env,now=Date.now()){return hybridStagingReadiness(env,now).ready;}
 export const isHybridStagingTester=(identity,env=process.env)=>!!(identity?.isAuth&&identity.userId&&identity.userId===env.PLAYMINT_STAGING_TESTER_ID);
 export const geminiPaidAiIsPaused=(env=process.env,now=Date.now())=>isHybridStagingPreview(env)?!hybridStagingConfigured(env,now):paidAiIsPaused(env,now);
 export function respondPaidAiPaused(res) {
