@@ -5,6 +5,9 @@ const icons = {
   heart: ['.22..22.', '23322332', '23333332', '.233332.', '..2332..', '...22...'],
   shield: ['..2222..', '.233332.', '.231132.', '.231132.', '..2332..', '...22...'],
   melee: ['.....32.', '....332.', '...332..', '.2332...', '..321...', '.32.2...', '22......'],
+  power_fire: ['....2...','...22...','..2332..','.233332.','.233332.','..2332..','...22...'],
+  power_ice: ['....3...','...323..','..32223.','.322223.','..3223..','...33...','....3...'],
+  power_lightning: ['....33..','...33...','..33....','..3333..','....33..','...33...','..33....'],
   triple: ['.....3..', '...333..', '.22223..', '........', '..33333.', '.222222.', '.....3..'],
   rapid: ['..2..2..', '...2..2.', '....2..2', '....3..3', '...3..3.', '..3..3..'],
   pierce: ['....3...', '.....3..', '.223333.', '.3333333', '.....3..', '....3...'],
@@ -40,7 +43,7 @@ export function pickupTexture(scene, skin, type) {
   const tex = scene.textures.createCanvas(key, 28, 28);
   const ctx = tex.context;
   const palette = skins[skin];
-  const color = { heart: '#ff688e', shield: palette.ward, gem: palette.gem }[type] || palette.boost;
+  const color = { heart: '#ff688e', shield: palette.ward, gem: palette.gem, power_fire:'#fa783b',power_ice:'#69ceff',power_lightning:'#ffe16a' }[type] || palette.boost;
   ctx.fillStyle = '#181528';
   ctx.fillRect(2, 5, 24, 18);
   ctx.fillRect(5, 2, 18, 24);
