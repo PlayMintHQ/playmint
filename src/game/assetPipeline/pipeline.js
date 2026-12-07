@@ -1,3 +1,4 @@
+import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -735,6 +736,7 @@ async function generateAssetsInRun({
   boundedQuestUpgrade = false,
   legacyReference = null,
   anchorPremiumPack = false,
+  motionTargets = null,
   composition = null,
   // Designer's description of the hero ("a hooded runner in red boots") — PixelLab needs a
   // noun phrase of what the character LOOKS like next to the reference frame.
@@ -2226,12 +2228,12 @@ async function generateAssetsInRun({
   });
   await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
-  if(anchorEnabled&&runState.gameType==='runner'&&!meta.player?.motionVerified)throw new Error('Runner animation did not pass the movement check.');
+  if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw new Error('Runner animation did not pass the movement check.');
   if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
     const overhead=runState.gameType==='shooter';
-    if(!overhead&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
-    for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
-    for(const slot of ['player','enemy','boss']){
+    if(!overhead&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
+    if(!motionTargets)for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
+    for(const slot of motionTargets||['player','enemy','boss']){
       if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
       if(['cache','catalog'].includes(meta[slot]?.source)&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)continue;
       const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
@@ -2414,9 +2416,10 @@ export function generateGameAssets(options) {
   return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
 }
 
-async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBases=[], libraryOnly=false }) {
+async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBases=[], libraryOnly=false,preparedCandidates=null }) {
   // Resolve compatible library and cached slots even when Gemini is unavailable.
   const noPaid=libraryOnly||!gemini.isGeminiConfigured();
+  if(preparedCandidates&&!import.meta.env.PLAYMINT_HYBRID_PREVIEW)throw Error('Prepared source completion requires guarded staging.');
   gemini.resetUsageTally();
   const designInput={admission,userPrompt,gameType:config.gameType,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
   // In the isolated library-first path, build deterministic identities before any paid text call.
@@ -2548,9 +2551,11 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const libraryIndex=premium?await readPremiumLibrary():[];
   const catalogRecords=await loadDirectLibraryRecords(libraryIndex,direction,finalPrompts,{slots,adapter,loadImage,cancelToken});
   const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt,catalogRecords}):{};
-  const reusable=Object.keys(reused);
-  const initialPreloadedImages=Object.fromEntries(reusable.map(s=>[s,reused[s].image]));
-  const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));
+  const prepared=preparedSourcePlan(preparedCandidates,config,userPrompt,slots);
+  const previewSourceSlots=prepared.reused.filter(s=>!reused[s]);
+  const reusable=[...new Set([...Object.keys(reused),...previewSourceSlots])];
+  const initialPreloadedImages={...prepared.images,...Object.fromEntries(Object.keys(reused).map(s=>[s,reused[s].image]))};
+  const initialMeta={...prepared.meta,...Object.fromEntries(Object.keys(reused).map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]))};
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
   if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)onProgress('[LIBRARY] Missing or incompatible visual slots: '+(slots.join(', ')||'none')+'.',null);
   if(cancelToken?.cancelled)throw cancelledError();
@@ -2600,7 +2605,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     designSource: design.source,
     design: compactDesign(design),
     ...(reused.background_far?{libraryAnchor:reused.background_far.anchor}:{}),
-    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reused.background_far?.entryId|| (legacyReferenceUsed ? legacyReference?.id : null),requiredExtraSlots:allRequestedSlots.filter(s=>['cover','rim','surround','hazard',...CHEST_SLOTS].includes(s))}) },
+    visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reused.background_far?.entryId|| (legacyReferenceUsed ? legacyReference?.id : null),previewSourceSlots,requiredExtraSlots:allRequestedSlots.filter(s=>['cover','rim','surround','hazard',...CHEST_SLOTS].includes(s))}) },
     // The art director's verdict on this prompt's arena rules (shooter only; the
     // runtime guards it with `src` so cache reuse across prompts can't inherit it).
     ...(design.arena ? { arena: design.arena } : {}),
@@ -2615,7 +2620,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   };
   assertSlotCompleteness(allRequestedSlots, preloadedImages, meta);
   if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
-  if(contextArt&&!skipSlots.length)requireQualifiedStyle({...config,sourcePrompt:userPrompt||config.sourcePrompt,artFamily:direction.family,preloadedImages,assetMeta},direction.family);
+  if(contextArt&&!skipSlots.length&&!previewSourceSlots.length)requireQualifiedStyle({...config,sourcePrompt:userPrompt||config.sourcePrompt,artFamily:direction.family,preloadedImages,assetMeta},direction.family);
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };
 }
 
