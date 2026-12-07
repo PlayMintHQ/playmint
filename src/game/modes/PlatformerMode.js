@@ -1,3 +1,4 @@
+import {actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../combat/weaponProfiles.js';
 import { planQuestObstacles } from './questObstacles.js';
 import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
@@ -34,7 +35,8 @@ export default class PlatformerMode extends BaseMode {
     
     // Feature hooks for future combat implementation
     this.enemyCount = this.scene.gameConfig.actionEnemyCount ?? 5;
-    this.projectilesEnabled = this.scene.gameConfig.actionProjectileEnabled || false;
+    this.weapon=actorWeapon(this.scene.gameConfig);
+    this.projectilesEnabled = this.weapon?this.weapon.kind==='ranged':this.scene.gameConfig.actionProjectileEnabled || false;
     
     // World width. The CONFIG owns it, not the theme: the level is generated
     // from config.worldWidth (geminiService builds the chain out to
@@ -604,6 +606,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   melee() {
+    if(this.weapon?.kind==='ranged')return this.fireWeapon();
     if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete) return;
     if (this.meleeCooldown > 0) return;   // Respect cooldown
 
@@ -616,7 +619,8 @@ export default class PlatformerMode extends BaseMode {
       atk.damage = this.scene.loot?.has('melee') ? 2 : 1;
       this.scene.player._artAttackAt=this.scene.time.now;
       // Dynamic players are anchored at the feet. Use the body center for the hitbox.
-      const offsetX = isFacingLeft ? -72 : 72;
+      const reach=this.weapon?.reach||72;
+      const offsetX = isFacingLeft ? -reach : reach;
       atk.swing(
         this.scene.player.x + offsetX,
         this.scene.player.body.center.y,
@@ -625,10 +629,10 @@ export default class PlatformerMode extends BaseMode {
       if (this.meleePlayback?.start(isFacingLeft)) {
         // Its animation still runs to release the original hitbox back to the pool.
         atk.setVisible(false);
-        this.scene.audio?.play('punch');
+        this.scene.audio?.play(this.weapon?.sound||'punch');
         return;
       }
-      this.scene.audio?.play('melee');
+      this.scene.audio?.play(this.weapon?.sound||'melee');
     }
 
     // Legacy characters keep the feedback flash and visible slash.
@@ -636,7 +640,23 @@ export default class PlatformerMode extends BaseMode {
     this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
   }
 
+  fireWeapon(){
+    const scene=this.scene,player=scene.player,p=this.weapon;
+    if(p?.kind!=='ranged'||scene.isGameOver||scene.isGamePaused||scene.stageComplete||this.meleeCooldown>0||!player?.active)return;
+    this.meleeCooldown=this.MELEE_COOLDOWN_MS;
+    player._artAttackAt=scene.time.now;
+    const sign=player.flipX?-1:1;
+    this.weaponTimer=scene.time.delayedCall(releaseDelay(p),()=>{
+      this.weaponTimer=null;
+      if(scene.isGameOver||scene.isGamePaused||scene.stageComplete||!player.active||!player.body?.enable)return;
+      const aim={x:player.body.center.x+sign*500,y:player.body.center.y};
+      const muzzle=weaponMuzzle(player.body,aim,p);
+      const bolt=this.projectiles.get();if(bolt)launchWeaponProjectile(scene,bolt,p,muzzle,aim);
+    });
+  }
+
   shoot() {
+    if(this.weapon)return this.weapon.kind==='ranged'?this.fireWeapon():undefined;
     if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete || !this.projectilesEnabled) return;
     
     // Retrieve an inactive projectile from the pool
@@ -858,7 +878,8 @@ export default class PlatformerMode extends BaseMode {
     }
     this.jumpForce = newConfig.actionJumpHeight || 600;
     this.enemyCount = newConfig.actionEnemyCount ?? 5;
-    this.projectilesEnabled = !!newConfig.actionProjectileEnabled;
+    this.weapon=actorWeapon(newConfig);
+    this.projectilesEnabled = this.weapon?this.weapon.kind==='ranged':!!newConfig.actionProjectileEnabled;
     this.moveSpeed = newConfig.actionWalkSpeed || ACTION_WALK_SPEED_DEFAULT;
     
     if (newConfig.actionGravity !== oldConfig.actionGravity) {
@@ -1089,6 +1110,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.weaponTimer?.remove(false);this.weaponTimer=null;
     this.platformLips?.destroy();
     this.platformLips = null;
     this.terrain?.destroy();
