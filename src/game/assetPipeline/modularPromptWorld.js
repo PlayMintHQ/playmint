@@ -121,7 +121,7 @@ export async function composePromptWorld(config,plan,{overrides,onProgress,cance
   const missing=required.filter(s=>!ready.includes(s));
   const images=Object.fromEntries(ready.map(s=>[s,out.preloadedImages[s]]));
   const meta=Object.fromEntries(ready.map(s=>[s,out.assetMeta.slots[s]]));
-  return {version:1,environment:plan.world,environmentInferred:plan.environmentInferred,action:plan.action,regionalHero:plan.regionalHero,ready,missing,preloadedImages:images,meta,commerciallyApproved:false};
+  return {version:1,mode:config.gameType,family:plan.family,prompt:String(plan.prompt).trim(),themeKey:w.theme,environment:plan.world,environmentInferred:plan.environmentInferred,action:plan.action,regionalHero:plan.regionalHero,ready,missing,preloadedImages:images,meta,commerciallyApproved:false};
  }
  onProgress?.('[PROMPT] '+Object.keys(selected).length+' source categories assembled; animated cast remains a placeholder pending contextual qualification.',92);
  return out;
