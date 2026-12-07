@@ -375,6 +375,12 @@ const CreatorPanel = ({
           {liveParams.assetMeta?.styleStudy && <p className="pm-beta-setting-help" role="status">Experimental style reconstruction of this game, not a certified premium art pack.</p>}
           {styleResult && <p className="pm-beta-setting-help" role="status">{styleResult}</p>}
         </SettingsGroup>}
+        {liveParams.assetMeta?.librarySearch && <SettingsGroup title="Library search · test report">
+          <small>{liveParams.assetMeta.librarySearch.search.sourceCount} imported indexes searched for the last request. Raw archives are not all converted.</small>
+          <p>Resolved visuals: {liveParams.assetMeta.librarySearch.total} · Library: {liveParams.assetMeta.librarySearch.library} · Cache: {liveParams.assetMeta.librarySearch.cache} · Gemini: {liveParams.assetMeta.librarySearch.gemini} · Other: {liveParams.assetMeta.librarySearch.other}</p>
+          <small>Production goal: ≥90% reuse, ≤10% new Gemini assets; not a per-game quota.</small>
+          {!!liveParams.assetMeta.librarySearch.pending.length && <p>Still unresolved: {liveParams.assetMeta.librarySearch.pending.join(', ')}</p>}
+        </SettingsGroup>}
         <SettingsGroup title="Gameplay & difficulty">
           {isCustom ? (
             <ModeSliders controls={[DIFFICULTY_CONTROL]} liveParams={liveParams} onSliderChange={handleDifficultyChange} />
