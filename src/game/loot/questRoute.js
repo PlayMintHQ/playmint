@@ -15,7 +15,7 @@ export function planQuestRouteLoot({ lanes=[], solids=[], startX=0, endX, stage=
   }
   const order=stage===1?['melee','heart','shield']:['heart','melee','shield'];
   if(chests)order.push('chest');
-  if(powers)order.push(stage===1?'power_fire':'power_ice',stage===1?'power_ice':'power_lightning');
+  if(powers)order.push(...(stage===1?['power_fire','power_ice']:stage===2?['power_lightning','power_poison']:['power_wind','power_energy']));
   const placed=[];
   order.forEach((type,index)=>{
     const fractions=powers?(chests?[.12,.47,.86,.67,.28,.72]:[.12,.47,.86,.28,.72]):(chests?[.18,.45,.82,.65]:[.18,.5,.82]);
