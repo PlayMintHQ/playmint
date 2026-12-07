@@ -8,7 +8,7 @@ import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from 
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
-import { isPremiumFamily, premiumPackContract, referenceInstruction } from '../visualQuality/coherence.js';
+import { isPremiumFamily, premiumPackContract, referenceInstruction, premiumCoreSlots } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit.js';
 /**
  * Asset generation pipeline — the single entry point for every generation path
@@ -2546,6 +2546,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     for(const slot of CHEST_SLOTS){finalPrompts[slot]=buildFinalPrompt(slot,design.subjects,design.styleGuide,{gameType:config.gameType});slots.push(slot);}
   }
   slots=[...new Set(slots)];
+  if(preparedCandidates&&config.gameType==='runner')slots=slots.filter(s=>premiumCoreSlots(config.gameType).includes(s==='player_sheet'?'player':s));
   const allRequestedSlots=[...slots];
   const adapter={geometryFor:runtimeReuseGeometry,requiredStatesFor:runtimeRequiredStates,neutralFor:runtimeNeutralSlot};
   const libraryIndex=premium?await readPremiumLibrary():[];
@@ -2575,7 +2576,11 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,libraryReferences,
   });
   for(const [slot,ref] of Object.entries(libraryReferences)){if(meta[slot]?.provider==='gemini'&&meta[slot]?.libraryReferenceApplied&&preloadedImages[slot]){const {dataUrl,...provenance}=ref;meta[slot].libraryReference=provenance;}}
-  await auditGeneratedSprites(preloadedImages, meta, direction);
+  // Existing decoded source candidates retain their original pixels. Audit the
+  // newly generated and independently qualified assets, not the retained source art.
+  const auditImages=Object.fromEntries(Object.entries(preloadedImages).filter(([s])=>!previewSourceSlots.includes(s)));
+  await auditGeneratedSprites(auditImages, meta, direction);
+  for(const s of Object.keys(preloadedImages))if(!previewSourceSlots.includes(s)){if(auditImages[s])preloadedImages[s]=auditImages[s];else delete preloadedImages[s];}
   if (cancelToken?.cancelled) throw cancelledError();
   // Which surface the hazard texture shows — the scene only uses it for that kind.
   if (hazardSurface && meta.hazard) meta.hazard.kind = hazardSurface;
@@ -2758,7 +2763,8 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
   gemini.resetUsageTally();
   const motionTargets=targetedAnimation?targetedMotionSlots(config.gameType,slots):null;
   if(targetedAnimation&&!import.meta.env.PLAYMINT_HYBRID_PREVIEW)throw Error('Targeted animation is restricted to guarded staging.');
-  const design = await designRedraw({ config, instruction, slots, admission });
+  const design = targetedAnimation?localDesign({userPrompt:config.sourcePrompt+'; requested correction: '+instruction,gameType:config.gameType,themeKey:config.themeKey,assetDesignDirections:null}):await designRedraw({ config, instruction, slots, admission });
+  if(targetedAnimation&&config.assetMeta?.design?.styleGuide)design.styleGuide={...config.assetMeta.design.styleGuide};
   const direction = makeArtDirection(config, design);
   if(targetedAnimation&&motionTargets.length){for(const slot of motionTargets)design.subjects[slot]=String(design.subjects[slot]||'')+'; explicit requested correction: '+String(instruction).slice(0,400)+'; preserve the current world and requested role.';}
   design.styleGuide = { ...design.styleGuide, artDirection: direction };
