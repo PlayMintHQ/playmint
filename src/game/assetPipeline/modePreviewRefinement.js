@@ -33,28 +33,29 @@ async function image(c){const im=new Image();im.src=c.toDataURL('image/png');awa
 const metaSource=r=>({sourceMember:r.sourceMember,archiveSha256:r.archiveSha256,sha256:r.sha256});
 function winterize(im,depth){
  const {c,x}=canvas(im.naturalWidth||im.width,im.naturalHeight||im.height);
- x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+ x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data,original=new Uint8ClampedArray(p);
  for(let y=0;y<c.height;y++)for(let xx=0;xx<c.width;xx++){
-  const i=(y*c.width+xx)*4;if(!p[i+3])continue;
+  const i=(y*c.width+xx)*4;if(original[i+3]<120){p[i+3]=0;continue;}p[i+3]=255;
   const l=.25*p[i]+.55*p[i+1]+.20*p[i+2];
-  const exposed=y===0||p[i-4*c.width+3]<25;
+  const exposed=y>0&&original[i-4*c.width+3]<120;
   const snow=depth!=='far'&&exposed&&y>c.height*.12;
-  const q=snow?Math.max(173,l+70):l*.76+(depth==='far'?65:32);
+  const q=Math.min(232,Math.round((snow?Math.max(176,l+70):l*.76+(depth==='far'?65:32))/12)*12);
   p[i]=Math.min(255,q*.83);p[i+1]=Math.min(255,q+5);p[i+2]=Math.min(255,q+24);
  }x.putImageData(d,0,0);return c;
 }
-function repeat(x,im,w,y){for(let i=0;i<w;i+=im.width)x.drawImage(im,i,y);}
+function repeat(x,im,w,h){const count=Math.max(1,Math.round(w/im.width));const cell=w/count;const hh=Math.round(im.height*cell/im.width);for(let i=0;i<count;i++)x.drawImage(im,Math.round(i*cell),h-hh,Math.round((i+1)*cell)-Math.round(i*cell),hh);}
 async function winterRunner(config,fetcher){
  const refs=selectWinterForest(await readNativeSourceIndex(fetcher,'sources'));if(!refs)return config;
  const art=Object.fromEntries(await Promise.all(Object.entries(refs).map(async([k,r])=>[k,winterize(await verifiedNativeImage(r,fetcher),k==='back'?'far':'near')])));
  const W=768,far=canvas(W,240),mid=canvas(W,224),near=canvas(W,96);
- const sky=far.x.createLinearGradient(0,0,0,240);sky.addColorStop(0,'#829dbb');sky.addColorStop(1,'#c7e0ee');far.x.fillStyle=sky;far.x.fillRect(0,0,W,240);
- repeat(far.x,art.back,W,16);repeat(mid.x,art.trees,W,0);
+ for(let y=0;y<240;y+=8){const q=Math.round(y/240*8)*5;far.x.fillStyle='rgb('+(130+q)+','+(157+q)+','+(187+q)+')';far.x.fillRect(0,y,W,8);}
+ repeat(far.x,art.back,W,240);repeat(mid.x,art.trees,W,224);
  // A sparse foreground with transparent surroundings, not a second panorama.
- for(const x of [40,300,550])near.x.drawImage(art.rocks,0,art.rocks.height-96,art.rocks.width,96,x,0,art.rocks.width,96);
- for(const x of [140,460])mid.x.drawImage(art.front,x,0);
+ // The front tree is clipped at the top in the original source; omit it.
+ // Original local pixel shrubs, with no rectangular opaque crop.
+ for(let j=0;j<12;j++){const x=j*64+((j*17)%19),y=96,h=12+(j*13)%18;near.x.fillStyle='#426175';near.x.fillRect(x+12,y-h,5,h);near.x.fillStyle='#537b8c';for(let k=0;k<4;k++)near.x.fillRect(x+5-k*2,y-h+5+k*4,19+k*4,4);near.x.fillStyle='#d5edf3';near.x.fillRect(x+10,y-h+2,10,3);near.x.fillRect(x+4,y-h+11,16,2);}
  const floor=canvas(128,64);floor.x.drawImage(winterize(config.preloadedImages.floor,'near'),0,0,128,64);
- floor.x.fillStyle='#536b82';floor.x.fillRect(0,9,128,3);
+ floor.x.fillStyle='#41596e';floor.x.fillRect(0,9,128,55);for(let y=12;y<64;y+=4)for(let x=0;x<128;x+=4){floor.x.fillStyle=['#354b60','#405a6e','#4a6578','#557184'][((x*13+y*7+(x^y)*3)%17)%4];floor.x.fillRect(x,y,4,4);}
  floor.x.fillStyle='#e2f4fb';floor.x.fillRect(0,0,128,7);
  floor.x.fillStyle='#b9dbe9';for(let i=0;i<128;i+=8)floor.x.fillRect(i,7,5,2+(i%3));
  const obstacle=canvas(64,64);const ox=obstacle.x;
@@ -62,9 +63,9 @@ async function winterRunner(config,fetcher){
  ox.fillStyle='#6489a3';ox.beginPath();ox.moveTo(9,43);ox.lineTo(20,25);ox.lineTo(43,18);ox.lineTo(54,34);ox.lineTo(34,39);ox.lineTo(26,55);ox.lineTo(12,59);ox.fill();
  ox.fillStyle='#e2f4fb';ox.beginPath();ox.moveTo(15,31);ox.lineTo(20,25);ox.lineTo(43,18);ox.lineTo(51,29);ox.lineTo(33,34);ox.lineTo(23,30);ox.fill();
  const made={background_far:far.c,background_mid:mid.c,background_near:near.c,floor:floor.c,obstacle:obstacle.c};
- const sources={background_far:[metaSource(refs.back)],background_mid:[metaSource(refs.trees),metaSource(refs.front)],background_near:[metaSource(refs.rocks)],floor:config.assetMeta.slots.floor.sources||[]};
+ const sources={background_far:[metaSource(refs.back)],background_mid:[metaSource(refs.trees)],background_near:[],floor:config.assetMeta.slots.floor.sources||[]};
  const images={...config.preloadedImages},slots={...config.assetMeta.slots};
- for(const [slot,c] of Object.entries(made)){images[slot]=await image(c);slots[slot]={...slots[slot],provider:'catalog',role:slot,family:'retro',view:'side',width:c.width,height:c.height,medium:'native-layer-composite-preview',sources:sources[slot]||[],qualification:'preview-candidate-not-commercially-approved',...(slot==='obstacle'?{originalLocalArt:true}:{})};}
+ for(const [slot,c] of Object.entries(made)){images[slot]=await image(c);slots[slot]={...slots[slot],provider:'catalog',role:slot,family:'retro',view:'side',width:c.width,height:c.height,medium:'native-layer-composite-preview',sources:sources[slot]||[],qualification:'preview-candidate-not-commercially-approved',...(['obstacle','background_near'].includes(slot)?{originalLocalArt:true}:{})};}
  return {...config,runSpeed:runnerReviewSpeed(config.runSpeed),preloadedImages:images,assetMeta:{...config.assetMeta,sourcePreviewOnly:true,slots,modeReview:'winter-runner',nativeScenery:{version:1,recipe:'winter-forest',layers:3,commerciallyApproved:false,skyColor:0x829dbb,groundColor:0x536b82,sourceReview:'pending'}}};
 }
 // Original 2D overhead mechanical designs. Distinct silhouettes, materials,
