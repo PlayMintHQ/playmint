@@ -1,7 +1,7 @@
 import {searchImportedLibraries,stampLibrarySearch} from './librarySearch.js';
 import {requireQualifiedStyle} from './contextArtQuality.js';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt} from './universalPrompt.js';
-import {recoverExpandedPreview} from './expandedPreviewRecovery.js';
+import {attachGenreQuality} from '../modes/genreQuality.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
 import {attachAtlasVariants,readAtlasSceneryIndex} from './fullPixelAtlas.js';
 import {attachContextualVariants} from './contextualVariants.js';
@@ -78,8 +78,8 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
   if(allowSourcePreview&&!aiEnabled&&choice.route==='expanded'){
    // Prefer the existing vehicle sources; fall back to the explicit local preview if unavailable.
-   if(base.assetMeta?.expandedWorld?.id==='cinematic-cybercity'&&base.gameType==='shooter')base=await recoverExpandedPreview(base);
-   if(!base.assetMeta?.modeReview)base=await refineExpandedMode(base);
+   // Never mix tiny legacy actors with a new higher-resolution cast.
+   base=await refineExpandedMode(base);
    if(base.assetMeta?.modeReview)onProgress?.('[LIBRARY] Mode-specific composition ready for gameplay review.',93);
   }
   const coverage=await plan(base,prompt);
@@ -206,6 +206,6 @@ export async function generateHybridCreator(config,prompt,options={}){
  const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
  try{
   const result=await generateHybridCreatorCore(config,prompt,options);
-  return stampLibrarySearch(result,search);
+  return stampLibrarySearch(attachGenreQuality(result),search);
  }catch(error){if(search&&!error?.cancelled)error.librarySearch=search;throw error;}
 }
