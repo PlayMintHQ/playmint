@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {weaponProfile,actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../src/game/combat/weaponProfiles.js';
+import {weaponProfile,actorWeapon,activeProjectilePower,withProjectilePowers,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../src/game/combat/weaponProfiles.js';
 import {generateSoundSamples} from '../src/game/audio/proceduralFallback.js';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -274,3 +274,20 @@ test('profile projectile renderer gives distinct visible shapes with consistent 
  assert.equal(keys.size,3);assert.deepEqual(calls,['bowRelease','spectralCast','fireCast']);
  assert.equal(launchWeaponProjectile(scene,bolt,weaponProfile('sword'),{x:0,y:0},{x:1,y:0}),false);
 });
+
+test('all preview quest heroes can fire secondary powers without losing their primary weapon',()=>{
+ const cfg=withProjectilePowers({gameType:'platformer',themeKey:'forest',assetMeta:{sourcePreviewOnly:true,combatProfiles:{version:1,slots:{player:'sword'}},slots:{player:{frames:{clips:{attack:[1,2,3]}}}}}});
+ assert.equal(cfg.actionProjectileEnabled,true);
+ assert.equal(actorWeapon(cfg).id,'sword');
+ assert.equal(activeProjectilePower(cfg).id,'bladeWave');
+ for(const [type,id] of [['power_fire','fire'],['power_ice','ice'],['power_lightning','lightning']]){
+  assert.equal(activeProjectilePower(cfg,{effects:{projectile:{type,ms:1000}}}).id,id);
+  assert.equal(actorWeapon(cfg).id,'sword');
+ }
+ assert.equal(activeProjectilePower(cfg,{effects:{projectile:{type:'power_fire',ms:0}}}).id,'bladeWave');
+ const unnamed=withProjectilePowers({gameType:'platformer',themeKey:'ice'});
+ assert.equal(activeProjectilePower(unnamed).id,'ice');
+ assert.equal(activeProjectilePower(unnamed,{effects:{projectile:{type:'power_fire',ms:1}}}).id,'fire');
+ const other={gameType:'runner'};assert.equal(withProjectilePowers(other),other);
+});
+
