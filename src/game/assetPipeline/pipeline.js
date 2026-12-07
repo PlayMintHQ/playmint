@@ -2414,14 +2414,13 @@ export function generateGameAssets(options) {
   return withGameAdmission(options.admission, (admission) => generateGameAssetsInRun({ ...options, admission }));
 }
 
-async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBases=[] }) {
-  if (!gemini.isGeminiConfigured()) {
-    throw new Error('No Gemini API key configured — AI asset generation requires a key.');
-  }
+async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = () => {}, cancelToken = null, skipSlots = [], admission, legacyReference = null, sharedWorldBases=[], libraryOnly=false }) {
+  // Resolve compatible library and cached slots even when Gemini is unavailable.
+  const noPaid=libraryOnly||!gemini.isGeminiConfigured();
   gemini.resetUsageTally();
   const designInput={admission,userPrompt,gameType:config.gameType,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
   // In the isolated library-first path, build deterministic identities before any paid text call.
-  const design = import.meta.env.PLAYMINT_FIXTURE_PREVIEW ? localDesign(designInput) : await designAssetPrompts(designInput);
+  const design = (noPaid||import.meta.env.PLAYMINT_FIXTURE_PREVIEW) ? localDesign(designInput) : await designAssetPrompts(designInput);
   const contextArt=config.contextualArtQuality===true?applyContextualArtBrief(design,config,userPrompt||config.sourcePrompt):null;
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
   if(!contextArt&&direction&&isDefaultAssetDirections(config,userPrompt)){
@@ -2554,13 +2553,19 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const initialMeta=Object.fromEntries(reusable.map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]));
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
   if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)onProgress('[LIBRARY] Missing or incompatible visual slots: '+(slots.join(', ')||'none')+'.',null);
-  const libraryReferences=await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
+  if(cancelToken?.cancelled)throw cancelledError();
+  if(noPaid&&slots.length){
+    const missingSlots=slots.map(s=>s==='player_sheet'?'player':s);
+    const error=Object.assign(new Error('Compatible individual artwork is still missing: '+missingSlots.join(', ')+'. Gemini is disabled; no paid generation was attempted.'),{kind:'library-slot-miss',missingSlots,reusedSlots:reusable});
+    throw error;
+  }
+  const libraryReferences=noPaid?{}:await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
   if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
   const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:['runner','shooter'].includes(config.gameType)?['collectible']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
-  const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = await generateAssets({
+  const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = noPaid ? {preloadedImages:initialPreloadedImages,meta:initialMeta,backgroundAnchored:!!reused.background_far?.anchor,legacyReferenceUsed:false} : await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,libraryReferences,
   });
