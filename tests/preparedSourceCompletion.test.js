@@ -41,6 +41,18 @@ test('default neutral props are reused only when no specific object is requested
  delete p.meta.projectile.defaultFunctionalProp;
  assert.deepEqual(preparedSourcePlan(p,config,prompt,['collectible','projectile']).reused,['collectible']);
 });
+test('explicit atlas pickup can survive a partial preview without a paid redraw or qualifying the whole pack',()=>{
+ const text='A pirate collects purple crystals',p={...prepared(),prompt:text};
+ p.ready.push('collectible');
+ p.preloadedImages.collectible={width:64,height:64};
+ p.meta.collectible={provider:'catalog',role:'collectible',family:'retro',view:'neutral',width:64,height:64,atlasRow:42,atlasSubject:'crystal',atlasCaption:'purple crystal',preparedExplicitPickup:true,qualification:'preview-candidate-not-commercially-approved',sourceArchiveSha256:'6c9771d1f0db422d7f360f3104bef1fc3cfebf87b6caba2dc7b1a6c1bcb7f24b'};
+ const result=preparedSourcePlan(p,config,text,['collectible','player_sheet']);
+ assert.deepEqual(result.reused,['collectible']);
+ assert.equal(result.meta.collectible.previewSourceOnly,true);
+ assert.deepEqual(result.missing,['player_sheet']);
+ p.meta.collectible.sourceArchiveSha256='bad';
+ assert.deepEqual(preparedSourcePlan(p,config,text,['collectible']).reused,[]);
+});
 test('existing actor motion pipeline is scoped to the requested runtime role',()=>{
  assert.deepEqual(targetedMotionSlots('platformer',['player_sheet','floor','enemy','enemy']),['player','enemy']);
  assert.deepEqual(targetedMotionSlots('runner',['player_sheet','enemy','boss']),['player']);
