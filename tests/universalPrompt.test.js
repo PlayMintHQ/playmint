@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {weaponProfile,actorWeapon,activeProjectilePower,withProjectilePowers,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../src/game/combat/weaponProfiles.js';
+import {weaponProfile,actorWeapon,activeProjectilePower,withProjectilePowers,releaseDelay,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileHud} from '../src/game/combat/weaponProfiles.js';
 import {generateSoundSamples} from '../src/game/audio/proceduralFallback.js';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -291,3 +291,23 @@ test('all preview quest heroes can fire secondary powers without losing their pr
  const other={gameType:'runner'};assert.equal(withProjectilePowers(other),other);
 });
 
+
+test('six elemental powers keep independent, bounded effects and live HUD',()=>{
+ const cfg=withProjectilePowers({gameType:'platformer',themeKey:'forest'});
+ for(const id of ['fire','ice','lightning','poison','wind','energy']){
+  assert.equal(activeProjectilePower(cfg,{effects:{projectile:{type:'power_'+id,ms:1000}}}).id,id);
+  const hud=projectileHud(cfg,[{type:'power_'+id,seconds:12}]);assert.equal(hud.id,id);assert.equal(hud.seconds,12);assert.ok(hud.symbol);
+  assert.ok(generateSoundSamples('effect',weaponProfile(id).sound,{family:'retro'}).samples.some(x=>Math.abs(x)>.01));
+ }
+ assert.equal(projectileHud(cfg,[]).seconds,null);
+ const enemy={active:true};
+ applyPowerStatus(enemy,'fire',0);assert.equal(advancePowerStatus(enemy,599).damage,0);assert.equal(advancePowerStatus(enemy,600).damage,1);
+ applyPowerStatus(enemy,'ice',700);assert.equal(advancePowerStatus(enemy,700).slow,.55);
+ applyPowerStatus(enemy,'poison',700);assert.equal(advancePowerStatus(enemy,1700).damage,2);
+ applyPowerStatus(enemy,'wind',1700,-1);assert.equal(advancePowerStatus(enemy,1750).push,-190);
+ assert.equal(advancePowerStatus(enemy,2000).push,0);assert.equal(advancePowerStatus(enemy,2500).slow,1);
+ assert.equal(powerEffect('energy').pierce,3);
+ const target=x=>({active:true,body:{enable:true,center:{x,y:0}}});
+ const near=target(40),next=target(80),far=target(200),blocked=target(10);
+ assert.deepEqual(chainTargets({x:0,y:0},[far,next,near,blocked],null,(_,b)=>b.x!==10),[near,next]);
+});
