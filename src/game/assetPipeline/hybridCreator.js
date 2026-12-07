@@ -128,6 +128,12 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    preparedCandidates.set(key,partial);
    while(preparedCandidates.size>3)preparedCandidates.delete(preparedCandidates.keys().next().value);
   }catch(e){if(e?.cancelled)throw e;onProgress?.('[LIBRARY] Partial environment unavailable; checking qualified slots.',76);}
+  // A verified, explicitly generic source cast can launch in the guarded
+  // review route without sending a paid request or saving unapproved assets.
+  if(allowSourcePreview&&partial?.previewGame&&isCatalogWorldPreview(partial.previewGame)){
+   onProgress?.('[LIBRARY] Original pixel animation preview ready. No Gemini calls.',95);
+   return partial.previewGame;
+  }
   if(partial?.ready?.length&&aiEnabled){
    const key=JSON.stringify([config.gameType,semantic.family,prompt]);
    const cached=completedPreviewCandidates.get(key);
