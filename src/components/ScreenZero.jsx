@@ -1,7 +1,7 @@
 import { OFFLINE_PREMIUM_EXAMPLES } from '../game/assetPipeline/offlinePremiumCreator.js';
 import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.js';
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
-import { generateHybridCreator } from '../game/assetPipeline/hybridCreator.js';
+import { generateHybridCreator, getPreparedCandidates } from '../game/assetPipeline/hybridCreator.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
@@ -62,7 +62,8 @@ const getRandomDifficulty = () => {
 
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
   const libraryQuery=new URLSearchParams(location.search).get('library');
-  const hybridEnabled=!!import.meta.env.PLAYMINT_HYBRID_PREVIEW && isGeminiConfigured();
+  const libraryReview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && libraryQuery==='only';
+  const hybridEnabled=!!import.meta.env.PLAYMINT_HYBRID_PREVIEW && isGeminiConfigured() && !libraryReview;
   const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (hybridEnabled||libraryQuery!=='legacy');
   const useNativeCatalog=catalogCreatorPreview|| (!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!currentConfig?.catalogWorldPreview);
   const [catalogError,setCatalogError]=useState('');
@@ -553,12 +554,14 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
           const kind=classifyGenerationError(generationFailureCause(err));
           const searched=err.librarySearch?.sourceCount;
           const details=searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'';
+          const prepared=previewConfig&&kind!=='safety'&&kind!=='invalid-request'?getPreparedCandidates(previewConfig,text):null;
+          const review=prepared?.ready?.length?prepared:null;
           const reason=(err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message||describeFailure(err))+details;
           setPartialReport(err.partialReport||null);setCatalogError(reason);
           // Offer the same explicit playable fallback as the release, never
           // claim built-in art matches the requested world or save it as a new asset.
           if(previewConfig&&kind!=='safety'&&kind!=='invalid-request'){
-            setFallbackChoice({reason,kind,config:previewConfig,retry:()=>{setFallbackChoice(null);processPrompt(text);},themeKey:THEME_KEYS.includes(previewConfig.themeKey)?previewConfig.themeKey:pickRandomTheme(),guestLimit:isGuestLimit(err),boot:cfg=>{const safe=applyNewGameSettings({...cfg,autoSaveExempt:true},creationOverrides);if(isOverlay){setTransitionPhase('done');onGenerate('custom',safe);}else onStartTransition(safe);}});
+            setFallbackChoice({reason,kind,config:previewConfig,review,retry:()=>{setFallbackChoice(null);processPrompt(text);},themeKey:THEME_KEYS.includes(previewConfig.themeKey)?previewConfig.themeKey:pickRandomTheme(),guestLimit:isGuestLimit(err),boot:cfg=>{const safe=applyNewGameSettings({...cfg,autoSaveExempt:true},creationOverrides);if(isOverlay){setTransitionPhase('done');onGenerate('custom',safe);}else onStartTransition(safe);}});
           }else resetToPrompt();
         }
       }finally{if(!token.cancelled)setIsGenerating(false);}
@@ -843,11 +846,22 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   {fallbackChoice.reason}
                 </p>
                 <QuotaOffer authStatus={authStatus} message={fallbackChoice.reason} />
+                {fallbackChoice.review && <section aria-label="Prepared library artwork" style={{margin:'1rem 0'}}>
+                  <h3>Library artwork preview</h3>
+                  <p>{fallbackChoice.review.ready.length} prepared slots · {fallbackChoice.review.missing.length} unresolved. These are source candidates, not a finished game or commercially approved art.</p>
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
+                    {fallbackChoice.review.ready.filter(slot=>fallbackChoice.review.preloadedImages[slot]?.src).map(slot=><figure key={slot} style={{margin:0,minWidth:0,gridColumn:slot==='background_far'?'1 / -1':undefined}}>
+                      <img src={fallbackChoice.review.preloadedImages[slot].src} alt={slot.replaceAll('_',' ')} style={{width:'100%',maxHeight:slot==='background_far'?280:120,objectFit:'contain',imageRendering:'pixelated',background:'#222'}}/>
+                      <figcaption>{slot.replaceAll('_',' ')}</figcaption>
+                    </figure>)}
+                  </div>
+                  <p>Still missing: {fallbackChoice.review.missing.join(', ').replaceAll('_',' ')}.</p>
+                </section>}
                 <div className="pm-route__actions">
                   {fallbackChoice.guestLimit && canSignIn && (
                     <button type="button" className="pm-btn pm-btn-primary" data-testid="guest-limit-signin" onClick={() => openSignIn()}>Sign in to continue</button>
                   )}
-                  {mayRetryGeneration(fallbackChoice.kind) && !fallbackChoice.reason.includes('provider declined this content') && <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
+                  {!libraryReview && mayRetryGeneration(fallbackChoice.kind) && !fallbackChoice.reason.includes('provider declined this content') && <button type="button" className="pm-btn pm-btn-muted" onClick={() => {
                     setFallbackChoice(null);
                     fallbackChoice.retry();
                   }}>Try again</button>}
