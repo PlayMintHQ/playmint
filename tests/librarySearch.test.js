@@ -35,3 +35,9 @@ test('compiled metadata includes every imported source family and the entire atl
  const report=searchLibraryIndex(d,config,'Village africain avec monstres');
  assert.equal(report.sources.length,d.sources.length);
 });
+
+test('keyless unmatched Creator uses individual library/cache resolver after exact miss, never paid generator',async()=>{
+ const log=[];const error=Object.assign(Error('Missing individual artwork'),{missingSlots:['player']});
+ await assert.rejects(generateHybridCreator({...config,artFamily:'illustrated',artFamilyChoice:'illustrated'},'Floating glass kingdom',{universal:true,qualifiedOnly:true,aiEnabled:false,searchOptions:{enabled:true,load:async()=>index},restoreExact:async()=>{log.push('exact');return null;},resolveLibraryOnly:async o=>{log.push('slots');assert.equal(o.libraryOnly,true);assert.equal(o.cacheOnlyOverride,true);assert.equal(o.config.contextualArtQuality,true);assert.equal(o.config.gameType,'runner');throw error;},generateHybrid:async()=>{log.push('paid');throw Error('must never run');}}),e=>e===error&&e.librarySearch.sourceCount===3&&e.missingSlots[0]==='player');
+ assert.deepEqual(log,['exact','slots']);
+});
