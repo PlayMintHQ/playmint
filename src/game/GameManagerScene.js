@@ -1,7 +1,7 @@
 import { nativePixelFrame } from './assetPipeline/nativePixelFacing.js';
 import { isCatalogWorldPreview, catalogActorSlot, fitCatalogActor } from './assetPipeline/catalogWorldPreview.js';
 import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
-import {nativeBackdropLayout,nativeBackdropEnabled} from './visualQuality/nativeBackdropLayout.js';
+import {nativeBackdropLayout,nativeBackdropEnabled,nativeBackdropX} from './visualQuality/nativeBackdropLayout.js';
 import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
@@ -853,7 +853,8 @@ export default class GameManagerScene extends Phaser.Scene {
 
   drawBackground(width, height) {
     this.bgGraphics.clear();
-    this.bgGraphics.fillStyle(0x0a0f16, 1);
+    const nativeSky=nativeBackdropEnabled(this.gameConfig,this.catalogWorldPreview)?this.gameConfig.assetMeta.nativeScenery.skyColor:null;
+    this.bgGraphics.fillStyle(Number.isInteger(nativeSky)&&nativeSky>=0&&nativeSky<=0xffffff?nativeSky:0x0a0f16, 1);
     this.bgGraphics.fillRect(-width, -height, width * 3, height * 3);
   }
 
@@ -967,11 +968,12 @@ export default class GameManagerScene extends Phaser.Scene {
       for(const [i,role] of ['far','mid','near'].entries()){
         const key='dyn_bg_'+role,source=this.textures.get(key).getSourceImage();
         const layout=nativeBackdropLayout(width,height,groundY,source.width,source.height,role);
-        const sprite=this.add.tileSprite(width/2,layout.y,layout.width,layout.displayHeight,key).setOrigin(.5,1).setScrollFactor(0).setDepth(-10+i);
-        sprite.tileScaleX=layout.scale;sprite.tileScaleY=layout.scale;
-        sprite.tilePositionX=layout.offset;
-        sprite.__nativeBackdropRole=role;sprite.__nativeBackdropOffset=layout.offset;sprite.__scrollSpeed=layout.speed;
-        this.bgLayers.push(sprite);
+        for(let ordinal=0;ordinal<layout.copies;ordinal++){
+          const sprite=this.add.image(nativeBackdropX(layout,0,ordinal),layout.y,key).setOrigin(0,1).setScrollFactor(0).setDepth(-10+i);
+          sprite.setScale(layout.scale);
+          sprite.__nativeBackdropRole=role;sprite.__nativeBackdropOrdinal=ordinal;sprite.__nativeBackdropLayout=layout;
+          this.bgLayers.push(sprite);
+        }
       }
       return;
     }
@@ -1064,6 +1066,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const zoomFactor = this.cameras.main.zoom;
 
       this.drawBackground(width, height);
+      if(this.bgLayers?.some(layer=>layer.__nativeBackdropRole))this.createBackgroundLayers();
       if (this.bgLayers && this.bgLayers.length) {
         this.bgLayers.forEach((layer) => {
           const texture = this.textures.get(layer.texture.key);
@@ -1072,15 +1075,7 @@ export default class GameManagerScene extends Phaser.Scene {
           const textureHeight = source?.height || height;
           const logicalWidth = width / zoomFactor;
           const logicalHeight = height / zoomFactor;
-          if(layer.__nativeBackdropRole){
-            const groundY=this.LOGICAL_FLOOR_Y-(this.cameras?.main?.scrollY||0);
-            const layout=nativeBackdropLayout(logicalWidth,logicalHeight,groundY,textureWidth,textureHeight,layer.__nativeBackdropRole);
-            layer.setPosition(logicalWidth/2,layout.y);
-            layer.setSize(layout.width,layout.displayHeight);
-            layer.tileScaleX=layout.scale;layer.tileScaleY=layout.scale;
-            layer.__nativeBackdropOffset=layout.offset;layer.__scrollSpeed=layout.speed;
-            return;
-          }
+          if(layer.__nativeBackdropRole)return; // Recreated as ordinary images above.
           if (layer.__isParallaxTile) {
             // setScale on a TileSprite scales its footprint, not its tiles — resize the
             // footprint and recompute the tile scale instead. Strips stay bottom-anchored
@@ -1454,7 +1449,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const groundY = this.LOGICAL_FLOOR_Y - (this.cameras?.main?.scrollY || 0);
       this.bgLayers.forEach((layer) => {
         if(layer.__nativeBackdropRole){
-          layer.tilePositionX=(layer.__nativeBackdropOffset||0)+scrollX*(layer.__scrollSpeed||0)/(layer.tileScaleX||1);
+          layer.x=nativeBackdropX(layer.__nativeBackdropLayout,scrollX,layer.__nativeBackdropOrdinal);
           layer.y=groundY;
         } else if (layer.__isParallaxTile) {
           // Wrapping scroll for generated layers — works in BOTH modes (runner uses
