@@ -14,6 +14,7 @@ export async function completeLibraryVisuals({config,instruction='',slots,onProg
  if(!isGeminiConfigured())throw Error('Guarded Gemini is disabled.');
  if(slots.some(s=>!staticSlots.has(s)&&!animatedSlots.has(s)&&!special(s)))throw Error('Unsupported completion slot.');
  const animated=slots.filter(s=>animatedSlots.has(s));
+ if(config.gameType==='runner'&&animated.some(s=>s!=='player'))throw Error('Runner only supports a playable animated hero in this correction path.');
  if(animated.length&&config.catalogWorldPreview&&(config.gameType==='shooter'||animated.some(s=>s!=='player')))throw Error('This catalog cast requires camera-specific or differentiated enemy sheets; the original game is kept.');
  if(slots.length>6)throw Error('Too many targeted improvements for one preview generation.');
  return withGameAdmission(undefined,async admission=>{
