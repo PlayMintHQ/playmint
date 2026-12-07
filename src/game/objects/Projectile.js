@@ -105,7 +105,8 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
       if(frame!==this._powerFrame){this.setTexture(this._powerAnimation[frame]);this._powerFrame=frame;}
     }
     if(this.active&&this._weaponPower&&time>=(this._powerTrailAt||0)&&!this.scene.isGamePaused&&!this.scene.isGameOver&&!this.scene.stageComplete){
-      this._powerTrailAt=time+(this._powerAnimation?85:110);
+      const mode=this.scene.gameConfig?.gameType;
+      this._powerTrailAt=time+(mode==='shooter'?145:mode==='runner'?115:this._powerAnimation?85:110);
       const a=this.rotation||0;
       this.scene.fx?.burst(this.x-Math.cos(a)*this.width*.35,this.y-Math.sin(a)*this.width*.35,{color:powerEffect(this._weaponPower).color,count:2,speed:25,lifespan:150,gravityY:0,scale:.34});
     }
