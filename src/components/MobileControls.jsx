@@ -129,7 +129,7 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, wea
       // Deliberately NOT cleared: the controls unmount on game over, and
       // dropping the inset there would snap the camera mid-death.
     };
-  }, [gameType, projectilesEnabled, weapon?.id, projectilePowersEnabled]);
+  }, [gameType, projectilesEnabled, weapon?.id, projectilePowersEnabled, !!activePower]);
 
   const triggerInput = (action, state) => {
     // Dispatch a native browser custom event that the active Phaser game mode listens to
@@ -287,18 +287,21 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, wea
               onMouseDown={() => triggerInput('shoot', 'down')}
               onMouseUp={() => triggerInput('shoot', 'up')}
               onMouseLeave={() => triggerInput('shoot', 'up')}
-              aria-label="Fire"
+              aria-label={activePower?'Fire '+activePower.id:'Fire'}
+              style={activePower?{borderColor:activePower.color,color:activePower.color}:undefined}
             >
-              <svg viewBox="0 0 24 24">
+              {activePower?<span style={{fontSize:'24px',lineHeight:1}}>{activePower.symbol}</span>:<svg viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="7.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
                 <circle cx="12" cy="12" r="2" fill="currentColor"/>
                 <path d="M12 1.5v3.5M12 19v3.5M1.5 12H5M19 12h3.5" stroke="currentColor" strokeWidth="1.8"/>
-              </svg>
-              <span className="pm-fire-label">FIRE</span>
+              </svg>}
+              <span className="pm-fire-label">{activePower?.seconds?activePower.seconds+'s':'FIRE'}</span>
             </button>
           </div>
         ) : (
-          /* Runner Mode action cluster: simple jump button */
+          /* Runner keeps jump as the main control; collected powers are optional. */
+          <div className="pm-mobile-actions-stack">
+          {projectilePowersEnabled&&activePower&&<button className="pm-touch-btn" aria-label={'Projectile '+activePower.id} style={{color:activePower.color,borderColor:activePower.color}} onTouchStart={e=>handleTouchStart('shoot',e)} onTouchEnd={e=>handleTouchEnd('shoot',e)} onTouchCancel={e=>handleTouchEnd('shoot',e)} onMouseDown={()=>triggerInput('shoot','down')} onMouseUp={()=>triggerInput('shoot','up')}><span style={{fontSize:'23px'}}>{activePower.symbol}</span><span style={{fontSize:'10px'}}>{activePower.seconds}s</span></button>}
           <button
             className="pm-touch-btn pm-touch-btn--jump"
             onTouchStart={(e) => handleTouchStart('jump', e)}
@@ -310,6 +313,7 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, wea
               <path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/>
             </svg>
           </button>
+          </div>
         )}
       </div>
     </div>
