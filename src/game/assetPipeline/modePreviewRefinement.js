@@ -18,7 +18,7 @@ export function reviewMode(config){
 }
 export function reviewArenaZoom(w,h,ww,wh,base,enabled){
  if(!enabled)return base;
- return Math.max(base,Math.min(1.05,Math.max(.78,w/700,h/850)));
+ return Math.max(base,Math.min(1.18,Math.max(.97,w/700,h/740)));
 }
 export function runnerReviewSpeed(speed){return Math.min(290,Math.max(180,Number(speed)||260));}
 export function selectWinterForest(records){
