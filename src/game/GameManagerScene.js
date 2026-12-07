@@ -538,7 +538,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
     // Player Base Logic
     const playerYOffset = 150;
-    const playerX = 150;
+    const playerX = this.gameConfig.gameType==='runner'&&this.gameConfig.assetMeta?.modeReview==='winter-runner'?Math.max(58,Math.min(150,Math.round(this.scale.width*.23))):150;
     const playerType = this.activeTheme.playerType || 'dude';
     
     // Playerless cached sets (bulk population generates themes WITHOUT players)
