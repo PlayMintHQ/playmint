@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
+import Projectile from '../objects/Projectile';
+import {activeProjectilePower,weaponMuzzle,launchWeaponProjectile,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { readTerrain } from './terrainPlan';
 import { RunnerTerrain } from './TerrainGeometry';
 import { createLevelMarker } from './levelMarker';
@@ -38,6 +40,7 @@ export default class RunnerMode extends BaseMode {
     this.obstacles = null;
     this.obstacleTimer = null;
     this.coins = null;
+    this.powerShots=null;this.powerReadyAt=0;
     // Airborne/grounded edge detection, for landing feedback. `lastVy` is the
     // previous frame's vertical velocity: a grounded edge only counts as a
     // landing when the player was actually FALLING — `touching.down` can
@@ -59,6 +62,15 @@ export default class RunnerMode extends BaseMode {
     this.scene.playPlayerAnim('run');
 
     this.obstacles = this.scene.physics.add.group();
+    if(this.scene.gameConfig.projectilePowersEnabled===true){
+      this.powerShots=this.scene.physics.add.group({classType:Projectile,maxSize:6,runChildUpdate:true});
+      this.scene.physics.add.overlap(this.powerShots,this.obstacles,(shot,obstacle)=>{
+        if(!shot.active||!obstacle.active||!this._collisionsEnabled||this.scene.isGameOver||this.scene.isGamePaused||shot._powerHits?.has(obstacle))return;
+        shot._powerHits?.add(obstacle);projectileImpactFx(this.scene,shot);
+        // Runner powers clear individual obstacles, never terrain gaps.
+        obstacle.destroy();if(--shot._powerRemaining<=0)shot.deactivate();
+      });
+    }
     const terrain = readTerrain(this.scene.gameConfig);
     if (terrain) {
       this.scene.useSegmentedGround();
@@ -134,7 +146,7 @@ export default class RunnerMode extends BaseMode {
 
       if (action === 'jump' && isDown) {
         this.jump();
-      }
+      }else if(action==='shoot'&&isDown)this.firePower();
     };
     window.addEventListener('game-input', this.gameInputListener);
 
@@ -343,8 +355,17 @@ export default class RunnerMode extends BaseMode {
     extra?.body.setVelocityX(-this.runSpeed);
   }
 
+  firePower(){
+    const scene=this.scene,player=scene.player;
+    if(!this.powerShots||!this._collisionsEnabled||scene.isGameOver||scene.isGamePaused||scene.stageComplete||!player?.body?.enable||scene.time.now<this.powerReadyAt)return;
+    const p=activeProjectilePower(scene.gameConfig,scene.loot?.state);if(!p)return;
+    const aim={x:player.body.center.x+700,y:player.body.center.y};
+    const shot=this.powerShots.get();if(launchWeaponProjectile(scene,shot,p,weaponMuzzle(player.body,aim,p),aim))this.powerReadyAt=scene.time.now+400;
+  }
+
   update(time, delta) {
     if (this.scene.isGameOver || this.scene.isGamePaused) return;
+    if(this.scene.keyStates?._shootTrigger){this.scene.keyStates._shootTrigger=false;this.firePower();}
 
     const player = this.scene.player;
     const grounded = player.body.touching.down || player.body.blocked.down;
@@ -511,6 +532,8 @@ export default class RunnerMode extends BaseMode {
   }
 
   cleanup() {
+    if(this.powerShots?.scene)this.powerShots.clear(true,true);
+    this.powerShots=null;
     this.terrain?.field.destroy();
     this.terrain = null;
     if (this._transitionListener) {
