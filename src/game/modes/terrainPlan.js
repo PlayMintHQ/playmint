@@ -1,3 +1,4 @@
+import {runnerGapGeometry} from './genreQuality.js';
 import { healthPreset, stageRandom } from '../progression.js';
 import { buildSurfaceGraph, flightTime, surfaceNear, surfaceRoutes } from './surfaceNavigation.js';
 
@@ -86,11 +87,8 @@ export function questTerrain({ config, stage, floorY, worldWidth, motion, shape,
   return null;
 }
 
-export function runnerGapWidth({ speed, jump, gravity, playerWidth, difficulty, stage }) {
-  const airtime = flightTime(0, jump, gravity) ?? 0;
-  const tier = terrainTier(difficulty, stage);
-  const width = speed * Math.max(0, airtime * (0.58 + tier * 0.035) - 0.12) - playerWidth - 16;
-  return width >= 45 ? Math.round(Math.min(width, 92 + tier * 18)) : 0;
+export function runnerGapWidth({ speed, jump, gravity, playerWidth, visualWidth, difficulty, stage }) {
+  return runnerGapGeometry({speed,jump:jump||750,gravity:gravity||1800,bodyWidth:playerWidth,visualWidth:visualWidth??playerWidth,tier:terrainTier(difficulty,stage)}).width;
 }
 
 export function runnerGapSpacing(speed, difficulty, stage) {
