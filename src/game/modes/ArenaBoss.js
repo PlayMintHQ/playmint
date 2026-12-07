@@ -189,7 +189,7 @@ export default class ArenaBoss {
       const projectile = this.projectiles.get();
       if (!projectile) break;
       if(mode.scene.gameConfig.assetMeta?.modeReview==='cyber-arena'){
-        const p=weaponProfile('fire'),aim={x:fighter.x+dx*400,y:fighter.y+dy*400};
+        const p=weaponProfile('tankCannon'),aim={x:fighter.x+dx*400,y:fighter.y+dy*400};
         if(!launchWeaponProjectile(mode.scene,projectile,p,weaponMuzzle(fighter.body,aim,p),aim,245))projectile.deactivate();
         continue;
       }
