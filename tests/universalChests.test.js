@@ -4,13 +4,13 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {universalWorldSlots,planUniversalWorld,CHEST_SLOTS} from '../src/game/assetPipeline/universalWorldContract.js';
 import {chestReward,canPlaceChest,markChestOpened} from '../src/game/loot/chests.js';
-import {items} from '../src/game/loot/rules.js';
+import {items,setEffect,ageEffects} from '../src/game/loot/rules.js';
 import {planQuestRouteLoot} from '../src/game/loot/questRoute.js';
 import {catalogSlotSpecs} from '../src/game/assetPipeline/catalogWorldPreview.js';
 test('all live modes and styles require both chest states plus existing loot',()=>{
  for(const mode of ['runner','platformer','shooter'])for(const family of ['retro','illustrated','cinematic']){
   const required=universalWorldSlots(mode,family);for(const slot of CHEST_SLOTS)assert.ok(required.includes(slot));
-  for(const [type,def] of Object.entries(items))if(type!=='chest'&&def.modes.includes(mode))assert.ok(required.includes('loot_'+type));
+  for(const [type,def] of Object.entries(items))if(type!=='chest'&&def.modes.includes(mode))assert.equal(required.includes('loot_'+type),def.localArt!==true);
   assert.equal(planUniversalWorld({mode,family,prompt:'space'}).complete,false);
  }
 });
@@ -38,4 +38,16 @@ test('quest chest on reachable lane, existing route unchanged by default',()=>{
  const opts={lanes:[{left:0,right:1000,y:500}],startX:0,endX:1000,stage:1};
  assert.equal(planQuestRouteLoot(opts).length,3);const rewards=planQuestRouteLoot({...opts,chests:true});
  assert.equal(rewards.length,4);assert.equal(rewards.filter(r=>r.type==='chest').length,1);assert.ok(rewards.every(r=>r.y===479));
+});
+
+test('local elemental rewards use independent slot, replace each other, expire and appear on reachable quest lanes',()=>{
+ const state={shield:false,effects:{}};
+ setEffect(state,'melee');setEffect(state,'power_fire');
+ assert.equal(state.effects.weapon.type,'melee');assert.equal(state.effects.projectile.type,'power_fire');
+ setEffect(state,'power_ice');assert.equal(state.effects.projectile.type,'power_ice');assert.equal(state.effects.weapon.type,'melee');
+ assert.deepEqual(ageEffects(state,15000),['melee']);assert.equal(state.effects.projectile.ms,5000);
+ assert.deepEqual(ageEffects(state,5000),['power_ice']);assert.equal(state.effects.projectile,undefined);
+ const opts={lanes:[{left:0,right:1000,y:500}],startX:0,endX:1000,stage:1,powers:true};
+ const rewards=planQuestRouteLoot(opts);assert.ok(rewards.some(x=>x.type==='power_fire'));assert.ok(rewards.some(x=>x.type==='power_ice'));
+ assert.ok(rewards.every(x=>x.y===479));assert.equal(planQuestRouteLoot({...opts,powers:false}).filter(x=>x.type.startsWith('power_')).length,0);
 });
