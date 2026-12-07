@@ -97,7 +97,7 @@ const Joystick = ({ action, accent, ariaLabel }) => {
   );
 };
 
-const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, weapon }) => {
+const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, weapon, projectilePowersEnabled }) => {
   const accent = THEME_ACCENTS[themeKey] || THEME_ACCENTS.default;
   const overlayRef = React.useRef(null);
   const dpadRef = React.useRef(null);
@@ -129,7 +129,7 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, wea
       // Deliberately NOT cleared: the controls unmount on game over, and
       // dropping the inset there would snap the camera mid-death.
     };
-  }, [gameType, projectilesEnabled, weapon?.id]);
+  }, [gameType, projectilesEnabled, weapon?.id, projectilePowersEnabled]);
 
   const triggerInput = (action, state) => {
     // Dispatch a native browser custom event that the active Phaser game mode listens to
@@ -228,13 +228,13 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, wea
           <div className="pm-mobile-actions-stack">
             {/* Top row for attack actions */}
             <div className="pm-mobile-actions-row">
-              {projectilesEnabled && !weapon && (
+              {projectilesEnabled && (!weapon || projectilePowersEnabled) && (
                 <button
                   className="pm-touch-btn"
                   onTouchStart={(e) => handleTouchStart('shoot', e)}
                   onTouchEnd={(e) => handleTouchEnd('shoot', e)}
                   onMouseDown={() => triggerInput('shoot', 'down')}
-                  aria-label="Shoot"
+                  aria-label={projectilePowersEnabled?'Projectile power':'Shoot'}
                 >
                   <svg viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" fill="none"/>
