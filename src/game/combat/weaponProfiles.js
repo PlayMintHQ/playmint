@@ -10,7 +10,9 @@ const profiles={
  staff:{kind:'ranged',projectile:'magic',sound:'magicCast',width:28,height:18,release:0.60,speed:360},
  spectral:{kind:'ranged',projectile:'spectral',sound:'spectralCast',width:30,height:20,release:0.60,speed:220},
  fire:{kind:'ranged',projectile:'fireball',sound:'fireCast',width:40,height:26,release:0.65,speed:240},
- firearm:{kind:'ranged',projectile:'bullet',sound:'arenaShot',width:20,height:6,release:0.40,speed:620},
+ firearm:{kind:'ranged',projectile:'bullet',sound:'arenaShot',width:26,height:8,release:0.40,speed:620},
+ tankCannon:{kind:'ranged',projectile:'cannon-shell',sound:'tankShot',width:36,height:15,release:.65,speed:240},
+ dronePulse:{kind:'ranged',projectile:'drone-pulse',sound:'energyCast',width:29,height:13,release:.45,speed:250},
  bladeWave:{kind:'ranged',projectile:'blade-wave',sound:'swordSlash',width:24,height:26,release:.60,speed:460},
  ice:{kind:'ranged',projectile:'ice-shard',sound:'iceCast',width:30,height:14,release:.60,speed:410},
  lightning:{kind:'ranged',projectile:'lightning',sound:'lightningCast',width:32,height:18,release:.50,speed:560},
@@ -44,7 +46,7 @@ export function activeProjectilePower(config,state){
  if(config.gameType!=='platformer'&&!bonus)return null;
  return modeProjectileProfile(weaponProfile(bonus||fallback),config.gameType);
 }
-const effects={fire:{color:0xff8238,status:'burn',duration:1800,tick:600},ice:{color:0x79dcff,status:'slow',duration:1800},lightning:{color:0xffe36e,chain:2},poison:{color:0x91df5a,status:'poison',duration:3000,tick:1000},wind:{color:0xb8e6e2,status:'push',duration:180},energy:{color:0xd9a6ff,pierce:3},bladeWave:{color:0x9fe5fa},spectral:{color:0x74d8fa}};
+const effects={fire:{color:0xff8238,status:'burn',duration:1800,tick:600},ice:{color:0x79dcff,status:'slow',duration:1800},lightning:{color:0xffe36e,chain:2},poison:{color:0x91df5a,status:'poison',duration:3000,tick:1000},wind:{color:0xb8e6e2,status:'push',duration:180},energy:{color:0xd9a6ff,pierce:3},bladeWave:{color:0x9fe5fa},spectral:{color:0x74d8fa},firearm:{color:0xffe6a3},tankCannon:{color:0xffa66c},dronePulse:{color:0x68e4ed}};
 export function powerEffect(id){return effects[id]||{color:0xd5c8ff};}
 export function projectileHud(config,loot=[]){
  const effect=loot.find(x=>Object.hasOwn(projectilePowerItems,x.type)&&x.seconds>0);
@@ -135,6 +137,10 @@ export function installWeaponProjectile(scene,profile,frame=0){
  if(id==='arrow'||id==='bolt'||id==='bullet'){
   rect(3,h/2-1,w-9,2,id==='arrow'?'#bc9463':id==='bolt'?'#9aaab7':'#ffce65');rect(w-10,h/2-2,6,4,'#e1e8ec');
   rect(w-4,h/2-1,4,2,'#fff8dd');rect(0,1,6,2,'#f1d9a1');rect(0,h-3,6,2,'#b58659');
+ }else if(id==='cannon-shell'){
+  rect(0,6,16,3,'#ea8550');rect(8,3,21,9,'#667d90');rect(10,4,19,3,'#d7e3eb');rect(29,5,5,5,'#ffb860');rect(34,6,2,3,'#fff5ce');
+ }else if(id==='drone-pulse'){
+  for(let x=0;x<w;x++){const q=Math.max(1,Math.floor(h*.44*Math.sin(Math.PI*x/w)));rect(x,Math.floor(h/2)-q,1,q*2,'#3693bd');rect(x,Math.floor(h/2)-Math.max(1,q-2),1,Math.max(2,q*2-4),'#b6faff');}
  }else if(id==='blade-wave'){
   for(let y=1;y<h-1;y++){const x=Math.round(w-4-(Math.abs(y-h/2)/ (h/2))**1.7*(w-8));rect(x-3,y,4,1,'#83c8d3');rect(x,y,2,1,'#e5ffff');}
  }else if(id==='ice-shard'){
