@@ -5,12 +5,12 @@ export const items = Object.freeze({
   heart: { label: 'Heal', glyph: '♥', modes: ['platformer', 'shooter'] },
   shield: { label: 'Shield', glyph: '◇', modes: ['platformer', 'shooter', 'runner'] },
   melee: { label: 'Power Sword · double melee damage', glyph: '⚔', slot: 'weapon', ms: 15000, modes: ['platformer'] },
-  power_fire: { localArt: true, label: 'Fireball', glyph: '🔥', slot: 'projectile', ms: 20000, modes: ['platformer'] },
-  power_ice: { localArt: true, label: 'Ice shard', glyph: '❄', slot: 'projectile', ms: 20000, modes: ['platformer'] },
-  power_lightning: { localArt: true, label: 'Lightning', glyph: 'ϟ', slot: 'projectile', ms: 20000, modes: ['platformer'] },
-  power_poison: { localArt:true,label:'Poison',glyph:'☠',slot:'projectile',ms:20000,modes:['platformer'] },
-  power_wind: { localArt:true,label:'Wind',glyph:'≋',slot:'projectile',ms:20000,modes:['platformer'] },
-  power_energy: { localArt:true,label:'Energy',glyph:'✦',slot:'projectile',ms:20000,modes:['platformer'] },
+  power_fire: { localArt: true, label: 'Fireball', glyph: '🔥', slot: 'projectile', ms: 20000, modes: ['platformer','shooter','runner'] },
+  power_ice: { localArt: true, label: 'Ice shard', glyph: '❄', slot: 'projectile', ms: 20000, modes: ['platformer','shooter','runner'] },
+  power_lightning: { localArt: true, label: 'Lightning', glyph: 'ϟ', slot: 'projectile', ms: 20000, modes: ['platformer','shooter','runner'] },
+  power_poison: { localArt:true,label:'Poison',glyph:'☠',slot:'projectile',ms:20000,modes:['platformer','shooter','runner'] },
+  power_wind: { localArt:true,label:'Wind',glyph:'≋',slot:'projectile',ms:20000,modes:['platformer','shooter','runner'] },
+  power_energy: { localArt:true,label:'Energy',glyph:'✦',slot:'projectile',ms:20000,modes:['platformer','shooter','runner'] },
   triple: { label: 'Triple Shot', glyph: 'Ⅲ', slot: 'weapon', ms: 12000, modes: ['shooter'] },
   rapid: { label: 'Rapid Fire', glyph: '»', slot: 'weapon', ms: 15000, modes: ['shooter'] },
   pierce: { label: 'Piercing Shot', glyph: '➤', slot: 'weapon', ms: 10000, modes: ['shooter'] },
@@ -50,13 +50,14 @@ export function enemyReward({ config, progress, shield, policy, elite, random })
   if (sample < heal) return 'heart';
   if (sample < heal + ward) return 'shield';
   if (sample >= heal + ward + weapon) return null;
-  if(config.gameType==='platformer'&&config.projectilePowersEnabled===true){const choices=['melee','power_fire','power_ice','power_lightning','power_poison','power_wind','power_energy'];return choices[Math.min(choices.length-1,Math.floor(random()*choices.length))];}
+  if(['platformer','shooter'].includes(config.gameType)&&config.projectilePowersEnabled===true){const choices=[...(config.gameType==='platformer'?['melee']:arenaWeapons),'power_fire','power_ice','power_lightning','power_poison','power_wind','power_energy'];return choices[Math.min(choices.length-1,Math.floor(random()*choices.length))];}
   return config.gameType === 'platformer' ? 'melee' : arenaWeapons[Math.floor(random() * arenaWeapons.length)];
 }
 
-export function runnerReward(policy, random, shield) {
+export function runnerReward(policy, random, shield, powers=false) {
   if (random() >= policy.runnerChance) return null;
-  const reward = runnerRewards[Math.floor(random() * runnerRewards.length)];
+  const pool=powers?[...runnerRewards,'power_fire','power_ice','power_lightning','power_poison','power_wind','power_energy']:runnerRewards;
+  const reward = pool[Math.min(pool.length-1,Math.floor(random() * pool.length))];
   return reward === 'shield' && shield ? 'gem' : reward;
 }
 
