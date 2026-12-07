@@ -71,13 +71,14 @@ async function winterRunner(config,fetcher){
 // Original 2D overhead mechanical designs. Distinct silhouettes, materials,
 // emissive details and attack frames; no external source or license invented.
 export function vehicleFrames(){
- return {view:'topdown',frameWidth:96,frameHeight:96,cols:4,rows:4,runFrameCount:4,idleFrameIndex:4,idleBox:{left:12,top:17,right:87,bottom:79},attackFrameIndex:6,hurtFrameIndex:10,clips:{run:[0,1,2,3],walk:[0,1,2,3],move:[0,1,2,3],idle:[4,5],fire:[6,7,8,9],attack:[6,7,8,9],hurt:[10,11],death:[12,13,14,15]}};
+ return {view:'topdown',frameWidth:192,frameHeight:192,cols:4,rows:4,runFrameCount:4,idleFrameIndex:4,idleBox:{left:24,top:34,right:174,bottom:158},attackFrameIndex:6,hurtFrameIndex:10,clips:{run:[0,1,2,3],walk:[0,1,2,3],move:[0,1,2,3],idle:[4,5],fire:[6,7,8,9],attack:[6,7,8,9],hurt:[10,11],death:[12,13,14,15]}};
 }
 function machine(x,kind,i){
  const tank=kind==='tank'||kind==='boss',drone=kind==='drone',friendly=kind==='player';
  const accent=friendly?'#6cdeff':tank?'#ff9b55':'#f573c7';
+ const boss=kind==='boss';
  const box=(a,b,w,h,r,fill,stroke='#182536')=>{x.beginPath();x.roundRect(a,b,w,h,r);x.fillStyle=fill;x.fill();x.strokeStyle=stroke;x.lineWidth=1.5;x.stroke();};
- const metal=x.createLinearGradient(20,20,65,75);metal.addColorStop(0,'#bacbd6');metal.addColorStop(.42,'#536879');metal.addColorStop(1,'#273543');
+ const metal=x.createLinearGradient(20,20,65,75);metal.addColorStop(0,friendly?'#e1f4ff':'#b8c9d5');metal.addColorStop(.22,'#859cab');metal.addColorStop(.48,'#465f73');metal.addColorStop(.7,'#344b60');metal.addColorStop(1,'#1c2a39');
  x.save();x.globalAlpha=i>=12?Math.max(.12,1-(i-11)*.23):1;
  x.fillStyle='#09142066';x.beginPath();x.ellipse(47,51,38,28,0,0,Math.PI*2);x.fill();
  if(tank){
@@ -85,36 +86,49 @@ function machine(x,kind,i){
   box(20,27,51,42,8,metal);box(25,31,40,34,8,'#354e64');box(40,34,25,28,7,metal);
   box(55-(i>=6&&i<=9?2:0),42,32,12,2,'#536d83');box(80,40,7,16,2,'#182c40');
   box(23,35,5,5,1,accent);box(23,56,5,5,1,accent);
+  for(const yy of [26,67]){box(26,yy,27,3,1,'#829bab');for(let n=0;n<3;n++)box(33+n*7,yy,2,3,0,'#283746');}
+  for(const yy of [35,55]){box(30,yy,8,6,1,'#203346');box(31,yy+1,6,1,0,'#a9c2ce');}
+  box(43,38,14,20,4,'#293d50');box(45,40,9,16,2,metal);box(48,43,3,10,1,accent);
+  if(boss){for(const yy of [29,61]){box(32,yy,39,7,2,metal);box(67,yy-1,15,9,1,'#24394d');box(78,yy+1,4,5,1,accent);}box(31,41,9,14,2,'#ffb466');box(33,43,5,10,1,'#f9e6aa');}
  }else if(drone){
   for(const yy of [24,62]){box(15,yy-5,25,18,8,'#344e64');x.fillStyle=accent;x.beginPath();x.arc(24,yy+4,5+i%2,0,Math.PI*2);x.fill();}
   x.beginPath();x.moveTo(27,48);x.lineTo(44,23);x.lineTo(75,35);x.lineTo(85,48);x.lineTo(75,61);x.lineTo(44,73);x.closePath();x.fillStyle=metal;x.fill();x.strokeStyle='#192b3b';x.stroke();
   box(49,39,22,18,8,'#203c55');box(65,44,21,8,2,'#7898ab');box(56,44,8,6,2,accent);
+  for(const yy of [30,66]){box(36,yy-3,24,7,3,metal);box(38,yy-1,15,2,1,'#b1c8d6');box(57,yy-1,5,3,1,accent);}
+  for(const yy of [28,66]){x.strokeStyle='#94bbca';x.lineWidth=1.4;x.beginPath();x.arc(24,yy,7,0,Math.PI*2);x.stroke();}
+  box(74,42,11,12,2,'#1a2c3b');box(83,46,5,4,1,accent);
  }else{
   const leg=i<4?(i%2?4:-4):0;box(19+leg,28,21,16,5,metal);box(19-leg,52,21,16,5,metal);
   box(29,30,30,36,9,metal);box(44,35,23,26,8,'#354d65');box(59,38,5,20,2,accent);
   box(31,20,23,13,5,'#667d90');box(31,63,23,13,5,'#667d90');
   box(52,26,22,12,3,metal);box(68,28,19,8,2,'#263b4b');box(81,27,5,10,1,accent);
+  // Distinct armored humanoid silhouette: helmet, visor, articulated joints,
+  // chest plating and a rifle attached to the right arm.
+  box(42,38,19,20,6,metal);box(54,41,7,14,3,'#182c42');box(58,43,3,10,1,accent);
+  for(const yy of [22,65]){box(33,yy,13,9,3,metal);box(37,yy+2,7,2,1,accent);}
+  for(const yy of [31,57]){box(23,yy,7,7,2,'#263a4d');box(24,yy+1,5,2,1,'#92a9ba');}
+  box(63,27,19,11,2,'#25384b');box(66,29,12,2,1,'#a4bac8');box(78,30,9,5,1,accent);
  }
- if(i>=6&&i<=8){x.fillStyle=i===6?'#fffad4':accent;x.beginPath();x.moveTo(87,42);x.lineTo(95,48);x.lineTo(87,54);x.closePath();x.fill();}
+ if(i>=6&&i<=8){const y=tank||drone?48:32;x.fillStyle=accent+'88';x.beginPath();x.arc(87,y,5+i%2,0,Math.PI*2);x.fill();x.fillStyle=i===6?'#fffad4':accent;x.beginPath();x.moveTo(87,y-5);x.lineTo(95,y);x.lineTo(87,y+5);x.closePath();x.fill();}
  if(i===10||i===11){x.strokeStyle='#ffae91';x.lineWidth=2;x.strokeRect(16,18,65,58);}
  x.restore();
 }
 async function vehicle(kind){
- const f=vehicleFrames(),{c,x}=canvas(f.cols*96,f.rows*96);
- for(let i=0;i<16;i++){x.save();x.translate(i%4*96,Math.floor(i/4)*96);machine(x,kind,i);x.restore();}
+ const f=vehicleFrames(),{c,x}=canvas(f.cols*f.frameWidth,f.rows*f.frameHeight);
+ for(let i=0;i<16;i++){x.save();x.translate(i%4*f.frameWidth,Math.floor(i/4)*f.frameHeight);x.scale(2,2);machine(x,kind,i);x.restore();}
  return {image:await image(c),frames:f,width:c.width,height:c.height};
 }
 async function cyberArena(config){
  const images={...config.preloadedImages},slots={...config.assetMeta.slots};
- const existingRobot=slots.player?.variantSubject==='robot'&&slots.player.frames?.directions;
- // Preserve verified library robot when available. Other roles use explicitly
- // local mechanical preview sheets instead of recolouring generic people.
- const roles={enemy_chaser:'robot',enemy_ranged:'drone',enemy:'tank',boss:'boss',...(existingRobot?{}:{player:'player'})};
+ // A native sheet must be sharp at the target scale, not just have a large
+ // atlas file. The previous 24x31 useful pixels fail that requirement.
+ // Replace the entire cast atomically with one consistent preview art family.
+ const roles={player:'player',enemy_chaser:'robot',enemy_ranged:'drone',enemy:'tank',boss:'boss'};
  for(const [slot,kind] of Object.entries(roles)){
   const a=await vehicle(kind);
-  images[slot]=a.image;slots[slot]={provider:'catalog',role:slot,family:'cinematic',view:'topdown',medium:'original-local-2d-preview',originalLocalArt:true,subject:kind==='boss'?'armored command tank':kind,qualification:'preview-candidate-not-commercially-approved',width:a.width,height:a.height,frames:a.frames};
+  images[slot]=a.image;slots[slot]={provider:'catalog',role:slot,family:'cinematic',view:'topdown',medium:'original-local-2d-preview',originalLocalArt:true,artSetId:'cyber-mechanical-hd-v2',nativeFrameResolution:192,subject:kind==='boss'?'armored command tank':kind,qualification:'preview-candidate-not-commercially-approved',width:a.width,height:a.height,frames:a.frames};
  }
- return {...config,preloadedImages:images,assetMeta:{...config.assetMeta,slots,sourcePreviewOnly:true,modeReview:'cyber-arena',combatProfiles:{version:1,slots:{player:'firearm',enemy_chaser:'firearm',enemy_ranged:'dronePulse',enemy:'tankCannon',boss:'tankCannon'}},bossDesign:{label:'tank',name:'District Command Tank'},reviewCast:{player:existingRobot?'source robot':'local armed robot',enemy:'tank',enemy_chaser:'robot',enemy_ranged:'drone',boss:'command tank',commerciallyApproved:false}}};
+ return {...config,preloadedImages:images,assetMeta:{...config.assetMeta,slots,sourcePreviewOnly:true,modeReview:'cyber-arena',combatProfiles:{version:1,slots:{player:'firearm',enemy_chaser:'firearm',enemy_ranged:'dronePulse',enemy:'tankCannon',boss:'tankCannon'}},bossDesign:{label:'tank',name:'District Command Tank'},reviewCast:{player:'local armed robot HD',enemy:'tank',enemy_chaser:'robot',enemy_ranged:'drone',boss:'command tank',commerciallyApproved:false}}};
 }
 export async function refineExpandedMode(config,{fetcher=globalThis.fetch,enabled=typeof document!=='undefined'&&typeof Image!=='undefined'}={}){
  if(!enabled)return config;
