@@ -1,6 +1,7 @@
 import { nativePixelFrame } from './assetPipeline/nativePixelFacing.js';
 import { isCatalogWorldPreview, catalogActorSlot, fitCatalogActor } from './assetPipeline/catalogWorldPreview.js';
 import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
+import {nativeBackdropLayout,nativeBackdropEnabled} from './visualQuality/nativeBackdropLayout.js';
 import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
 import Loot from './loot/Loot';
@@ -961,6 +962,19 @@ export default class GameManagerScene extends Phaser.Scene {
     const width = this.scale.width;
     const height = this.scale.height;
     
+    if(nativeBackdropEnabled(this.gameConfig,this.catalogWorldPreview)&&['dyn_bg_far','dyn_bg_mid','dyn_bg_near'].every(k=>this.textures.exists(k))){
+      const groundY=this.LOGICAL_FLOOR_Y-(this.cameras?.main?.scrollY||0);
+      for(const [i,role] of ['far','mid','near'].entries()){
+        const key='dyn_bg_'+role,source=this.textures.get(key).getSourceImage();
+        const layout=nativeBackdropLayout(width,height,groundY,source.width,source.height,role);
+        const sprite=this.add.tileSprite(width/2,layout.y,layout.width,layout.displayHeight,key).setOrigin(.5,1).setScrollFactor(0).setDepth(-10+i);
+        sprite.tileScaleX=layout.scale;sprite.tileScaleY=layout.scale;
+        sprite.tilePositionX=layout.offset;
+        sprite.__nativeBackdropRole=role;sprite.__nativeBackdropOffset=layout.offset;sprite.__scrollSpeed=layout.speed;
+        this.bgLayers.push(sprite);
+      }
+      return;
+    }
     let layers = theme.backgroundLayers || [];
     if (this.gameConfig.dynamicAssetUrls) {
       // Far layer: classic cover-scaled sprite (a panorama can't wrap without visible
@@ -1058,6 +1072,15 @@ export default class GameManagerScene extends Phaser.Scene {
           const textureHeight = source?.height || height;
           const logicalWidth = width / zoomFactor;
           const logicalHeight = height / zoomFactor;
+          if(layer.__nativeBackdropRole){
+            const groundY=this.LOGICAL_FLOOR_Y-(this.cameras?.main?.scrollY||0);
+            const layout=nativeBackdropLayout(logicalWidth,logicalHeight,groundY,textureWidth,textureHeight,layer.__nativeBackdropRole);
+            layer.setPosition(logicalWidth/2,layout.y);
+            layer.setSize(layout.width,layout.displayHeight);
+            layer.tileScaleX=layout.scale;layer.tileScaleY=layout.scale;
+            layer.__nativeBackdropOffset=layout.offset;layer.__scrollSpeed=layout.speed;
+            return;
+          }
           if (layer.__isParallaxTile) {
             // setScale on a TileSprite scales its footprint, not its tiles — resize the
             // footprint and recompute the tile scale instead. Strips stay bottom-anchored
@@ -1430,7 +1453,10 @@ export default class GameManagerScene extends Phaser.Scene {
       const screenWidth = this.scale.width;
       const groundY = this.LOGICAL_FLOOR_Y - (this.cameras?.main?.scrollY || 0);
       this.bgLayers.forEach((layer) => {
-        if (layer.__isParallaxTile) {
+        if(layer.__nativeBackdropRole){
+          layer.tilePositionX=(layer.__nativeBackdropOffset||0)+scrollX*(layer.__scrollSpeed||0)/(layer.tileScaleX||1);
+          layer.y=groundY;
+        } else if (layer.__isParallaxTile) {
           // Wrapping scroll for generated layers — works in BOTH modes (runner uses
           // virtualScrollX, so its background finally moves). tilePosition is in
           // pre-scale texture pixels, hence the tileScale division. Bottom stays pinned
