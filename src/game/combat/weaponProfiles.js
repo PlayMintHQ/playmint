@@ -18,7 +18,10 @@ const profiles={
  wind:{kind:'ranged',projectile:'wind',sound:'windCast',width:34,height:22,release:.60,speed:440},
  energy:{kind:'ranged',projectile:'energy',sound:'energyCast',width:34,height:16,release:.55,speed:490}
 };
-export function weaponProfile(id){return Object.hasOwn(profiles,id)?{id,...profiles[id]}:null;}
+const elementalIds=new Set(['fire','ice','lightning','poison','wind','energy','staff']);
+export function weaponProfile(id){if(!Object.hasOwn(profiles,id))return null;const p=profiles[id];return elementalIds.has(id)?{id,...p,speed:Math.round(p.speed*1.30),release:p.release*.60,animated:true}:{id,...p};}
+// Mode tuning is independent of the selected visual family.
+export function modeProjectileProfile(profile,mode){if(!profile)return null;if(mode==='shooter')return {...profile,speed:Math.max(500,profile.speed),release:0};if(mode==='runner')return {...profile,speed:Math.max(600,profile.speed),release:0};return profile;}
 export function actorWeapon(config,slot='player'){
  const meta=config?.assetMeta;
  if(meta?.combatProfiles?.version!==1||meta?.sourcePreviewOnly!==true)return null;
@@ -30,15 +33,16 @@ export function actorWeapon(config,slot='player'){
 // Secondary projectile powers never overwrite the actor's primary weapon.
 export const projectilePowerItems=Object.freeze({power_fire:'fire',power_ice:'ice',power_lightning:'lightning',power_poison:'poison',power_wind:'wind',power_energy:'energy'});
 export function withProjectilePowers(config){
- return config?.gameType==='platformer'?{...config,projectilePowersEnabled:true,actionProjectileEnabled:true,loot:{...config.loot,version:1}}:config;
+ return ['platformer','shooter','runner'].includes(config?.gameType)?{...config,projectilePowersEnabled:true,...(config.gameType==='platformer'?{actionProjectileEnabled:true}:{}),loot:{...config.loot,version:1}}:config;
 }
 export function activeProjectilePower(config,state){
- if(config?.gameType!=='platformer'||config.projectilePowersEnabled!==true)return null;
+ if(!['platformer','shooter','runner'].includes(config?.gameType)||config.projectilePowersEnabled!==true)return null;
  const effect=state?.effects?.projectile;
  const bonus=effect?.ms>0&&Object.hasOwn(projectilePowerItems,effect.type)?projectilePowerItems[effect.type]:null;
  const primary=actorWeapon(config);
  const fallback=primary?.kind==='ranged'?primary.id:primary?.kind==='melee'?'bladeWave':({ice:'ice',lava:'fire',space:'staff',city:'staff'}[config.themeKey]||'staff');
- return weaponProfile(bonus||fallback);
+ if(config.gameType!=='platformer'&&!bonus)return null;
+ return modeProjectileProfile(weaponProfile(bonus||fallback),config.gameType);
 }
 const effects={fire:{color:0xff8238,status:'burn',duration:1800,tick:600},ice:{color:0x79dcff,status:'slow',duration:1800},lightning:{color:0xffe36e,chain:2},poison:{color:0x91df5a,status:'poison',duration:3000,tick:1000},wind:{color:0xb8e6e2,status:'push',duration:180},energy:{color:0xd9a6ff,pierce:3},bladeWave:{color:0x9fe5fa},spectral:{color:0x74d8fa}};
 export function powerEffect(id){return effects[id]||{color:0xd5c8ff};}
@@ -83,44 +87,58 @@ export function weaponMuzzle(body,aim,profile){
 }
 // Original procedural preview art, not a generic rescaled collectible.
 // Full logical resolution with crisp silhouettes; no provider requests.
-export function installWeaponProjectile(scene,profile){
+export function installWeaponProjectile(scene,profile,frame=0){
  const id=profile?.projectile;if(!id)return null;
  const family=scene.visualDirection?.family||'retro';
- const key='pm-weapon-'+id+(family==='retro'?'':'-'+family);
+ const key='pm-weapon-'+id+(family==='retro'?'':'-'+family)+(frame?'-f'+frame:'');
  if(scene.textures.exists(key))return key;
  const w=profile.width,h=profile.height,tex=scene.textures.createCanvas(key,w,h),c=tex.context;
  const rect=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(x,y,a,b);};
+ const phase=frame*Math.PI/2;
+ // A smooth higher-resolution style-specific core, distinct from pixel art.
+ if(family!=='retro'&&profile.animated&&c.createRadialGradient){
+  const color='#'+powerEffect(profile.id).color.toString(16).padStart(6,'0');
+  const center=w*(.59+.025*Math.sin(phase));const radius=h*(.42+.035*Math.cos(phase));
+  const glow=c.createRadialGradient(center,h/2,1,center,h/2,radius);glow.addColorStop(0,'#ffffff');glow.addColorStop(.38,color);glow.addColorStop(1,color+'00');
+  c.save();c.translate(center,h/2);c.scale(w/h*.85,1);c.translate(-center,-h/2);c.fillStyle=glow;c.fillRect(0,0,w,h);c.restore();
+  c.strokeStyle=color;c.lineWidth=family==='cinematic'?1:1.7;c.globalAlpha=.72;c.beginPath();c.moveTo(2,h/2+Math.sin(phase)*2);c.quadraticCurveTo(w*.22,h/2-3*Math.cos(phase),center,h/2);c.stroke();c.globalAlpha=1;
+  if(family==='cinematic'){c.fillStyle='#ffffff';c.fillRect(center-2,h/2-1,4,2);}
+  tex.refresh();tex.setFilter?.(0);return key;
+ }
  if(id==='arrow'||id==='bolt'||id==='bullet'){
   rect(3,h/2-1,w-9,2,id==='arrow'?'#bc9463':id==='bolt'?'#9aaab7':'#ffce65');rect(w-10,h/2-2,6,4,'#e1e8ec');
   rect(w-4,h/2-1,4,2,'#fff8dd');rect(0,1,6,2,'#f1d9a1');rect(0,h-3,6,2,'#b58659');
  }else if(id==='blade-wave'){
   for(let y=1;y<h-1;y++){const x=Math.round(w-4-(Math.abs(y-h/2)/ (h/2))**1.7*(w-8));rect(x-3,y,4,1,'#83c8d3');rect(x,y,2,1,'#e5ffff');}
  }else if(id==='ice-shard'){
-  for(let x=1;x<w-1;x++){const half=Math.max(1,Math.floor(h*.46*Math.min(x/(w*.34),(w-x)/(w*.66))));rect(x,h/2-half,1,half*2,'#4e8fbe');rect(x,h/2-Math.max(1,half-2),1,Math.max(2,half*2-4),'#c4f6ff');}
+  for(let x=1;x<w-1;x++){const half=Math.max(1,Math.floor((h*.42+.5*Math.sin(phase))*Math.min(x/(w*.34),(w-x)/(w*.66))));rect(x,h/2-half,1,half*2,'#4e8fbe');rect(x,h/2-Math.max(1,half-2),1,Math.max(2,half*2-4),'#c4f6ff');}
  }else if(id==='lightning'){
-  for(let x=0;x<w;x++){const y=Math.round(h/2+((x%10)-5)*.8);rect(x,y-2,2,5,'#c89b32');rect(x,y-1,2,2,'#fff6b8');}
+  for(let x=0;x<w;x++){const y=Math.round(h/2+(((x+frame*2)%10)-5)*.8);rect(x,y-2,2,5,'#c89b32');rect(x,y-1,2,2,'#fff6b8');}
  }else if(id==='wind'||id==='energy'){
   const edge=id==='wind'?'#78b9be':'#8556ca',core=id==='wind'?'#e4fffa':'#f9dfff';
-  for(let x=0;x<w;x++){const y=Math.round(h/2+Math.sin(x*.32)*h*.24);rect(x,y-2,2,5,edge);rect(x,y,1,2,core);if(id==='wind')rect(x,h-y,2,2,core);}
+  for(let x=0;x<w;x++){const y=Math.round(h/2+Math.sin(x*.32+phase)*h*.24);rect(x,y-2,2,5,edge);rect(x,y,1,2,core);if(id==='wind')rect(x,h-y,2,2,core);}
  }else{
   const colors=id==='poison'?['#365e36','#8ad345','#e2ffad']:id==='spectral'?['#365e8d','#60b6de','#c9fbff']:id==='fireball'?['#9b302f','#fa7b39','#fff1a1']:['#584487','#ae79ed','#fff0ff'];
   // Directional tail and a bright, bounded core.
   for(let x=0;x<w;x+=2){
-   const t=x/w,half=Math.max(1,Math.round(h*.46*Math.sin(Math.PI*Math.pow(t,1.35))));
+   const t=x/w,half=Math.max(1,Math.round((h*.43+Math.cos(phase))*Math.sin(Math.PI*Math.pow(t,1.35))));
    rect(x,Math.floor(h/2)-half,2,half*2,colors[0]);
    if(x>w*.18&&x<w-2)rect(x,Math.floor(h/2)-Math.max(1,half-3),2,Math.max(2,(half-3)*2),colors[1]);
    if(x>w*.48&&x<w*.90)rect(x,Math.floor(h/2)-Math.max(1,half-6),2,Math.max(2,(half-6)*2),colors[2]);
   }
  }
+ if(profile.animated&&frame){const x=3+frame*3;rect(x,Math.max(0,Math.floor(h*.25+Math.sin(phase)*2)),2,1,'#ffffff');}
  tex.refresh();tex.setFilter?.(family==='retro'?1:0);return key;
 }
 export function launchWeaponProjectile(scene,bolt,profile,muzzle,aim,speed=profile.speed){
- const key=installWeaponProjectile(scene,profile);if(!key||!bolt)return false;
+ if(!bolt)return false;
+ const key=installWeaponProjectile(scene,profile);if(!key)return false;
+ const animation=profile.animated&&scene.textures.get?Array.from({length:4},(_,i)=>installWeaponProjectile(scene,profile,i)):null;
  bolt.setTexture(key).setScale(1).setFlipX(false).setDepth(5);
  bolt.fireAt(muzzle.x,muzzle.y,aim.x,aim.y,speed);
  bolt.body.setSize(Math.max(8,profile.width*.68),Math.max(5,profile.height*.65),true);
  bolt.body.updateFromGameObject();
- bolt._weaponPower=profile.id;bolt._powerTrailAt=0;bolt._powerHits=new Set();bolt._powerRemaining=powerEffect(profile.id).pierce||1;
+ bolt._weaponPower=profile.id;bolt._powerAnimation=animation;bolt._powerAnimationStart=scene.time?.now??0;bolt._powerFrame=0;bolt._powerTrailAt=0;bolt._powerHits=new Set();bolt._powerRemaining=powerEffect(profile.id).pierce||1;
  for(const k of ['prev','prevFrame','autoFrame'])bolt.body[k]?.copy(bolt.body.position);
  scene.audio?.play(profile.sound);return true;
 }
