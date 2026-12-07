@@ -189,7 +189,7 @@ export class RunnerTerrain {
     this.ground = this.ground.filter((tile) => tile.right > distance - scene.player.x - 100);
     this.gaps = this.gaps.filter((gap) => gap.right > distance - scene.player.x - 100);
     this.field.render(this.ground, this.gaps, offset);
-    const nextGap = this.gaps.find((gap) => gap.left > distance && gap.left - distance < mode.runSpeed * 1.45);
+    const nextGap = this.gaps.find((gap) => gap.left > distance && gap.left - distance < mode.runSpeed * (scene.gameConfig.assetMeta?.modeReview==='winter-runner'?2.2:1.45));
     if (nextGap && nextGap !== this.warned && mode._collisionsEnabled) {
       this.warned = nextGap;
       const message = { void: 'Gap ahead', water: 'Deep water ahead', lava: 'Lava ahead' }[nextGap.kind];
