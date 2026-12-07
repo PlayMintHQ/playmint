@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {defaultCastleCast,nativeHeroRecordOK,castleInteriorSource} from '../src/game/assetPipeline/nativeAnimationLibrary.js';
 import {createHash} from 'node:crypto';
+import {nativeSceneryRecipe,selectNativeScenerySources,rankMasonryTiles,castleStructure} from '../src/game/assetPipeline/nativeSceneryComposition.js';
+import {nativeBackdropLayout,nativeBackdropEnabled} from '../src/game/visualQuality/nativeBackdropLayout.js';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
-import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents,planSceneryLayout,makeCastleSourcePreview} from '../src/game/assetPipeline/modularPromptWorld.js';
+import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents,planSceneryLayout,makeCastleSourcePreview,applyNativeComposition} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
 const bank=JSON.parse(readFileSync(new URL('../public/assets/contextual-variants/environment-bank.json',import.meta.url))).records;
@@ -169,4 +171,49 @@ test('partial preparation decodes usable terrain and loot independently, without
  const log=[];
  await assert.rejects(generateHybridCreator(cfg,prompt,{universal:true,preparePartial:true,aiEnabled:false,compose:async(c,p,o)=>{log.push('prepare');assert.equal(o.prepareOnly,true);return partial;},restoreExact:async()=>{log.push('cache');return null;},readAtlasIndex:async()=>({index:{warrior:{count:252}}}),resolveLibraryOnly:async()=>{log.push('qualified');throw Object.assign(Error('no qualified set'),{reusedSlots:[]});},generateHybrid:async()=>{log.push('paid');}}),e=>e.kind==='library-partial'&&e.partialReport.ready.includes('floor')&&e.partialReport.staticActors[0].count===252&&e.partialReport.missing.includes('player'));
  assert.deepEqual(log,['cache','prepare','qualified']);
+});
+
+test('native castle scenery uses only exact compatible pinned sources',()=>{
+ const plan={family:'retro',view:'side',mode:'platformer',prompt:'Explore a medieval castle surrounded by oak trees.',recipe:{scenery:['castle','oak tree']}};
+ assert.equal(nativeSceneryRecipe(plan),'castle-exterior');
+ for(const p of [{...plan,family:'illustrated'},{...plan,view:'topdown'},{...plan,prompt:'Explore a castle in a snowy night'},{...plan,prompt:'Explore inside a castle'},{...plan,mixed:true}])assert.equal(nativeSceneryRecipe(p),null);
+ const path=new URL('../public/assets/native-source-library/index.json',import.meta.url);
+ if(!existsSync(path))return;
+ const records=JSON.parse(readFileSync(path,'utf8')).records;
+ if(!records.some(r=>r.id.startsWith('gothic:')))return;
+ const sources=selectNativeScenerySources(records,plan);
+ assert.ok(sources);assert.deepEqual(Object.keys(sources),['sky','mountains','hills','trees','masonry']);
+ for(const r of Object.values(sources)){
+  const bytes=readFileSync(new URL('../public'+r.url,import.meta.url));assert.equal(createHash('sha256').update(bytes).digest('hex'),r.sha256);
+ }
+ assert.equal(selectNativeScenerySources(records.filter(r=>r!==sources.masonry),plan),null);
+});
+test('masonry selection rejects transparent and untextured cells; architecture shares ground baseline',()=>{
+ const w=48,h=16,d=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,v=x<16?100:x<32?70+(x+y)%3*25:100;
+  d[i]=d[i+1]=d[i+2]=v;d[i+3]=x<32?255:0;
+ }
+ const rows=rankMasonryTiles(d,w,h);assert.equal(rows.length,1);assert.equal(rows[0].x,16);
+ const castle=castleStructure();assert.equal(castle.parts.length,4);assert.equal(castle.parts.filter(p=>p.kind==='tower').length,2);
+ assert.ok(castle.parts.every(p=>p.y+p.h===castle.baseline&&p.x>=0&&p.x+p.w<=castle.width));assert.equal(castle.gate.y+castle.gate.h,castle.baseline);
+});
+test('portrait framing keeps entire castle visible and parallax depths distinct',()=>{
+ for(const [w,h] of [[320,720],[360,780],[780,360],[1280,720]]){
+  const far=nativeBackdropLayout(w,h,h-100,768,224,'far'),mid=nativeBackdropLayout(w,h,h-100,768,184,'mid'),near=nativeBackdropLayout(w,h,h-100,768,152,'near');
+  assert.ok(far.displayHeight>=h);assert.ok(224*mid.scale<=w);assert.equal(mid.y,h-100);
+  assert.ok(far.speed<mid.speed&&mid.speed<near.speed);
+  const center=(mid.offset+w/(2*mid.scale));if(w/mid.scale<=768)assert.ok(Math.abs(center-384)<.001);
+ }
+});
+test('layered composition preserves actor frame metadata and is confined to preview side modes',async()=>{
+ const frames={frameWidth:32,frameHeight:32},actor={width:64,height:64},slot={provider:'catalog',width:64,height:64,frames};
+ const game={gameType:'platformer',artFamily:'retro',preloadedImages:{player:actor},assetMeta:{sourcePreviewOnly:true,slots:{player:slot}}};
+ const keys=['background_far','background_mid','background_near','floor','platform'];
+ const composition={recipe:'castle-exterior',commerciallyApproved:false,masonryCell:{x:16,y:0,size:16},images:Object.fromEntries(keys.map(s=>[s,{width:96,height:48}])),sourceMeta:Object.fromEntries(keys.map(s=>[s,[{sha256:'source'}]]))};
+ const next=await applyNativeComposition(game,composition,{grade:async im=>({...im,graded:true})});
+ assert.equal(next.assetMeta.slots.player.frames,frames);assert.equal(next.preloadedImages.player.graded,true);
+ assert.equal(next.assetMeta.nativeScenery.gradedActors[0],'player');assert.equal(nativeBackdropEnabled(next,true),true);
+ assert.equal(nativeBackdropEnabled(next,false),false);assert.equal(nativeBackdropEnabled({...next,gameType:'shooter'},true),false);
+ const other={...game,artFamily:'illustrated'};assert.equal(await applyNativeComposition(other,composition),other); 
 });
