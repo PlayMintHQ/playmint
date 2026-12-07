@@ -168,13 +168,27 @@ export async function attachAtlasVariants(config,prompt,{fetcher=globalThis.fetc
 // Small, on-demand source slices for explicit scenery; no whole-atlas download.
 // The synthetic descriptions and licensing still require artistic/legal approval.
 export async function readAtlasSceneryIndex(fetcher=globalThis.fetch){return manifest(fetcher);}
-export async function loadAtlasSceneryComponents(subject,seed,{fetcher=globalThis.fetch,limit=3}={}){
+// Scan every original row of a requested subject before selecting a small,
+ // deterministic, visually readable shortlist. Captions are approximate.
+export function rankSceneryRows(rows,subject,prompt){
+ const stop=new Set(['the','and','with','from','dans','avec','des','les','une','pour','this','that','game','pixel','art','sprite']);
+ const subjectWords=new Set(singular(subject).split(' '));
+ const terms=[...new Set(singular(translate(prompt)).split(' ').filter(w=>w.length>2&&!stop.has(w)&&!subjectWords.has(w)))];
+ const score=r=>{
+  const caption=new Set(singular(r.caption).split(' '));
+  return terms.reduce((n,w)=>n+Number(caption.has(w)),0);
+ };
+ return rows.filter(r=>r.max<=4096&&r.opaque>=40&&r.opaque<=245)
+  .map(r=>({row:r,score:score(r)}))
+  .sort((a,b)=>b.score-a.score||(hash(prompt+'|'+subject+'|'+a.row.id)-hash(prompt+'|'+subject+'|'+b.row.id))||a.row.id-b.row.id)
+  .map(x=>x.row);
+}
+export async function loadAtlasSceneryComponents(subject,seed,{fetcher=globalThis.fetch,limit=3,cancelToken}={}){
  const m=await manifest(fetcher),rows=await loadAtlasSubject(m,subject,fetcher);
- const colors=await palette(m,fetcher),results=[],seen=new Set();
- const eligible=rows.filter(r=>r.max<=4096&&r.opaque>=40&&r.opaque<=245);
- for(let i=0;i<Math.min(12,eligible.length)&&results.length<limit;i++){
-  const row=chooseAtlasRow(eligible,{subject,modifiers:[]},seed+'|'+i);
-  if(!row||seen.has(row.id))continue;seen.add(row.id);
+ const colors=await palette(m,fetcher),results=[];
+ const eligible=rankSceneryRows(rows,subject,seed);
+ for(const row of eligible.slice(0,Math.min(12,Math.max(0,limit)))){
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
   const image=await decodeImage(row,colors,16,16);
   const png=image.src.split(',')[1],bytes=Uint8Array.from(atob(png),x=>x.charCodeAt(0));
   const tokens=new Uint8Array(512),view=new DataView(tokens.buffer);for(let n=0;n<256;n++)view.setUint16(n*2,row.pixels[n],true);
