@@ -6,7 +6,7 @@
 export function nativeBackdropLayout(width,height,groundY,textureWidth,textureHeight,role){
  const w=Math.max(1,width),h=Math.max(1,height),tw=Math.max(1,textureWidth),th=Math.max(1,textureHeight);
  const far=role==='far',mid=role==='mid';
- const scale=far?Math.max(.5,Math.min(h*.68/th,w/160,3)):Math.max(.5,Math.min(w/(mid?320:400),h/(mid?340:500),2));
+ const scale=far?Math.max(.5,Math.min(h*.86/th,w/125,3)):Math.max(.5,Math.min(w/(mid?275:400),h/(mid?290:500),2));
  const displayHeight=th*scale,period=tw*scale;
  const offset=(tw-w/scale)/2;
  return {width:w,displayHeight,scale,offset,y:groundY,speed:far?.025:mid?.13:.31,period,copies:Math.ceil(w/period)+2};
