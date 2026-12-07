@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
-import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents} from '../src/game/assetPipeline/modularPromptWorld.js';
+import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents,planSceneryLayout} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
 const bank=JSON.parse(readFileSync(new URL('../public/assets/contextual-variants/environment-bank.json',import.meta.url))).records;
@@ -90,6 +90,20 @@ test('library review of a castle prepares real scenery without provider or unrel
  let paid=0;
  await assert.rejects(generateHybridCreator(cfg,prompt,{universal:true,preparePartial:true,aiEnabled:false,resolveOpen:async()=>open,compose:async(c,p,o)=>{assert.equal(o.prepareOnly,true);return partial;},readAtlasIndex:async()=>({index}),generateHybrid:async()=>{paid++;}}),e=>e.kind==='library-partial'&&e.partialReport.ready.includes('background_far')&&e.partialReport.missing.includes('player'));
  assert.equal(paid,0);
+});
+test('scenery composition preserves an explicit focal landmark and limits repeated architecture',()=>{
+ const subjects=['castle','oak tree','grass tuft'];
+ const rows=planSceneryLayout(subjects,'medieval castle');
+ assert.deepEqual(rows,planSceneryLayout(subjects,'medieval castle'));
+ assert.equal(rows.filter(r=>r.subject==='castle').length,1);
+ const castle=rows.find(r=>r.subject==='castle');
+ assert.equal(castle.scale,4);
+ assert.equal(castle.x+8*castle.scale,256);
+ assert.ok(rows.some(r=>r.subject==='oak tree'&&r.layer===0));
+ assert.ok(rows.some(r=>r.subject==='oak tree'&&r.layer===3));
+ assert.ok(rows.every(r=>subjects.includes(r.subject)));
+ assert.ok(rows.length<40);
+ assert.ok(rows.every((r,i)=>!i||rows[i-1].layer<=r.layer));
 });
 test('known backdrop does not authorize an unrelated named enemy or village architecture',()=>{
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true}).route,'unavailable');
