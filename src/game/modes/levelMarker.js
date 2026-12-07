@@ -43,7 +43,7 @@ const colors = {
 
 function gateTexture(scene, shape, family, kind) {
   const key = 'pm-context-gate-'+(++markerSerial);
-  const size = family === 'retro' ? 64 : 256;
+  const size = family === 'retro' ? (scene.gameConfig?.assetMeta?.nativeScenery?128:64) : 256;
   const tex = scene.textures.createCanvas(key,size,size);
   const c = tex.getContext();
   c.scale(size/128,size/128);
@@ -112,8 +112,9 @@ export function createLevelMarker(scene, x, floorY, kind) {
   const { family, world } = contextualWorld(cfg, scene.visualDirection);
   const legacyTheme = markerTheme(cfg, !!cfg.dynamicAssetUrls && scene.textures.exists('dyn_bg_far'));
   const shape = gateShape(world==='default'?legacyTheme:world);
-  const supplied = contextualAssetKey(scene,'exit',kind);
-  const key = supplied || gateTexture(scene,shape,family,kind);
+  const nativeCastle=cfg.assetMeta?.nativeScenery?.recipe==='castle-exterior';
+  const supplied = nativeCastle?null:contextualAssetKey(scene,'exit',kind);
+  const key = supplied || gateTexture(scene,nativeCastle?'arch':shape,family,kind);
   const image = scene.add.image(0,0,key).setOrigin(.5,1);
   const ratio = Math.min(120/image.width,124/image.height);
   image.setScale(ratio);
