@@ -93,7 +93,10 @@ export async function attachContextualVariants(config,prompt,{enabled=typeof win
   if(config.artFamily==='retro'&&n.slot!=='cover')continue;
   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
   try{
-   const candidates=records||await load(kindFor(n),fetcher);
+   const primary=kindFor(n);
+   // Both animation packs and both static prop packs are queried before a miss.
+   const packs=['actors','advanced-actors'].includes(primary)?['actors','advanced-actors']:['props','covers'];
+   const candidates=records||(await Promise.all(packs.map(k=>load(k,fetcher)))).flat();
    const r=chooseContextualVariant(candidates,n,profile);
    if(!r){pending.push({slot:n.slot,subject:n.subject,reason:'no-compatible-candidate'});continue;}
    const img=await decoder(r);
