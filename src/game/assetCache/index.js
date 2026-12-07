@@ -784,13 +784,13 @@ export function generateOrRestoreAssets(options) {
   });
 }
 
-async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken, cacheOnlyOverride=false,exactOnly=false }) {
+async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken, cacheOnlyOverride=false,exactOnly=false,libraryOnly=false }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
   if (promptKey && isCoherentFamily(artFamily)) promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType,artFamily) + '|view:' + config.worldComposition;
   if(promptKey&&config.contextualArtQuality===true)promptKey+='|context-art:'+CONTEXT_ART_REV;
   const t0 = performance.now();
-  const cacheOnly = cacheOnlyOverride===true||readCacheOnly();
+  const cacheOnly = libraryOnly||cacheOnlyOverride===true||readCacheOnly();
 
   // Force fresh (or demo mode, which forces it too — showcase art must never be a
   // silent cache reuse): straight to generation, no lookup, no matcher. Persists
@@ -872,6 +872,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   }
 
   if(exactOnly)return null; // No paid matching, generation or unrelated fallback.
+  if(libraryOnly)return generateAndCache({config,userPrompt,promptKey,onProgress,cancelToken,t0,admission,libraryOnly:true});
 
   // Tier 2 — matched reuse (prompt runs only; presets keep their exact key).
   // `box` carries the matcher call's cost out of a no-match so the fresh run
@@ -1104,10 +1105,10 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
  * engine). skipSlots skips whole slots ('player' = playerless population sets);
  * awaitPersist makes the local put AND Blob upload complete before returning.
  */
-export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission }) {
+export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission, libraryOnly=false }) {
   const started = t0 ?? performance.now();
   let legacyReference = null, sharedWorldBases=[];
-  if (isCoherentFamily(config.artFamily) && !readCacheOnly() && !skipSlots.length) {
+  if (isCoherentFamily(config.artFamily) && (libraryOnly||!readCacheOnly()) && !skipSlots.length) {
     // A selected curated Quick Start world provides an explicit, same-view background reference.
     // Otherwise use only an exact same-world and same-mode reference, never a loose theme match.
     try {
@@ -1126,7 +1127,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
           legacyReference = { id: match.id, image: loaded.images.background_far };
         }
       }
-      if(!readForceFresh()&&!readDemoMode()&&isDefaultAssetDirections(config,userPrompt)){
+      if((libraryOnly||(!readForceFresh()&&!readDemoMode()))&&isDefaultAssetDirections(config,userPrompt)){
         const candidates=[...new Map([...await server.listGames(),...local].filter(e=>sharedWorldCandidate(e,config,userPrompt)).map(e=>[e.id,e])).values()];
         const exact=e=>String(e.sourcePrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()===String(userPrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
         candidates.sort((a,b)=>Number(exact(b))-Number(exact(a))||neutralLibrarySlots(b).length-neutralLibrarySlots(a).length||(b.createdAt||0)-(a.createdAt||0));
@@ -1138,7 +1139,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
       if(legacyReference) onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
     } catch (error) { if (error?.cancelled) throw error; }
   }
-  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBases });
+  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBases,libraryOnly });
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
