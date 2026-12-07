@@ -23,17 +23,27 @@ export function analyzeUniversalPrompt(config,prompt){
  const matches=themes.filter(w=>w.match.test(p));
  // Specific geographic or architecture cues outrank generic "village" and desert.
  const exact=matches.filter(w=>w.id!=='rural-village'&&w.id!=='desert'&&!(w.id==='savanna'&&matches.some(m=>m.id==='sahel-village')));
- const world=exact.length===1?exact[0]:exact.length>1?null:matches.find(w=>w.id==='desert')||matches[0]||null;
+ const explicitWorld=exact.length===1?exact[0]:exact.length>1?null:matches.find(w=>w.id==='desert')||matches[0]||null;
+ // A geographic adjective on a character is not an explicit setting. For
+ // a short unlocated request we may prepare a suggested landscape, never
+ // silently override an explicit location or imply cultural authenticity.
+ const regional=/\b(?:african|africain|africaine|africa|afrique)\b/.test(p);
+ const inferredWorld=!explicitWorld&&!matches.length&&regional&&!extraWorld.test(p)&&!/\b(?:forest|foret|woodland|bois|beach|plage|mountain|montagne|swamp|marais|cave|grotte|dungeon|donjon|island|ile|desert|sahara|village|town|city|ville)\b/.test(p);
+ const world=explicitWorld||(inferredWorld?themes.find(w=>w.id==='savanna'):null);
  const mixed=exact.length>1||!!(world&&extraWorld.test(p))||!!(world?.id==='rural-village'&&/\b(?:afric\w*|asia\w*|japon\w*|chinois\w*|china|indian|indien\w*)\b/.test(p));
  const namedCast=actors.filter(([,re])=>re.test(p)).map(([id])=>id);
  const monsters=/\b(?:monsters?|monstres?|creatures?|ennemis?|enemies|enemy)\b/.test(p)&&!/\b(?:no|without|sans)\s+(?:de\s+)?(?:monsters?|monstres?|creatures?|ennemis?|enemies|enemy)\b/.test(p);
+ const action=/\b(?:chase|chases|chasing|pursue|pursues|pursuing|chasse|chasser|poursuit|poursuivre)\b/.test(p)?'pursuit':null;
  const requests=universalWorldSlots(mode,family).map(slot=>({slot,role:profile?.roles[slot]||slot.startsWith('enemy_')?'animated':slot.startsWith('loot_')?'reward':'visual',family,view:profile?.view,subject:slot==='background_far'?world?.scenery||[String(prompt).slice(0,200)]:slot==='floor'&&world?[world.material]:[],required:true}));
- return {version:1,prompt:String(prompt),mode,family,view:profile?.view,world:world?.id||null,recipe:world,mixed,namedCast,monsters,requests,qualityUpgrade:explicitQuality.test(p),supported:!!profile?.playable};
+ return {version:1,prompt:String(prompt),mode,family,view:profile?.view,world:world?.id||null,recipe:world,environmentInferred:!!inferredWorld,regionalHero:regional&&namedCast.includes('warrior'),action,mixed,namedCast,monsters,requests,qualityUpgrade:explicitQuality.test(p),supported:!!profile?.playable};
+}
+export function canPreparePrompt(plan){
+ return !!(plan?.supported&&plan.family==='retro'&&plan.view==='side'&&plan.recipe&&!plan.mixed&&!plan.qualityUpgrade);
 }
 export function canComposePrompt(plan){
  // Source atlas is 16px side/neutral art; never scale it into painted premium
  // or claim a front-facing hut is a top-down building.
- return !!(plan.supported&&plan.family==='retro'&&plan.view==='side'&&plan.recipe&&!plan.mixed&&!plan.namedCast.length&&!plan.qualityUpgrade);
+ return canPreparePrompt(plan)&&!plan.namedCast.length;
 }
 export function chooseEnvironmentComponent(records,subject,seed,ordinal=0){
  const eligible=(records||[]).filter(r=>r.subject===subject&&Number.isInteger(r.id)&&r.id>=0&&r.id<1409404&&/^[a-f0-9]{64}$/.test(r.sha256)&&/^[a-f0-9]{64}$/.test(r.tokenSha256)&&typeof r.png==='string').sort((a,b)=>a.id-b.id);
