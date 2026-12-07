@@ -31,7 +31,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,qualifiedOnly=false}={}){
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
@@ -83,6 +83,16 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
   }
  }
+ if(choice.route==='unavailable'&&universal&&typeof resolveLibraryOnly==='function'){
+  onProgress?.('[LIBRARY] Resolving individual qualified library and cached slots, without Gemini.',76);
+  const gen=await resolveLibraryOnly({config:{...config,artFamily:semantic.family,...(qualifiedOnly?{contextualArtQuality:true}:{})},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true});
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  if(gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==semantic.family||!gen?.assetMeta?.visualQuality?.coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,semantic.family,config.gameType)||!gen.preloadedImages?.loot_chest||!gen.preloadedImages?.loot_chest_open)throw Error('No complete compatible individual artwork set. Gemini is disabled; original prompt and mode kept.');
+  const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+  if(qualifiedOnly)requireQualifiedStyle(result,semantic.family);
+  const coverage=await plan(result,prompt);
+  return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'library-cache-slots'}}};
+ }
  if(choice.route==='unavailable'&&universal){const e=Error('No complete compatible library artwork was found for this prompt and selected style. Gemini is currently disabled. Your prompt and mode are unchanged.');e.kind='hybrid-unavailable';e.promptRequirements=semantic;throw e;}
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
@@ -99,6 +109,8 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 
 export async function generateHybridCreator(config,prompt,options={}){
  const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
- const result=await generateHybridCreatorCore(config,prompt,options);
- return stampLibrarySearch(result,search);
+ try{
+  const result=await generateHybridCreatorCore(config,prompt,options);
+  return stampLibrarySearch(result,search);
+ }catch(error){if(search&&!error?.cancelled)error.librarySearch=search;throw error;}
 }
