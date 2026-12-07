@@ -97,7 +97,7 @@ const Joystick = ({ action, accent, ariaLabel }) => {
   );
 };
 
-const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim }) => {
+const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim, weapon }) => {
   const accent = THEME_ACCENTS[themeKey] || THEME_ACCENTS.default;
   const overlayRef = React.useRef(null);
   const dpadRef = React.useRef(null);
@@ -129,7 +129,7 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim }) =
       // Deliberately NOT cleared: the controls unmount on game over, and
       // dropping the inset there would snap the camera mid-death.
     };
-  }, [gameType, projectilesEnabled]);
+  }, [gameType, projectilesEnabled, weapon?.id]);
 
   const triggerInput = (action, state) => {
     // Dispatch a native browser custom event that the active Phaser game mode listens to
@@ -228,7 +228,7 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim }) =
           <div className="pm-mobile-actions-stack">
             {/* Top row for attack actions */}
             <div className="pm-mobile-actions-row">
-              {projectilesEnabled && (
+              {projectilesEnabled && !weapon && (
                 <button
                   className="pm-touch-btn"
                   onTouchStart={(e) => handleTouchStart('shoot', e)}
@@ -249,11 +249,11 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim }) =
                 onTouchStart={(e) => handleTouchStart('melee', e)}
                 onTouchEnd={(e) => handleTouchEnd('melee', e)}
                 onMouseDown={() => triggerInput('melee', 'down')}
-                aria-label="Melee Attack"
+                aria-label={weapon?'Attack ('+weapon.id+')':'Melee Attack'}
               >
-                <svg viewBox="0 0 24 24">
+                {weapon?.kind==='ranged'?<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke="currentColor" fill="none" strokeWidth="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" strokeWidth="2"/></svg>:<svg viewBox="0 0 24 24">
                   <path d="M19.07 4.93a1 1 0 0 0-1.41 0L12 10.59 7.41 6 6 7.41l4.59 4.59-5.66 5.66A2 2 0 0 0 4.5 19.5l3.54-3.54 1.41 1.41-3.54 3.54a2 2 0 0 0 1.84-.42l5.66-5.66L18 19.41 19.41 18l-4.59-4.59 5.66-5.66a1 1 0 0 0 0-1.41l-1.41-1.41z"/>
-                </svg>
+                </svg>}
               </button>
             </div>
 
