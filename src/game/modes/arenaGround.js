@@ -51,7 +51,7 @@ export function buildArenaGround(scene, width, height) {
   const slots = cfg.assetMeta?.slots || {};
   const hasPlate = scene.textures.exists('dyn_bg_far');
   const hasFloorTile = scene.textures.exists('dyn_floor');
-  const source = chooseGroundSource({
+  let source = chooseGroundSource({
     dynamic: !!cfg.dynamicAssetUrls,
     hasPlate,
     role: slots.background_far?.role,
@@ -66,6 +66,7 @@ export function buildArenaGround(scene, width, height) {
 
   try {
     if(cfg.assetMeta?.modeReview==='cyber-arena'&&!groundKillSwitch()){
+      source='procedural';
       // Original low-contrast technical pavement: no painted obstacles or false walkable geometry.
       // Render once into the existing half-resolution ground texture, not per frame.
       const c=document.createElement('canvas');c.width=bw;c.height=bh;const x=c.getContext('2d',{willReadFrequently:true});
