@@ -22,8 +22,10 @@ export function resolveEncounterRoster(config, textures, catalogPreview=false) {
   if(catalogPreview&&['platformer','shooter'].includes(config.gameType)){
     const roles={chaser:'enemy_chaser',ranged:'enemy_ranged',heavy:'dyn_enemy'};
     if(!Object.values(roles).every(key=>textures.exists(key)))throw new Error('Incomplete library enemy roster');
-    const actors=Object.fromEntries(Object.entries(roles).map(([role,texture])=>[role,{texture,verifiedIdentity:role}]));
-    return {artworkId:'catalog-retro-ruins-'+config.gameType,perspective:config.gameType==='platformer'?'side-view':'top-down',requestedIdentities:[],actors};
+    const cyber=config.assetMeta?.modeReview==='cyber-arena';
+    const identities={chaser:'combat-robot',ranged:'sentry-drone',heavy:'tank'};
+    const actors=Object.fromEntries(Object.entries(roles).map(([role,texture])=>[role,{texture,verifiedIdentity:cyber?identities[role]:role}]));
+    return {artworkId:'catalog-retro-ruins-'+config.gameType,perspective:config.gameType==='platformer'?'side-view':'top-down',requestedIdentities:cyber?['combat-robot','sentry-drone','tank']:[],actors};
   }
   const entry = config.encounterRoster;
   if (entry?.version !== 1 || !Object.hasOwn(cast, entry.artworkId)) return null;
