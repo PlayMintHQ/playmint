@@ -1,4 +1,4 @@
-import {actorWeapon,activeProjectilePower,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../combat/weaponProfiles.js';
+import {actorWeapon,activeProjectilePower,releaseDelay,weaponMuzzle,launchWeaponProjectile,powerEffect,applyPowerStatus,advancePowerStatus,chainTargets,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { planQuestObstacles } from './questObstacles.js';
 import { catalogActorSlot, fitCatalogActor } from '../assetPipeline/catalogWorldPreview.js';
 import { approachVelocity, meleeSpacing } from '../combat/contact.js';
@@ -152,14 +152,14 @@ export default class PlatformerMode extends BaseMode {
     this.scene.physics.add.collider(this.enemies, this.platforms);
     this.scene.physics.add.collider(this.enemies, this.floorTarget);
     this.scene.physics.add.collider(this.projectiles, this.platforms, (proj) => {
-      this.scene.fx?.projectileImpact(proj.x, proj.y);
+      projectileImpactFx(this.scene,proj);
       if (proj.deactivate) proj.deactivate();
     });
 
     if (this.terrain) {
       this.scene.physics.add.overlap(this.floorTarget, this.projectiles, (_ground, projectile) => {
         if (!projectile.active) return;
-        this.scene.fx?.projectileImpact(projectile.x, projectile.y);
+        projectileImpactFx(this.scene,projectile);
         projectile.deactivate();
       });
     }
@@ -175,9 +175,24 @@ export default class PlatformerMode extends BaseMode {
 
     // Projectile hits enemy -> Kill Enemy
     this.scene.physics.add.overlap(this.projectiles, this.enemies, (proj, enemy) => {
-      this.scene.fx?.projectileImpact(proj.x, proj.y);
-      if (proj.deactivate) proj.deactivate();
+      if(!proj.active||!enemy.active||enemy._dying)return;
+      const id=proj._weaponPower;
+      if(!id){this.scene.fx?.projectileImpact(proj.x,proj.y);proj.deactivate();this.damageEnemy(enemy);return;}
+      if(proj._powerHits?.has(enemy))return;
+      proj._powerHits?.add(enemy);
+      const origin={x:enemy.body.center.x,y:enemy.body.center.y};
+      const direction=Math.sign(proj.body.velocity.x)||1,now=this.scene.time.now;
+      projectileImpactFx(this.scene,proj);
+      applyPowerStatus(enemy,id,now,direction);
+      if(id==='lightning'){
+        const targets=chainTargets(origin,this.enemies.getChildren(),enemy,(a,b)=>this.enemyCombat?.clearLine(a,b,3)??true);
+        for(const target of targets){
+          this.scene.fx?.burst(target.body.center.x,target.body.center.y,{color:powerEffect(id).color,count:7,speed:100,lifespan:220,gravityY:0});
+          this.damageEnemy(target,1);
+        }
+      }
       this.damageEnemy(enemy);
+      if(--proj._powerRemaining<=0)proj.deactivate();
     });
 
     // Melee hits enemy -> Kill Enemy (only once per swing via hasHit flag)
@@ -538,6 +553,17 @@ export default class PlatformerMode extends BaseMode {
       }
     });
 
+    // Apply after AI movement so ice and wind are not overwritten by pursuit.
+    for(const enemy of this.enemies.getChildren().slice()){
+      if(!enemy.active||enemy._dying||!enemy._powerStatus||!enemy.body?.enable)continue;
+      const effect=advancePowerStatus(enemy,time);
+      if(effect.damage){this.damageEnemy(enemy,effect.damage);if(!enemy.active||enemy._dying)continue;}
+      if(effect.slow<1)enemy.setVelocityX(enemy.body.velocity.x*effect.slow);
+      if(effect.push&&enemy!==this.boss){
+        const lane=enemy.patrolLane||enemy.pursuit?.home;
+        if(!lane||((effect.push>0&&enemy.x<lane.right-20)||(effect.push<0&&enemy.x>lane.left+20)))enemy.setVelocityX(effect.push);
+      }
+    }
     const progressIndex = Math.floor(player.x / 400);
     if (!this.progressMilestones.has(progressIndex)) {
       this.progressMilestones.add(progressIndex);
@@ -648,7 +674,9 @@ export default class PlatformerMode extends BaseMode {
     const scene=this.scene,player=scene.player;
     if(p?.kind!=='ranged'||scene.isGameOver||scene.isGamePaused||scene.stageComplete||this.meleeCooldown>0||!player?.active)return;
     this.meleeCooldown=this.MELEE_COOLDOWN_MS;
-    player._artAttackAt=scene.time.now;
+    const isPrimary=p.id===this.weapon?.id||p.id==='bladeWave';
+    if(isPrimary)player._artAttackAt=scene.time.now;
+    else{player._powerCastAt=scene.time.now;player._powerCastId=p.id;player._artAttackAt=null;scene.fx?.burst(player.body.center.x,player.body.center.y,{color:powerEffect(p.id).color,count:8,speed:60,lifespan:250,gravityY:0,scale:.65});}
     const sign=player.flipX?-1:1;
     this.weaponTimer=scene.time.delayedCall(releaseDelay(p),()=>{
       this.weaponTimer=null;
