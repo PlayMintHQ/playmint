@@ -62,10 +62,23 @@ async function winterRunner(config,fetcher){
  ox.fillStyle='#29465c';ox.beginPath();ox.moveTo(5,61);ox.lineTo(9,43);ox.lineTo(20,25);ox.lineTo(43,18);ox.lineTo(58,38);ox.lineTo(61,61);ox.fill();
  ox.fillStyle='#6489a3';ox.beginPath();ox.moveTo(9,43);ox.lineTo(20,25);ox.lineTo(43,18);ox.lineTo(54,34);ox.lineTo(34,39);ox.lineTo(26,55);ox.lineTo(12,59);ox.fill();
  ox.fillStyle='#e2f4fb';ox.beginPath();ox.moveTo(15,31);ox.lineTo(20,25);ox.lineTo(43,18);ox.lineTo(51,29);ox.lineTo(33,34);ox.lineTo(23,30);ox.fill();
- const made={background_far:far.c,background_mid:mid.c,background_near:near.c,floor:floor.c,obstacle:obstacle.c};
+ // Native-resolution winter obstacles, each with a separate silhouette.
+ const log=canvas(64,64),lx=log.x;
+ lx.fillStyle='#243b48';lx.fillRect(6,43,51,17);lx.fillRect(10,38,43,23);
+ lx.fillStyle='#506b79';lx.fillRect(10,43,40,13);lx.fillStyle='#a8c4ce';lx.fillRect(10,39,42,5);lx.fillStyle='#e2f4fb';lx.fillRect(15,35,32,5);
+ lx.fillStyle='#77939b';lx.fillRect(48,44,10,12);lx.fillStyle='#334a57';lx.fillRect(51,47,5,6);
+ for(let i=15;i<46;i+=8){lx.fillStyle='#344d5c';lx.fillRect(i,48,5,2);}
+ const ice=canvas(64,64),ix=ice.x;
+ for(const [x,y,w] of [[5,34,17],[20,15,23],[40,28,18]]){
+  ix.fillStyle='#29465c';ix.beginPath();ix.moveTo(x,61);ix.lineTo(x+w*.6,y);ix.lineTo(x+w,61);ix.fill();
+  ix.fillStyle='#8ac1da';ix.beginPath();ix.moveTo(x+3,57);ix.lineTo(x+w*.6,y+5);ix.lineTo(x+w*.6,57);ix.fill();
+  ix.fillStyle='#e1f7ff';ix.fillRect(Math.floor(x+w*.6)-1,y+7,2,9);
+ }
+ const boxes={obstacle:{x:8,y:21,w:48,h:40},runner_obstacle_log:{x:6,y:35,w:52,h:26},runner_obstacle_ice:{x:5,y:15,w:53,h:46}};
+ const made={background_far:far.c,background_mid:mid.c,background_near:near.c,floor:floor.c,obstacle:obstacle.c,runner_obstacle_log:log.c,runner_obstacle_ice:ice.c};
  const sources={background_far:[metaSource(refs.back)],background_mid:[metaSource(refs.trees)],background_near:[],floor:config.assetMeta.slots.floor.sources||[]};
  const images={...config.preloadedImages},slots={...config.assetMeta.slots};
- for(const [slot,c] of Object.entries(made)){images[slot]=await image(c);slots[slot]={...slots[slot],provider:'catalog',role:slot,family:'retro',view:'side',width:c.width,height:c.height,medium:'native-layer-composite-preview',sources:sources[slot]||[],qualification:'preview-candidate-not-commercially-approved',...(['obstacle','background_near'].includes(slot)?{originalLocalArt:true}:{})};}
+ for(const [slot,c] of Object.entries(made)){images[slot]=await image(c);slots[slot]={...slots[slot],provider:'catalog',role:slot,family:'retro',view:'side',width:c.width,height:c.height,medium:'native-layer-composite-preview',sources:sources[slot]||[],qualification:'preview-candidate-not-commercially-approved',...(boxes[slot]?{collisionBox:boxes[slot],originalLocalArt:true}:slot==='background_near'?{originalLocalArt:true}:{})};}
  return {...config,runSpeed:runnerReviewSpeed(config.runSpeed),preloadedImages:images,assetMeta:{...config.assetMeta,sourcePreviewOnly:true,slots,modeReview:'winter-runner',nativeScenery:{version:1,recipe:'winter-forest',layers:3,commerciallyApproved:false,skyColor:0x829dbb,groundColor:0x536b82,sourceReview:'pending'}}};
 }
 // Original 2D overhead mechanical designs. Distinct silhouettes, materials,
