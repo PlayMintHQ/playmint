@@ -1,3 +1,4 @@
+import {genreContract} from './genreQuality.js';
 // Public links, creator presets and serialized Phaser configs use different IDs.
 // Keep these translations at the boundary. Catalog membership alone never enables play.
 export const gameModes = [
@@ -13,7 +14,7 @@ export const gameModes = [
   { id: 'racing-rush', label: 'Racing Rush', view: 'topdown', playable: false },
 ];
 
-export const playableModes = gameModes.filter(mode => mode.playable);
+export const playableModes = gameModes.filter(mode => mode.playable && genreContract(mode.id));
 
 export function findGameMode(value) {
   if (typeof value !== 'string' || !value) return undefined;
@@ -22,7 +23,7 @@ export function findGameMode(value) {
 
 export function requirePlayableMode(value) {
   const mode = findGameMode(value);
-  if (!mode?.playable) throw new RangeError('This game mode is unavailable. Choose a playable mode.');
+  if (!mode?.playable || !genreContract(mode.id)) throw new RangeError('This game mode is unavailable. Choose a playable mode.');
   return mode;
 }
 
