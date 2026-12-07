@@ -626,6 +626,10 @@ export default class PlatformerMode extends BaseMode {
         this.scene.player.body.center.y,
         isFacingLeft
       );
+      if(this.weapon){
+        atk.setVisible(false);atk.setScale(1);atk.body.setSize(60,48,true);atk.body.updateFromGameObject();
+        this.scene.audio?.play(this.weapon.sound);return;
+      }
       if (this.meleePlayback?.start(isFacingLeft)) {
         // Its animation still runs to release the original hitbox back to the pool.
         atk.setVisible(false);
@@ -835,6 +839,30 @@ export default class PlatformerMode extends BaseMode {
       return;
     }
     const { scene } = this;
+    const bossWeapon=actorWeapon(scene.gameConfig,'boss');
+    if(bossWeapon?.kind==='ranged'&&this.enemyCombat){
+      const from=boss.body.center,to=scene.player.body.center,dx=to.x-from.x,dy=to.y-from.y;
+      if(this.bossPhase==='attack'){
+        boss.setVelocityX(0);
+        if(!this.bossReleased&&time>=this.bossReleaseAt){
+          this.bossReleased=true;
+          if(boss.active&&!boss._dying)this.enemyCombat.fire(boss,this.bossAim,bossWeapon);
+        }
+        if(time>=this.bossAt){this.bossPhase='recover';this.bossAt=time+this.bossTuning.cooldown;}
+        return;
+      }
+      if(this.bossPhase==='recover'){boss.setVelocityX(0);if(time>=this.bossAt)this.bossPhase='approach';return;}
+      boss.setFlipX(dx<0);
+      if(Math.hypot(dx,dy)<390&&Math.hypot(dx,dy)>90&&this.enemyCombat.clearLine(from,to,5)){
+        boss.setVelocityX(0);
+        if(time>=this.bossAt){this.bossPhase='attack';this.bossAim={x:to.x,y:to.y};this.bossReleased=false;boss._artAttackAt=scene.time.now;this.bossReleaseAt=time+releaseDelay(bossWeapon);this.bossAt=time+300;}
+      }else{
+        const direction=Math.sign(dx)||1;
+        const safe=direction<0?boss.x>this.bossLane.left:boss.x<this.bossLane.right;
+        boss.setVelocityX(safe&&Math.abs(dx)>200?direction*80:0);
+      }
+      return;
+    }
     const difference = scene.player.x - boss.x;
     const facing = Math.sign(difference) || 1;
     const { left, right } = this.bossLane;
