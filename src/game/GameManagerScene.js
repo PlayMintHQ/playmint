@@ -633,7 +633,7 @@ export default class GameManagerScene extends Phaser.Scene {
       }
     }
 
-    if(this.catalogWorldPreview)fitCatalogActor(this.player,this.gameConfig.assetMeta.slots.player.frames,isShooter?48:64,isShooter,true);
+    if(this.catalogWorldPreview){const cyber=this.gameConfig.assetMeta?.modeReview==='cyber-arena';fitCatalogActor(this.player,this.gameConfig.assetMeta.slots.player.frames,isShooter?(cyber?64:48):64,isShooter,true,cyber?3.2:1.35);}
     // Shooter has no floor body to collide against.
     if (!isShooter) {
       this.physics.add.collider(this.player, this.floor);
@@ -977,7 +977,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const groundY=this.LOGICAL_FLOOR_Y-(this.cameras?.main?.scrollY||0);
       for(const [i,role] of ['far','mid','near'].entries()){
         const key='dyn_bg_'+role,source=this.textures.get(key).getSourceImage();
-        const layout=nativeBackdropLayout(width,height,groundY,source.width,source.height,role);
+        const layout=nativeBackdropLayout(width,height,groundY,source.width,source.height,role,this.gameConfig.assetMeta?.modeReview==='winter-runner');
         for(let ordinal=0;ordinal<layout.copies;ordinal++){
           const sprite=this.add.image(nativeBackdropX(layout,0,ordinal),layout.y,key).setOrigin(0,1).setScrollFactor(0).setDepth(-10+i);
           sprite.setScale(layout.scale);
