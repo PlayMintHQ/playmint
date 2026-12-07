@@ -1,4 +1,4 @@
-import {actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile} from '../combat/weaponProfiles.js';
+import {actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import { questAttackCooldown } from '../combat/questAttackTiming.js';
 import { meleeSpacing } from '../combat/contact.js';
@@ -44,8 +44,8 @@ export default class EnemyCombat {
 
   impact(bolt, hitPlayer = false) {
     if (!bolt.active || this.scene.isGameOver || this.scene.isGamePaused) return;
+    projectileImpactFx(this.scene,bolt);
     bolt.deactivate();
-    this.scene.fx?.projectileImpact(bolt.x, bolt.y);
     if (hitPlayer) this.scene.damagePlayer();
   }
 
@@ -165,7 +165,8 @@ export default class EnemyCombat {
       const muzzle=weaponMuzzle(enemy.body,aim,weapon);
       if(!this.clearLine(enemy.body.center,aim,5)||Math.hypot(aim.x-enemy.body.center.x,aim.y-enemy.body.center.y)<=Math.hypot(muzzle.x-enemy.body.center.x,muzzle.y-enemy.body.center.y))return false;
       const bolt=this.shots.get();
-      return launchWeaponProjectile(this.scene,bolt,weapon,muzzle,aim);
+      // Preserve hostile reaction time while player powers become faster.
+      return launchWeaponProjectile(this.scene,bolt,weapon,muzzle,aim,Math.min(weapon.speed,260));
     }
     const from = enemy.body.center;
     const distance = Math.hypot(aim.x - from.x, aim.y - from.y);
