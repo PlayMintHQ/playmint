@@ -784,7 +784,7 @@ export function generateOrRestoreAssets(options) {
   });
 }
 
-async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken, cacheOnlyOverride=false,exactOnly=false,libraryOnly=false }) {
+async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = '', promptKey = null, onProgress, cancelToken, cacheOnlyOverride=false,exactOnly=false,libraryOnly=false,preparedCandidates=null }) {
   const artFamily = resolveFamily(config.artFamilyChoice || config.artFamily, userPrompt || config.sourcePrompt);
   config = { ...config, artFamily, worldComposition:worldComposition(config.gameType,userPrompt||config.sourcePrompt) };
   if (promptKey && isCoherentFamily(artFamily)) promptKey += '|art:' + artFamily + '|pack:' + premiumPackRevision(config.gameType,artFamily) + '|view:' + config.worldComposition;
@@ -872,6 +872,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
   }
 
   if(exactOnly)return null; // No paid matching, generation or unrelated fallback.
+  if(preparedCandidates){if(cacheOnly||!import.meta.env.PLAYMINT_HYBRID_PREVIEW)throw Error('Prepared completion is disabled.');return generateAndCache({config,userPrompt,promptKey,onProgress,cancelToken,t0,admission,preparedCandidates});}
   if(libraryOnly)return generateAndCache({config,userPrompt,promptKey,onProgress,cancelToken,t0,admission,libraryOnly:true});
 
   // Tier 2 — matched reuse (prompt runs only; presets keep their exact key).
@@ -1105,7 +1106,7 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
  * engine). skipSlots skips whole slots ('player' = playerless population sets);
  * awaitPersist makes the local put AND Blob upload complete before returning.
  */
-export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission, libraryOnly=false }) {
+export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true, admission, libraryOnly=false,preparedCandidates=null }) {
   const started = t0 ?? performance.now();
   let legacyReference = null, sharedWorldBases=[];
   if (isCoherentFamily(config.artFamily) && (libraryOnly||!readCacheOnly()) && !skipSlots.length) {
@@ -1139,7 +1140,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
       if(legacyReference) onProgress?.('[ART] Upgrading the matching existing world without overwriting its original artwork.',null);
     } catch (error) { if (error?.cancelled) throw error; }
   }
-  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBases,libraryOnly });
+  const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots, admission, legacyReference,sharedWorldBases,libraryOnly,preparedCandidates });
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.
@@ -1157,6 +1158,8 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   if (trackStats) bumpStats(reusedSlots.length?'reusePartial':'fresh', cost.estUsd, extraCost?.estUsd || 0);
   const gameId = newGameId();
   const stampedConfig = { ...config, gameId, sourcePrompt: config?.sourcePrompt ?? userPrompt ?? '', ...(preloadedImages.loot_chest&&preloadedImages.loot_chest_open?{loot:{...config.loot,version:1,chests:true}}:{}) };
+  // Preview source rights/quality are not approved: never upload mixed candidate packs.
+  if(assetMeta.visualQuality?.coherence?.candidateOnly)return {config:{...stampedConfig,autoSaveExempt:true},preloadedImages,assetMeta,fromCache:false};
   const persist = persistRun(
     { id: gameId, promptKey, sourcePrompt: stampedConfig.sourcePrompt, config: stampedConfig, preloadedImages, assetMeta },
     { awaitServer: awaitPersist }
