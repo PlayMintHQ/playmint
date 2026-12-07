@@ -9,12 +9,12 @@ def add(path,records,status):
     for key,r in records:
         if not isinstance(r,dict):continue
         row={'id':str(r.get('id',key)),'label':str(r.get('subject') or r.get('name') or r.get('path') or key)}
-        for k in ('family','view','slot','role','kind','worlds','themes','aliases','keywords','subjectTerms','qualification','status','referenceOnly','artReview','technicalQA','width','height'):
+        for k in ('family','view','slot','role','kind','worlds','themes','aliases','keywords','subjectTerms','qualification','status','referenceOnly','artReview','technicalQA','width','height','sourcePage','sourceMember','medium'):
             if k in r:row[k]=r[k]
         if r.get('frames'):row['animations']=list(r['frames'].get('clips',{}))
         rows.append(row)
     sources.append({'source':str(path.relative_to(root)),'status':status,'records':rows})
-for folder in ('contextual-variants','source-detail-library','expanded-worlds','catalog-premium','catalog-offline','catalog-native-forest','catalog-retro-ruins','audio-library'):
+for folder in ('contextual-variants','source-detail-library','expanded-worlds','catalog-premium','catalog-offline','catalog-native-forest','catalog-retro-ruins','audio-library','native-source-library'):
     paths=sorted((root/folder).rglob('*.json'))
     for path in paths:
         if path.name.endswith('-assets.json'):continue
