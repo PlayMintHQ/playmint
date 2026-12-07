@@ -1,3 +1,4 @@
+import {searchImportedLibraries,stampLibrarySearch} from './librarySearch.js';
 import {requireQualifiedStyle} from './contextArtQuality.js';
 import {analyzeUniversalPrompt,canComposePrompt} from './universalPrompt.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
@@ -30,7 +31,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-export async function generateHybridCreator(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,qualifiedOnly=false}={}){
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,qualifiedOnly=false}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
@@ -94,4 +95,10 @@ export async function generateHybridCreator(config,prompt,{native=true,aiEnabled
  if(qualifiedOnly)requireQualifiedStyle(result,choice.family);
  const coverage=await plan(result,prompt);
  return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
+}
+
+export async function generateHybridCreator(config,prompt,options={}){
+ const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
+ const result=await generateHybridCreatorCore(config,prompt,options);
+ return stampLibrarySearch(result,search);
 }
