@@ -323,6 +323,14 @@ export default class ShooterMode extends BaseMode {
     } catch { material = null; }
     if (!material) material = proceduralCoverMaterial(16, plan.cover);
     tex.getContext().putImageData(new ImageData(paintCoverSlab(SLAB_PX, plan.cover, material), SLAB_PX, SLAB_PX), 0, 0);
+    if(cfg.assetMeta?.modeReview==='cyber-arena'){
+      // Re-skin only the existing solid rectangle. No new collision geometry.
+      const x=tex.getContext(),n=SLAB_PX;x.save();x.scale(n/96,n/96);x.clearRect(0,0,96,96);
+      x.fillStyle='#0c1521';x.fillRect(1,1,94,94);const m=x.createLinearGradient(6,5,90,90);m.addColorStop(0,'#718697');m.addColorStop(.18,'#43586c');m.addColorStop(.75,'#29394d');m.addColorStop(1,'#152332');x.fillStyle=m;x.fillRect(4,4,88,88);x.fillStyle='#152332';x.fillRect(13,13,70,70);x.fillStyle='#40566b';x.fillRect(17,17,62,62);
+      for(let i=0;i<5;i++){x.fillStyle='#223345';x.fillRect(23,24+i*10,50,5);x.fillStyle='#536a80';x.fillRect(23,23+i*10,50,1);}
+      x.fillStyle='#71d9e7';x.fillRect(7,8,24,3);x.fillRect(65,85,24,3);x.fillStyle='#e3a65c';x.fillRect(85,7,3,15);x.fillRect(8,75,3,13);
+      for(const [a,b] of [[7,7],[89,7],[7,89],[89,89]]){x.fillStyle='#c2ccd1';x.beginPath();x.arc(a,b,1.8,0,Math.PI*2);x.fill();}x.restore();
+    }
     tex.refresh();
     this.cover = scene.physics.add.staticGroup();
     for (const p of placements) {
