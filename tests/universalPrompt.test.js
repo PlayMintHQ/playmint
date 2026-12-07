@@ -81,6 +81,16 @@ test('named actors no longer prevent preparation of independent open atlas scene
  assert.deepEqual(open.namedCast,['pirate']);
  assert.equal(open.prompt,p.prompt);
 });
+test('library review of a castle prepares real scenery without provider or unrelated actor boot',async()=>{
+ const cfg=base(),prompt='Explore a medieval castle surrounded by oak trees.';
+ const index=Object.fromEntries(['castle','oak tree','grass tuft','sandstone block','rock pile','fence gate'].map(s=>[s,{}]));
+ const open=openAtlasSceneryPlan(analyzeUniversalPrompt(cfg,prompt),index,{allowNamedCast:true});
+ assert.ok(canPreparePrompt(open));
+ const partial={environment:open.world,ready:['background_far','floor'],missing:['player'],preloadedImages:{background_far:{src:'data:image/png;base64,test'}}};
+ let paid=0;
+ await assert.rejects(generateHybridCreator(cfg,prompt,{universal:true,preparePartial:true,aiEnabled:false,resolveOpen:async()=>open,compose:async(c,p,o)=>{assert.equal(o.prepareOnly,true);return partial;},readAtlasIndex:async()=>({index}),generateHybrid:async()=>{paid++;}}),e=>e.kind==='library-partial'&&e.partialReport.ready.includes('background_far')&&e.partialReport.missing.includes('player'));
+ assert.equal(paid,0);
+});
 test('known backdrop does not authorize an unrelated named enemy or village architecture',()=>{
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true}).route,'unavailable');
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true,aiEnabled:true}).route,'hybrid');
