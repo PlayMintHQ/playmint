@@ -1,6 +1,6 @@
-import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage';
-import { GENERATED_SLOTS } from './assetPipeline/slotSpecs';
-import { parsePromptKeywords } from './promptUtils';
+import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage.js';
+import { GENERATED_SLOTS } from './assetPipeline/slotSpecs.js';
+import { parsePromptKeywords } from './promptUtils.js';
 
 /**
  * AI game editor — interprets a Creator Panel prompt against the CURRENT game config.
