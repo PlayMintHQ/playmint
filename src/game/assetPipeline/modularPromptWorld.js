@@ -50,6 +50,39 @@ export function selectEnvironmentComponents(plan,records){
   result[subject]=[...new Map(chosen.map(r=>[r.id,r])).values()];
  }return result;
 }
+// Compose around a focal landmark, with depth and negative space rather than
+// repeating every category across every layer. Coordinates are native pixels.
+export function planSceneryLayout(scenery,seed){
+ const subjects=[...new Set(scenery||[])];
+ const small=s=>/grass tuft|sand pile/.test(s);
+ const tree=s=>/\btree$/.test(s);
+ const landmarks=subjects.filter(s=>!small(s)&&!tree(s));
+ const trees=subjects.filter(tree),accents=subjects.filter(small);
+ let state=seedInt(seed)||1;
+ const rand=()=>{state=(Math.imul(state,1664525)+1013904223)|0;return(state>>>0)/4294967296;};
+ const out=[];
+ const add=(subject,cx,baseline,scale,alpha,layer)=>{
+  if(subject)out.push({subject,x:Math.round(cx-8*scale),y:baseline-16*scale,scale,alpha,layer,variant:Math.floor(rand()*10000)});
+ };
+ // Distinct silhouettes: one focal structure, other explicit structures
+ // in supporting positions. Keep the central skyline readable.
+ if(landmarks.length){
+  add(landmarks[0],256,155,4,0.96,1);
+  landmarks.slice(1,4).forEach((s,i)=>add(s,[103,409,182][i],145+i*9,2,0.88,1));
+  if(landmarks.length===1&&/hut|cottage|cabin|house/.test(landmarks[0])){
+   add(landmarks[0],151,164,3,.94,1);add(landmarks[0],365,160,2,.9,1);
+  }
+ }
+ if(trees.length){
+  for(let i=0;i<8;i++)add(trees[i%trees.length],24+i*66+Math.round(rand()*12),122+Math.round(rand()*6),1,.50,0);
+  for(let i=0;i<6;i++)add(trees[i%trees.length],[28,92,155,356,420,484][i],177+Math.round(rand()*12),2,.88,2);
+  for(let i=0;i<4;i++)add(trees[i%trees.length],[17,74,443,499][i],224+Math.round(rand()*7),3,.98,3);
+  // In a purely natural scene, fill the middle with trees, not a landmark.
+  if(!landmarks.length)for(let i=0;i<3;i++)add(trees[i%trees.length],184+i*72,169,2,.85,2);
+ }
+ if(accents.length)for(let i=0;i<14;i++)add(accents[i%accents.length],16+i*36+Math.round(rand()*9),220+Math.round(rand()*28),1,.86,4);
+ return out.sort((a,b)=>a.layer-b.layer||a.y-b.y);
+}
 async function render(plan,components){
  const w=plan.recipe;const images={};
  for(const [subject,rows] of Object.entries(components))images[subject]=await Promise.all(rows.map(decode));
@@ -64,23 +97,18 @@ async function render(plan,components){
   for(let px=0;px<W;px+=2){const y=65+layer*19+Math.round(9*Math.sin(px/(42+layer*12)+layer)+4*Math.cos(px/19));x.fillRect(px,y,2,H-y);}
  }
  x.fillStyle=p[2];x.fillRect(0,128,W,128);
- // Distant and middle source objects stay small; foreground architecture
- // fills the frame without scaling a 16px object into a huge 32px pixel.
- const order=w.scenery;
- for(let layer=0;layer<4;layer++){
-  const count=[24,17,13,9][layer],scale=[1,2,2,3][layer],baseline=[113,148,185,235][layer];
-  for(let i=0;i<count;i++){
-   const subject=order[(i+layer)%order.length],variants=images[subject],im=variants[(i+layer+seed)%variants.length];
-   const large=!/grass tuft|sand pile/.test(subject);const size=16*(large?scale:1);
-   const px=Math.floor((i+.3+rand()*.45)*W/count)-size/2,py=baseline-size+Math.floor(rand()*11);
-   x.globalAlpha=[.65,.85,1,1][layer];x.drawImage(im,Math.round(px),py,size,size);
-  }
- }x.globalAlpha=1;
- // Small ground accents create readable layers rather than a random checkerboard.
- for(let i=0;i<3300;i++){
+ // Ground texture is laid down before sprites so it cannot obscure their
+ // silhouettes. Concentrate it toward the foreground, with restrained contrast.
+ for(let i=0;i<1700;i++){
   const px=Math.floor(rand()*W),py=139+Math.floor(rand()*(H-139));
-  x.fillStyle=rgb(p[2],.80+rand()*.33);x.fillRect(px,py,1+Math.floor(rand()*4),1);
+  x.fillStyle=rgb(p[2],.87+rand()*.21);x.fillRect(px,py,1+Math.floor(rand()*3),1);
  }
+ for(const item of planSceneryLayout(w.scenery,plan.prompt)){
+  const variants=images[item.subject],im=variants[item.variant%variants.length];
+  const size=16*item.scale;
+  x.globalAlpha=item.alpha;x.drawImage(im,item.x,item.y,size,size);
+ }
+ x.globalAlpha=1;
  const tile=(width,height)=>{const {c,x}=canvas(width,height);
   const a=images[w.material][0];const sample=canvas(16,16);sample.x.drawImage(a,0,0);const data=sample.x.getImageData(0,0,16,16).data;
   const colors=[];for(let i=0;i<data.length;i+=4)if(data[i+3]&&data[i]+data[i+1]+data[i+2]>100)colors.push([data[i],data[i+1],data[i+2]]);
