@@ -36,6 +36,7 @@ export default class RunnerMode extends BaseMode {
     const theme = this.scene.activeTheme || {};
     // Prioritize gameConfig (prompt modifiers) -> theme defaults -> hardcoded fallback
     this.baseSpeed = this.scene.gameConfig.runSpeed || theme.moveSpeed || 350;
+    if(this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner')this.baseSpeed=Math.min(this.baseSpeed,Math.max(180,(this.scene.scale.width-this.scene.player.x-30)/1.15));
     this.runSpeed = this.baseSpeed;
     this.obstacles = null;
     this.obstacleTimer = null;
@@ -298,11 +299,12 @@ export default class RunnerMode extends BaseMode {
     const frameHeight = frame ? frame.height : 64;
 
     const targetSize = this.scene.gameConfig.dynamicAssetUrls ? 54 : 64;
-    const normalizedScaleX = (targetSize / frameWidth) * scale;
-    const normalizedScaleY = (targetSize / frameHeight) * scale;
+    const nativeWinter=this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner';
+    const normalizedScaleX = (targetSize / (nativeWinter?Math.max(frameWidth,frameHeight):frameWidth)) * scale;
+    const normalizedScaleY = (targetSize / (nativeWinter?Math.max(frameWidth,frameHeight):frameHeight)) * scale;
 
     // Center origin and adjust position based on scaled height so it sits on the ground
-    const obstacle = this.scene.add.sprite(spawnX, this.scene.LOGICAL_FLOOR_Y - (targetSize * scale) / 2, obstacleTexture);
+    const obstacle = this.scene.add.sprite(spawnX, this.scene.LOGICAL_FLOOR_Y - frameHeight*normalizedScaleY/2, obstacleTexture);
     obstacle.setScale(normalizedScaleX, normalizedScaleY);
     this.scene.physics.add.existing(obstacle);
     this.obstacles.add(obstacle);
@@ -431,6 +433,7 @@ export default class RunnerMode extends BaseMode {
 
     // Progressive speed
     this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
+    if(this.scene.gameConfig.assetMeta?.previewRecovery==='winter-runner')this.runSpeed=Math.min(this.runSpeed,Math.max(180,(this.scene.scale.width-player.x-30)/1.0));
     if(this.scene.gameConfig.assetMeta?.modeReview==='winter-runner')this.runSpeed=Math.min(this.runSpeed,320);
     if (this.terrain) {
       for (const obstacle of this.obstacles.getChildren()) if (obstacle.active) obstacle.body?.setVelocityX(-this.runSpeed);
