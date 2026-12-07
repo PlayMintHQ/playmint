@@ -95,14 +95,41 @@ export function installWeaponProjectile(scene,profile,frame=0){
  const w=profile.width,h=profile.height,tex=scene.textures.createCanvas(key,w,h),c=tex.context;
  const rect=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(x,y,a,b);};
  const phase=frame*Math.PI/2;
- // A smooth higher-resolution style-specific core, distinct from pixel art.
+ // Smooth illustrated/cinematic silhouettes at the same gameplay dimensions.
+ // A different medium never changes the collision, speed or effect profile.
  if(family!=='retro'&&profile.animated&&c.createRadialGradient){
   const color='#'+powerEffect(profile.id).color.toString(16).padStart(6,'0');
-  const center=w*(.59+.025*Math.sin(phase));const radius=h*(.42+.035*Math.cos(phase));
-  const glow=c.createRadialGradient(center,h/2,1,center,h/2,radius);glow.addColorStop(0,'#ffffff');glow.addColorStop(.38,color);glow.addColorStop(1,color+'00');
-  c.save();c.translate(center,h/2);c.scale(w/h*.85,1);c.translate(-center,-h/2);c.fillStyle=glow;c.fillRect(0,0,w,h);c.restore();
-  c.strokeStyle=color;c.lineWidth=family==='cinematic'?1:1.7;c.globalAlpha=.72;c.beginPath();c.moveTo(2,h/2+Math.sin(phase)*2);c.quadraticCurveTo(w*.22,h/2-3*Math.cos(phase),center,h/2);c.stroke();c.globalAlpha=1;
-  if(family==='cinematic'){c.fillStyle='#ffffff';c.fillRect(center-2,h/2-1,4,2);}
+  const cy=h/2,beat=Math.sin(phase),cx=w*.65;
+  const core=c.createRadialGradient(cx,cy,1,cx,cy,Math.max(w,h)*.43);
+  core.addColorStop(0,'#ffffff');core.addColorStop(.38,color);core.addColorStop(1,color+'44');
+  const line=(points)=>{c.beginPath();c.moveTo(...points[0]);for(const pt of points.slice(1))c.lineTo(...pt);};
+  if(family==='cinematic'){
+   const glow=c.createRadialGradient(cx,cy,1,cx,cy,h*.49);glow.addColorStop(0,color+'aa');glow.addColorStop(1,color+'00');
+   c.fillStyle=glow;c.fillRect(0,0,w,h);
+  }
+  c.fillStyle=core;c.strokeStyle=color;c.lineWidth=family==='cinematic'?1:1.5;
+  if(id==='ice-shard'){
+   line([[2,cy],[w*.32,1],[w-1,cy],[w*.38,h-1],[w*.18,cy+beat]]);c.closePath();c.fill();c.stroke();
+   line([[w*.32,1],[w*.43,cy],[w-1,cy]]);c.strokeStyle='#e7fbff';c.stroke();
+  }else if(id==='lightning'){
+   const pts=[[1,cy],[w*.23,cy-4+beat],[w*.38,cy+4],[w*.60,cy-5-beat],[w*.76,cy+2],[w-1,cy]];
+   c.lineWidth=4;line(pts);c.stroke();c.strokeStyle='#fff9d4';c.lineWidth=1.6;line(pts);c.stroke();
+  }else if(id==='wind'||id==='energy'){
+   c.lineCap='round';for(let i=0;i<2;i++){c.beginPath();c.moveTo(2,cy+(i?3:-3));c.quadraticCurveTo(w*.37,cy+(i?1:-1)*(h*.42+beat),w-2,cy+(i?-2:2));c.lineWidth=i?2:4;c.strokeStyle=i?'#f5faff':color;c.stroke();}
+  }else{
+   // Fire, poison and magical energy remain recognisable by contour, not only colour.
+   c.beginPath();c.moveTo(2,cy+beat);
+   c.quadraticCurveTo(w*.26,cy-h*.40-beat,w*.54,cy-h*.37);
+   c.bezierCurveTo(w*.94,cy-h*.52,w-1,cy+h*.32,w*.64,cy+h*.36);
+   c.quadraticCurveTo(w*.29,cy+h*.40+beat,2,cy+beat);c.closePath();c.fill();c.stroke();
+   if(id==='poison'){
+    for(let i=0;i<3;i++){c.beginPath();c.arc(w*(.31+i*.16),cy+Math.sin(phase+i)*h*.2,1.3,0,Math.PI*2);c.fillStyle='#edffbf';c.fill();}
+   }else if(id==='fireball'){
+    c.beginPath();c.moveTo(2,cy-2);c.quadraticCurveTo(w*.31,cy+beat*3,w*.54,cy-3);c.strokeStyle='#ffcf73';c.stroke();
+   }else{
+    c.beginPath();c.ellipse(cx,cy,h*.18,h*.26,0,0,Math.PI*2);c.fillStyle='#fff5ff';c.fill();
+   }
+  }
   tex.refresh();tex.setFilter?.(0);return key;
  }
  if(id==='arrow'||id==='bolt'||id==='bullet'){
