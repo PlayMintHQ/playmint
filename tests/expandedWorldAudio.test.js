@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {EXPANDED_WORLD_EXAMPLES,selectExpandedWorld,validateExpandedBundle,generateExpandedWorld} from '../src/game/assetPipeline/expandedWorlds.js';
 import {hybridRoute,generateHybridCreator} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
-import {selectSourceAudio,sourceAudioUrl,audioContextFor} from '../src/game/audio/sourceAudioLibrary.js';
+import {selectSourceAudio,sourceAudioUrl,audioContextFor,sourceAudioPool} from '../src/game/audio/sourceAudioLibrary.js';
 const getBundle=id=>JSON.parse(readFileSync(new URL('../public/assets/expanded-worlds/'+id+'.json',import.meta.url)));
 test('twelve expanded configurations route without paid generation, exact mode and family retained',async()=>{
  assert.equal(EXPANDED_WORLD_EXAMPLES.length,12);
@@ -50,4 +50,16 @@ test('imported audio files match manifest hashes and source records when availab
  if(!existsSync(manifest))return;
  const data=JSON.parse(readFileSync(manifest));assert.equal(data.version,1);const seen=new Set();
  for(const r of data.records){assert.ok(!seen.has(r.sha256));seen.add(r.sha256);assert.equal(r.license,'CC0-1.0');assert.ok(sourceAudioUrl(r));const b=readFileSync(new URL(r.file,dir));assert.equal(b.length,r.bytes);assert.equal(createHash('sha256').update(b).digest('hex'),r.sha256);}
+});
+
+test('gameplay music rotates compatible tracks without title or ending cues',()=>{
+ const make=(i,member,mode='platformer',family='retro')=>{const h=i.toString(16).padStart(64,'0');return {id:h.slice(40),file:h.slice(0,24)+'.ogg',sha256:h,bytes:500,license:'CC0-1.0',family,kind:'music',member,modes:[mode],themes:[]};};
+ const records=[make(1,'Level 1.ogg'),make(2,'Level 2.ogg'),make(3,'Level 3.ogg'),make(4,'Title Screen.wav'),make(5,'Ending.wav'),make(6,'Urgent.ogg','shooter','cinematic')];
+ const context={family:'retro',theme:'forest',mode:'platformer',seed:'castle'};
+ const pool=sourceAudioPool(records,context,'music');
+ assert.equal(pool.length,3);
+ const chosen=[0,1,2].map(i=>selectSourceAudio(records,context,'music','',i).id);
+ assert.equal(new Set(chosen).size,3);
+ assert.equal(selectSourceAudio(records,context,'music','',3).id,chosen[0]);
+ assert.equal(selectSourceAudio(records,{...context,mode:'shooter',family:'cinematic'},'music').member,'Urgent.ogg');
 });
