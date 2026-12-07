@@ -57,7 +57,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  // A modular scenery pack has placeholder actors. In paid staging, complete
  // the missing cast rather than returning that unrelated cast as a success.
- if(aiEnabled&&preparePartial&&!qualifiedOnly&&choice.route==='modular')choice={route:'hybrid',family:semantic.family};
+ if(preparePartial&&!qualifiedOnly&&choice.route==='modular')choice={route:aiEnabled?'hybrid':'unavailable',family:semantic.family};
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  let openBase=null;
  if(!qualifiedOnly&&universal&&native&&!preparePartial&&['unavailable','hybrid'].includes(choice.route)){
