@@ -54,7 +54,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,readAtlasIndex=readAtlasSceneryIndex}={}){
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,readAtlasIndex=readAtlasSceneryIndex,searchReport=null}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  // A modular scenery pack has placeholder actors. In paid staging, complete
@@ -74,7 +74,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   let base=choice.route==='modular'?(openBase||await compose(config,semantic,{overrides,onProgress,cancelToken})):await fn(config,prompt,{overrides,onProgress,cancelToken});
   // Lightweight injected test fixtures and legacy callers retain their contract.
   if(!base?.preloadedImages||!base.assetMeta?.slots)return base;
-  base=await attachVariants(base,prompt,{onProgress,cancelToken});
+  base=await attachVariants(base,prompt,{onProgress,cancelToken,searchReport});
   base=await attachAtlas(base,prompt,{onProgress,cancelToken});
   if(allowSourcePreview&&!aiEnabled&&choice.route==='expanded'){
    // Prefer the existing vehicle sources; fall back to the explicit local preview if unavailable.
@@ -205,7 +205,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 export async function generateHybridCreator(config,prompt,options={}){
  const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
  try{
-  const result=await generateHybridCreatorCore(config,prompt,options);
+  const result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
   return stampLibrarySearch(attachGenreQuality(result),search);
  }catch(error){if(search&&!error?.cancelled)error.librarySearch=search;throw error;}
 }

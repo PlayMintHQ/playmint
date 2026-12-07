@@ -42,7 +42,7 @@ export async function correctLibraryGame(base,instruction,{onProgress,cancelToke
  if(memo.has(key))return {applied:true,config:stampLibrarySearch({...base,...memo.get(key)},report),restart:true,summary:'Previously resolved correction reused.'};
  const q=correctionSearchPrompt(instruction,targets);
  const before=base.assetMeta;
- let candidate=await attachVariants(base,q,{onProgress,cancelToken});
+ let candidate=await attachVariants(base,q,{onProgress,cancelToken,searchReport:report});
  candidate=await attachAtlas(candidate,q,{onProgress,cancelToken});check(cancelToken);
  const selected=new Set([...(candidate.assetMeta?.contextualVariants?.selected||[]),...(candidate.assetMeta?.atlasVariants?.selected||[])].map(r=>r.slot));
  if(['selected-preview-candidate','curated-source-reused'].includes(candidate.assetMeta?.fullPixelAtlas?.status))selected.add('collectible');

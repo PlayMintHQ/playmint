@@ -1,4 +1,5 @@
 import { contextualWorld } from '../visualQuality/contextualWorld.js';
+import { bestLibraryCandidates } from './librarySearch.js';
 import { worldQualityProfile, validClip } from '../visualQuality/worldQuality.js';
 const ROOT='/assets/contextual-variants/';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -52,7 +53,7 @@ export function actorVariantCompatible(rec,need,profile){
  if(need.slot==='enemy_ranged'&&!['Throw','Pistol_Shoot'].includes(rec.clipSources?.attack))return false;
  return true;
 }
-export function chooseContextualVariant(records,need,profile){
+export function chooseContextualVariant(records,need,profile,searchReport=null){
  const p=need.subjectPhrase||'';
  const colors=['red','blue','green','purple','pink','yellow','white','black','orange','golden','gold','silver'];
  const color=colors.find(c=>contains(p,c)||contains(p,({red:'rouge',blue:'bleu',green:'vert',purple:'violet',pink:'rose',yellow:'jaune',white:'blanc',black:'noir',golden:'dore',gold:'or',silver:'argent'})[c]||c)); // conservative: a named color is never silently ignored
@@ -68,6 +69,8 @@ export function chooseContextualVariant(records,need,profile){
   eligible=eligible.filter(r=>norm(r.source?.member+' '+r.subject).includes(fromColor[color]||color));
  }
  if(!eligible.length)return null;
+ // Keep deterministic variation only between equally relevant, compatible candidates.
+ eligible=bestLibraryCandidates(eligible,need.subjectPhrase||need.prompt||need.subject,searchReport);
  eligible.sort((a,b)=>a.id.localeCompare(b.id));return eligible[hash(need.seed+'|'+need.slot+'|'+need.subject)%eligible.length];
 }
 const loads=new Map();
@@ -82,7 +85,7 @@ async function decode(r){
  if(digest!==r.sha256)throw Error('Variant checksum mismatch');
  const img=new Image();img.src='data:image/png;base64,'+r.png;await img.decode();return img;
 }
-export async function attachContextualVariants(config,prompt,{enabled=typeof window!=='undefined'&&typeof Image!=='undefined',fetcher=globalThis.fetch,decoder=decode,records,cancelToken,onProgress}={}){
+export async function attachContextualVariants(config,prompt,{enabled=typeof window!=='undefined'&&typeof Image!=='undefined',fetcher=globalThis.fetch,decoder=decode,records,cancelToken,onProgress,searchReport=null}={}){
  if(!enabled||!config.catalogWorldPreview||!config.assetMeta?.slots)return config;
  const needs=contextualVariantNeeds(config,prompt),profile=worldQualityProfile(config.gameType,config.artFamily);
  if(!needs.length||!profile)return config;
@@ -97,7 +100,7 @@ export async function attachContextualVariants(config,prompt,{enabled=typeof win
    // Both animation packs and both static prop packs are queried before a miss.
    const packs=['actors','advanced-actors'].includes(primary)?['actors','advanced-actors']:['props','covers'];
    const candidates=records||(await Promise.all(packs.map(k=>load(k,fetcher)))).flat();
-   const r=chooseContextualVariant(candidates,n,profile);
+   const r=chooseContextualVariant(candidates,n,profile,searchReport);
    if(!r){pending.push({slot:n.slot,subject:n.subject,reason:'no-compatible-candidate'});continue;}
    const img=await decoder(r);
    if((img.naturalWidth||img.width)!==r.width||(img.naturalHeight||img.height)!==r.height)throw Error('Incorrect image size');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {searchLibraryIndex,searchImportedLibraries,assetReuseReport,REUSE_TARGET} from '../src/game/assetPipeline/librarySearch.js';
+import {searchLibraryIndex,searchImportedLibraries,assetReuseReport,REUSE_TARGET,bestLibraryCandidates,scoreLibraryRecord} from '../src/game/assetPipeline/librarySearch.js';
 import {generateHybridCreator,hybridRoute,matchingSourcePreview} from '../src/game/assetPipeline/hybridCreator.js';
 const config={gameType:'runner',artFamily:'retro',artFamilyChoice:'retro',themeKey:'forest',sourcePrompt:'forest'};
 const index={version:1,scope:'imported-runtime-indexes-only',sources:[{source:'atlas',rows:1409404,records:[{id:'baobab tree',label:'baobab tree',family:'retro'},{id:'rock',label:'rock',family:'retro'}]},{source:'audio',records:[{id:'jump',label:'jump',kind:'effect'}]},{source:'animations',records:[{id:'run',label:'run'}]}]};
@@ -54,4 +54,19 @@ test('matching existing premium source previews are accessible to Creator withou
  const s={...config,gameType:'shooter',artFamily:'cinematic',artFamilyChoice:'cinematic'};
  assert.equal(hybridRoute(s,'Un robot dans une ville futuriste avec des ennemis',flags).route,'expanded');
  assert.equal(hybridRoute(s,'Village africain avec monstres',flags).route,'unavailable');
+});
+
+test('runtime relevance prefers matching source metadata and uses global contextual search evidence',()=>{
+ const red={id:'a',subject:'crystal',source:{member:'Red_Crystal.png'}},blue={id:'b',subject:'crystal',source:{member:'Blue_Crystal.png'}};
+ assert.ok(scoreLibraryRecord(blue,'collect blue crystals')>scoreLibraryRecord(red,'collect blue crystals'));
+ assert.deepEqual(bestLibraryCandidates([red,blue],'blue crystals'),[blue]);
+ const report={sources:[{source:'contextual-variants/props.json',candidates:[{id:'b',score:4}]}]};
+ assert.deepEqual(bestLibraryCandidates([red,blue],'crystal',report),[blue]);
+ assert.deepEqual(bestLibraryCandidates([red],'blue crystal',report),[red]); // never imports an unqualified candidate
+ assert.deepEqual(bestLibraryCandidates([red,blue],'crystal',{sources:[{source:'catalog-premium/index.json',candidates:[{id:'b',score:100}]}]}),[red,blue]);
+});
+test('Creator passes the actual global search report to runtime variant selection',async()=>{
+ const img={width:16,height:16};let seen;
+ const result=await generateHybridCreator(config,'A samurai explores a snowy forest, jumps and collects treasure.',{universal:true,aiEnabled:false,searchOptions:{enabled:true,load:async()=>index},generateExpanded:async()=>({...config,preloadedImages:{player:img},assetMeta:{slots:{player:{provider:'catalog'}}}}),attachVariants:async(base,prompt,opts)=>{seen=opts.searchReport;return base;},attachAtlas:async base=>base,plan:async()=>({visual:{missing:[],upgrades:[],details:[],reused:['player'],pendingAnimatedOrReward:[]}})});
+ assert.equal(seen.sourceCount,3);assert.equal(seen.mode,'runner');assert.equal(result.assetMeta.librarySearch.search.prompt,seen.prompt);
 });
