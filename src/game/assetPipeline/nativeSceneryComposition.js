@@ -71,8 +71,8 @@ export function castleStructure(width=240){
  return {width,height:h,baseline:128,parts:[
   {kind:'wall',x:x+16,y:70,w:192,h:58},
   {kind:'keep',x:x+80,y:26,w:64,h:102},
-  {kind:'tower',x:x,y:46,w:48,h:82},
-  {kind:'tower',x:x+176,y:46,w:48,h:82}
+  {kind:'tower',x:x,y:38,w:48,h:90},
+  {kind:'tower',x:x+176,y:54,w:48,h:74}
  ],gate:{x:x+98,y:96,w:28,h:32}};
 }
 function tileFill(ctx,texture,rect){
@@ -89,6 +89,13 @@ function renderCastle(tile){
   for(let i=0;i<p.w;i+=16){
    x.fillStyle='#283544';x.fillRect(p.x+i,p.y-8,10,9);
    tileFill(x,tile,{x:p.x+i+1,y:p.y-7,w:8,h:7});
+  }
+  if(p.kind!=='wall'){
+   // Stepped projecting cornice, stone seams and a recessed lower arcade.
+   x.fillStyle='#303b48';x.fillRect(p.x-2,p.y+5,p.w+4,3);
+   x.fillStyle='#89939a';x.fillRect(p.x-2,p.y+5,p.w+4,1);
+   x.fillStyle='#253240';x.fillRect(p.x-1,p.y+p.h-9,p.w+2,3);
+   x.fillStyle='rgba(12,21,32,.24)';for(let yy=p.y+13;yy<p.y+p.h-9;yy+=16)x.fillRect(p.x,yy,p.w,1);
   }
   if(p.kind!=='wall')for(let yy=p.y+20;yy<p.y+p.h-20;yy+=27){
    const cx=p.x+Math.floor(p.w/2)-5;
