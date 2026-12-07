@@ -23,6 +23,7 @@ function castFitsRoute(semantic,family,mode){
 // an unrelated world or call a pixel reconstruction "premium".
 // Keep a bounded staging-only set of decoded candidates for subsequent work.
 const preparedCandidates=new Map();
+const completedPreviewCandidates=new Map();
 export const getPreparedCandidates=(config,prompt)=>preparedCandidates.get(JSON.stringify([config.gameType,resolveFamily(config.artFamilyChoice||config.artFamily,prompt),prompt]));
 const cleanPrompt=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 export function matchingSourcePreview(config,prompt){
@@ -54,6 +55,9 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,readAtlasIndex=readAtlasSceneryIndex}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
+ // A modular scenery pack has placeholder actors. In paid staging, complete
+ // the missing cast rather than returning that unrelated cast as a success.
+ if(aiEnabled&&preparePartial&&!qualifiedOnly&&choice.route==='modular')choice={route:'hybrid',family:semantic.family};
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  let openBase=null;
  if(!qualifiedOnly&&universal&&native&&['unavailable','hybrid'].includes(choice.route)){
@@ -107,17 +111,25 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
   }
  }
- if(choice.route==='unavailable'&&universal&&preparePartial&&!qualifiedOnly&&canPreparePrompt(semantic)){
+ let preparedForGeneration=null;
+ if(['unavailable','hybrid'].includes(choice.route)&&universal&&preparePartial&&!qualifiedOnly&&canPreparePrompt(semantic)){
   // A named cast miss must not discard the independently resolved scenery.
   // This is a staged candidate set, not a completed or playable game.
   let partial;
   try{
-   partial=await compose(config,semantic,{overrides,onProgress,cancelToken,prepareOnly:true});
+   partial=getPreparedCandidates(config,prompt)||await compose(config,semantic,{overrides,onProgress,cancelToken,prepareOnly:true});
    const key=JSON.stringify([config.gameType,semantic.family,prompt]);
    preparedCandidates.set(key,partial);
    while(preparedCandidates.size>3)preparedCandidates.delete(preparedCandidates.keys().next().value);
   }catch(e){if(e?.cancelled)throw e;onProgress?.('[LIBRARY] Partial environment unavailable; checking qualified slots.',76);}
-  if(partial?.ready?.length){
+  if(partial?.ready?.length&&aiEnabled){
+   const key=JSON.stringify([config.gameType,semantic.family,prompt]);
+   const cached=completedPreviewCandidates.get(key);
+   if(cached){const coverage=await plan(cached,prompt);return {...applyNewGameSettings({...cached,...overrides},overrides),assetMeta:{...cached.assetMeta,assetPlan:{...coverage,route:'preview-session-cache',pendingSlots:[]}}};}
+   preparedForGeneration=partial;
+   onProgress?.('[LIBRARY] Prepared source images retained; only unresolved slots enter guarded generation.',79);
+  }
+  if(partial?.ready?.length&&!aiEnabled){
    let staticActors=[];
    try{
     const m=await readAtlasIndex();
@@ -155,14 +167,19 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
  onProgress?.('[LIBRARY] No complete native match. Checking compatible cached and catalog artwork before requesting missing art.',75);
- const gen=await generateHybrid({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}: {})},userPrompt:prompt,onProgress,cancelToken});
+ const gen=await generateHybrid({config:{...config,artFamily:choice.family,...(qualifiedOnly||preparedForGeneration?{contextualArtQuality:true}: {}),...(preparedForGeneration?{themeKey:preparedForGeneration.themeKey,secondaryThemeKey:preparedForGeneration.themeKey}: {})},userPrompt:prompt,onProgress,cancelToken,...(preparedForGeneration?{preparedCandidates:preparedForGeneration}: {})});
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  const coherence=gen?.assetMeta?.visualQuality?.coherence;
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
  const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
  if(qualifiedOnly)requireQualifiedStyle(result,choice.family);
+ if(coherence.candidateOnly){
+  if(!preparedForGeneration||qualifiedOnly)throw Error('Unapproved source candidate cannot enter qualified artwork.');
+  const key=JSON.stringify([config.gameType,choice.family,prompt]);
+  completedPreviewCandidates.set(key,result);while(completedPreviewCandidates.size>3)completedPreviewCandidates.delete(completedPreviewCandidates.keys().next().value);
+ }
  const coverage=await plan(result,prompt);
- return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
+ return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:coherence.candidateOnly?'guarded-prepared-preview':'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
 }
 
 export async function generateHybridCreator(config,prompt,options={}){
