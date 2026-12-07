@@ -415,7 +415,27 @@ function localInterpret(config, instruction) {
   return { intent: 'regenerate', changes: {}, summary: '', source: 'local' };
 }
 
-export async function interpretEditPrompt(config, instruction) {
+export async function interpretEditPrompt(config, instruction, {localOnly=false}={}) {
+  if(localOnly){
+    // Feed the historical local editor an English-normalized instruction
+    // while retaining the original French prompt for the asset resolver.
+    const normalized=String(instruction).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+      .replace(/\b(remplace|remplacer|change|changer|modifie|modifier)\b/g,'replace')
+      .replace(/\b(ajoute|ajouter|mets|mettre)\b/g,'add')
+      .replace(/\b(personnages?|heros)\b/g,'player')
+      .replace(/\b(ennemis?|monstres?)\b/g,'enemies')
+      .replace(/\b(pieces?|cristaux|gemmes|objets a collecter)\b/g,'coins')
+      .replace(/\b(obstacles?|caisses?|rochers?|tonneaux?)\b/g,'obstacles')
+      .replace(/\b(arriere plan|arriere-plan|decor|ciel)\b/g,'background')
+      .replace(/\b(sol|terrain)\b/g,'floor')
+      .replace(/\b(plateformes?)\b/g,'platforms')
+      .replace(/\b(plus rapide|plus vite)\b/g,'faster')
+      .replace(/\b(plus lent)\b/g,'slower')
+      .replace(/\b(plus difficile)\b/g,'harder')
+      .replace(/\b(plus facile)\b/g,'easier')
+      .replace(/\b(nuit)\b/g,'night');
+    return localInterpret(config,normalized);
+  }
   if (isGeminiConfigured()) {
     try {
       return await geminiInterpret(config, instruction);
