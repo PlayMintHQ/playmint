@@ -74,6 +74,15 @@ export default class TerrainGeometry {
     let index = 0;
     for (const gap of gaps) {
       this.drawGap(gap, offset);
+      if(scene.gameConfig?.assetMeta?.nativeScenery&&gap.kind!=='void'){
+        // Bridge the vertical bank above the liquid surface, only INSIDE the
+        // actual opening. The solid terrain and physics bounds stay unchanged.
+        const left=ground.find(s=>Math.abs(s.right-gap.left)<.01),right=ground.find(s=>Math.abs(s.left-gap.right)<.01);
+        const lip=Math.min(8,(gap.right-gap.left)/4);
+        for(const [bank,x] of [[left,gap.left+offset],[right,gap.right+offset-lip]])if(bank&&gap.top>bank.top){
+          this.lips?.fillStyle(artwork.shade,1).fillRect(x,bank.top,lip,gap.top-bank.top+4);
+        }
+      }
       if (!this.liquidArtEnabled || gap.kind === 'void') continue;
       const key = liquidTexture(scene, gap.kind);
       const width = gap.right - gap.left;
@@ -83,7 +92,7 @@ export default class TerrainGeometry {
         this.liquids[index] = tile;
       }
       if (tile.texture.key !== key) tile.setTexture(key);
-      if (key.startsWith('surface_')&&scene.visualDirection?.family==='retro') tile.setTileScale(2,2);
+      if (!scene.gameConfig?.assetMeta?.nativeScenery&&key.startsWith('surface_')&&scene.visualDirection?.family==='retro') tile.setTileScale(2,2);
       else tile.setTileScale(1,1);
       if (tile.width !== width) tile.setSize(width, 128);
       tile.setPosition(gap.left + offset, gap.top).setVisible(true);
