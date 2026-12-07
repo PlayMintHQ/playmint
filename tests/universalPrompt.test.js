@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import {defaultCastleCast,nativeHeroRecordOK,castleInteriorSource} from '../src/game/assetPipeline/nativeAnimationLibrary.js';
 import {createHash} from 'node:crypto';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt,environmentRequests,chooseEnvironmentComponent,openAtlasSceneryPlan} from '../src/game/assetPipeline/universalPrompt.js';
-import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents,planSceneryLayout} from '../src/game/assetPipeline/modularPromptWorld.js';
+import {composePromptWorld,selectEnvironmentComponents,loadPromptComponents,planSceneryLayout,makeCastleSourcePreview} from '../src/game/assetPipeline/modularPromptWorld.js';
 import {generateHybridCreator,hybridRoute} from '../src/game/assetPipeline/hybridCreator.js';
 import {universalWorldSlots} from '../src/game/assetPipeline/universalWorldContract.js';
 const bank=JSON.parse(readFileSync(new URL('../public/assets/contextual-variants/environment-bank.json',import.meta.url))).records;
@@ -104,6 +105,45 @@ test('scenery composition preserves an explicit focal landmark and limits repeat
  assert.ok(rows.every(r=>subjects.includes(r.subject)));
  assert.ok(rows.length<40);
  assert.ok(rows.every((r,i)=>!i||rows[i-1].layer<=r.layer));
+});
+test('generic castle cast is selected only when the prompt leaves identities open',()=>{
+ const index=Object.fromEntries(['castle','oak tree','grass tuft','sandstone block','rock pile','fence gate'].map(s=>[s,{}]));
+ const open=p=>openAtlasSceneryPlan(analyzeUniversalPrompt(base(),p),index,{allowNamedCast:true});
+ assert.equal(defaultCastleCast(open('Explore a medieval castle surrounded by oak trees.')),true);
+ assert.equal(defaultCastleCast(open('Explore inside a gothic castle.')),true);
+ for(const p of ['A pirate in a castle','A knight in a castle','Explore a castle as a princess','Explore a castle without enemies','Explore a castle with zombies','Explore a castle and collect purple crystals'])assert.equal(defaultCastleCast(open(p)),false,p);
+ assert.equal(defaultCastleCast({...open('Explore a castle'),family:'illustrated'}),false);
+});
+test('native hero source has real clips, matching PNG and no fabricated death or walk',()=>{
+ const path=new URL('../public/assets/native-animation-library/index.json',import.meta.url);
+ if(!existsSync(path))return;
+ const data=JSON.parse(readFileSync(path,'utf8'));
+ const hero=data.records.find(r=>r.id==='gothic-hero');
+ // An unavailable pinned archive remains a miss, never a fake source.
+ if(!hero)return;
+ assert.ok(nativeHeroRecordOK(hero,'platformer'));assert.ok(nativeHeroRecordOK(hero,'runner'));
+ assert.equal(hero.frames.clips.run.length,12);assert.equal(hero.frames.clips.idle.length,4);assert.equal(hero.frames.clips.jump.length,5);assert.equal(hero.frames.clips.attack.length,6);assert.equal(hero.frames.clips.hurt.length,3);
+ assert.equal(hero.frames.clips.death,undefined);assert.equal(hero.frames.clips.walk,undefined);
+ const bytes=readFileSync(new URL('../public'+hero.url,import.meta.url));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),hero.sha256);
+ assert.equal(bytes.readUInt32BE(16),hero.width);assert.equal(bytes.readUInt32BE(20),hero.height);
+ assert.equal(nativeHeroRecordOK({...hero,archiveSha256:'bad'},'platformer'),false);
+});
+test('native castle preview keeps exact scene, chooses generic cast and never qualifies cache',()=>{
+ const cfg=base(),prompt='Explore a medieval castle surrounded by oak trees.';
+ const index=Object.fromEntries(['castle','oak tree','grass tuft','sandstone block','rock pile','fence gate'].map(s=>[s,{}]));
+ const plan=openAtlasSceneryPlan(analyzeUniversalPrompt(cfg,prompt),index,{allowNamedCast:true});
+ const f={view:'side',cols:4,rows:2,frameWidth:32,frameHeight:32,clips:{run:[0,1],idle:[2],attack:[3,4],jump:[5,6]},idleBox:{left:4,top:4,right:28,bottom:32}};
+ const im={width:128,height:64};
+ const m={provider:'catalog',role:'player',medium:'native-pixel-2d',width:128,height:64,frames:f};
+ const actors=['player','enemy','enemy_chaser','enemy_ranged','boss'];
+ const bg={width:512,height:256};
+ const out={...cfg,sourcePrompt:prompt,catalogWorldPreview:'native-mist-forest-v1',dynamicAssetUrls:true,preloadedImages:{background_far:bg,...Object.fromEntries(actors.map(s=>[s,im]))},assetMeta:{universalPrompt:{},slots:{...Object.fromEntries(actors.map(s=>[s,{...m,role:s}]))}}};
+ const hero={image:{...im},meta:{...m,subject:'gothic adventurer'}};
+ const game=makeCastleSourcePreview(out,plan,hero,actors,null);
+ assert.ok(game);assert.equal(game.sourcePrompt,prompt);assert.equal(game.preloadedImages.background_far,bg);assert.equal(game.preloadedImages.player,hero.image);assert.equal(game.autoSaveExempt,true);assert.equal(game.assetMeta.nativeCastPreview.commerciallyApproved,false);assert.ok(game.assetMeta.nativeCastPreview.motionPending.some(x=>x.action==='death'));
+ assert.equal(makeCastleSourcePreview(out,plan,hero,[...actors,'collectible'],null),null);
+ assert.equal(makeCastleSourcePreview(out,{...plan,namedCast:['pirate']},hero,actors,null),null);
 });
 test('known backdrop does not authorize an unrelated named enemy or village architecture',()=>{
  assert.equal(hybridRoute(base(),'A forest with goblins',{universal:true}).route,'unavailable');
