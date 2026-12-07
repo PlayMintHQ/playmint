@@ -3,10 +3,10 @@
 // portrait screen never zooms a landscape landmark into a cropped icon.
 // One image height only. Explicit horizontal copies never use TileSprite's
 // power-of-two texture wrapping, so mobile cannot repeat a panorama vertically.
-export function nativeBackdropLayout(width,height,groundY,textureWidth,textureHeight,role){
+export function nativeBackdropLayout(width,height,groundY,textureWidth,textureHeight,role,winter=false){
  const w=Math.max(1,width),h=Math.max(1,height),tw=Math.max(1,textureWidth),th=Math.max(1,textureHeight);
  const far=role==='far',mid=role==='mid';
- const scale=far?Math.max(.5,Math.min(h*.86/th,w/125,3)):Math.max(.5,Math.min(w/(mid?275:400),h/(mid?290:500),2));
+ const scale=winter?(far?Math.max(.5,h/th,w/tw):Math.max(.5,Math.min(h/(mid?345:540),w/(mid?230:300),2.1))):far?Math.max(.5,Math.min(h*.86/th,w/125,3)):Math.max(.5,Math.min(w/(mid?275:400),h/(mid?290:500),2));
  const displayHeight=th*scale,period=tw*scale;
  const offset=(tw-w/scale)/2;
  return {width:w,displayHeight,scale,offset,y:groundY,speed:far?.025:mid?.13:.31,period,copies:Math.ceil(w/period)+2};
