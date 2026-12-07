@@ -19,13 +19,16 @@ export function preparedSourcePlan(prepared,config,prompt,requested){
  for(const raw of requested){
   const s=raw==='player_sheet'?'player':raw;
   const defaultProp=mayReuseDefaultProp(s,prompt);
-  if(!scenery.has(s)&&!neutral.has(s)&&!defaultProp)continue;
+  const explicitPickup=s==='collectible'&&prepared.meta?.[s]?.preparedExplicitPickup===true;
+  if(!scenery.has(s)&&!neutral.has(s)&&!defaultProp&&!explicitPickup)continue;
   const im=prepared.preloadedImages?.[s],m=prepared.meta?.[s];
   if(!prepared.ready?.includes(s)||!im||m?.provider!=='catalog'||m.dropped||m.visualQuality?.status==='invalid'||m.frames)continue;
   if((im.naturalWidth||im.width)!==m.width||(im.naturalHeight||im.height)!==m.height||!(m.width>0&&m.height>0))continue;
   if(scenery.has(s)&&(m.medium!=='atlas-composite-preview'||m.family!=='retro'||m.view!=='side'||!m.sources?.length))continue;
   if(neutral.has(s)&&!(/^[a-f0-9]{64}$/.test(m.sourceSha256||'')))continue;
-  if(defaultProp&&!(m.defaultFunctionalProp===true&&m.role===s&&m.medium==='native-pixel-2d'&&/^[a-f0-9]{64}$/.test(m.sourceSha256||'')))continue;
+  if(explicitPickup){
+   if(m.role!=='collectible'||m.family!=='retro'||m.view!=='neutral'||m.qualification!=='preview-candidate-not-commercially-approved'||m.sourceArchiveSha256!=='6c9771d1f0db422d7f360f3104bef1fc3cfebf87b6caba2dc7b1a6c1bcb7f24b'||!Number.isInteger(m.atlasRow)||m.atlasRow<0||m.atlasRow>=1409404||!m.atlasSubject||!m.atlasCaption)continue;
+  }else if(defaultProp&&!(m.defaultFunctionalProp===true&&m.role===s&&m.medium==='native-pixel-2d'&&/^[a-f0-9]{64}$/.test(m.sourceSha256||'')))continue;
   images[s]=im;meta[s]={...m,source:'catalog',previewSourceOnly:true};
  }
  // Keep the paired chest appearance, not an isolated mismatched state.
