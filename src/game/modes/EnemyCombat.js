@@ -1,4 +1,4 @@
-import {actorWeapon,releaseDelay,weaponMuzzle,launchWeaponProjectile,projectileImpactFx} from '../combat/weaponProfiles.js';
+import {actorWeapon,weaponProfile,releaseDelay,weaponMuzzle,launchWeaponProjectile,projectileImpactFx} from '../combat/weaponProfiles.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import { questAttackCooldown } from '../combat/questAttackTiming.js';
 import { meleeSpacing } from '../combat/contact.js';
@@ -74,9 +74,10 @@ export default class EnemyCombat {
     const to = this.scene.player.body.center;
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     const { role } = state;
-    const weapon=actorWeapon(this.scene.gameConfig,role==='ranged'?'enemy_ranged':role==='chaser'?'enemy_chaser':'enemy');
+    const cyber=this.scene.gameConfig.assetMeta?.modeReview==='cyber-arena';
+    const weapon=actorWeapon(this.scene.gameConfig,role==='ranged'?'enemy_ranged':role==='chaser'?'enemy_chaser':'enemy')||(cyber&&role!=='chaser'?weaponProfile(role==='heavy'?'fire':'firearm'):null);
     const ranged = weapon?weapon.kind==='ranged':role === 'ranged';
-    const { reach } = enemyRoles[role];
+    const reach=cyber&&role==='heavy'?315:enemyRoles[role].reach;
     const spacing = !ranged && this.sideView
       ? meleeSpacing(enemy.body, this.scene.player.body, reach) : null;
     const inReach = spacing ? spacing.distance <= spacing.reach : distance <= reach;
@@ -132,7 +133,7 @@ export default class EnemyCombat {
         enemy._artAttackAt=this.scene.time.now;
         this.windingUp--;
         state.wait = this.pressure.cooldown + (role === 'heavy' ? 260 : 0);
-        if (ranged) this.fire(enemy, aim);
+        if (ranged) this.fire(enemy, aim,weapon);
         else {
           state.swing = { angle: Math.atan2(aim.y - from.y, aim.x - from.x), time: 150 };
           const inFront = (to.x - from.x) * (aim.x - from.x) + (to.y - from.y) * (aim.y - from.y) >= 0;
