@@ -4,7 +4,7 @@ import { hybridStagingConfigured } from '../server/paidAiPolicy.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
-import { isVisualFixturePreview, stagingAuthOrigin } from '../server/environmentIsolation.js';
+import { isVisualFixturePreview, isHybridStagingPreview, stagingAuthOrigin } from '../server/environmentIsolation.js';
 
 const fixture = isVisualFixturePreview(process.env);
 const env = fixture ? {
@@ -15,11 +15,13 @@ const env = fixture ? {
   VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
 } : process.env;
 // Only public staging credentials and a UI flag may cross the build allowlist.
-if(fixture&&hybridStagingConfigured(process.env)){
- env.PLAYMINT_STAGING_AI_ENABLED='1';
+if(fixture&&isHybridStagingPreview(process.env)&&process.env.SUPABASE_URL===stagingAuthOrigin&&process.env.PLAYMINT_STAGING_SUPABASE_URL===stagingAuthOrigin&&/^sb_publishable_[a-zA-Z0-9_-]+$/.test(process.env.PLAYMINT_STAGING_PUBLISHABLE_KEY||'')&&process.env.SUPABASE_ANON_KEY===process.env.PLAYMINT_STAGING_PUBLISHABLE_KEY){
+ // Bootstrap the isolated test account before private AI credentials exist.
+ env.PLAYMINT_STAGING_AUTH_ENABLED='1';
  env.VITE_SUPABASE_URL=stagingAuthOrigin;
  env.VITE_SUPABASE_ANON_KEY=process.env.PLAYMINT_STAGING_PUBLISHABLE_KEY;
 }
+if(fixture&&hybridStagingConfigured(process.env))env.PLAYMINT_STAGING_AI_ENABLED='1';
 // The new isolated preview runs its regression tests before compiling.
 if (fixture && ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
   // Deterministic preview-only asset preparation: pinned archive hashes, no credentials.
