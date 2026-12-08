@@ -61,3 +61,18 @@ test('staging checks mandatory player motion before other artwork without adding
  assert.equal(classifyGenerationError({kind:'animation-quality'}),'animation-quality');
  assert.equal(mayRetryGeneration('animation-quality'),false);
 });
+
+test('Cloudflare quality-only independent poses preserve required idle and jump',async()=>{
+ const {cloudflarePosePlan,attachRequiredIdle}=await import('../src/game/assetPipeline/cloudflareSheetLayout.js');
+ const {validQuestAnimation}=await import('../src/game/visualQuality/questPremium.js');
+ const p=cloudflarePosePlan(['r0','r1','r2','r3','r4','r5','r6','r7'],'idle','jump');
+ assert.deepEqual(p.poses,['r0','r1','r3','r4','r5','r7','idle','jump']);
+ const v={keptCells:['r0','r1','r3','r4','r5','jump'],framesMeta:{cols:6,rows:1,runFrameCount:5,jumpFrameIndex:5,frameWidth:128,frameHeight:128}};
+ const out=attachRequiredIdle(v,'idle');
+ assert.deepEqual(out.keptCells,['r0','r1','r3','r4','r5','idle','jump']);
+ assert.equal(out.framesMeta.idleFrameIndex,5);assert.equal(out.framesMeta.jumpFrameIndex,6);
+ assert.equal(validQuestAnimation(out.framesMeta,5),true);
+ assert.equal(validQuestAnimation(v.framesMeta,5),false);
+ assert.equal(attachRequiredIdle(v,null),null);
+ assert.equal(attachRequiredIdle({...v,framesMeta:{...v.framesMeta,jumpFrameIndex:undefined}},'idle'),null);
+});

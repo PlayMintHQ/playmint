@@ -1,5 +1,5 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
-import {cloudflarePlayerSheet,prioritizeCloudflareActor} from './cloudflareSheetLayout.js';
+import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -21,7 +21,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
  * every caller handles it by downgrading to the built-in static theme asset set
  * (ScreenZero's toStaticThemeConfig; App surfaces it in the regen overlay).
  */
-import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
+import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
@@ -1224,6 +1224,7 @@ async function generateAssetsInRun({
           referenceImageDataUrls: extraRef ? [baseSrc, extraRef] : [baseSrc],
           model: model || activeSpec.gen.model,
           imageSize: '0.5K', // frames land on 128px cells — 512px is 4× supersampling
+          recover:cfSheet&&runState.premium&&!runState.demoMode,
           label: 'player_sheet:frame'
         });
         const img = await loadImage(raw.dataUrl);
@@ -1273,6 +1274,7 @@ async function generateAssetsInRun({
             report(null);
           } catch (err) {
             console.warn(`[AssetPipeline] Frame repair failed (pose ${idx + 1}): ${err.message}`);
+            if(err.kind==='safety')throw err;
             if (stopsImageRun(err) ||
                 (err.kind === 'quota' && (!err.retryDelayMs || err.retryDelayMs > 10000))) {
               runState.skipGemini = true;
@@ -1292,8 +1294,9 @@ async function generateAssetsInRun({
       // cohere. Hard-capped at 10 calls. Returns null on abort/insufficient
       // frames → static fallback.
       const generatePerFrameSheet = async () => {
-        const runPoses = spec.poses?.run || [];
-        const poses = spec.poses?.jump ? [...runPoses, spec.poses.jump] : [...runPoses];
+        const independent=cfSheet&&anchorEnabled?cloudflarePosePlan(spec.poses?.run,IDLE_POSE,spec.poses?.jump):null;
+        const runPoses=independent?.run||spec.poses?.run||[];
+        const poses=independent?.poses||(spec.poses?.jump?[...runPoses,spec.poses.jump]:[...runPoses]);
         if (poses.length < 5) return null;
         report(`[ASSETS] Sheet failed its quality gates — drawing ${poses.length} poses individually via Gemini...`);
 
@@ -1301,9 +1304,10 @@ async function generateAssetsInRun({
         let calls = 0;
         let retryBudget = 1;
         let done = 0;
-        let aborted = false;
+        let aborted = false, terminalFailure=null;
         const runFrame = async (idx) => {
           for (let frameAttempt = 1; frameAttempt <= 2 && !results[idx] && !aborted; frameAttempt++) {
+            if(runState.cancelToken?.cancelled){aborted=true;terminalFailure=cancelledError();return;}
             if (calls >= 10 || runState.imageCalls >= runState.maxImageCalls) return;
             if (frameAttempt === 2) {
               if (retryBudget <= 0) return;
@@ -1317,6 +1321,7 @@ async function generateAssetsInRun({
               report(null);
             } catch (err) {
               console.warn(`[AssetPipeline] Per-frame pose ${idx + 1} failed: ${err.message}`);
+              if(err.kind==='safety'){aborted=true;terminalFailure=err;runState.skipGemini=true;runState.skipError=err;return;}
               if (stopsImageRun(err)) {
                 runState.skipGemini = true;
                 runState.skipError = err;
@@ -1336,19 +1341,27 @@ async function generateAssetsInRun({
           }
         };
         const queue = poses.map((_, i) => i);
-        await Promise.all(Array.from({ length: 3 }, async () => {
+        await Promise.all(Array.from({ length: cfSheet?1:3 }, async () => {
           while (queue.length && !aborted) await runFrame(queue.shift());
         }));
+        if(terminalFailure)throw terminalFailure;
         if (aborted) return null;
 
         // Preserve run order; a missing jump frame just omits the trailing cell.
         const runCells = results.slice(0, runPoses.length).filter(Boolean);
-        const jumpCell = spec.poses?.jump ? results[runPoses.length] : null;
+        const jumpCell = spec.poses?.jump ? results[independent?.jumpIndex??runPoses.length] : null;
         const candidate = jumpCell ? [...runCells, jumpCell] : runCells;
-        const verdict = evaluateAndCullCells(candidate, null, runCells.length);
+        let verdict = evaluateAndCullCells(candidate, null, runCells.length);
         if (verdict.issue) {
           console.warn(`[AssetPipeline] Per-frame sheet rejected: ${verdict.issue}.`);
           return null;
+        }
+        if(independent){
+          const idle=results[independent.idleIndex];
+          if(idleCellIssue(idle,verdict.keptCells.slice(0,verdict.framesMeta.runFrameCount),chroma))return null;
+          const complete=attachRequiredIdle(verdict,idle);
+          if(!complete)return null;
+          verdict={...verdict,...complete};
         }
         let keptCells = verdict.keptCells;
         if (baseCanvas) keptCells = lockPalette(keptCells, baseCanvas);
@@ -1530,6 +1543,8 @@ async function generateAssetsInRun({
         activeSpec.gen.model && activeSpec.gen.model !== GEMINI_PRO_SHEET_MODEL);
       if (proRescue) tiers.push(GEMINI_PRO_SHEET_MODEL);
       if(boundedQuestUpgrade)tiers.splice(2); // leave capacity for both other actor sheets
+      // Cloudflare maps all legacy model tiers to one model; reserve capacity for quality-only recovery.
+      if(cfSheet&&anchorEnabled&&!boundedQuestUpgrade)tiers.splice(1);
       const maxSheetAttempts = tiers.length;
       for (let attempt = 1; attempt <= maxSheetAttempts && !sheet; attempt++) {
         if (runState.cancelToken?.cancelled) throw cancelledError();
@@ -1803,6 +1818,7 @@ async function generateAssetsInRun({
         // Shared-palette lock against the static reference — kills per-frame color
         // flicker; its internal guard skips frames whose colors genuinely diverged.
         if (baseCanvas) keptCells = lockPalette(keptCells, baseCanvas);
+        if(cfSheet&&anchorEnabled&&(!Number.isInteger(shipMeta.idleFrameIndex)||!Number.isInteger(shipMeta.jumpFrameIndex))){lastIssue='missing required idle or jump';dbg.scorerIssue=lastIssue;continue;}
         mirrored = !!(review && review.facingRight === false);
         sheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: mirrored, framesMeta: shipMeta });
         // Run-cycle gate on the strip that will actually ship (2026-11-05): a
@@ -1818,6 +1834,11 @@ async function generateAssetsInRun({
           cycle = sheet ? shippedCycleIssue(sheet) : null;
         }
         if (cycle) dbg.cycleIssue = cycle.issue;
+        if(cfSheet&&anchorEnabled&&sheet){
+          const minRun=runState.gameType==='runner'?4:5;
+          const actual=sliceSheetFrames(sheet.img,sheet.frames).slice(0,sheet.frames.runFrameCount);
+          if(!validQuestAnimation(sheet.frames,minRun)||!motionEvidence(actual.map((cell,i)=>1-maskIoU(cell,actual[(i+1)%actual.length])),minRun).pass){lastIssue='failed required movement gate';dbg.scorerIssue=lastIssue;sheet=null;continue;}
+        }
         if (!sheet) {
           lastIssue = 'had no visible content';
           dbg.scorerIssue = lastIssue;
