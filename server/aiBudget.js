@@ -113,7 +113,7 @@ export async function runBudgetedAttempt({ provider, operation, model, ceiling, 
   }
   let response;
   try {
-    response = await invoke();
+    response = await invoke(attemptId);
   } catch (error) {
     const kind=classifyGenerationError(error);
     const settled=await finish('settle', 'settled', { p_outcome: 'failed', p_failure_kind: kind });
