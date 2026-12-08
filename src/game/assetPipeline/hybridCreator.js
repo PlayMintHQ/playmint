@@ -205,9 +205,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 }
 
 export async function generateHybridCreator(config,prompt,options={}){
- let search=null;
- try{search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});}
- catch(error){if(error?.cancelled)throw error;if(options.cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});options.onProgress?.('[LIBRARY] Search index unavailable; continuing with compatible cache and guarded generation. No index coverage claimed.',72);}
+ const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
  try{
   const result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
   return stampLibrarySearch(attachGenreQuality(result),search);
