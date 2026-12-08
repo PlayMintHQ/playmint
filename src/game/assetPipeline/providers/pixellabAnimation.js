@@ -11,7 +11,7 @@
  * Throws a PixelLabError whose `kind` tells the caller whether to stop trying
  * ('unconfigured' | 'quota' | 'busy' | 'billing' | 'paused' | 'upstream' | 'timeout' | 'bad-output' | 'cancelled').
  */
-import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
+import { fetchWithGameAdmission, authForCreation } from '../gameAdmissionClient.js';
 import { buildRunSkeletons } from '../runCycle.js';
 import {loadImage} from '../postprocess.js';
 import {recoveryContext,readRecovery,writeRecovery} from '../requestRecovery.js';
@@ -46,8 +46,8 @@ async function getAuthHeader() {
   }
 }
 
-async function post(body, signal, admission) {
-  const auth = await getAuthHeader();
+async function post(body, signal, admission, authRun=admission) {
+  const auth = await authForCreation(authRun,getAuthHeader);
   let res;
   try {
     res = await fetchWithGameAdmission('/api/animate', {
@@ -118,7 +118,7 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
   const t0 = performance.now();
   const first = prepareHeroFrame(heroSrc);
   const firstB64 = b64(first);
-  const checkpoint=import.meta.env.PLAYMINT_PIXELLAB_PREVIEW?await recoveryContext((await getAuthHeader()).Authorization,admission,true):null;
+  const checkpoint=import.meta.env.PLAYMINT_PIXELLAB_PREVIEW?await recoveryContext((await authForCreation(admission,getAuthHeader)).Authorization,admission,true):null;
   const payload=animationRecoveryPayload(firstB64,description,seed);
   const saved=await readRecovery(checkpoint,payload);
   if(usableAnimationCheckpoint(saved)){
@@ -153,7 +153,7 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
   while (performance.now() - t0 < timeoutMs) {
     if (isCancelled()) throw new PixelLabError('cancelled', 'cancelled');
     await sleep(3000);
-    const r = await post({ action: 'poll', jobId: started.jobId, pollToken: started.pollToken }, signal, false);
+    const r = await post({ action: 'poll', jobId: started.jobId, pollToken: started.pollToken }, signal, false, admission);
     if (r.status === 'completed') { result = r; break; }
     if (r.status === 'failed') throw new PixelLabError(r.error || 'animation job failed', 'upstream');
   }
@@ -179,7 +179,7 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
 // retry is made after a declined request. Exact accepted responses can be reused.
 export async function createPixelSprite({description,view,admission,isCancelled=()=>false}){
  const body={action:'sprite',description,view};
- const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
+ const checkpoint=await recoveryContext((await authForCreation(admission,getAuthHeader)).Authorization,admission,true);
  const saved=await readRecovery(checkpoint,body);
  if(saved?.image){if(isCancelled())throw new PixelLabError('cancelled','cancelled');recordExternalCall({kind:'recovered',label:'pixel-sprite',model:'create-image-pixflux',estUsd:0});return {...saved,fromCheckpoint:true};}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
@@ -196,7 +196,7 @@ export async function createPixelSprite({description,view,admission,isCancelled=
 }
 export async function animatePixelClip(source,{motion,frameCount=4,admission,isCancelled=()=>false,onProgress=()=>{}}){
  const first=prepareHeroFrame(source),body={action:'text-start',firstFrame:b64(first),motion,frameCount};
- const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
+ const checkpoint=await recoveryContext((await authForCreation(admission,getAuthHeader)).Authorization,admission,true);
  const saved=await readRecovery(checkpoint,body);
  if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');const cells=await decodeFrames(saved.images,{native:true});recordExternalCall({kind:'recovered',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:0});return cells;}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
@@ -207,7 +207,7 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
  const deadline=performance.now()+TEXT_ANIMATION_TIMEOUT_MS;
  while(performance.now()<deadline){
   await sleep(3000);if(isCancelled())throw new PixelLabError('cancelled','cancelled');
-  const r=await post({action:'poll',jobId:job.jobId,pollToken:job.pollToken},undefined,false);
+  const r=await post({action:'poll',jobId:job.jobId,pollToken:job.pollToken},undefined,false,admission);
   if(r.status==='failed')throw new PixelLabError(r.error||'Animation failed',r.kind||'upstream');
   if(r.status!=='completed')continue;
   if(!Array.isArray(r.images)||![frameCount,frameCount+1].includes(r.images.length))throw new PixelLabError('Unexpected number of animation frames','bad-output');
