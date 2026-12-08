@@ -43,3 +43,17 @@ test('panorama drift never uncovers image edges',()=>{
  assert.equal(panoramaDrift(500,100,100),0);
  for(let x=0;x<10000;x+=33)assert.ok(Math.abs(panoramaDrift(x,120,100))<=10);
 });
+
+
+import {classifyGenerationError,generationFailureCause,generationFailureMessage,mayRetryGeneration} from '../src/game/assetPipeline/generationErrors.js';
+test('local animation failure and provider moderation remain distinct; neither is automatically retried',()=>{
+ const local=Object.assign(new Error('Motion invalid'),{kind:'animation-quality',slot:'player_motion'});
+ const moderation=Object.assign(new Error('Provider refused'),{kind:'safety',status:400});
+ for(const err of [local,moderation]){
+   assert.equal(classifyGenerationError(generationFailureCause(new Error('Wrapped',{cause:err}))),err.kind);
+   assert.equal(mayRetryGeneration(err.kind),false);
+ }
+ assert.equal(mayRetryGeneration('asset-processing'),false);
+ assert.match(generationFailureMessage('safety'),/not necessarily your game description/);
+ assert.match(generationFailureMessage('animation-quality'),/movement quality check/);
+});

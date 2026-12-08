@@ -2284,10 +2284,10 @@ async function generateAssetsInRun({
   if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Runner animation did not pass the movement check.'),{kind:'animation-quality',slot:'player_sheet'});
   if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
     const overhead=runState.gameType==='shooter';
-    if(!overhead&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
-    if(!motionTargets)for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw new Error('Missing required pickup artwork: '+slot);
+    if(!overhead&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass the movement check; no further image requests.'),{kind:'animation-quality',slot:'player_sheet'});
+    if(!motionTargets)for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw Object.assign(new Error('Missing required pickup artwork: '+slot),{kind:'asset-processing',slot});
     for(const slot of motionTargets||['player','enemy','boss']){
-      if(!preloadedImages[slot])throw new Error('Missing '+slot+' animation reference');
+      if(!preloadedImages[slot])throw Object.assign(new Error('Missing '+slot+' animation reference'),{kind:'asset-processing',slot:slot+'_motion'});
       if(['cache','catalog'].includes(meta[slot]?.source)&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)continue;
       const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
       const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
@@ -2303,14 +2303,18 @@ async function generateAssetsInRun({
       const sheetSpec={canvas:{width:768,height:1024},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
       report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
       const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
+      // A successful HTTP image response is not proof of a usable animation.
+      // Preserve provider refusals, and distinguish local decoding/QA failures.
+      const motionError=(message,cause)=>Object.assign(new Error(message),{kind:'animation-quality',slot:slot+'_motion',...(cause?{cause}:{})});
+      try {
       const processed=await processSheet(raw.dataUrl,sheetSpec,{chroma});
-      if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw new Error('Incomplete '+slot+' animation sheet');
+      if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw motionError('Incomplete '+slot+' animation sheet');
       const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout,anchor:overhead?'center':'feet',pixelated:artFamily==='retro'});
-      if(!sheet)throw new Error('Missing '+slot+' animation frames');
+      if(!sheet)throw motionError('Missing '+slot+' animation frames');
       const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma});
       const cells=sliceSheetFrames(check.image,sheet.frames);
       const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
-      if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12))||1-maskIoU(cells[7],cells[8])<.035)throw new Error('Invalid or static '+slot+' movement or attack');
+      if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12))||1-maskIoU(cells[7],cells[8])<.035)throw motionError('Invalid or static '+slot+' movement or attack');
       if(hero){
         const n=previous.length, width=original.frameWidth,height=original.frameHeight;
         const extra=[...cells.slice(3,9),...cells.slice(9,12)];
@@ -2323,6 +2327,10 @@ async function generateAssetsInRun({
       }else{
         preloadedImages[slot]=check.image;
         meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
+      }
+      } catch(err) {
+        if(err?.cancelled||err?.kind)throw err;
+        throw Object.assign(new Error('Could not process '+slot+' animation'),{kind:'asset-processing',slot:slot+'_motion',cause:err});
       }
     }
   }

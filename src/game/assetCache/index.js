@@ -688,7 +688,10 @@ const isPaidAiUnavailable = (err) => {
 export const describeFailure = (err) => {
   const cause = generationFailureCause(err);
   const msg = String(cause?.message || cause || '');
-  if(cause?.kind==='animation-quality'||err?.kind==='animation-quality')return 'Artwork generated, but the character animation did not pass the movement quality check. The game has not been published.';
+  if(cause?.kind==='animation-quality'||err?.kind==='animation-quality'){
+    const slot=cause?.slot||err?.slot;
+    return generationFailureMessage('animation-quality')+(typeof slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(slot)?' Artwork: '+slot.replaceAll('_',' ')+'.':'');
+  }
   const limit = msg.match(/Guest generation limit reached\.(?: Sign in to create more games\.)?|Daily generation quota exceeded\.(?: Please return tomorrow\.)?/i);
   if (limit) return isGuestLimit(limit[0]) ? 'Your free guest session is over — you have used all of your free AI generations. Sign in (it\'s free) to keep creating games.' : limit[0];
   const slot = typeof cause?.slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(cause.slot)?cause.slot:null;
