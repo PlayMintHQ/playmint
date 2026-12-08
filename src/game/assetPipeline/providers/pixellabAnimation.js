@@ -13,6 +13,7 @@
  */
 import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
 import { buildRunSkeletons } from '../runCycle.js';
+import {loadImage} from '../postprocess.js';
 import {recoveryContext,readRecovery,writeRecovery} from '../requestRecovery.js';
 import {animationRecoveryPayload,usableAnimationCheckpoint} from '../animationRecovery.js';
 import {normalizeTextAnimationFrames,sameVisibleRgba,TEXT_ANIMATION_TIMEOUT_MS} from '../textAnimationContract.js';
@@ -96,9 +97,7 @@ export function prepareHeroFrame(src) {
 async function decodeFrames(images,{native=false}={}) {
   const out = [];
   for (const data of images) {
-    const img = new Image();
-    img.src = data.startsWith('data:') ? data : `data:image/png;base64,${data}`;
-    await img.decode();
+    const img=await loadImage(data.startsWith('data:') ? data : `data:image/png;base64,${data}`,{timeoutMs:10000});
     const c = document.createElement('canvas');
     c.width = FRAME_SIZE; c.height = FRAME_SIZE;
     if(native&&(img.naturalWidth!==FRAME_SIZE||img.naturalHeight!==FRAME_SIZE))throw new PixelLabError('Unexpected native animation frame size','bad-output');
@@ -187,7 +186,7 @@ export async function createPixelSprite({description,view,admission,isCancelled=
  const r=await post(body,undefined,admission);
  if(typeof r.image!=='string'||!r.image.length)throw new PixelLabError('No sprite returned','bad-output');
  const dataUrl='data:image/png;base64,'+r.image.replace(/^data:image\/png;base64,/,'');
- const img=new Image();img.src=dataUrl;await img.decode();
+ const img=await loadImage(dataUrl,{timeoutMs:10000});
  if(img.naturalWidth!==128||img.naturalHeight!==128)throw new PixelLabError('Unexpected sprite dimensions','bad-output');
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
  const result={image:r.image,dataUrl,provider:'pixellab',upstreamProvider:'pixellab',model:'create-image-pixflux',attempts:1};
