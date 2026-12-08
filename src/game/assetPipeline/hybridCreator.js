@@ -129,12 +129,12 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
   }
  }
- // Free creation gets a genuine zero-provider-cost library pass before the
- // semantic designer. Imported search results alone are not verified art.
+ // The interactive creator already obtained a semantic design in its admission.
+ // This pass checks compatibility without buying additional artwork.
  // Do not accept partial or unqualified packs, and never substitute a world.
  let libraryMiss=null;
  if(openCreation&&universal&&aiEnabled&&typeof resolveLibraryOnly==='function'){
-  onProgress?.('[LIBRARY] Checking complete compatible artwork before requesting AI interpretation.',75);
+  onProgress?.('[LIBRARY] Checking complete compatible artwork before requesting new images.',75);
   try{
    const gen=await resolveLibraryOnly({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}:{})},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true,libraryProbe:true});
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
