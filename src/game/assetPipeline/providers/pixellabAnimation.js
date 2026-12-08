@@ -202,7 +202,8 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
  if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');const cells=await decodeFrames(saved.images,{native:true});recordExternalCall({kind:'recovered',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:0});return cells;}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
  onProgress('[ASSETS] PixelLab: '+motion+' animation...');
- const job=await post(body,undefined,admission);
+ let job;
+ try{job=await post(body,undefined,admission);}catch(error){if(error?.kind==='busy')error.beforeAcceptance=true;throw error;}
  if(!job.jobId||!job.pollToken)throw new PixelLabError('Animation job not authorized','bad-output');
  const deadline=performance.now()+TEXT_ANIMATION_TIMEOUT_MS;
  while(performance.now()<deadline){
