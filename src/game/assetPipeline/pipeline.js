@@ -3,7 +3,7 @@ import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
 import {runClipBatch} from './clipBatch.js';
-import {motionRoute} from './motionRoute.js';
+import {motionRoute,pixelAvailability} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
@@ -759,8 +759,14 @@ async function generateAssetsInRun({
   const preloadedImages = { ...initialPreloadedImages };
   const anchorEnabled = anchorPremiumPack && isCoherentFamily(artFamily);
   const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
-  const pixelRole=slot=>pixelActors&&['player','enemy','boss'].includes(slot);
-  const animationRoute=motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors});
+  const pixelState=pixelAvailability(pixelActors);
+  const pixelRole=slot=>pixelState.active()&&['player','enemy','boss'].includes(slot);
+  const animationRoute=()=>motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors:pixelState.active()});
+  const switchOnCreditRefusal=error=>{
+    if(cancelToken?.cancelled||fatal||!pixelState.onRefusal(error))return false;
+    onProgress('[ASSETS] PixelLab credits unavailable. Switching remaining actor artwork to the configured FLUX route; all quality checks remain active.',null);
+    return true;
+  };
   const pixelOptions={admission,isCancelled:()=>!!cancelToken?.cancelled||fatal,onProgress:text=>onProgress(text,null)};
   let worldReference = null;
   let legacyReferenceUsed = false;
@@ -1442,8 +1448,8 @@ async function generateAssetsInRun({
       // missing key / empty credit never makes a game worse than before.
       // PM_ANIM_PROVIDER='gemini' disables it.
       const animOff = (() => { try { return localStorage.getItem('PM_ANIM_PROVIDER') === 'gemini'; } catch { return false; } })();
-      const pixelTrial=cfSheet&&animationRoute==='native-clips';
-      if(animationRoute==='sheet')report('[ASSETS] Drawing complete hero motion sheet from the verified character reference.');
+      let pixelTrial=cfSheet&&animationRoute()==='native-clips';
+      if(animationRoute()==='sheet')report('[ASSETS] Drawing complete hero motion sheet from the verified character reference.');
       let pixellabAnimated = false;
       const tryPixellabSheet = async () => {
         for (let attemptNo = 1; attemptNo <= (pixelTrial?1:2); attemptNo++) {
@@ -1478,7 +1484,7 @@ async function generateAssetsInRun({
         }
         return null;
       };
-      if (animationRoute!=='sheet' && (pixelTrial||acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro')) && (pixelTrial||!animOff) && (pixelTrial||!pixellabUnavailable) && baseSrc) {
+      if (animationRoute()!=='sheet' && (pixelTrial||acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro')) && (pixelTrial||!animOff) && (pixelTrial||!pixellabUnavailable) && baseSrc) {
         try {
           const r = await tryPixellabSheet();
           if (r) {
@@ -1494,7 +1500,8 @@ async function generateAssetsInRun({
             runState.skipError = err;
             throw err;
           }
-          if(pixelTrial||err?.kind==='safety')throw err;
+          if(pixelTrial&&switchOnCreditRefusal(err)){pixelTrial=false;}
+          else if(pixelTrial||err?.kind==='safety')throw err;
           console.warn('[AssetPipeline] PixelLab rung crashed:', err);
           report('[ASSETS] PixelLab animation unavailable — using the standard sheet pipeline.');
         }
@@ -2034,7 +2041,12 @@ async function generateAssetsInRun({
           if(refs.length)refImage=refs.length===1?refs[0]:refs;
         }
         const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
-        const raw = pixelRole(slot)?await createPixelSprite({description:pixelActorDescription(actorSubjects[slot]||(slot==='player'?playerSubject:'')||prompt,gameType==='shooter'?'topdown':'side'),view:gameType==='shooter'?'topdown':'side',...pixelOptions}):await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
+        let raw;
+        if(pixelRole(slot)){
+          try{raw=await createPixelSprite({description:pixelActorDescription(actorSubjects[slot]||(slot==='player'?playerSubject:'')||prompt,gameType==='shooter'?'topdown':'side'),view:gameType==='shooter'?'topdown':'side',...pixelOptions});}
+          catch(error){if(!switchOnCreditRefusal(error))throw error;}
+        }
+        if(!raw)raw=await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
         assetStage='postprocess';
@@ -2291,8 +2303,9 @@ async function generateAssetsInRun({
       const sheetSpec={canvas:{width:768,height:1024},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
       report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
       let raw, nativeCells;
-      const nativeMotion=pixelRole(slot)&&animationRoute==='native-clips';
+      let nativeMotion=pixelRole(slot)&&animationRoute()==='native-clips';
       if(nativeMotion){
+       try{
         const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount,onProgress:()=>{}});
         // Each action comes from a distinct actual clip. Reuse the already
         // verified run frames for the side hero, rather than paying twice.
@@ -2312,7 +2325,9 @@ async function generateAssetsInRun({
         const walk=phases(byName.walk,3);
         nativeCells=[...running,...attack,prepareHeroFrame(source),...hurt,...walk];
         raw={provider:'pixellab',model:'animate-with-text-v3',attempts:hero?3:4};
-      }else raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
+       }catch(error){if(!switchOnCreditRefusal(error))throw error;nativeMotion=false;nativeCells=null;}
+      }
+      if(!nativeMotion)raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
       // A successful HTTP image response is not proof of a usable animation.
       // Preserve provider refusals, and distinguish local decoding/QA failures.
       const motionError=(message,cause)=>Object.assign(new Error(message),{kind:'animation-quality',slot:slot+'_motion',...(cause?{cause}:{})});
