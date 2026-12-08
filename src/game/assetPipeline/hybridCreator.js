@@ -1,5 +1,5 @@
 import {searchImportedLibraries,stampLibrarySearch} from './librarySearch.js';
-import {requireQualifiedStyle} from './contextArtQuality.js';
+import {requireQualifiedStyle,qualifiedStyleIssues} from './contextArtQuality.js';
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt} from './universalPrompt.js';
 import {attachGenreQuality} from '../modes/genreQuality.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
@@ -237,6 +237,13 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  const unifiedReview=!!(openCreation&&config.unifiedSourcePreview===true&&gen?.assetMeta?.unifiedLibrary?.reviewOnly===true&&coherence.candidateOnly);
  const result=applyNewGameSettings({...gen.config,...(unifiedReview?{autoSaveExempt:true}:{}),dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
  if(qualifiedOnly&&!unifiedReview)requireQualifiedStyle(result,choice.family);
+ if(qualifiedOnly&&unifiedReview){
+  // The only relaxed gate is the acknowledged source artwork in this isolated
+  // review. All newly generated slots and the contextual brief stay qualified.
+  const sourceSlots=new Set((gen.assetMeta.unifiedLibrary.selected||[]).map(r=>r.slot).filter(s=>gen.assetMeta.slots?.[s]?.previewSourceOnly===true));
+  const issues=qualifiedStyleIssues(result,choice.family).filter(i=>i!=='pack-contract'&&!sourceSlots.has(i));
+  if(!sourceSlots.size||issues.length)throw Object.assign(Error('Staging art review failed: '+issues.join(', ')),{kind:'style-unavailable',missingSlots:issues});
+ }
  if(coherence.candidateOnly){
   if(!unifiedReview&&(!preparedForGeneration||qualifiedOnly))throw Error('Unapproved source candidate cannot enter qualified artwork.');
   const key=JSON.stringify([config.gameType,choice.family,prompt]);
