@@ -61,18 +61,26 @@ export function stagingCreationAllowed(identity,env=process.env){
  return identity.isAuth?!!identity.userId:!!isIP(identity.admissionIp||'');
 }
 const pollActor=id=>id?.isAuth&&id.userId?'account:'+id.userId:isIP(id?.admissionIp||'')?'guest:'+id.admissionIp:null;
-const pollSignature=(jobId,actor,expiry,secret)=>createHmac('sha256',secret).update(JSON.stringify(['playmint-staging-animation-v1',jobId,actor,expiry])).digest('hex');
-export function issueStagingPollToken(jobId,identity,env=process.env,now=Date.now()){
+const ATTEMPT_UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const pollSignature=(jobId,actor,expiry,secret,attemptId=null)=>createHmac('sha256',secret).update(JSON.stringify(attemptId?['playmint-staging-animation-v2',jobId,actor,expiry,attemptId]:['playmint-staging-animation-v1',jobId,actor,expiry])).digest('hex');
+export function issueStagingPollToken(jobId,identity,env=process.env,now=Date.now(),attemptId=null){
  const actor=pollActor(identity),secret=env.SUPABASE_SERVICE_ROLE_KEY;
- if(!actor||!secret||!stagingCreationAllowed(identity,env))return null;
+ if(!actor||!secret||!stagingCreationAllowed(identity,env)||attemptId!==null&&!ATTEMPT_UUID.test(attemptId))return null;
  const expiry=now+20*60*1000;
- return expiry+'.'+pollSignature(jobId,actor,expiry,secret);
+ return expiry+'.'+(attemptId?attemptId+'.':'')+pollSignature(jobId,actor,expiry,secret,attemptId);
+}
+export function readStagingPollToken(token,jobId,identity,env=process.env,now=Date.now()){
+ if(typeof token!=='string'||!stagingCreationAllowed(identity,env))return null;
+ const parts=token.split('.');if(parts.length!==2&&parts.length!==3)return null;
+ const time=parts[0],sig=parts[parts.length-1],attemptId=parts.length===3?parts[1]:null;
+ if(!/^\d{13}$/.test(time)||!/^\w{64}$/.test(sig)||!/^[a-f0-9]{64}$/.test(sig)||attemptId!==null&&!ATTEMPT_UUID.test(attemptId))return null;
+ const expiry=Number(time),actor=pollActor(identity),secret=env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!actor||!secret||expiry<=now||expiry>now+20*60*1000)return null;
+ if(!timingSafeEqual(Buffer.from(sig,'hex'),Buffer.from(pollSignature(jobId,actor,expiry,secret,attemptId),'hex')))return null;
+ return {attemptId};
 }
 export function verifyStagingPollToken(token,jobId,identity,env=process.env,now=Date.now()){
- if(typeof token!=='string'||!/^\d{13}\.[a-f0-9]{64}$/.test(token)||!stagingCreationAllowed(identity,env))return false;
- const [time,sig]=token.split('.'),expiry=Number(time),actor=pollActor(identity),secret=env.SUPABASE_SERVICE_ROLE_KEY;
- if(!actor||!secret||expiry<=now||expiry>now+20*60*1000)return false;
- return timingSafeEqual(Buffer.from(sig,'hex'),Buffer.from(pollSignature(jobId,actor,expiry,secret),'hex'));
+ return !!readStagingPollToken(token,jobId,identity,env,now);
 }
 export const geminiPaidAiIsPaused=(env=process.env,now=Date.now())=>isHybridStagingPreview(env)?!hybridStagingConfigured(env,now):paidAiIsPaused(env,now);
 export function respondPaidAiPaused(res) {
