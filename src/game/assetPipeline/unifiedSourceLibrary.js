@@ -4,7 +4,6 @@ import {contextualVariantNeeds,chooseContextualVariant} from './contextualVarian
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {worldQualityProfile,modeLootSlots} from '../visualQuality/worldQuality.js';
 import {catalogSlotSpecs,NATIVE_WORLD_KEY,OFFLINE_WORLD_KEYS} from './catalogWorldPreview.js';
-import {mayReuseDefaultProp} from './preparedSourcePlan.js';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const hashOk=s=>/^[a-f0-9]{64}$/.test(s||'');
 const checkCancel=t=>{if(t?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
@@ -27,7 +26,8 @@ const slotKey=s=>s==='player_sheet'?'player':s;
 export function genericRewardAllowed(slot,prompt){
  const p=norm(prompt);
  if(!slot.startsWith('loot_'))return false;
- if(/\b(?:loot|butin|rewards?|recompens\w*|treasure|tresor\w*|chest\w*|coffre\w*|bonus|power\s*ups?|upgrade\w*|amelioration\w*)\b/.test(p))return false;
+ if(/\b(?:custom|specific|personalised|personalized|personnalis\w*|specifi\w*|unique)\s+(?:loot|butin|rewards?|recompens\w*|treasure|tresor\w*|bonus|power\s*ups?|upgrade\w*|amelioration\w*)\b/.test(p))return false;
+ if(slot.startsWith('loot_chest')&&/\b(?:chest\w*|coffre\w*)\b/.test(p))return false;
  const role={
   loot_heart:/\b(?:heart\w*|coeur\w*|heal\w*|soin\w*)\b/,
   loot_shield:/\b(?:shield\w*|bouclier\w*)\b/,
@@ -74,14 +74,16 @@ export async function resolveUnifiedSourceSlots({config,direction,prompt,request
   const image=await decoder(encoded,record);
   if((image.naturalWidth||image.width)!==record.width||(image.naturalHeight||image.height)!==record.height||record.width<16||record.height<16)return;
   checkCancel(cancelToken);
-  images[slot]=image;meta[slot]={provider:'catalog',source:'catalog',previewSourceOnly:true,qualification:'source-candidate-staging-review',role:slot,family,world,view:source.view||'neutral',width:record.width,height:record.height,medium:record.medium,sourceSha256:record.sha256,librarySource:source,visualQuality:{status:'pass'}};
+  images[slot]=image;meta[slot]={provider:'catalog',source:'catalog',previewSourceOnly:true,qualification:'source-candidate-staging-review',role:slot,family,world,view:source.view||'neutral',width:record.width,height:record.height,medium:record.medium,sourceSha256:record.sha256,librarySource:source,visualQuality:{status:'source-verified'}};
   selected.push({slot,id:record.id||record.path,source:source.index});
  };
  const safe=async(work)=>{try{await work();}catch(e){if(e?.cancelled||cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});}};
  // Use actual static slots from a compatible existing source pack, not its
  // unrelated environment or cast. Do not fetch/decode any unused actor.
- if(sourceRewardWorld(family,world)){
-  const rewards=[...modeLootSlots(config.gameType),'loot_chest','loot_chest_open'].filter(s=>missing.has(s)&&genericRewardAllowed(s,prompt));
+ {
+  // Neutral default function icons can follow the same visual family across
+  // worlds. Chests are a material-specific pair: require the matching world.
+  const rewards=[...modeLootSlots(config.gameType),...(sourceRewardWorld(family,world)?['loot_chest','loot_chest_open']:[])].filter(s=>missing.has(s)&&genericRewardAllowed(s,prompt));
   if(rewards.length)await safe(async()=>{
    const pack=await loadNeutral(family,config.gameType,fetcher);if(!pack)return;
    for(const slot of rewards){
