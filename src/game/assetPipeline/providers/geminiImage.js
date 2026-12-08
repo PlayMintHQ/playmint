@@ -166,7 +166,7 @@ const isFieldRejectionError = (err, field) => {
 let usageTally = null;
 export function resetUsageTally() {
   usageTally = {
-    imageCalls: 0, visionCalls: 0, imageFailures: 0, visionFailures: 0,
+    imageCalls: 0, visionCalls: 0, animationCalls: 0, imageFailures: 0, visionFailures: 0,
     promptTokens: 0, outputTokens: 0, thoughtsTokens: 0, estUsd: 0, calls: []
   };
 }
@@ -202,6 +202,8 @@ export function recordExternalCall({ kind = 'animation', label, model, estUsd = 
   const known=typeof estUsd==='number'&&Number.isFinite(estUsd)&&estUsd>=0;
   if(kind!=='recovered'&&known)addToSessionSpend(kind==='image'?'image':'animation', estUsd);
   if (!usageTally) return;
+  if(kind==='image')usageTally.imageCalls++;
+  else if(kind==='animation')usageTally.animationCalls++;
   if(known)usageTally.estUsd += estUsd;
   else usageTally.unknownCostCalls=(usageTally.unknownCostCalls||0)+1;
   usageTally.calls.push({
