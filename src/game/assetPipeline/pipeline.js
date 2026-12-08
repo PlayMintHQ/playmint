@@ -1159,7 +1159,6 @@ async function generateAssetsInRun({
     }
     report(`[ASSETS] Generating animated ${spec.outputKey || slot}...`);
     const onAttempt = attemptTicker(slot);
-    let assetStage='request';
     try {
       // Which backdrop the sheet prompt asked for — drives per-cell despill/residue.
       const chroma = chromaFromPrompt(prompt);
@@ -1970,6 +1969,7 @@ async function generateAssetsInRun({
     const genSpec = resolved !== spec ? resolved : (spec !== SLOT_SPECS[slot] ? spec : null);
     report(`[ASSETS] Generating ${slot}...`);
     const onAttempt = attemptTicker(slot);
+    let assetStage='request';
     try {
       // Overlay layers that failed to key out (still mostly opaque) would cover the
       // layers behind them — reject so the optional-slot path drops them. The model
@@ -2124,6 +2124,7 @@ async function generateAssetsInRun({
         return;
       }
       if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&assetStage!=='request'&&!generationFailureCause(err)?.kind){
+        fatal=true;
         throw Object.assign(new Error('Artwork '+slot+' failed during '+assetStage),{kind:'asset-processing',slot,cause:err});
       }
       const message = `[Asset Pipeline Error] Failed to generate "${slot}".\n• Prompt: "${prompt}"\n• Reason: ${err.message}`;
