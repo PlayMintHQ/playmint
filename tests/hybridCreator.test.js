@@ -343,3 +343,32 @@ test('image load rejects a nonresponding decoder instead of blocking the generat
  try{globalThis.Image=class {set src(_){}};await assert.rejects(loadImage('data:image/png;base64,fixture',{timeoutMs:10}),e=>e.kind==='asset-processing');}
  finally{if(previous===undefined)delete globalThis.Image;else globalThis.Image=previous;}
 });
+
+
+test('original three-lane world workers overlap independent scenery with actors and respect chest dependency',async()=>{
+ const {runWorldWorkers}=await import('../src/game/assetPipeline/worldWorkers.js');
+ const queue=['player','player_sheet','loot_chest_open','floor','loot_chest','platform'];
+ const events=[];let inFlight=0,peak=0,releaseActor,releaseChest;
+ const actorBlock=new Promise(resolve=>releaseActor=resolve);
+ const chestBlock=new Promise(resolve=>releaseChest=resolve);
+ const work=runWorldWorkers({queue,actorSlots:['player','player_sheet'],runActors:async slots=>{
+   assert.deepEqual(slots,['player','player_sheet']);events.push('actor-start');inFlight++;peak=Math.max(peak,inFlight);await actorBlock;inFlight--;events.push('actor-end');
+ },runScene:async slot=>{events.push(slot+'-start');inFlight++;peak=Math.max(peak,inFlight);if(slot==='loot_chest')await chestBlock;else await Promise.resolve();inFlight--;events.push(slot+'-end');},dependencies:slot=>slot==='loot_chest_open'?['loot_chest']:[]});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(events.includes('actor-start'));assert.ok(events.includes('platform-end'));assert.ok(!events.includes('loot_chest_open-start'));assert.equal(peak,3);
+ releaseChest();await new Promise(resolve=>setImmediate(resolve));assert.ok(events.indexOf('loot_chest-end')<events.indexOf('loot_chest_open-start'));assert.ok(!events.includes('actor-end'));
+ releaseActor();await work;assert.deepEqual(queue,[]);
+});
+test('world workers drain existing tasks, propagate first refusal and never schedule further scene work',async()=>{
+ const {runWorldWorkers}=await import('../src/game/assetPipeline/worldWorkers.js');
+ const refusal=Object.assign(Error('provider refused'),{kind:'safety'});let failed=0,finished=false;
+ const events=[];
+ await assert.rejects(runWorldWorkers({queue:['player','floor','platform','obstacle'],actorSlots:['player'],runActors:async()=>{await Promise.resolve();throw refusal;},runScene:async slot=>{events.push(slot);await new Promise(resolve=>setImmediate(resolve));finished=true;},onFailure:e=>{assert.equal(e,refusal);failed++;}}),e=>e===refusal);
+ assert.equal(failed,1);assert.equal(finished,true);assert.ok(!events.includes('obstacle'));
+});
+test('world workers process dynamic grid fallback before opening a chest',async()=>{
+ const {runWorldWorkers}=await import('../src/game/assetPipeline/worldWorkers.js');
+ const queue=['__props_grid__','loot_chest_open'];const events=[];
+ await runWorldWorkers({queue,actorSlots:[],runActors:async()=>{},runScene:async slot=>{events.push(slot);if(slot==='__props_grid__')queue.push('loot_chest');},dependencies:slot=>slot==='loot_chest_open'?['__props_grid__','loot_chest']:[]});
+ assert.deepEqual(events,['__props_grid__','loot_chest','loot_chest_open']);
+});
