@@ -1,4 +1,5 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
+import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
@@ -2642,10 +2643,14 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const catalogRecords=await loadDirectLibraryRecords(libraryIndex,direction,finalPrompts,{slots,adapter,loadImage,cancelToken});
   const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt,catalogRecords}):{};
   const prepared=preparedSourcePlan(preparedCandidates,config,userPrompt,slots);
-  const previewSourceSlots=prepared.reused.filter(s=>!reused[s]);
+  const unified= premium&&import.meta.env.PLAYMINT_HYBRID_PREVIEW&&config.unifiedSourcePreview===true
+    ?await resolveUnifiedSourceSlots({config,direction,prompt:userPrompt,requested:slots,occupied:[...Object.keys(reused),...prepared.reused],cancelToken})
+    :{images:{},meta:{},reused:[],selected:[]};
+  const previewSourceSlots=[...new Set([...prepared.reused,...unified.reused])].filter(s=>!reused[s]);
   const reusable=[...new Set([...Object.keys(reused),...previewSourceSlots])];
-  const initialPreloadedImages={...prepared.images,...Object.fromEntries(Object.keys(reused).map(s=>[s,reused[s].image]))};
-  const initialMeta={...prepared.meta,...Object.fromEntries(Object.keys(reused).map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]))};
+  const initialPreloadedImages={...prepared.images,...unified.images,...Object.fromEntries(Object.keys(reused).map(s=>[s,reused[s].image]))};
+  const initialMeta={...prepared.meta,...unified.meta,...Object.fromEntries(Object.keys(reused).map(s=>[s,{...reused[s].meta,source:reused[s].meta.provider==='catalog'?'catalog':'cache',reusedFrom:reused[s].entryId,reuseContract:reused[s].contract}]))};
+  if(unified.reused.length)onProgress('[LIBRARY] '+unified.reused.length+' imported source slots decoded and retained for staging review.',null);
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
   if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)onProgress('[LIBRARY] Missing or incompatible visual slots: '+(slots.join(', ')||'none')+'.',null);
   if(cancelToken?.cancelled)throw cancelledError();
@@ -2699,6 +2704,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(bossDesign?{bossDesign}:{}),
     ...(contextArt?{contextArt}:{}),
     designSource: design.source,
+    ...(unified.reused.length?{unifiedLibrary:{version:1,reviewOnly:true,selected:unified.selected,missingAtGeneration:slots.map(s=>s==='player_sheet'?'player':s)}}:{}),
     design: compactDesign(design),
     ...(reused.background_far?{libraryAnchor:reused.background_far.anchor}:{}),
     visualQuality: { version: 1, direction, coherence: premiumPackContract({direction,images:preloadedImages,meta,backgroundAnchored,legacyReferenceId:reused.background_far?.entryId|| (legacyReferenceUsed ? legacyReference?.id : null),previewSourceSlots,requiredExtraSlots:allRequestedSlots.filter(s=>['cover','rim','surround','hazard',...CHEST_SLOTS].includes(s))}) },
