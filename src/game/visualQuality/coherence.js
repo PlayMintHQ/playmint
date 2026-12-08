@@ -58,7 +58,7 @@ export function hasPremiumCoreImages(images, family, mode) {
 }
 export function isLegacyWorldReference(entry, prompt, mode) {
   const src = normalizeWorldPrompt(entry?.sourcePrompt);
-  return currentPromptWorldPack(entry)&&!!entry?.id && !!src && src === normalizeWorldPrompt(prompt) &&
+  return !entry?.assetMeta?.visualQuality?.coherence?.candidateOnly && entry?.assetMeta?.slots?.background_far?.medium!=='atlas-composite-preview' && currentPromptWorldPack(entry)&&!!entry?.id && !!src && src === normalizeWorldPrompt(prompt) &&
     entry.config?.gameType === mode && (entry.assetMeta?.view || 'side') === findGameMode(mode)?.view &&
     !entry.assetMeta?.procedural && !entry.assetMeta?.derivedFrom && !entry.derivedFrom;
 }

@@ -13,7 +13,7 @@ import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates,runtimeNeut
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
-import { applyPromptWorldBrief } from '../visualQuality/promptWorldBrief.js';
+import { applyPromptWorldBrief, fullSceneSubject } from '../visualQuality/promptWorldBrief.js';
 import {useSemanticDesigner,isSemanticDesign,preserveTraversalStructure,readCreationDesign} from './openPromptPolicy.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction, premiumCoreSlots } from '../visualQuality/coherence.js';
@@ -33,7 +33,7 @@ import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } fro
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
-import { selectMotionPhaseIndices } from './motionPhaseSelection.js';
+import { selectMotionPhaseIndices, nativeMotionPlan } from './motionPhaseSelection.js';
 import { pixelActorDescription } from './actorPrompt.js';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite as checkSprite, reviewGround as checkGround } from './qa';
@@ -71,7 +71,7 @@ const cancelledError = () => Object.assign(new Error('Generation cancelled'), { 
 // redraws them instead (assetCache, tryReuse). 2026-11-05 lesson: every sprite
 // fix since Nov 3 reached only new art, while the client's re-tests replayed the
 // Nov 3 sprites from the cache (shooter `9136bee3` reused `7a0f5208`'s player).
-export const ART_REV = 20261105;
+export const ART_REV = 20261208;
 
 // Set once the animation endpoint proves unavailable this session (no key on the server,
 // provider out of credit, quota, 404 on plain `npm run dev`): later heroes skip the PixelLab
@@ -826,6 +826,8 @@ async function generateAssetsInRun({
     playerSubject
   };
   let doneCount = 0;
+  const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
+  const plannedWork=Math.max(1,slots.length+pendingActionMotion.size);
   // A required slot that dies rejects the whole run — stop idle workers from
   // starting more slots after the UI has moved on.
   let fatal = false;
@@ -839,7 +841,7 @@ async function generateAssetsInRun({
   };
   const progressFor = () => {
     const partial = Object.values(slotFraction).reduce((a, b) => a + b, 0);
-    return Math.min(94, 75 + Math.round(((doneCount + partial) / slots.length) * 20));
+    return Math.min(94, 75 + Math.round(((doneCount + partial) / plannedWork) * 20));
   };
   const report = (text, pct) => onProgress(text, pct ?? progressFor());
   // Attempt-level ticker for one slot: attempt 1 is a silent progress-only tick
@@ -1458,7 +1460,8 @@ async function generateAssetsInRun({
           try {
             if(pixelTrial){
               const source=baseCanvas||preloadedImages.player;
-              const [run,jump]=await runClipBatch([{name:'run',run:()=>animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8,onProgress:()=>{}})},{name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:()=>{}})}],{cancelled:pixelOptions.isCancelled,onBatch:names=>report('[MOTION] player: '+names.join(' + '))});
+              const gait=nativeMotionPlan(runState.gameType,'player')?.baseGait||'run';
+              const [run,jump]=await runClipBatch([{name:gait,run:()=>animatePixelClip(source,{...pixelOptions,motion:gait,frameCount:8,onProgress:()=>{}})},{name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:()=>{}})}],{cancelled:pixelOptions.isCancelled,onBatch:names=>report('[MOTION] player: '+names.join(' + '))});
               res={cells:[...run,prepareHeroFrame(source),jump[2]]};
             }else res = await animateHeroRun(baseCanvas || baseSrc, {
               admission,
@@ -1971,8 +1974,8 @@ async function generateAssetsInRun({
         ...(anchorEnabled&&['platformer','runner'].includes(runState.gameType)?{motionVerified:true}:{})
       };
       delete slotFraction[slot];
-      // No doneCount++ here: the static base already counted this slot when it
-      // landed; the sheet is an upgrade of the same output key, not a new slot.
+      // The requested sheet has its own queue entry and is now complete.
+      doneCount++;
       report(`[ASSETS] Upgraded: animated ${outKey} via ${provider}${perFrame ? ' (per-frame)' : ''}`);
     } catch (err) {
       if (err.cancelled || generationFailureCause(err)?.kind==='safety' || stopsImageRun(generationFailureCause(err))) throw err;
@@ -2316,15 +2319,16 @@ async function generateAssetsInRun({
           if(!chosen)throw Object.assign(Error('Incomplete native motion clip'),{kind:'animation-quality',slot:slot+'_motion'});
           return chosen.map(i=>cells[i]);
         };
-        const names=hero?['attack','hurt','walk']:['run','attack','hurt','walk'];
+        const plan=nativeMotionPlan(runState.gameType,slot);
+        const names=plan.actionClips;
         const clips=await runClipBatch(names.map(name=>({name,run:()=>clip(name)})),{cancelled:pixelOptions.isCancelled,onBatch:batch=>report('[MOTION] '+slot+': '+batch.join(' + '))});
         const byName=Object.fromEntries(names.map((name,i)=>[name,clips[i]]));
-        const running=phases(hero?previous.slice(0,original.runFrameCount).map(prepareHeroFrame):byName.run,3);
+        const running=phases(hero?previous.slice(0,original.runFrameCount).map(prepareHeroFrame):byName[plan.baseGait],3);
         const attack=phases(byName.attack,3);
         const hurt=phases(byName.hurt,2);
-        const walk=phases(byName.walk,3);
+        const walk=running; // same delivered gait, slower walk playback
         nativeCells=[...running,...attack,prepareHeroFrame(source),...hurt,...walk];
-        raw={provider:'pixellab',model:'animate-with-text-v3',attempts:hero?3:4};
+        raw={provider:'pixellab',model:'animate-with-text-v3',attempts:names.length};
        }catch(error){if(!switchOnCreditRefusal(error))throw error;nativeMotion=false;nativeCells=null;}
       }
       if(!nativeMotion)raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
@@ -2348,11 +2352,13 @@ async function generateAssetsInRun({
         const ac=atlas.getContext('2d');ac.imageSmoothingEnabled=artFamily!=='retro';
         for(let i=0;i<cols*rows;i++){const cell=i<n?previous[i]:extra[i-n]||previous[original.idleFrameIndex];const k=Math.min(width/cell.width,height/cell.height);ac.drawImage(cell,(i%cols)*width+(width-cell.width*k)/2,Math.floor(i/cols)*height+height-cell.height*k,cell.width*k,cell.height*k);}
         preloadedImages.player=await loadImage(atlas.toDataURL('image/png'));
-        meta.player={...meta.player,motionVerified:true,frames:{...original,cols,rows,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:[n+6,n+7,n+8],attack:[n,n+1,n+2],hurt:[n+4,n+5]}},actionMotionVerified:true,motionAttempts:raw.attempts};
+        meta.player={...meta.player,motionVerified:true,frames:{...original,cols,rows,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:nativeMotion?Array.from({length:original.runFrameCount},(_,i)=>i):[n+6,n+7,n+8],attack:[n,n+1,n+2],hurt:[n+4,n+5]}},actionMotionVerified:true,motionAttempts:raw.attempts,...(nativeMotion?{locomotionSource:'shared-native-gait'}:{})};
       }else{
         preloadedImages[slot]=check.image;
-        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:nativeMotion?'pixellab':'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,...(raw.upstreamProvider?{motionUpstreamProvider:raw.upstreamProvider}:{}),promptUsed:request};
+        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:nativeMotion?[0,1,2]:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:nativeMotion?'pixellab':'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,...(nativeMotion?{locomotionSource:'shared-native-gait'}:{}),...(raw.upstreamProvider?{motionUpstreamProvider:raw.upstreamProvider}:{}),promptUsed:request};
       }
+      if(pendingActionMotion.delete(slot))doneCount++;
+      report('[ASSETS] Motion verified: '+slot);
       } catch(err) {
         if(err?.cancelled||err?.kind)throw err;
         throw Object.assign(new Error('Could not process '+slot+' animation'),{kind:'asset-processing',slot:slot+'_motion',cause:err});
@@ -2598,6 +2604,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
       }
     }
   }
+  if(config.gameType!=='shooter')design.subjects.background_far=fullSceneSubject(design.subjects.background_far,userPrompt||config.sourcePrompt);
   design.styleGuide = { ...design.styleGuide, artDirection: direction };
   onProgress(`[DESIGN] Asset prompts composed via ${DESIGN_SOURCE_LABELS[design.source] || design.source}...`, 73);
 
@@ -2716,7 +2723,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const libraryIndex=premium?await readPremiumLibrary():[];
   const catalogRecords=await loadDirectLibraryRecords(libraryIndex,direction,finalPrompts,{slots,adapter,loadImage,cancelToken});
   const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt,catalogRecords}):{};
-  const prepared=preparedSourcePlan(preparedCandidates,config,userPrompt,slots);
+  const prepared=preparedSourcePlan(preparedCandidates,config,userPrompt,slots,{requireFullScene:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&config.unifiedSourcePreview)});
   const unified= premium&&import.meta.env.PLAYMINT_HYBRID_PREVIEW&&config.unifiedSourcePreview===true
     ?await resolveUnifiedSourceSlots({config,direction,prompt:userPrompt,requested:slots,occupied:[...Object.keys(reused),...prepared.reused],cancelToken})
     :{images:{},meta:{},reused:[],selected:[]};

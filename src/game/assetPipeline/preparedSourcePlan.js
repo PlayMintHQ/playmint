@@ -12,12 +12,15 @@ export function mayReuseDefaultProp(slot,prompt){
  if(slot==='projectile')return !/\b(projectil\w*|shoot\w*|shot\w*|tir\w*|gun\w*|weapon\w*|arme\w*|arrow\w*|flech\w*|bow\w*|arc|bullet\w*|ball\w*|laser\w*|magic\w*|magi\w*|spell\w*|sort\w*|fire\w*|flam\w*|ice|glace|poison\w*|energy|energie|sword\w*|epee\w*|axe\w*|hache\w*|spear\w*|lance\w*|throw\w*|jet\w*)\b/.test(p);
  return false;
 }
-export function preparedSourcePlan(prepared,config,prompt,requested){
+export function preparedSourcePlan(prepared,config,prompt,requested,{requireFullScene=false}={}){
  const images={},meta={};
  if(!prepared)return {images,meta,reused:[],missing:requested};
  if(prepared.mode!==config.gameType||prepared.family!==config.artFamily||prepared.prompt!==norm(prompt)||prepared.commerciallyApproved!==false||config.artFamily!=='retro'||!['runner','platformer'].includes(config.gameType))throw Error('Prepared art does not match the requested preview.');
  for(const raw of requested){
   const s=raw==='player_sheet'?'player':raw;
+  // Atlas icons assembled into a preview cannot serve as a full landscape.
+  // Keep the material/prop candidates, but require a qualified scene.
+  if(requireFullScene&&s==='background_far')continue;
   const defaultProp=mayReuseDefaultProp(s,prompt);
   const explicitPickup=s==='collectible'&&prepared.meta?.[s]?.preparedExplicitPickup===true;
   if(!scenery.has(s)&&!neutral.has(s)&&!defaultProp&&!explicitPickup)continue;

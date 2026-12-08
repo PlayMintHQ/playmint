@@ -66,3 +66,34 @@ test('concurrent animation moderation takes precedence over a PixelLab credit re
  const denied=Object.assign(Error('Declined'),{kind:'safety'});
  await assert.rejects(runClipBatch([{name:'run',run:async()=>{throw insufficient();}},{name:'jump',run:async()=>{throw denied;}}]),e=>e===denied);
 });
+
+import {nativeMotionPlan} from '../src/game/assetPipeline/motionPhaseSelection.js';
+import {verifiedLocomotionFrame,actionPose} from '../src/game/visualQuality/worldQuality.js';
+import {fullSceneSubject} from '../src/game/visualQuality/promptWorldBrief.js';
+import {preparedSourcePlan} from '../src/game/assetPipeline/preparedSourcePlan.js';
+test('native motion plans remove redundant paid walk/run requests but keep jump, attack and hurt contracts',()=>{
+ assert.equal(nativeMotionPlan('runner','player').baseGait,'run');
+ assert.equal(nativeMotionPlan('platformer','player').baseGait,'walk');
+ assert.deepEqual(nativeMotionPlan('platformer','player').actionClips,['attack','hurt']);
+ for(const role of ['enemy','boss'])assert.deepEqual(nativeMotionPlan('platformer',role).actionClips,['walk','attack','hurt']);
+ for(const role of ['player','enemy','boss'])assert.deepEqual(nativeMotionPlan('shooter',role).actionClips,['run','attack','hurt']);
+});
+test('verified actor movement advances actual authored frames; attack progresses through all three poses',()=>{
+ const f={cols:4,rows:4,runFrameCount:8,idleFrameIndex:8,clips:{walk:[0,1,2,3,4,5,6,7],attack:[10,11,12]}};
+ assert.equal(verifiedLocomotionFrame(f,0,{walking:true}),0);
+ assert.notEqual(verifiedLocomotionFrame(f,250,{walking:true}),0);
+ assert.notEqual(verifiedLocomotionFrame(f,250,{walking:true}),verifiedLocomotionFrame(f,250,{walking:false}));
+ for(const [elapsed,frame] of [[0,10],[160,11],[320,12]])assert.equal(actionPose(f,{attackElapsed:elapsed,attackDuration:420}).frame,frame);
+ assert.equal(actionPose(f,{attackElapsed:420,attackDuration:420}).frame,8);
+ assert.equal(verifiedLocomotionFrame({cols:1,rows:1,runFrameCount:1},0),null);
+});
+test('free side-view creation requires a real scene rather than a prepared atlas composite, while retaining compatible props',()=>{
+ const config={gameType:'platformer',artFamily:'retro'},prompt='Ancient Egyptian world';
+ const image={width:64,height:64},slot={provider:'catalog',family:'retro',view:'side',width:64,height:64,medium:'atlas-composite-preview',sources:['test']};
+ const prepared={mode:'platformer',family:'retro',prompt,commerciallyApproved:false,ready:['background_far','floor'],preloadedImages:{background_far:image,floor:image},meta:{background_far:slot,floor:slot}};
+ const result=preparedSourcePlan(prepared,config,prompt,['background_far','floor'],{requireFullScene:true});
+ assert.deepEqual(result.reused,['floor']);assert.deepEqual(result.missing,['background_far']);
+ for(const p of ['Ancient Egyptian world','Kyoto in spring','a mountain village','floating islands in a fantasy sky']){
+  const subject=fullSceneSubject('landscape',p);assert.ok(subject.includes(p));assert.match(subject,/continuous, grounded environment/);assert.match(subject,/no floating icons/);
+ }
+});

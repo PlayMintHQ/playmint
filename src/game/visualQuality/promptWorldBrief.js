@@ -55,3 +55,10 @@ export function currentPromptWorldPack(entry){
  const direction=entry?.assetMeta?.visualQuality?.direction,time=requestedAtmosphere(entry?.sourcePrompt||entry?.config?.sourcePrompt);
  return (!time||direction?.lighting===ATMOSPHERES[time].lighting)&&(!brief||(direction?.worldBriefRevision===WORLD_BRIEF_REV&&direction.world===brief.id));
 }
+
+// A world name is art direction, not a request for a tiny icon. Preserve the
+// exact user request and semantic scene; don't invent a replacement setting.
+export function fullSceneSubject(subject,prompt){
+ const request=String(prompt||'').trim();
+ return [String(subject||'').trim(),request?'Exact requested world: '+request.slice(0,600):'', 'Show the requested location and distinctive landmarks as a continuous, grounded environment at architectural or landscape scale; no floating icons, isolated objects, or sprite collage.'].filter(Boolean).join('; ');
+}

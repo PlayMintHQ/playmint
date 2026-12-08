@@ -19,3 +19,12 @@ export function selectMotionPhaseIndices(distances,count){
  visit([],0);
  return best;
 }
+
+// One real locomotion cycle, two playback cadences. No extra paid gait job
+// for a slower/faster presentation of the same delivered movement.
+export function nativeMotionPlan(mode,role){
+ if(mode==='runner')return {baseGait:'run',baseFrames:8,actionClips:[]};
+ if(mode==='platformer'&&role==='player')return {baseGait:'walk',baseFrames:8,actionClips:['attack','hurt']};
+ if(['platformer','shooter'].includes(mode))return {baseGait:mode==='shooter'?'run':'walk',baseFrames:4,actionClips:[mode==='shooter'?'run':'walk','attack','hurt']};
+ return null;
+}

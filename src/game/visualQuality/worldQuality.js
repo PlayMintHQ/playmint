@@ -17,7 +17,7 @@ export function qualityStyle(family){return styles[family]||'';}
 export function qualityComposition(mode,prompt=''){const m=findGameMode(mode);if(m?.view==='topdown')return 'overhead';return /\b(panorama|panoramic|wide vista|distant vista|vue panoramique|grand panorama)\b/i.test(prompt)?'panorama':'immersive';}
 export function validClip(frames,clip,min=2){const n=(frames?.cols||0)*(frames?.rows||0);return Array.isArray(clip)&&clip.length>=min&&new Set(clip).size===clip.length&&clip.every(i=>Number.isInteger(i)&&i>=0&&i<n);}
 export function actionFrames(frames,action){const clip=frames?.clips?.[action];return validClip(frames,clip)?clip:null;}
-export function actionPose(frames,{attackElapsed=null,hurt=false,hurtElapsed=0,moving=false,walking=false}={}){if(hurt&&Number.isInteger(frames?.hurtFrameIndex)){const clip=actionFrames(frames,'hurt');return {frame:clip?clip[Math.max(0,Math.min(clip.length-1,Math.floor(hurtElapsed*clip.length/160)))]:frames.hurtFrameIndex};}if(attackElapsed!==null&&attackElapsed>=0&&attackElapsed<300){const clip=actionFrames(frames,'attack');if(clip)return {frame:clip[Math.min(clip.length-1,Math.floor(attackElapsed*clip.length/300))]};if(Number.isInteger(frames?.attackFrameIndex))return {frame:frames.attackFrameIndex};}if(moving)return {action:walking&&actionFrames(frames,'walk')?'walk':'run'};return {frame:frames?.idleFrameIndex??0};}
+export function actionPose(frames,{attackElapsed=null,hurt=false,hurtElapsed=0,moving=false,walking=false,attackDuration=300}={}){if(hurt&&Number.isInteger(frames?.hurtFrameIndex)){const clip=actionFrames(frames,'hurt');return {frame:clip?clip[Math.max(0,Math.min(clip.length-1,Math.floor(hurtElapsed*clip.length/160)))]:frames.hurtFrameIndex};}if(attackElapsed!==null&&attackElapsed>=0&&attackElapsed<attackDuration){const clip=actionFrames(frames,'attack');if(clip)return {frame:clip[Math.min(clip.length-1,Math.floor(attackElapsed*clip.length/attackDuration))]};if(Number.isInteger(frames?.attackFrameIndex))return {frame:frames.attackFrameIndex};}if(moving)return {action:walking&&actionFrames(frames,'walk')?'walk':'run'};return {frame:frames?.idleFrameIndex??0};}
 
 export const modeLootSlots = mode => (worldQualityProfile(mode,'retro')?.items||[]).filter(s=>s.startsWith('loot_'));
 export const allLootSlots=[...new Set([...['platformer','runner','shooter'].flatMap(modeLootSlots),'loot_chest','loot_chest_open'])];
@@ -27,3 +27,14 @@ export function modeLootSubjects(mode,direction){const shared=questPropSubjects(
 // slots are already rendered as collectible icons in the current engines.
 export const neutralLootSlot=(slot,direction)=>isCoherentFamily(direction?.family)&&(modeLootSlots(direction?.mode).includes(slot)||(['runner','platformer','shooter'].includes(direction?.mode)&&['loot_chest','loot_chest_open'].includes(slot)));
 export function neutralLootStyle(slot,direction){if(!neutralLootSlot(slot,direction))return null;return `${qualityStyle(direction.family)}. Isolated front-facing collectible icon, readable from any game camera, centered symmetrical projection with no perspective depth, no ground contact, no scene or cast shadow. Match the world palette ${direction.palette||'restrained palette'}, accent ${direction.accent||'world accent'} and ${direction.lighting||'world lighting'}. Respect the requested object's own material and silhouette.`;}
+
+// Drive actual delivered frame indices with the scene clock. Repeated update
+// calls never reset the cycle; slow and fast movement share a stable gait.
+export function verifiedLocomotionFrame(frames,elapsedMs,{walking=false,speedRatio=1}={}){
+ const n=(frames?.cols||0)*(frames?.rows||0),count=frames?.runFrameCount;
+ if(!Number.isInteger(count)||count<3||count>=n||!Number.isFinite(elapsedMs))return null;
+ const clip=walking? actionFrames(frames,'walk') : null;
+ const indices=clip||Array.from({length:count},(_,i)=>i);
+ const fps=(walking?8:12)*Math.max(.7,Math.min(1.3,Number.isFinite(speedRatio)?speedRatio:1));
+ return indices[Math.floor(Math.max(0,elapsedMs)*fps/1000)%indices.length];
+}

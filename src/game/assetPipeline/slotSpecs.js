@@ -164,8 +164,10 @@ export const SLOT_SPECS = {
         `parapet, building, skyline, horizon, sky, clouds, water edge, void or any surroundings, and ` +
         `no perspective or vertical surfaces: markings, cracks, stains, grates and debris lie flat in ` +
         `the surface. No characters, no text, no logo. ${style}`
-      : `Paint a wide side-scrolling video game background: ${subject}. Distant landscape ` +
-        `scenery fills the entire frame — no characters, no text, no logo. ${style}`,
+      : `Paint a complete, wide side-scrolling game ENVIRONMENT: ${subject}. ` +
+        `One continuous scene, real landscape-scale architecture and natural forms, all structures grounded on terrain with coherent perspective, horizon, foreground and depth. ` +
+        `Make requested landmarks identifiable and integrated into the landscape, not floating, not collectible icons, not enlarged isolated sprites or a collage. ` +
+        `Keep recognizable landmarks within the central safe area for portrait cropping. No characters, text, logo or borders. ${style}`,
     fallbackSubject: (d) => d?.backgrounds
   },
   background_mid: {

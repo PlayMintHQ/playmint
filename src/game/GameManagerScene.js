@@ -1,6 +1,6 @@
 import { nativePixelFrame } from './assetPipeline/nativePixelFacing.js';
 import { isCatalogWorldPreview, catalogActorSlot, fitCatalogActor } from './assetPipeline/catalogWorldPreview.js';
-import { actionFrames, actionPose } from './visualQuality/worldQuality.js';
+import { actionFrames, actionPose, verifiedLocomotionFrame } from './visualQuality/worldQuality.js';
 import {nativeBackdropLayout,nativeBackdropEnabled,nativeBackdropX} from './visualQuality/nativeBackdropLayout.js';
 import { questActorPose } from './visualQuality/questPremium.js';
 import { isPremiumFamily } from './visualQuality/coherence.js';
@@ -1219,7 +1219,7 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playPlayerAnim(animName) {
-    if (this.visualHero === 'vq-quest-hero') {
+    if (!this.useDynPlayer && this.visualHero === 'vq-quest-hero') {
       if (animName === 'run') this.player.play('vq-quest-walk', true);
       else {
         this.player.anims.stop();
@@ -1229,6 +1229,27 @@ export default class GameManagerScene extends Phaser.Scene {
     }
     if (this.useDynPlayer) {
       if (!this.player || !this.player.anims) return;
+      const verified=this.gameConfig.assetMeta?.slots?.player;
+      const authored=verified?.frames;
+      if(!this.catalogWorldPreview&&verified?.motionVerified&&authored&&!authored.directions&&this.gameConfig.gameType==='platformer'){
+        const actor=this.player,now=this.time.now,elapsed=actor._artAttackAt==null?null:now-actor._artAttackAt;
+        const hurt=(actor._premiumHurtUntil||0)>now;
+        const castElapsed=now-(actor._powerCastAt??-1000);
+        if(!(this.gameConfig.projectilePowersEnabled&&castElapsed>=0&&castElapsed<300&&!hurt)){
+          const attacking=verified.actionMotionVerified&&elapsed!==null&&elapsed>=0&&elapsed<420;
+          if(attacking||hurt){
+            actor._generatedGaitStart=null;
+            const pose=actionPose(authored,{attackElapsed:attacking?elapsed:null,hurt,hurtElapsed:Math.max(0,160-((actor._premiumHurtUntil||0)-now)),attackDuration:420});
+            actor.anims.stop();actor.setFrame(pose.frame);return;
+          }
+          if(animName==='run'){
+            actor._generatedGaitStart??=now;
+            const speed=Math.abs(actor.body?.velocity.x||0),max=this.gameModeManager?.activeMode?.moveSpeed||220;
+            const frame=verifiedLocomotionFrame(authored,now-actor._generatedGaitStart,{walking:speed<max*.65,speedRatio:speed/max});
+            if(frame!==null){actor.anims.stop();actor.setFrame(frame);return;}
+          }else actor._generatedGaitStart=null;
+        }
+      }
       // Generated run cycle when the pipeline delivered a sprite sheet; dedicated jump
       // pose when the sheet carries one (jumpFrameIndex), else a mid-stride frame
       if (this.anims.exists('dyn_player_run')) {

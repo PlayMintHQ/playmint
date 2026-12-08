@@ -754,7 +754,10 @@ export function buildFinalPrompt(slotKey, subjects, styleGuide, { userNamed = fa
   const subject = (gameType === 'shooter' && slotKey === 'background_far' && subjects.floor)
     ? subjects.floor
     : (subjects[slotKey] ?? (spec.subjectKey ? subjects[spec.subjectKey] : undefined));
-  const style = neutralLootStyle(slotKey,styleGuide.artDirection)||`${styleBase(styleGuide)}, ${slotStyleClauses(slotKey, styleGuide, { userNamed, gameType })}`;
+  const sceneStyle=slotKey==='background_far'&&gameType!=='shooter'&&styleGuide.artDirection?.family==='retro'
+    ? `${styleGuide.styleSummary}, complete detailed 16-bit pixel art landscape, fine purposeful pixel clusters, coherent material scale, no sprite outline around architecture. ${directionPrompt(styleGuide.artDirection)}`
+    : styleBase(styleGuide);
+  const style = neutralLootStyle(slotKey,styleGuide.artDirection)||`${sceneStyle}, ${slotStyleClauses(slotKey, styleGuide, { userNamed, gameType })}`;
   const chroma = chromaOverride ?? (CHARACTER_SLOTS.has(slotKey)
     ? pickCharacterChroma(subject || '')
     : KEYED_SPRITE_SLOTS.has(slotKey)

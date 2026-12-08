@@ -924,7 +924,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   const motion=terminalLogs.at(-1)?.match(/^\[MOTION\] (player|enemy|boss): ((?:run|jump|attack|hurt|walk)(?: \+ (?:run|jump|attack|hurt|walk))?)$/);
                   return motion ? <p>{'Animating '+(motion[1]==='player'?'your hero':motion[1])+' — '+motion[2].replace(' + ',' and ')}</p> : null;
                 })()}
-                <progress aria-label="Generation progress" value={progress >= 75 && progress < 95 ? undefined : progress} max="100" />
+                <progress aria-label="Generation progress" value={progress} max="100" />
+                <small>{progress}% — completed creation stages (not a time estimate)</small>
                 <button type="button" className="pm-btn pm-btn-muted" onClick={()=>{runTokenRef.current?.cancel();resetToPrompt();}}>Cancel creation</button>
               </>
             )}
