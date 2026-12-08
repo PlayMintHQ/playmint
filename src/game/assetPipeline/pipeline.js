@@ -943,6 +943,12 @@ async function generateAssetsInRun({
     }
 
     const chroma = chromaFromPrompt(prompt);
+    // Native sprites have real alpha; measure it before vision sees a diagnostic matte.
+    if(pixelRole(slot)){
+      const checked=await inspectVisualSlot(img,{slot,direction:{family:artFamily,view:runState.gameType==='shooter'?'topdown':'side'},chroma:null});
+      if(checked.report.status!=='pass')throw Object.assign(Error('Native sprite failed pixel-level artwork review.'),{kind:'asset-processing',slot});
+      img=checked.image;
+    }
     // Shooter characters: overhead view + facing right (see qa.js TOPDOWN_SCHEMA).
     if (runState.gameType === 'shooter' && spec.qa.facing) {
       return applyTopdownQa(slot, spec, raw, img, prompt, chroma, outcome);
@@ -951,7 +957,7 @@ async function generateAssetsInRun({
     // "props" (mini paintings) rather than a wrong facing.
     const kind = spec.qa.clean ? 'layer' : 'sprite';
     const failed = (r) => r && (!r.backgroundClean || r.cutoutShapes === false);
-    let review = await reviewSprite(img.src, { kind, label: `qa:${slot}` });
+    let review = await reviewSprite(img.src, { kind, label: `qa:${slot}`, nativeMatte:pixelRole(slot) });
     if (failed(review)&&pixelRole(slot))throw Object.assign(Error('Native transparent character failed artwork review.'),{kind:'asset-processing',slot});
     if (failed(review)) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
@@ -989,7 +995,7 @@ async function generateAssetsInRun({
   // rotating the art to point right (the game's rotation 0).
   const QUARTERS_TO_RIGHT = { up: 1, right: 0, down: 3, left: 2 };
   const applyTopdownQa = async (slot, spec, raw, img, prompt, chroma, outcome) => {
-    let review = await reviewSprite(img.src, { kind: 'topdown', label: `qa:${slot}` });
+    let review = await reviewSprite(img.src, { kind: 'topdown', label: `qa:${slot}`, nativeMatte:pixelRole(slot) });
     if(review&&!review.backgroundClean&&pixelRole(slot))throw Object.assign(Error('Native transparent overhead character failed artwork review.'),{kind:'asset-processing',slot});
     if (review && !review.backgroundClean) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
