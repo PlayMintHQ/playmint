@@ -93,7 +93,7 @@ export function prepareHeroFrame(src) {
   return out;
 }
 
-async function decodeFrames(images) {
+async function decodeFrames(images,{native=false}={}) {
   const out = [];
   for (const data of images) {
     const img = new Image();
@@ -101,7 +101,9 @@ async function decodeFrames(images) {
     await img.decode();
     const c = document.createElement('canvas');
     c.width = FRAME_SIZE; c.height = FRAME_SIZE;
-    c.getContext('2d').drawImage(img, 0, 0, FRAME_SIZE, FRAME_SIZE);
+    if(native&&(img.naturalWidth!==FRAME_SIZE||img.naturalHeight!==FRAME_SIZE))throw new PixelLabError('Unexpected native animation frame size','bad-output');
+    const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(img, 0, 0, FRAME_SIZE, FRAME_SIZE);
     out.push(c);
   }
   return out;
@@ -197,7 +199,7 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
  const first=prepareHeroFrame(source),body={action:'text-start',firstFrame:b64(first),motion,frameCount};
  const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
  const saved=await readRecovery(checkpoint,body);
- if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');return decodeFrames(saved.images);}
+ if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');return decodeFrames(saved.images,{native:true});}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
  onProgress('[ASSETS] PixelLab: '+motion+' animation...');
  const job=await post(body,undefined,admission);
@@ -209,7 +211,7 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
   if(r.status==='failed')throw new PixelLabError(r.error||'Animation failed',r.kind||'upstream');
   if(r.status!=='completed')continue;
   if(!Array.isArray(r.images)||![frameCount,frameCount+1].includes(r.images.length))throw new PixelLabError('Unexpected number of animation frames','bad-output');
-  const decoded=await decodeFrames(r.images);
+  const decoded=await decodeFrames(r.images,{native:true});
   const rgba=canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
   const cells=normalizeTextAnimationFrames(decoded,frameCount,first,(a,b)=>a.width===b.width&&a.height===b.height&&sameVisibleRgba(rgba(a),rgba(b)));
   if(!cells)throw new PixelLabError('Animation reference frame did not match the input','bad-output');
