@@ -211,7 +211,7 @@ const persistRun = async ({ id, promptKey, sourcePrompt, createdAt, config, prel
 // stripped before persisting.
 
 const zeroCost = () => ({
-  estUsd: 0, imageCalls: 0, visionCalls: 0, imageFailures: 0, visionFailures: 0,
+  estUsd: 0, imageCalls: 0, visionCalls: 0, animationCalls: 0, unknownCostCalls: 0, imageFailures: 0, visionFailures: 0,
   promptTokens: 0, outputTokens: 0, thoughtsTokens: 0, calls: []
 });
 
@@ -224,6 +224,8 @@ const mergeCosts = (...parts) => {
     sum.estUsd += c.estUsd || 0;
     sum.imageCalls += c.imageCalls || 0;
     sum.visionCalls += c.visionCalls || 0;
+    sum.animationCalls += c.animationCalls || 0;
+    sum.unknownCostCalls += c.unknownCostCalls ?? (c.calls || []).filter(call=>call.costUnknown===true||call.estUsd===null).length;
     sum.imageFailures += c.imageFailures || 0;
     sum.visionFailures += c.visionFailures || 0;
     sum.promptTokens += c.promptTokens || 0;
