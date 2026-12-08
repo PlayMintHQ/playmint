@@ -5,6 +5,7 @@ import {qualifiedCatalogMeta} from './catalogQualification.js';
 import {analyzeUniversalPrompt} from './universalPrompt.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {qualityStyle} from '../visualQuality/worldQuality.js';
+import {isSemanticDesign,preserveSemanticSubject} from './openPromptPolicy.js';
 export const CONTEXT_ART_REV=1;
 const norm=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
 const actorSlots=['player','enemy','boss'];
@@ -49,11 +50,12 @@ export function applyContextualArtBrief(design,config,prompt){
  const brief=contextualArtBrief(config,prompt);
  // Preserve specific entity descriptors extracted by the existing prompt designer.
  for(const [slot,subject] of Object.entries(brief.subjects)){
-  if(slot==='obstacle'&&design.entities?.hazard)design.subjects[slot]=design.subjects[slot]+'; match this world';
+  if(isSemanticDesign(design))design.subjects[slot]=preserveSemanticSubject(design,slot,subject,slot==='background_far'?'Immersive, readable environment with layered natural depth':slot==='player'&&config.gameType==='runner'?'Agile running character, light gear, no weapon or cape':null);
+  else if(slot==='obstacle'&&design.entities?.hazard)design.subjects[slot]=design.subjects[slot]+'; match this world';
   else design.subjects[slot]=subject;
  }
  design.styleGuide={...design.styleGuide,styleSummary:brief.style};
- if(brief.world==='sahel')design.styleGuide.colorPalette='warm ochre, laterite reds, straw gold, earthy browns and restrained acacia greens';
+ if(brief.world==='sahel'&&!isSemanticDesign(design))design.styleGuide.colorPalette='warm ochre, laterite reds, straw gold, earthy browns and restrained acacia greens';
  return brief;
 }
 export function qualifiedStyleIssues(config,family=config.artFamily){

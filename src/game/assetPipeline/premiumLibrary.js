@@ -1,5 +1,6 @@
 import { assetNeed,assetFitsNeed } from '../visualQuality/assetReuseContract.js';
 import { reviewedLicense,qualifiedCatalogMeta,compareLibraryQuality } from './catalogQualification.js';
+import {scoreLibraryRecord} from './librarySearch.js';
 const root='/assets/catalog-premium/';
 const normalize=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const includesTerm=(text,term)=>(' '+normalize(text).replace(/[^a-z0-9]+/g,' ')+' ').includes(' '+normalize(term).replace(/[^a-z0-9]+/g,' ').trim()+' ');
@@ -7,7 +8,8 @@ export const premiumLibraryFamily=family=>['illustrated','cinematic'].includes(f
 const validSource=a=>a?.sourceReview==='pass'&&reviewedLicense(a.license)&&typeof a.id==='string'&&Number.isInteger(a.width)&&Number.isInteger(a.height)&&a.width>0&&a.height>0&&/^\/assets\/catalog-premium\/[a-zA-Z0-9_./-]+\.png$/.test(a.url||'')&&!a.url.includes('..')&&/^[a-f0-9]{64}$/.test(a.sha256||'');
 export function selectLibraryReference(records,{direction,slot,prompt='',subject=''}){
  if(!premiumLibraryFamily(direction?.family))return null;
- return (records||[]).filter(a=>validSource(a)&&a.referenceOnly===true&&a.slot===slot&&(a.themes?.includes(direction.theme)||(direction.theme==='default'&&a.keywords?.some(k=>includesTerm(prompt,k))))&&(!a.subjectTerms?.length||a.subjectTerms.some(k=>includesTerm(subject,k)))).sort(compareLibraryQuality)[0]||null;
+ const theme=direction.world?.startsWith('desert')?'desert':direction.theme;
+ return (records||[]).filter(a=>validSource(a)&&a.referenceOnly===true&&a.slot===slot&&(a.themes?.includes(theme)||(theme==='default'&&a.keywords?.some(k=>includesTerm(prompt,k))))&&(!a.subjectTerms?.length||a.subjectTerms.some(k=>includesTerm(subject,k)))).sort((a,b)=>scoreLibraryRecord(b,subject)-scoreLibraryRecord(a,subject)||scoreLibraryRecord(b,prompt)-scoreLibraryRecord(a,prompt)||compareLibraryQuality(a,b))[0]||null;
 }
 export function directCatalogCandidates(records,need,family){
  if(!['retro','illustrated','cinematic'].includes(family)||!need)return [];

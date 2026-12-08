@@ -2,6 +2,7 @@
 // This is an art brief, not a gameplay parser. Unrecognized or intentionally
 // mixed worlds retain their original free-text request.
 import {requestedAtmosphere,ATMOSPHERES} from './worldAtmosphere.js';
+import {isSemanticDesign,preserveSemanticSubject} from '../assetPipeline/openPromptPolicy.js';
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export const WORLD_BRIEF_REV=1;
 function basePromptWorldBrief(prompt){
@@ -35,11 +36,16 @@ export function explicitPickup(prompt,noun){
  return noun?'a single '+noun+' pickup':null;
 }
 export function applyPromptWorldBrief(design,prompt){
- const brief=promptWorldBrief(prompt), pickup=explicitPickup(prompt,design.entities?.collectible);
+ const brief=promptWorldBrief(prompt), pickup=isSemanticDesign(design)?null:explicitPickup(prompt,design.entities?.collectible);
  if(brief){
   const scope='; world as requested: '+String(prompt).slice(0,240)+'; '+brief.era+'; '+brief.exclusions;
-  Object.assign(design.subjects,{background_far:brief.scene+scope,floor:brief.material,platform:brief.platform,obstacle:(design.entities?.hazard?design.subjects.obstacle:brief.obstacle)});
-  design.styleGuide={...design.styleGuide,colorPalette:brief.palette,accentPalette:brief.accent,styleSummary:'cohesive game artwork matching the requested era and setting'};
+  if(isSemanticDesign(design)){
+   design.subjects.background_far=preserveSemanticSubject(design,'background_far',brief.scene,'Preserve the exact requested place and period');
+   for(const [slot,subject] of [['floor',brief.material],['platform',brief.platform],['obstacle',brief.obstacle]])design.subjects[slot]=preserveSemanticSubject(design,slot,subject);
+  }else{
+   Object.assign(design.subjects,{background_far:brief.scene+scope,floor:brief.material,platform:brief.platform,obstacle:(design.entities?.hazard?design.subjects.obstacle:brief.obstacle)});
+   design.styleGuide={...design.styleGuide,colorPalette:brief.palette,accentPalette:brief.accent,styleSummary:'cohesive game artwork matching the requested era and setting'};
+  }
  }
  if(pickup)design.subjects.collectible=pickup+'; isolated readable silhouette, no frame, panel, card, border, letters or scene';
  return brief;

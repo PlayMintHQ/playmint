@@ -4,7 +4,7 @@
 export const RECOVERY_TTL=24*60*60*1000;
 // Exact successful review responses can be replayed in the preview only.
 export function recoverJsonRequest(label,imageDataUrl,preview=false){
- return (label==='design'&&!imageDataUrl)||!!(preview&&imageDataUrl&&typeof label==='string'&&label.startsWith('qa:'));
+ return (label==='design'&&!imageDataUrl)||!!(preview&&((label==='cache-match'&&!imageDataUrl)||(imageDataUrl&&typeof label==='string'&&label.startsWith('qa:'))));
 }
 const MAX_BYTES=48*1024*1024, MAX_ENTRIES=40, MAX_VALUE=8*1024*1024;
 export function recoveryEligible(row,run,now=Date.now()){

@@ -26,6 +26,7 @@ import { classifyGenerationError, generationFailureCause, generationFailureMessa
 import * as backend from './idbBackend.js';
 import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
+import {scoreLibraryRecord} from '../assetPipeline/librarySearch.js';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 import { QUICK_START_WORLDS, makeQuickStartKey } from '../quickStart.js';
 import { MELEE_CLIP_SLOT } from '../meleeClip.js';
@@ -494,7 +495,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   if(exactWorld)verdict={matchId:exactWorld.id,replaceSlots:[],reason:'exact compatible shared world'};
   let matcherCost = null;
   let llmFailed = false;
-  if (!verdict&&!cacheOnly && isGeminiConfigured()&&!import.meta.env.PLAYMINT_FIXTURE_PREVIEW) {
+  if (!verdict&&!cacheOnly && isGeminiConfigured()&&(!import.meta.env.PLAYMINT_FIXTURE_PREVIEW||(!isCoherentFamily(config.artFamily)&&import.meta.env.PLAYMINT_HYBRID_PREVIEW&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW))) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -502,7 +503,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
       verdict = await matchCachedGame({ userPrompt, candidates, view, admission });
     } catch (err) {
       if (cancelToken?.cancelled) throw cancelledError();
-      if (isPaidAiUnavailable(err)) throw err;
+      if (isPaidAiUnavailable(err)||classifyGenerationError(generationFailureCause(err))==='safety') throw err;
       verdict = null; // matcher failure → deterministic fallback below
       llmFailed = true;
     }
@@ -888,7 +889,7 @@ async function generateOrRestoreAssetsInRun({ admission, config, userPrompt = ''
       const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box, admission });
       if (reused) return reused;
     } catch (err) {
-      if (!isPaidAiUnavailable(err)) throw err;
+      if (!isPaidAiUnavailable(err)||classifyGenerationError(generationFailureCause(err))==='safety') throw err;
       return buildFallbackBoot({ config, onProgress, reason: describeFailure(err), failureKind:classifyGenerationError(generationFailureCause(err)) });
     }
   }
@@ -1135,7 +1136,8 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
       if((libraryOnly||(!readForceFresh()&&!readDemoMode()))&&isDefaultAssetDirections(config,userPrompt)){
         const candidates=[...new Map([...await server.listGames(),...local].filter(e=>sharedWorldCandidate(e,config,userPrompt)).map(e=>[e.id,e])).values()];
         const exact=e=>String(e.sourcePrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()===String(userPrompt||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
-        candidates.sort((a,b)=>Number(exact(b))-Number(exact(a))||neutralLibrarySlots(b).length-neutralLibrarySlots(a).length||(b.createdAt||0)-(a.createdAt||0));
+        const relevance=e=>scoreLibraryRecord({subject:e.sourcePrompt,keywords:e.assetMeta?.tags||[],name:e.config?.gameName},userPrompt);
+        candidates.sort((a,b)=>Number(exact(b))-Number(exact(a))||relevance(b)-relevance(a)||neutralLibrarySlots(b).length-neutralLibrarySlots(a).length||(b.createdAt||0)-(a.createdAt||0));
         for(const candidate of candidates.slice(0,3)){
           const loaded=await loadEntryImages(candidate.id,cancelToken);
           if(loaded&&isDefaultAssetDirections(loaded.entry.config,loaded.entry.sourcePrompt)&&sharedWorldCandidate(loaded.entry,config,userPrompt))sharedWorldBases.push(loaded);

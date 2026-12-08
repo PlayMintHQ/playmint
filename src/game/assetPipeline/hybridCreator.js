@@ -10,7 +10,8 @@ import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libra
 import {selectExpandedWorld,generateExpandedWorld,EXPANDED_WORLD_EXAMPLES} from './expandedWorlds.js';
 import { selectOfflinePremium,generateOfflinePremium,OFFLINE_PREMIUM_EXAMPLES } from './offlinePremiumCreator.js';
 import {resolveFamily} from '../visualQuality/families.js';
-import {selectCreatorCatalog,generateCatalogCreator} from './catalogCreator.js';
+import {selectCreatorCatalog,generateCatalogCreator,NATIVE_CREATOR_EXAMPLES} from './catalogCreator.js';
+import {exactCuratedPrompt,routeOpenPrompt} from './openPromptPolicy.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
 import {isCatalogWorldPreview} from './catalogWorldPreview.js';
@@ -57,6 +58,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,readAtlasIndex=readAtlasSceneryIndex,searchReport=null}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
+ if(semantic&&preparePartial)choice=routeOpenPrompt(choice,{interactive:true,aiEnabled,family:semantic.family,exactExample:exactCuratedPrompt(config,prompt,semantic.family,[...NATIVE_CREATOR_EXAMPLES,...EXPANDED_WORLD_EXAMPLES,...OFFLINE_PREMIUM_EXAMPLES])||(!aiEnabled&&allowSourcePreview&&matchingSourcePreview(config,prompt))});
  // A modular scenery pack has placeholder actors. In paid staging, complete
  // the missing cast rather than returning that unrelated cast as a success.
  if(preparePartial&&!qualifiedOnly&&choice.route==='modular')choice={route:aiEnabled?'hybrid':'unavailable',family:semantic.family};
@@ -203,7 +205,9 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 }
 
 export async function generateHybridCreator(config,prompt,options={}){
- const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
+ let search=null;
+ try{search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});}
+ catch(error){if(error?.cancelled)throw error;if(options.cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});options.onProgress?.('[LIBRARY] Search index unavailable; continuing with compatible cache and guarded generation. No index coverage claimed.',72);}
  try{
   const result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
   return stampLibrarySearch(attachGenreQuality(result),search);

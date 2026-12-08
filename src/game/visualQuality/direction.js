@@ -1,4 +1,5 @@
 import { promptWorldBrief,WORLD_BRIEF_REV } from './promptWorldBrief.js';
+import {isSemanticDesign} from '../assetPipeline/openPromptPolicy.js';
 import { worldMaterials } from './worldMaterials.js';
 import {requestedAtmosphere,ATMOSPHERES} from './worldAtmosphere.js';
 import { resolveFamily } from './families.js';
@@ -28,6 +29,7 @@ export function makeArtDirection(config, design = {}) {
   const world = worldMaterials(request);
   const explicit=promptWorldBrief(request);
   const time=requestedAtmosphere(request),atmosphere=time?ATMOSPHERES[time]:null;
+  const semantic=isSemanticDesign(design);
   const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
   const painted = family !== 'retro';
   return {
@@ -39,10 +41,10 @@ export function makeArtDirection(config, design = {}) {
     theme,
     ...(explicit?{world:explicit.id,worldBriefRevision:WORLD_BRIEF_REV,worldEra:explicit.era,worldExclusions:explicit.exclusions}:{}),
     style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : qualityStyle('retro'),
-    palette: atmosphere?.palette || explicit?.palette || brief(colorPalette, 160) || world?.palette || null,
-    accent: explicit?.accent || brief(accentPalette, 100) || null,
-    material: explicit?.material || brief(design.subjects?.floor, 160) || world?.material || material,
-    lighting:atmosphere?.lighting||explicit?.lighting||lighting,
+    palette: atmosphere?.palette || (semantic?brief(colorPalette,160):null) || explicit?.palette || brief(colorPalette, 160) || world?.palette || null,
+    accent: (semantic?brief(accentPalette,100):null) || explicit?.accent || brief(accentPalette, 100) || null,
+    material: (semantic?brief(design.subjects?.floor,160):null) || explicit?.material || brief(design.subjects?.floor, 160) || world?.material || material,
+    lighting:atmosphere?.lighting||(semantic?brief(design.styleGuide?.lighting,160)||'lighting consistent with the requested world and reference artwork':null)||explicit?.lighting||lighting,
     // Source detail guides. Gameplay dimensions still come from Phaser.
     density: painted ? 'fine painted material detail' : gameType === 'shooter' ? 'compact top-down clusters' : 'fine side-view clusters',
   };

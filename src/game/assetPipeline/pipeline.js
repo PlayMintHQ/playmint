@@ -10,6 +10,7 @@ import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from 
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { applyPromptWorldBrief } from '../visualQuality/promptWorldBrief.js';
+import {useSemanticDesigner,isSemanticDesign} from './openPromptPolicy.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction, premiumCoreSlots } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit.js';
@@ -2361,7 +2362,7 @@ async function generateAssetsInRun({
 }
 
 const DESIGN_SOURCE_LABELS = {
-  gemini: 'Gemini art director',
+  gemini: 'semantic AI art director (configured provider)',
   local: 'local templates',
   stored: "the game's own stored art direction",
   'gemini+stored': "Gemini art director, keeping the game's style"
@@ -2504,9 +2505,10 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const noPaid=libraryOnly||!gemini.isGeminiConfigured();
   if(preparedCandidates&&!import.meta.env.PLAYMINT_HYBRID_PREVIEW)throw Error('Prepared source completion requires guarded staging.');
   gemini.resetUsageTally();
-  const designInput={admission,userPrompt,gameType:config.gameType,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
-  // In the isolated library-first path, build deterministic identities before any paid text call.
-  const design = (noPaid||import.meta.env.PLAYMINT_FIXTURE_PREVIEW) ? localDesign(designInput) : await designAssetPrompts(designInput);
+  const designInput={admission,userPrompt,gameType:config.gameType,artFamily:config.artFamily,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
+  const semantic=useSemanticDesigner({configured:!noPaid,libraryOnly,fixture:!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW,guardedPreview:!!(import.meta.env.PLAYMINT_HYBRID_PREVIEW&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW),prompt:userPrompt});
+  const design = semantic ? await designAssetPrompts(designInput) : localDesign(designInput);
+  if(cancelToken?.cancelled)throw cancelledError();
   const contextArt=config.contextualArtQuality===true?applyContextualArtBrief(design,config,userPrompt||config.sourcePrompt):null;
   const explicitWorld=applyPromptWorldBrief(design,userPrompt||config.sourcePrompt);
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
@@ -2602,13 +2604,14 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     if(config.gameType==='shooter')slots.push('collectible');
     if (config.gameType==='platformer'||config.gameType==='shooter') {
       const profile=planBoss({...config,progression:{levels:3},bossEnabled:true,assetMeta:{tags:design.taxonomy?.tags||[],visualQuality:{direction}}},{prompt:userPrompt||config.sourcePrompt||''});
-      const subject=contextArt?.subjects.boss||bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
+      const subject=(isSemanticDesign(design)?design.subjects.boss:null)||contextArt?.subjects.boss||bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
       bossDesign={label:profile?.requested?.label||'World Guardian',name:profile?.verified?.name||profile?.requested?.label||'World Guardian'};
       finalPrompts.boss=buildFinalPrompt('boss',{...design.subjects,boss:subject},design.styleGuide,{userNamed:true,gameType:config.gameType});
       slots.push('boss');
     }
     if(config.gameType==='platformer'){
-      const subjects=questPropSubjects(direction,namedBySlot.obstacle?design.subjects.obstacle:null);
+      const subjects=questPropSubjects(direction,(namedBySlot.obstacle||isSemanticDesign(design))?design.subjects.obstacle:null);
+      if(isSemanticDesign(design)&&design.subjects.platform)subjects.platform=design.subjects.platform+'; material: '+direction.material;
       Object.assign(design.subjects,subjects);
       for(const slot of ['obstacle',...QUEST_LOOT_SLOTS])finalPrompts[slot]=buildFinalPrompt(slot,design.subjects,design.styleGuide,{userNamed:slot==='obstacle'&&!!namedBySlot.obstacle,gameType:config.gameType});
       slots.push(...QUEST_LOOT_SLOTS);
@@ -2653,7 +2656,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   }
   const libraryReferences=noPaid?{}:await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
   if(design.entities?.collectible||config.gameType==='runner')delete libraryReferences.collectible;
-  if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
+  if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. The configured image provider adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
   // Explicit score items have a dedicated image and compact silhouette gate in every mode.
@@ -2712,7 +2715,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(cost ? { cost } : {})
   };
   assertSlotCompleteness(allRequestedSlots, preloadedImages, meta);
-  if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', '));
+  if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw Object.assign(new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', ')),{kind:'asset-processing',missingSlots:assetMeta.visualQuality.coherence?.missing||[]});
   if(contextArt&&!skipSlots.length&&!previewSourceSlots.length)requireQualifiedStyle({...config,sourcePrompt:userPrompt||config.sourcePrompt,artFamily:direction.family,preloadedImages,assetMeta},direction.family);
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };
 }
