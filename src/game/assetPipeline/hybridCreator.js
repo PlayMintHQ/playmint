@@ -127,6 +127,30 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
   }
  }
+ // Free creation gets a genuine zero-provider-cost library pass before the
+ // semantic designer. Imported search results alone are not verified art.
+ // Do not accept partial or unqualified packs, and never substitute a world.
+ if(openCreation&&universal&&aiEnabled&&typeof resolveLibraryOnly==='function'){
+  onProgress?.('[LIBRARY] Checking complete compatible artwork before requesting AI interpretation.',75);
+  try{
+   const gen=await resolveLibraryOnly({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}:{})},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true});
+   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+   const coherence=gen?.assetMeta?.visualQuality?.coherence;
+   if(!gen?.staticBoot&&gen?.config?.gameType===config.gameType&&gen.config.artFamily===choice.family&&gen.config.sourcePrompt===prompt&&coherence?.complete&&!coherence.candidateOnly&&hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)&&gen.preloadedImages?.loot_chest&&gen.preloadedImages?.loot_chest_open){
+    const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+    if(qualifiedOnly)requireQualifiedStyle(result,choice.family);
+    const coverage=await plan(result,prompt);
+    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+    const v=coverage.visual;
+    if(v?.complete&&v.qualityOk&&!v.missing?.length&&!v.pendingAnimatedOrReward?.length&&!v.details?.some(d=>d.explicit&&d.status!=='library')){
+     assertOpenCreationResult(result,{gameType:config.gameType,family:choice.family,prompt});
+     onProgress?.('[LIBRARY] Complete compatible artwork ready. No new AI artwork requested.',95);
+     return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'library-cache-slots',pendingSlots:[]}}};
+    }
+   }
+  }catch(error){if(error?.cancelled||cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});}
+  onProgress?.('[LIBRARY] A complete qualified pack was not available; checking targeted completion.',76);
+ }
  let preparedForGeneration=null;
  // Resolve scenery independently of a named cast, after checking exact cache.
  // An open scene is still only a partial candidate until actors are validated.
