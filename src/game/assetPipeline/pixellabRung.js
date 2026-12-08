@@ -14,7 +14,7 @@ import { RUN_SHEET_META } from './runCycle';
  * @returns {Promise<{sheet, review, mirrored, issue}>} `issue` is set (and `sheet` null) when the
  *   frames must be rejected — the caller retries once or falls back to the Gemini ladder.
  */
-export async function finishPixellabSheet(rawCells, { baseCanvas = null, spec, review = async () => null } = {}) {
+export async function finishPixellabSheet(rawCells, { baseCanvas = null, spec, review = async () => null, pixelated = false } = {}) {
   let cells = rawCells.map((cell) => {
     removeStrayFragments(cell);
     // Bleed only: PixelLab frames already carry their own dark outline, so no extra ring.
@@ -35,7 +35,7 @@ export async function finishPixellabSheet(rawCells, { baseCanvas = null, spec, r
   });
   if (verdict && verdict.sameCharacter === false) return { sheet: null, issue: 'looks like different characters' };
   const mirrored = !!(verdict && verdict.facingRight === false);
-  const sheet = await finalizeSheetFrames(cells, spec, { mirror: mirrored, framesMeta: { ...RUN_SHEET_META } });
+  const sheet = await finalizeSheetFrames(cells, spec, { mirror: mirrored, framesMeta: { ...RUN_SHEET_META }, pixelated });
   if (!sheet) return { sheet: null, issue: 'no content after alignment' };
   return { sheet, review: verdict, mirrored, issue: null };
 }
