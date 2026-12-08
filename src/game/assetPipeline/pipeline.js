@@ -1,7 +1,7 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
-import {runRequiredActorStages,runParallelActorStages,requiredActorStages} from './actorStages.js';
+import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
 import {fastActorPlan,atlasOrientationPlan,fastMotionReady} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal} from './motionRoute.js';
@@ -831,7 +831,8 @@ async function generateAssetsInRun({
   };
   let doneCount = 0;
   const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>fastActors?!fastMotionReady(initialMeta[role],gameType):!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
-  const plannedWork=Math.max(1,slots.length+pendingActionMotion.size);
+  const scheduledSlots=fastActors?ensureActorReferences(gameType,slots,initialPreloadedImages):slots;
+  const plannedWork=Math.max(1,scheduledSlots.length+pendingActionMotion.size);
   // A required slot that dies rejects the whole run — stop idle workers from
   // starting more slots after the UI has moved on.
   let fatal = false;
@@ -2291,7 +2292,10 @@ async function generateAssetsInRun({
   };
 
   const runFastActorAtlas=async slot=>{
-    if(fastMotionReady(meta[slot],gameType))return;
+    if(preloadedImages[slot]&&fastMotionReady(meta[slot],gameType))return;
+    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    // Defensive guard for callers with a sheet-only queue.
+    if(!preloadedImages[slot])await runSlot(slot);
     if(fatal||cancelToken?.cancelled)throw cancelledError();
     const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot];
     const fail=message=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion'});
@@ -2419,7 +2423,7 @@ async function generateAssetsInRun({
 
   // Simple promise pool: at most `concurrency` slots in flight (a full 6-wide
   // burst just converts into image-model 429s)
-  const queue = [...slots];
+  const queue = [...scheduledSlots];
   if (anchorEnabled && queue.includes('background_far')) {
     // Draw the world first; the remaining existing calls share its image as reference.
     queue.splice(queue.indexOf('background_far'),1);

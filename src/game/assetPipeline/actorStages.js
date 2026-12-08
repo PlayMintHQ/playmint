@@ -44,3 +44,11 @@ export async function runParallelActorStages({mode,queue,runSlot,validate,cancel
  if(cancelled())throw Object.assign(Error('Generation cancelled'),{cancelled:true});
  return queue;
 }
+
+// Side modes request player_sheet instead of player. The old sheet builder
+// created its own base sprite; make that dependency explicit in the new queue.
+export function ensureActorReferences(mode,queue,images={}){
+ const result=[...queue];
+ for(const {role} of requiredActorStages(mode))if(!images[role]&&!result.includes(role))result.push(role);
+ return result;
+}

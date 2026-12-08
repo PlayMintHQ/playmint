@@ -130,3 +130,15 @@ test('parallel actor failure prevents dispatch of further stages and preserves o
  await assert.rejects(runParallelActorStages({mode:'platformer',queue:['player','player_sheet','enemy','boss'],runSlot:async s=>{order.push(s);if(s==='player')throw rejection;await Promise.resolve();},validate:async()=>{},onFailure:()=>{failed=true;}}),e=>e===rejection);
  assert.equal(failed,true);assert.ok(!order.includes('boss'));
 });
+
+import {ensureActorReferences} from '../src/game/assetPipeline/actorStages.js';
+test('sheet-only side-view queue creates hero reference before combined motion, with no duplicate calls for cached references',async()=>{
+ for(const mode of ['runner','platformer']){
+  const base=['background_far','player_sheet',...(mode==='platformer'?['enemy','boss']:[])];
+  const queue=ensureActorReferences(mode,base,{});assert.equal(queue.filter(s=>s==='player').length,1);
+  const generated=new Set();await runParallelActorStages({mode,queue,runSlot:async s=>generated.add(s),validate:async stage=>assert.ok(generated.has(stage.role))});
+  assert.ok(generated.has('player'));assert.deepEqual(queue,['background_far']);
+  assert.ok(!ensureActorReferences(mode,base,{player:{}}).includes('player'));
+ }
+ assert.deepEqual(ensureActorReferences('shooter',['player','enemy','boss']),['player','enemy','boss']);
+});
