@@ -561,7 +561,9 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         if(!token.cancelled){
           const kind=classifyGenerationError(generationFailureCause(err));
           const searched=err.librarySearch?.sourceCount;
-          const details=searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'';
+          const missing=Array.isArray(err.libraryMiss?.missingSlots)?[...new Set(err.libraryMiss.missingSlots)].filter(s=>typeof s==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(s)):[];
+          const reuse=Array.isArray(err.libraryMiss?.reusedSlots)?new Set(err.libraryMiss.reusedSlots).size:0;
+          const details=(searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'')+(missing.length?' Qualified library pass: '+reuse+' reusable slots; '+missing.length+' missing ('+missing.join(', ').replaceAll('_',' ')+').':'');
           const prepared=previewConfig&&kind!=='safety'&&kind!=='invalid-request'?getPreparedCandidates(previewConfig,text):null;
           const review=prepared?.ready?.length?prepared:null;
           const reason=(err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message||describeFailure(err))+details;
