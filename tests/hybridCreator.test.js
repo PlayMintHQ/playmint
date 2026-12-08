@@ -145,3 +145,31 @@ test('native retro rewards retain their original pixels with integer scaling for
  assert.equal(nativeIconScale({width:9,height:9,medium:'native-pixel-2d'},'loot_heart','cinematic'),1);
  assert.equal(nativeIconScale({width:9,height:9,medium:'native-pixel-2d',actor:true},'loot_heart','retro'),1);
 });
+
+
+test('verified PixelLab actors pass the final contextual and pack gates in all three modes without accepting unverified actors',async()=>{
+ const {contextualArtBrief,qualifiedStyleIssues}=await import('../src/game/assetPipeline/contextArtQuality.js');
+ const {premiumPackContract}=await import('../src/game/visualQuality/coherence.js');
+ const prompt='samurai in african modern city with monsters';
+ for(const gameType of ['runner','platformer','shooter']){
+  const config={gameType,artFamily:'retro',artFamilyChoice:'retro',sourcePrompt:prompt};
+  const direction={family:'retro',mode:gameType,view:gameType==='shooter'?'topdown':'side',composition:gameType==='shooter'?'overhead':'immersive'};
+  const core=premiumCoreSlots(gameType),images=Object.fromEntries(core.map(slot=>[slot,{width:64,height:64}])),slots=Object.fromEntries(core.map(slot=>[slot,{provider:'gemini',visualQuality:{status:'pass'}}]));
+  for(const slot of core.filter(s=>['player','enemy','boss'].includes(s))){
+   slots[slot]={provider:'pixellab',model:slot==='player'&&gameType!=='shooter'?'animate-with-text-v3':'create-image-pixflux',motionVerified:true,actionMotionVerified:true,visualQuality:{status:'pass'},frames:{cols:8,rows:3,frameWidth:8,frameHeight:8,runFrameCount:8,idleFrameIndex:8,jumpFrameIndex:9,attackFrameIndex:10,hurtFrameIndex:13,clips:{attack:[10,11,12],hurt:[13,14],walk:[15,16,17]}}};
+   images[slot]={width:64,height:24};
+  }
+  const assetMeta={contextArt:contextualArtBrief(config,prompt),slots,visualQuality:{direction,coherence:premiumPackContract({direction,images,meta:slots,backgroundAnchored:true})}};
+  assert.equal(assetMeta.visualQuality.coherence.complete,true);
+  const completed={...config,assetMeta,preloadedImages:images};
+  assert.deepEqual(qualifiedStyleIssues(completed,'retro'),[]);
+  slots.player.motionVerified=false;
+  assert.ok(qualifiedStyleIssues(completed,'retro').includes('player'));
+  slots.player.motionVerified=true;
+  slots.player.visualQuality={status:'invalid',issues:['backdrop-residue']};
+  assert.ok(qualifiedStyleIssues(completed,'retro').includes('player'));
+  slots.player.visualQuality={status:'pass'};
+  slots.player.model='unverified-model';
+  assert.ok(qualifiedStyleIssues(completed,'retro').includes('player'));
+ }
+});
