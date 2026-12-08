@@ -598,7 +598,9 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
           const details=(searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'')+(missing.length?' Qualified library pass: '+reuse+' reusable slots; '+missing.length+' missing ('+missing.join(', ').replaceAll('_',' ')+').':'');
           const prepared=previewConfig&&kind!=='safety'&&kind!=='invalid-request'?getPreparedCandidates(previewConfig,text):null;
           const review=prepared?.ready?.length?prepared:null;
-          const reason=(err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message||describeFailure(err))+details;
+          const failure=generationFailureCause(err);
+          const slot=typeof (err.slot||failure?.slot)==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(err.slot||failure?.slot)?(err.slot||failure.slot):null;
+          const reason=(kind==='safety'?'An AI provider declined '+(slot?'the '+slot.replaceAll('_',' ').replaceAll('-',' ')+' artwork':'an artwork request')+'. Your game description has been kept. You can revise it and start a new creation; this rejected artwork will not be retried automatically.':err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message||describeFailure(err))+details;
           setPartialReport(err.partialReport||null);setCatalogError(reason);
           // Offer the same explicit playable fallback as the release, never
           // claim built-in art matches the requested world or save it as a new asset.
