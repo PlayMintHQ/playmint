@@ -260,7 +260,7 @@ export default async function handler(req, res) {
       if(!enforcingBudget||!isGameAdmissionEnabled())throw new AiBudgetError('budget-unavailable');
       const request=prepareCloudflareRequest({action,prompt,aspectRatio,imageSize,referenceImageDataUrls,responseSchema,imageDataUrl});
       const meta={provider:'cloudflare',operation:action,model:activeModel,slot:assetLabel(req.body?.label)};
-      const result=await runGameAdmission({...admissionContext,operation:action,hasArt:isImage?containsGeneratedImage:null,invoke:()=>runBudgetedAttempt({...meta,ceiling:request.ceiling,authorize:authorizeBudgetedRequest,settlement:cloudflareSettlement,invoke:async()=>{
+      const result=await runGameAdmission({...admissionContext,operation:action,hasArt:isImage?containsGeneratedImage:null,invoke:(validationRun)=>runBudgetedAttempt({...meta,validationRun,ceiling:request.ceiling,authorize:authorizeBudgetedRequest,settlement:cloudflareSettlement,invoke:async()=>{
         try{
           const answer=await executeCloudflareRequest(request);
           recordProviderAttempt({...meta,outcome:'succeeded',status:200,usage:answer.usageMetadata});
