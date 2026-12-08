@@ -10,7 +10,7 @@ import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js'
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage, isSpendRestriction } from '../generationErrors.js';
 import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
 import { estimateGeminiUsageMicrousd } from '../usagePricing.js';
-import { recoveryContext, readRecovery, writeRecovery } from '../requestRecovery.js';
+import { recoveryContext, readRecovery, writeRecovery, recoverJsonRequest } from '../requestRecovery.js';
 
 export class ProviderError extends Error {
   /** @param {'no-key'|'auth'|'invalid-request'|'quota'|'billing'|'paused'|'model-unavailable'|'safety'|'no-image'|'bad-output'|'network'|'timeout'} kind */
@@ -507,7 +507,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
       const authHeaders=await getAuthHeader();
       const reviewImage=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&imageDataUrl?await cloudflareReference(imageDataUrl,1024):imageDataUrl;
       const body={action:'json',prompt,responseSchema,imageDataUrl:reviewImage,model:GEMINI_TEXT_MODEL,label};
-      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,label==='design'&&!imageDataUrl);
+      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recoverJsonRequest(label,imageDataUrl,!!import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW));
       const saved=await readRecovery(checkpoint,body);
       if(saved!=null){if(usageTally)usageTally.calls.push({kind:'recovered',label,model:GEMINI_TEXT_MODEL,estUsd:0,at:new Date().toISOString()});return saved;}
       const serverRes=await fetchWithGameAdmission('/api/generate',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify(body)},admission);

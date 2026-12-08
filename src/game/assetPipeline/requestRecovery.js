@@ -2,6 +2,10 @@
 // are retained; all existing image/animation QA still runs on replay.
 // Scoped to the current browser tab + auth session, not a global raw-prompt cache.
 export const RECOVERY_TTL=24*60*60*1000;
+// Exact successful review responses can be replayed in the preview only.
+export function recoverJsonRequest(label,imageDataUrl,preview=false){
+ return (label==='design'&&!imageDataUrl)||!!(preview&&imageDataUrl&&typeof label==='string'&&label.startsWith('qa:'));
+}
 const MAX_BYTES=48*1024*1024, MAX_ENTRIES=40, MAX_VALUE=8*1024*1024;
 export function recoveryEligible(row,run,now=Date.now()){
  return !!row&&row.run!==run&&row.expires>now&&row.uses<2&&row.value!=null;

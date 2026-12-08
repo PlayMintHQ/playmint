@@ -1,5 +1,6 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
+import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -1228,6 +1229,7 @@ async function generateAssetsInRun({
           recover:cfSheet&&runState.premium&&!runState.demoMode,
           label: 'player_sheet:frame'
         });
+        if(raw.fromCheckpoint)runState.imageCalls--;
         const img = await loadImage(raw.dataUrl);
         const cell = drawToCanvas(img, { width, height, fit: 'stretch' });
         return cleanKeyedEdges(removeEnclosedPockets(keyCellWithQuality(cell, { chroma }), { chroma }), {
@@ -2234,7 +2236,7 @@ async function generateAssetsInRun({
         doneCount++;
         report(`[ASSETS] Ready: ${slot} via combined props call (${doneCount}/${slots.length})`);
       } catch (err) {
-        if (err.cancelled) { fatal = true; throw err; }
+        if (err.cancelled || generationFailureCause(err)?.kind==='safety' || stopsImageRun(generationFailureCause(err))) { fatal = true; throw err; }
         console.warn(`[AssetPipeline] Grid cell for "${slot}" rejected (${err.message}) — individual fallback.`);
         fallbackSlots([slot]);
       }
@@ -2242,57 +2244,16 @@ async function generateAssetsInRun({
     delete slotFraction['props_grid'];
   };
 
-  // Simple promise pool: at most `concurrency` slots in flight (a full 6-wide
-  // burst just converts into image-model 429s)
-  const queue = [...slots];
-  if (anchorEnabled && queue.includes('background_far')) {
-    // Draw the world first; the remaining existing calls share its image as reference.
-    queue.splice(queue.indexOf('background_far'),1);
-    await runSlot('background_far');
-    worldReference=compactReference(preloadedImages.background_far);
-    if (!worldReference) throw new Error('Premium world reference unavailable.');
-    const priorities=['floor','platform','enemy','boss','obstacle','collectible','projectile','player','player_sheet'];
-    const rank=s=>priorities.includes(s)?priorities.indexOf(s):priorities.length;
-    queue.sort((a,b)=>rank(a)-rank(b));
-  }
-  if(boundedQuestUpgrade)queue.sort((a,b)=>(a==='player_sheet'?-1:0)-(b==='player_sheet'?-1:0));
-  // Grid task first (its members are the required gameplay props — same "playable
-  // core before optional layers" FIFO rule as the plain slot order). It only runs
-  // when EVERY member is in this run's slot list — a partial overlap would desync
-  // the prompt's cell order from the slice order.
-  let activeGrid = null;
-  if (gridPlan && !runState.qualityMode && gridPlan.cellSlots.every((s) => queue.includes(s))) {
-    activeGrid = gridPlan;
-    for (const s of gridPlan.cellSlots) queue.splice(queue.indexOf(s), 1);
-    queue.unshift('__props_grid__');
-  }
-  if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled){
-    const ordered=prioritizeCloudflareActor(queue);
-    queue.splice(0,queue.length,...ordered);
-  }
-  const workers = Array.from({ length: Math.min(anchorEnabled ? 1 : concurrency, queue.length) }, async () => {
-    while (queue.length > 0 && !fatal && !cancelToken?.cancelled) {
-      const item = queue.shift();
-      if (item === '__props_grid__') await runPropsGrid(activeGrid);
-      else await runSlot(item);
-      if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
-      if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass; remaining upgrade requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
-    }
-  });
-  await Promise.all(workers);
-  if (cancelToken?.cancelled) throw cancelledError();
-  if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Runner animation did not pass the movement check.'),{kind:'animation-quality',slot:'player_sheet'});
-  if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
-    const overhead=runState.gameType==='shooter';
-    if(!overhead&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass the movement check; no further image requests.'),{kind:'animation-quality',slot:'player_sheet'});
-    if(!motionTargets)for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw Object.assign(new Error('Missing required pickup artwork: '+slot),{kind:'asset-processing',slot});
-    for(const slot of motionTargets||['player','enemy','boss']){
+  const runActionMotion = async slot => {
+      const overhead=runState.gameType==='shooter';
       if(!preloadedImages[slot])throw Object.assign(new Error('Missing '+slot+' animation reference'),{kind:'asset-processing',slot:slot+'_motion'});
-      if(['cache','catalog'].includes(meta[slot]?.source)&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)continue;
+      if(['cache','catalog'].includes(meta[slot]?.source)&&meta[slot]?.reuseContract&&meta[slot]?.motionVerified&&meta[slot]?.actionMotionVerified)return;
       const hero=slot==='player'&&!overhead, original=hero?meta.player.frames:null;
+      if(hero&&!validQuestAnimation(original,5))throw Object.assign(new Error('Missing verified hero frames'),{kind:'animation-quality',slot:'player_motion'});
       const previous=hero?sliceSheetFrames(preloadedImages.player,original):null;
       const actorFrames=meta[slot]?.frames;
       const source=hero?previous[original.idleFrameIndex]:actorFrames?sliceSheetFrames(preloadedImages[slot],actorFrames)[actorFrames.idleFrameIndex??0]:preloadedImages[slot];
+      if(!source||!(source.naturalWidth||source.width)||!(source.naturalHeight||source.height))throw Object.assign(new Error('Invalid '+slot+' animation reference'),{kind:'asset-processing',slot:slot+'_motion'});
       const chroma=chromaFromPrompt(meta[slot]?.promptUsed)||'magenta';
       const ref=document.createElement('canvas');ref.width=384;ref.height=384;
       const ctx=ref.getContext('2d');ctx.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';ctx.fillRect(0,0,384,384);ctx.imageSmoothingEnabled=artFamily!=='retro';
@@ -2332,7 +2293,68 @@ async function generateAssetsInRun({
         if(err?.cancelled||err?.kind)throw err;
         throw Object.assign(new Error('Could not process '+slot+' animation'),{kind:'asset-processing',slot:slot+'_motion',cause:err});
       }
+  };
+
+  // Simple promise pool: at most `concurrency` slots in flight (a full 6-wide
+  // burst just converts into image-model 429s)
+  const queue = [...slots];
+  if (anchorEnabled && queue.includes('background_far')) {
+    // Draw the world first; the remaining existing calls share its image as reference.
+    queue.splice(queue.indexOf('background_far'),1);
+    await runSlot('background_far');
+    worldReference=compactReference(preloadedImages.background_far);
+    if (!worldReference) throw new Error('Premium world reference unavailable.');
+    const priorities=['floor','platform','enemy','boss','obstacle','collectible','projectile','player','player_sheet'];
+    const rank=s=>priorities.includes(s)?priorities.indexOf(s):priorities.length;
+    queue.sort((a,b)=>rank(a)-rank(b));
+  }
+  if(boundedQuestUpgrade)queue.sort((a,b)=>(a==='player_sheet'?-1:0)-(b==='player_sheet'?-1:0));
+  // Grid task first (its members are the required gameplay props — same "playable
+  // core before optional layers" FIFO rule as the plain slot order). It only runs
+  // when EVERY member is in this run's slot list — a partial overlap would desync
+  // the prompt's cell order from the slice order.
+  let activeGrid = null;
+  if (gridPlan && !runState.qualityMode && gridPlan.cellSlots.every((s) => queue.includes(s))) {
+    activeGrid = gridPlan;
+    for (const s of gridPlan.cellSlots) queue.splice(queue.indexOf(s), 1);
+    queue.unshift('__props_grid__');
+  }
+  if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled){
+    const ordered=prioritizeCloudflareActor(queue);
+    queue.splice(0,queue.length,...ordered);
+  }
+  // Preview only: fail early on any mandatory actor before spending on props.
+  // Existing compatible cached actors use the same validated motion contract.
+  // Targeted edits keep their existing isolated slot workflow.
+  const earlyActorGate=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!motionTargets&&requiredActorStages(runState.gameType).length);
+  if(earlyActorGate){
+    report('[ASSETS] Validating required characters and animations before remaining world assets.');
+    await runRequiredActorStages({mode:runState.gameType,queue,runSlot,cancelled:()=>!!cancelToken?.cancelled,
+      validate:async ({role,actionMotion})=>{
+        if(runState.skipError)throw runState.skipError;
+        if(role==='player'&&runState.gameType!=='shooter'&&!meta.player?.motionVerified)
+          throw Object.assign(new Error('Hero animation did not pass; remaining artwork requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
+        if(actionMotion)await runActionMotion(role);
+      }
+    });
+  }
+  const workers = Array.from({ length: Math.min(anchorEnabled ? 1 : concurrency, queue.length) }, async () => {
+    while (queue.length > 0 && !fatal && !cancelToken?.cancelled) {
+      const item = queue.shift();
+      if (item === '__props_grid__') await runPropsGrid(activeGrid);
+      else await runSlot(item);
+      if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
+      if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass; remaining upgrade requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
     }
+  });
+  await Promise.all(workers);
+  if (cancelToken?.cancelled) throw cancelledError();
+  if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Runner animation did not pass the movement check.'),{kind:'animation-quality',slot:'player_sheet'});
+  if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
+    const overhead=runState.gameType==='shooter';
+    if(!overhead&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass the movement check; no further image requests.'),{kind:'animation-quality',slot:'player_sheet'});
+    if(!motionTargets)for(const slot of modeLootSlots(runState.gameType))if(!preloadedImages[slot]||meta[slot]?.dropped)throw Object.assign(new Error('Missing required pickup artwork: '+slot),{kind:'asset-processing',slot});
+    if(!earlyActorGate)for(const slot of motionTargets||['player','enemy','boss'])await runActionMotion(slot);
   }
 
   return { preloadedImages, meta, backgroundAnchored:!!worldReference, legacyReferenceUsed };
