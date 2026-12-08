@@ -1,7 +1,7 @@
 // Separate a technically complete pack from the experimental art studies.
 // A generation contract is not a human art-review certificate.
 import {premiumCoreSlots,canReusePremiumPack} from '../visualQuality/coherence.js';
-import {qualifiedCatalogMeta} from './catalogQualification.js';
+import {acceptedArtProvider} from './catalogQualification.js';
 import {analyzeUniversalPrompt} from './universalPrompt.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {qualityStyle} from '../visualQuality/worldQuality.js';
@@ -68,7 +68,7 @@ export function qualifiedStyleIssues(config,family=config.artFamily){
  for(const slot of core){
   const m=meta.slots?.[slot],img=config.preloadedImages?.[slot];
   const medium=String(m?.medium||'');
-  if(!img||!m||m.dropped||m.procedural||m.visualQuality?.status==='invalid'||m.groundSource==='procedural'||m.fallback==='procedural'||m.styleDerivation||/source-vector-redraw|atlas-composite|native-pixel/.test(medium)||(m.provider!=='gemini'&&!qualifiedCatalogMeta(m))){
+  if(!img||!m||m.dropped||m.procedural||m.visualQuality?.status==='invalid'||m.groundSource==='procedural'||m.fallback==='procedural'||m.styleDerivation||/source-vector-redraw|atlas-composite|native-pixel/.test(medium)||!acceptedArtProvider(m)){
    issues.push(slot);continue;
   }
   if(actorSlots.includes(slot)&&(!m.frames||!m.motionVerified||(config.gameType!=='runner'&&!m.actionMotionVerified)))issues.push(slot+':motion');
