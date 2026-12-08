@@ -562,10 +562,11 @@ function designerSchemaFor(gameType) {
   };
 }
 
-export async function designAssetPrompts({ userPrompt, gameType, themeKey, artFamily, assetDesignDirections, timeoutMs = 12000, admission }) {
+export async function designAssetPrompts({ userPrompt, gameType, themeKey, artFamily, assetDesignDirections, timeoutMs = 12000, admission, strict = false }) {
   const fallback = () => localDesign({ gameType, themeKey, userPrompt, assetDesignDirections });
 
   if (!userPrompt?.trim() || !isGeminiConfigured()) {
+    if(strict)throw Object.assign(Error('AI interpretation is unavailable.'),{kind:'no-key'});
     return fallback();
   }
 
@@ -576,10 +577,14 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, artFa
       responseSchema: designerSchemaFor(gameType),
       timeoutMs,
       admission,
+      recover:!strict,
       label: 'design' // cost-report attribution
     });
     const subjects = subjectsFromDesignerResult(result, entities);
-    if (!subjects) return fallback();
+    if (!subjects) {
+      if(strict)throw Object.assign(Error('AI interpretation returned incomplete subjects.'),{kind:'bad-output'});
+      return fallback();
+    }
     return {
       source: 'gemini',
       styleGuide: styleGuideFromDesignerResult(result),
@@ -589,7 +594,7 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, artFa
       arena: gameType === 'shooter' ? normalizeArenaSpec(result?.arena, userPrompt) : null
     };
   } catch (err) {
-    if (stopsImageRun(generationFailureCause(err))||generationFailureCause(err)?.kind==='safety'||err?.cancelled) throw err;
+    if (strict||stopsImageRun(generationFailureCause(err))||generationFailureCause(err)?.kind==='safety'||err?.cancelled) throw err;
     console.warn('[PromptDesigner] Semantic design unavailable, using local templates:', err.message);
     return fallback();
   }
