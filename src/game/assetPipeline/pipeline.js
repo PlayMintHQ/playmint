@@ -4,6 +4,7 @@ import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attac
 import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
 import {runClipBatch} from './clipBatch.js';
 import {motionRoute} from './motionRoute.js';
+import {overlapMotionWithScene} from './overlapSceneMotion.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -2376,12 +2377,13 @@ async function generateAssetsInRun({
   const earlyActorGate=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!motionTargets&&requiredActorStages(runState.gameType).length);
   if(earlyActorGate){
     report('[ASSETS] Validating required characters and animations before remaining world assets.');
-    await runRequiredActorStages({mode:runState.gameType,queue,runSlot,cancelled:()=>!!cancelToken?.cancelled,
+    const overlap=motion=>animationRoute==='native-clips'&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW?overlapMotionWithScene({queue,motion,runSlot,cancelled:()=>!!cancelToken?.cancelled}):motion();
+    await runRequiredActorStages({mode:runState.gameType,queue,runSlot:slot=>slot==='player_sheet'?overlap(()=>runSlot(slot)):runSlot(slot),cancelled:()=>!!cancelToken?.cancelled,
       validate:async ({role,actionMotion})=>{
         if(runState.skipError)throw runState.skipError;
         if(role==='player'&&runState.gameType!=='shooter'&&!meta.player?.motionVerified)
           throw Object.assign(new Error('Hero animation did not pass; remaining artwork requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
-        if(actionMotion)await runActionMotion(role);
+        if(actionMotion)await overlap(()=>runActionMotion(role));
       }
     });
   }
