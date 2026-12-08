@@ -1,3 +1,4 @@
+import { promptWorldBrief,explicitPickup } from '../visualQuality/promptWorldBrief.js';
 import { neutralLootStyle } from '../visualQuality/worldQuality.js';
 import { paintedDirection } from '../visualQuality/families.js';
 import { directionPrompt } from '../visualQuality/direction.js';
@@ -204,6 +205,17 @@ export function generateAssetDirections(theme, secondaryTheme, promptText, gameT
   // not whichever canned theme a keyword happened to match.
   if (promptText?.trim()) {
     const custom = customDirectionsFromPrompt(promptText, gameType);
+    const world=promptWorldBrief(promptText);
+    if(world){
+      custom.backgrounds=world.scene+'; '+world.era+'; '+world.exclusions+'; '+promptText;
+      custom.levelElements=world.material;
+      custom.platforms=world.platform;
+      if(!extractEntities(promptText).hazard)custom.hazards=world.obstacle;
+      custom.colorPalette=world.palette;
+      custom.styleGuide='cohesive game artwork matching the requested era and setting';
+      custom.collectibles=explicitPickup(promptText,extractEntities(promptText).collectible)||custom.collectibles;
+      return custom;
+    }
     const themeData = THEMES[theme];
     if (themeData) {
       // Palette alone was not enough: a prompt like "inferno circuit" matched
@@ -327,8 +339,9 @@ function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = nul
   const must = (entity, article = 'a') =>
     entity ? ` — the player explicitly asked for: ${entity}. It MUST be ${article} ${entity}` : '';
   const anyNamed = !!(entities.enemy || entities.hazard || entities.collectible);
+  const explicitWorld=promptWorldBrief(userPrompt);
   const world = THEMES[themeKey];
-  const worldCue = world
+  const worldCue = explicitWorld ? '\nBINDING WORLD BRIEF: '+JSON.stringify(explicitWorld)+'\n' : world
     // Cues fill gaps; they never override the request. "African city level"
     // matches the built-in "city" family, whose cues are skyscrapers and neon —
     // presented as binding they turned an African city into a futuristic neon

@@ -288,7 +288,7 @@ test('all preview quest heroes can fire secondary powers without losing their pr
  const unnamed=withProjectilePowers({gameType:'platformer',themeKey:'ice'});
  assert.equal(activeProjectilePower(unnamed).id,'ice');
  assert.equal(activeProjectilePower(unnamed,{effects:{projectile:{type:'power_fire',ms:1}}}).id,'fire');
- const runner=withProjectilePowers({gameType:'runner'});assert.equal(runner.projectilePowersEnabled,true);assert.equal(activeProjectilePower(runner),null);
+ const runner=withProjectilePowers({gameType:'runner'});assert.equal(runner.projectilePowersEnabled,false);assert.equal(activeProjectilePower(runner),null);
  const other={gameType:'unsupported'};assert.equal(withProjectilePowers(other),other);
 });
 
@@ -322,7 +322,8 @@ test('elemental tuning is shared across art families and adapted to mode pacing'
    const state={effects:{projectile:{type:'power_fire',ms:20000}}};
    const a=activeProjectilePower(cfg,state);
    for(const family of ['retro','illustrated','cinematic'])assert.deepEqual(activeProjectilePower({...cfg,artFamily:family},state),a);
-   assert.equal(a.id,'fire');assert.equal(a.speed,mode==='platformer'?312:mode==='shooter'?500:600);
+   if(mode==='runner'){assert.equal(a,null);continue;}
+   assert.equal(a.id,'fire');assert.equal(a.speed,mode==='platformer'?312:500);
    assert.equal(releaseDelay(a),mode==='platformer'?117:0);
   }
   assert.equal(modeProjectileProfile(p,'platformer'),p);

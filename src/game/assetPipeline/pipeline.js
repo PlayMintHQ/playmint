@@ -8,6 +8,7 @@ import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates,runtimeNeut
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
+import { applyPromptWorldBrief } from '../visualQuality/promptWorldBrief.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction, premiumCoreSlots } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit.js';
@@ -2048,7 +2049,7 @@ async function generateAssetsInRun({
       // is boxed too, ship it with a visible log rather than failing the run to
       // static theme art.
       const isBoxed = (res) => {
-        if (!spec.qa?.facing || !spec.post?.keying) return false;
+        if ((!spec.qa?.facing && slot!=='collectible') || !spec.post?.keying) return false;
         const image = res.finalImg;
         if (image.pmBoxed) return true; // judged before the edge chain, inside postProcessAsset
         const canvas = drawToCanvas(image, { width: image.naturalWidth, height: image.naturalHeight, fit: 'stretch' });
@@ -2459,8 +2460,9 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   // In the isolated library-first path, build deterministic identities before any paid text call.
   const design = (noPaid||import.meta.env.PLAYMINT_FIXTURE_PREVIEW) ? localDesign(designInput) : await designAssetPrompts(designInput);
   const contextArt=config.contextualArtQuality===true?applyContextualArtBrief(design,config,userPrompt||config.sourcePrompt):null;
+  const explicitWorld=applyPromptWorldBrief(design,userPrompt||config.sourcePrompt);
   const direction = makeArtDirection({ ...config, sourcePrompt: userPrompt || config.sourcePrompt }, design);
-  if(!contextArt&&direction&&isDefaultAssetDirections(config,userPrompt)){
+  if(!explicitWorld&&!contextArt&&direction&&isDefaultAssetDirections(config,userPrompt)){
     const normalize=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
     const paletteSource=sharedWorldBases.find(b=>{const d=b?.entry?.assetMeta?.visualQuality?.direction;return !!d&&d.family===direction.family&&d.theme===direction.theme&&d.style===direction.style&&normalize(b.entry.sourcePrompt)===normalize(userPrompt)&&!!b.entry.assetMeta?.design?.styleGuide;});
     if(paletteSource){const old=paletteSource.entry.assetMeta.visualQuality.direction,guide=paletteSource.entry.assetMeta.design.styleGuide;
@@ -2541,6 +2543,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     slots.push('cover');
   }
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
+  // Classic Runner has obstacles, not enemies or weapons.
+  if(config.gameType==='runner')slots=slots.filter(s=>!['enemy','boss','projectile'].includes(s));
   const premium = isCoherentFamily(direction?.family) && !skipSlots.length;
   let bossDesign = null;
   if (premium) {
@@ -2600,10 +2604,11 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     throw error;
   }
   const libraryReferences=noPaid?{}:await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
+  if(design.entities?.collectible||config.gameType==='runner')delete libraryReferences.collectible;
   if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
-  const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:['runner','shooter'].includes(config.gameType)?['collectible']:[]).filter(s=>slots.includes(s));
+  const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:config.gameType==='shooter'?['collectible']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = noPaid ? {preloadedImages:initialPreloadedImages,meta:initialMeta,backgroundAnchored:!!reused.background_far?.anchor,legacyReferenceUsed:false} : await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',

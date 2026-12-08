@@ -11,7 +11,8 @@ const motifs={
 };
 export function questPropSubjects(direction, namedHazard=null){
  const treatment=direction?.family==='retro'?'detailed crisp 16-bit pixel clusters, limited palette ramps':'three-dimensional painted facets';
- const [obstacle,platform,finish]=motifs[direction?.theme]||motifs.default;
+ const theme=direction?.world?.startsWith('desert')?'desert':direction?.world?'default':direction?.theme;
+ const [obstacle,platform,finish]=motifs[theme]||motifs.default;
  return {obstacle:namedHazard||obstacle,platform:platform+'; material: '+String(direction?.material||'world material').slice(0,160),
  loot_heart:'one unmistakable red heart-shaped healing relic, '+treatment+', '+finish,
  loot_shield:'one unmistakable compact defensive shield, readable shield silhouette, '+finish,

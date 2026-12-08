@@ -1,4 +1,5 @@
 // Shared contextual art resolver. Presentation only: never changes gameplay or spends AI credits.
+import { promptWorldBrief } from './promptWorldBrief.js';
 import { worldMaterials } from './worldMaterials.js';
 
 const knownFamilies = new Set(['retro','illustrated','cinematic']);
@@ -7,7 +8,8 @@ export function contextualWorld(config = {}, direction = null) {
   const named = worldMaterials(prompt)?.id || ([['japan',/\b(japan|japon|sengoku)\b/i],['egypt',/\b(egypt|egypte|pharaoh|pharaon)\b/i],['sahel',/\b(sahel|mand[eé]|mali empire|empire du mali)\b/i],['ocean',/\b(underwater|subaquatique|sous-marin)\b/i]].find(([,pattern])=>pattern.test(prompt.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))?.[0]);
   const theme = direction?.theme || config.themeKey || 'default';
   const family = direction?.family || config.artFamily || config.artFamilyChoice;
-  const world = named || (['city','space'].includes(theme) ? 'future' : theme);
+  const explicit=promptWorldBrief(prompt);
+  const world = named || (explicit?.id?.startsWith('desert')?'desert':explicit?'default':['city','space'].includes(theme) ? 'future' : theme);
   return { family: knownFamilies.has(family) ? family : 'retro', world, theme };
 }
 

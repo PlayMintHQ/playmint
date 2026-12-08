@@ -1,3 +1,4 @@
+import { currentPromptWorldPack } from './promptWorldBrief.js';
 import { acceptedArtProvider } from '../assetPipeline/catalogQualification.js';
 import { findGameMode } from '../modes/catalog.js';
 import { worldQualityProfile } from './worldQuality.js';
@@ -47,6 +48,7 @@ export function premiumPackContract({direction,images,meta,backgroundAnchored=fa
 }
 export function canReusePremiumPack(entry, family, mode, composition = null) {
   if (!isCoherentFamily(family)) return true;
+  if(!currentPromptWorldPack(entry))return false;
   const p = entry?.assetMeta?.visualQuality?.coherence;
   const registered=findGameMode(mode);if(!registered)return false;
   return !!p && !p.candidateOnly && p.revision === premiumPackRevision(mode,family) && p.family === family && p.mode === (registered.gameType||registered.id) && p.view === registered.view && ['immersive','panorama','overhead'].includes(p.composition) && (!composition || p.composition===composition) && p.complete === true && p.backgroundAnchored === true && Array.isArray(p.missing) && p.missing.length === 0;
@@ -56,7 +58,7 @@ export function hasPremiumCoreImages(images, family, mode) {
 }
 export function isLegacyWorldReference(entry, prompt, mode) {
   const src = normalizeWorldPrompt(entry?.sourcePrompt);
-  return !!entry?.id && !!src && src === normalizeWorldPrompt(prompt) &&
+  return currentPromptWorldPack(entry)&&!!entry?.id && !!src && src === normalizeWorldPrompt(prompt) &&
     entry.config?.gameType === mode && (entry.assetMeta?.view || 'side') === findGameMode(mode)?.view &&
     !entry.assetMeta?.procedural && !entry.assetMeta?.derivedFrom && !entry.derivedFrom;
 }

@@ -1,3 +1,4 @@
+import { promptWorldBrief,WORLD_BRIEF_REV } from './promptWorldBrief.js';
 import { worldMaterials } from './worldMaterials.js';
 import { resolveFamily } from './families.js';
 import { qualityStyle } from './worldQuality.js';
@@ -24,6 +25,7 @@ export function makeArtDirection(config, design = {}) {
   const { styleSummary, colorPalette, accentPalette } = design.styleGuide || {};
   const request = config.sourcePrompt || config.userPrompt || '';
   const world = worldMaterials(request);
+  const explicit=promptWorldBrief(request);
   const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
   const painted = family !== 'retro';
   return {
@@ -33,11 +35,12 @@ export function makeArtDirection(config, design = {}) {
     view: perspectives[gameType],
     composition: worldComposition(gameType, request),
     theme,
+    ...(explicit?{world:explicit.id,worldBriefRevision:WORLD_BRIEF_REV,worldEra:explicit.era,worldExclusions:explicit.exclusions}:{}),
     style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : qualityStyle('retro'),
-    palette: brief(colorPalette, 160) || world?.palette || null,
-    accent: brief(accentPalette, 100) || null,
-    material: brief(design.subjects?.floor, 160) || world?.material || material,
-    lighting,
+    palette: explicit?.palette || brief(colorPalette, 160) || world?.palette || null,
+    accent: explicit?.accent || brief(accentPalette, 100) || null,
+    material: explicit?.material || brief(design.subjects?.floor, 160) || world?.material || material,
+    lighting:explicit?.lighting||lighting,
     // Source detail guides. Gameplay dimensions still come from Phaser.
     density: painted ? 'fine painted material detail' : gameType === 'shooter' ? 'compact top-down clusters' : 'fine side-view clusters',
   };
@@ -72,7 +75,7 @@ export function directionPrompt(direction) {
   const view = direction.view === 'topdown'
     ? 'Keep every playable object in directly overhead orthographic view; keep floor materials flat.'
     : 'Keep gameplay in orthographic side view with a stable foot baseline and a clearly lit walkable lip.';
-  return `Shared world art direction: ${view} ${compositionInstruction(direction.composition)} ${qualityStyle(direction.family)} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
+  return `Shared world art direction: ${view} ${compositionInstruction(direction.composition)} ${qualityStyle(direction.family)} Use ${direction.density}, ${direction.family === 'retro' ? 'consistent pixel cluster size' : 'consistent painted contour treatment and material finish, no pixel-art simplification'}, restrained foreground accents and ${direction.lighting}. Ground, ledges and platforms share the material ${direction.material}. ${direction.worldEra?'World period: '+direction.worldEra+'. '+direction.worldExclusions+'.':''} Preserve the named character, equipment and silhouette across frames; use darker background values so the cast and projectiles read clearly.`;
 }
 
 const effects = {

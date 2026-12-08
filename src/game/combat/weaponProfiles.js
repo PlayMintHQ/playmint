@@ -35,10 +35,11 @@ export function actorWeapon(config,slot='player'){
 // Secondary projectile powers never overwrite the actor's primary weapon.
 export const projectilePowerItems=Object.freeze({power_fire:'fire',power_ice:'ice',power_lightning:'lightning',power_poison:'poison',power_wind:'wind',power_energy:'energy'});
 export function withProjectilePowers(config){
- return ['platformer','shooter','runner'].includes(config?.gameType)?{...config,projectilePowersEnabled:true,...(config.gameType==='platformer'?{actionProjectileEnabled:true}:{}),loot:{...config.loot,version:1}}:config;
+ if(config?.gameType==='runner')return {...config,projectilePowersEnabled:false,loot:{...config.loot,version:1}};
+ return ['platformer','shooter'].includes(config?.gameType)?{...config,projectilePowersEnabled:true,...(config.gameType==='platformer'?{actionProjectileEnabled:true}:{}),loot:{...config.loot,version:1}}:config;
 }
 export function activeProjectilePower(config,state){
- if(!['platformer','shooter','runner'].includes(config?.gameType)||config.projectilePowersEnabled!==true)return null;
+ if(!['platformer','shooter'].includes(config?.gameType)||config.projectilePowersEnabled!==true)return null;
  const effect=state?.effects?.projectile;
  const bonus=effect?.ms>0&&Object.hasOwn(projectilePowerItems,effect.type)?projectilePowerItems[effect.type]:null;
  const primary=actorWeapon(config);

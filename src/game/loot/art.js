@@ -1,3 +1,4 @@
+import { promptWorldBrief } from '../visualQuality/promptWorldBrief.js';
 import { catalogPickupTexture } from '../assetPipeline/catalogPickups.js';
 
 const icons = {
@@ -28,6 +29,9 @@ const skins = {
 };
 
 export function lootSkin(config) {
+  const world=promptWorldBrief(config.sourcePrompt||config.userPrompt);
+  if(world?.id?.startsWith('desert')||world?.id==='historic-settlement')return 'relic';
+  if(world?.id==='prompt-settlement')return 'neutral';
   const tags = config.dynamicAssetUrls ? new Set(config.assetMeta?.tags || []) : new Set([config.themeKey]);
   if (['city', 'space', 'cyberpunk', 'futuristic', 'space station'].some((key) => tags.has(key))) return 'future';
   if (['lava', 'volcanic', 'volcano'].some((key) => tags.has(key))) return 'embers';

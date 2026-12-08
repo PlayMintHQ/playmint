@@ -63,7 +63,7 @@ export default class Loot {
 
   spawn(type, x, y, lifetime = this.policy.lifetime) {
     if (type==='chest' && (!this.chestsEnabled||this.chestPlaced)) return null;
-    if (items[type]?.localArt&&this.scene.gameConfig.projectilePowersEnabled!==true)return null;
+    if (items[type]?.localArt&&(this.scene.gameConfig.gameType==='runner'||this.scene.gameConfig.projectilePowersEnabled!==true))return null;
     if (!items[type]?.modes.includes(this.scene.gameConfig.gameType) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     const texture = pickupTexture(this.scene, this.skin, type);
     const pickup = this.group.get(x, y, texture);
@@ -98,7 +98,7 @@ export default class Loot {
     if(!reviewType&&canPlaceChest({enabled:this.chestsEnabled,placed:this.chestPlaced,mode:'runner',attempt:++this.chestAttempts})){
       const chest=this.spawn('chest',x,y,lifetime);if(chest)return chest;
     }
-    const reward = reviewType || runnerReward(this.policy, this.roll(), this.state.shield,this.scene.gameConfig.projectilePowersEnabled===true);
+    const reward = reviewType || runnerReward(this.policy, this.roll(), this.state.shield,false);
     return reward ? this.spawn(reward, x, y, lifetime) : null;
   }
 
