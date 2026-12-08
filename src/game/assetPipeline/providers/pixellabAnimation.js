@@ -63,7 +63,13 @@ async function post(body, signal, admission, authRun=admission) {
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON */ }
   if (res.status === 404 || res.status === 405) throw new PixelLabError('animation endpoint not available', 'unconfigured');
-  if (!res.ok) throw new PixelLabError(data?.error || `animation endpoint error ${res.status}`, data?.kind || (res.status === 429 ? 'quota' : 'upstream'));
+  if (!res.ok) {
+    const error=new PixelLabError(data?.error || `animation endpoint error ${res.status}`, data?.kind || (res.status === 429 ? 'quota' : 'upstream'));
+    if(data?.provider==='pixellab'&&data?.providerStatus===402&&['sprite','text-start'].includes(body.action)){
+      error.provider='pixellab';error.providerStatus=402;error.beforeAcceptance=true;
+    }
+    throw error;
+  }
   return data;
 }
 
