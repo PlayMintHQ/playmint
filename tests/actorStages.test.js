@@ -37,3 +37,32 @@ test('exact QA response recovery does not share results across images or session
  assert.notEqual(recoveryKeyInput('scopeA',{image:'a'}),recoveryKeyInput('scopeB',{image:'a'}));
  assert.equal(recoveryEligible({run:'old',expires:1000,uses:0,value:null},'new',500),false);
 });
+
+import {pixelAvailability,isPixelLabCreditRefusal,motionRoute} from '../src/game/assetPipeline/motionRoute.js';
+import {runClipBatch} from '../src/game/assetPipeline/clipBatch.js';
+const insufficient=()=>Object.assign(Error('Insufficient credits'),{kind:'billing',provider:'pixellab',providerStatus:402,beforeAcceptance:true});
+test('confirmed PixelLab credit refusal switches all later actor slots to the existing FLUX sheet route',()=>{
+ for(const mode of ['runner','platformer','shooter']){
+  const p=pixelAvailability(true);
+  assert.equal(motionRoute({cloudflarePreview:true,pixelActors:p.active()}),'native-clips');
+  assert.equal(p.onRefusal(insufficient()),true);
+  assert.equal(p.active(),false);
+  assert.equal(motionRoute({cloudflarePreview:true,pixelActors:p.active()}),'sheet');
+  assert.equal(p.onRefusal(insufficient()),false);
+ }
+});
+test('no provider fallback on moderation, ambiguous failures or application budget',()=>{
+ const p=pixelAvailability(true);
+ for(const kind of ['safety','network','timeout','bad-output','auth','budget-limit','quota','billing']){
+  assert.equal(p.onRefusal({kind}),false);
+  assert.equal(p.active(),true);
+ }
+ assert.equal(isPixelLabCreditRefusal({...insufficient(),beforeAcceptance:false}),false);
+ assert.equal(isPixelLabCreditRefusal({...insufficient(),kind:'safety'}),false);
+ assert.equal(isPixelLabCreditRefusal({...insufficient(),cancelled:true}),false);
+ assert.equal(pixelAvailability(false).onRefusal(insufficient()),false);
+});
+test('concurrent animation moderation takes precedence over a PixelLab credit refusal',async()=>{
+ const denied=Object.assign(Error('Declined'),{kind:'safety'});
+ await assert.rejects(runClipBatch([{name:'run',run:async()=>{throw insufficient();}},{name:'jump',run:async()=>{throw denied;}}]),e=>e===denied);
+});
