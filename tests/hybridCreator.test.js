@@ -124,3 +124,24 @@ test('named contextual source props accept exact subjects, never a different col
  const mismatch=await resolveUnifiedSourceSlots({...base,direction:{...base.direction,view:'topdown'},prompt:'A knight in a forest jumps over rocks'});
  assert.deepEqual(mismatch.reused,[]);
 });
+
+
+test('native retro rewards retain their original pixels with integer scaling for the actual samurai city prompt',async()=>{
+ const {resolveUnifiedSourceSlots,nativeIconScale}=await import('../src/game/assetPipeline/unifiedSourceLibrary.js');
+ const {readFileSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const fetcher=async path=>({ok:true,json:async()=>JSON.parse(readFileSync('public'+path,'utf8'))});
+ const decoder=async(encoded,rec)=>{assert.equal(createHash('sha256').update(Buffer.from(encoded,'base64')).digest('hex'),rec.sha256);return {width:rec.width,height:rec.height};};
+ const scaleIcon=async(im,factor)=>({width:im.width*factor,height:im.height*factor});
+ const prompt='samurai in african modern city with monsters';
+ const r=await resolveUnifiedSourceSlots({config:{gameType:'platformer',themeKey:'city'},direction:{family:'retro',view:'side',theme:'city'},prompt,requested:['loot_heart','loot_shield','loot_melee','loot_chest','loot_chest_open','player','floor'],fetcher,decoder,scaleIcon,variantRecords:[]});
+ assert.deepEqual(r.reused.sort(),['loot_heart','loot_melee','loot_shield']);
+ for(const slot of r.reused){
+  assert.equal(r.meta[slot].sourceGeometry.width,9);assert.equal(r.meta[slot].sourceGeometry.height,9);
+  assert.equal(r.meta[slot].sourceGeometry.scale,8);assert.equal(r.images[slot].width,72);
+  assert.equal(r.meta[slot].sourceGeometry.method,'nearest-neighbor');
+  assert.equal(r.meta[slot].previewSourceOnly,true);
+ }
+ assert.equal(nativeIconScale({width:9,height:9,medium:'native-pixel-2d'},'player','retro'),1);
+ assert.equal(nativeIconScale({width:9,height:9,medium:'native-pixel-2d'},'loot_heart','cinematic'),1);
+ assert.equal(nativeIconScale({width:9,height:9,medium:'native-pixel-2d',actor:true},'loot_heart','retro'),1);
+});
