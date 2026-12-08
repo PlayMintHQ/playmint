@@ -101,7 +101,7 @@ test('PixelLab staging sprite and text animation proxy uses exact API contracts,
    if(decline)return reply({detail:'content policy moderation'},422);
    if(u.pathname.endsWith('/create-image-pixflux'))return reply({image:{base64:image},usage:{type:'usd',usd:0.00848}});
    if(u.pathname.endsWith('/animate-with-text-v3'))return reply({background_job_id:job,status:'processing'},202);
-   if(u.pathname.endsWith('/'+job))return reply({status:'completed',last_response:{images:Array(4).fill({base64:image})}});
+   if(u.pathname.endsWith('/'+job))return reply({status:'completed',last_response:{images:Array(5).fill({base64:image})},usage:{type:'usd',usd:0.0192461927}});
   }
   if(u.pathname.endsWith('/game_admission_claim'))return reply('claimed');
   if(u.pathname.endsWith('/game_admission_finish_call'))return reply('finished');
@@ -124,7 +124,10 @@ test('PixelLab staging sprite and text animation proxy uses exact API contracts,
  assert.equal(start.status,200);assert.equal(start.payload.jobId,job);assert.ok(start.payload.pollToken);
  const anim=calls.find(c=>c.path.endsWith('/animate-with-text-v3'));assert.equal(anim.body.frame_count,4);assert.equal(anim.body.enhance_prompt,false);assert.equal(anim.body.first_frame.base64,image);
  const blocked=await request({action:'poll',jobId:job,pollToken:start.payload.pollToken},'192.0.2.2');assert.equal(blocked.status,403);
- const poll=await request({action:'poll',jobId:job,pollToken:start.payload.pollToken});assert.equal(poll.status,200);assert.equal(poll.payload.images.length,4);
+ const poll=await request({action:'poll',jobId:job,pollToken:start.payload.pollToken});assert.equal(poll.status,200);assert.equal(poll.payload.images.length,5);
+ const animationReserve=calls.filter(c=>c.path.endsWith('/ai_budget_reserve')).find(c=>c.body.p_model==='animate-with-text-v3');
+ const reconciliation=calls.find(c=>c.path.endsWith('/ai_budget_transition')&&c.body.p_action==='reconcile');
+ assert.equal(reconciliation.body.p_id,animationReserve.body.p_id);assert.equal(reconciliation.body.p_estimate,19247);assert.equal(reconciliation.body.p_namespace,'staging-validation');
  decline=true;
  const before=calls.filter(c=>c.path.endsWith('/create-image-pixflux')).length;
  const refusal=await request({action:'sprite',description:'Game character',view:'side'});assert.equal(refusal.payload.kind,'safety');
@@ -152,3 +155,13 @@ test('Text V3 includes the original input plus eight generated frames; trim only
  assert.equal(sameVisibleRgba(new Uint8Array([9,8,7,254]),new Uint8Array([9,8,7,255])),false);
  assert.ok(TEXT_ANIMATION_TIMEOUT_MS>=180000);
 });
+
+ test('signed animation receipt cannot be altered to reconcile a different attempt',async()=>{
+ const {issueStagingPollToken,readStagingPollToken}=await import('../server/paidAiPolicy.js');
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare'};
+ const guest={isAuth:false,admissionIp:'192.0.2.1'},job='fixture-job',attempt='12345678-1234-1234-1234-123456789abc';
+ const token=issueStagingPollToken(job,guest,cf,now,attempt);
+ assert.equal(readStagingPollToken(token,job,guest,cf,now).attemptId,attempt);
+ assert.equal(readStagingPollToken(token.replace(attempt,'12345678-1234-1234-1234-123456789abd'),job,guest,cf,now),null);
+ assert.equal(readStagingPollToken(token,job+'x',guest,cf,now),null);
+ });
