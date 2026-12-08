@@ -15,6 +15,7 @@ import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
 import { buildRunSkeletons } from '../runCycle.js';
 import {recoveryContext,readRecovery,writeRecovery} from '../requestRecovery.js';
 import {animationRecoveryPayload,usableAnimationCheckpoint} from '../animationRecovery.js';
+import {normalizeTextAnimationFrames,sameVisibleRgba,TEXT_ANIMATION_TIMEOUT_MS} from '../textAnimationContract.js';
 import { recordExternalCall } from './geminiImage.js';
 
 export class PixelLabError extends Error {
@@ -201,16 +202,19 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
  onProgress('[ASSETS] PixelLab: '+motion+' animation...');
  const job=await post(body,undefined,admission);
  if(!job.jobId||!job.pollToken)throw new PixelLabError('Animation job not authorized','bad-output');
- const deadline=performance.now()+150000;
+ const deadline=performance.now()+TEXT_ANIMATION_TIMEOUT_MS;
  while(performance.now()<deadline){
   await sleep(3000);if(isCancelled())throw new PixelLabError('cancelled','cancelled');
   const r=await post({action:'poll',jobId:job.jobId,pollToken:job.pollToken},undefined,false);
   if(r.status==='failed')throw new PixelLabError(r.error||'Animation failed',r.kind||'upstream');
   if(r.status!=='completed')continue;
-  if(!Array.isArray(r.images)||r.images.length!==frameCount)throw new PixelLabError('Unexpected number of animation frames','bad-output');
-  const cells=await decodeFrames(r.images);
+  if(!Array.isArray(r.images)||![frameCount,frameCount+1].includes(r.images.length))throw new PixelLabError('Unexpected number of animation frames','bad-output');
+  const decoded=await decodeFrames(r.images);
+  const rgba=canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+  const cells=normalizeTextAnimationFrames(decoded,frameCount,first,(a,b)=>a.width===b.width&&a.height===b.height&&sameVisibleRgba(rgba(a),rgba(b)));
+  if(!cells)throw new PixelLabError('Animation reference frame did not match the input','bad-output');
   if(isCancelled())throw new PixelLabError('cancelled','cancelled');
-  await writeRecovery(checkpoint,body,{images:r.images});
+  await writeRecovery(checkpoint,body,{images:r.images.slice(r.images.length-frameCount)});
   recordExternalCall({kind:'animation',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:r.usage?.type==='usd'?r.usage.usd:null});
   return cells;
  }
