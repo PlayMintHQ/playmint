@@ -15,6 +15,7 @@ import {exactCuratedPrompt,routeOpenPrompt,openCreationRoute,assertOpenCreationR
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
 import {isCatalogWorldPreview} from './catalogWorldPreview.js';
+import {generationFailureMessage} from './generationErrors.js';
 // A named unsupported cast must not pass simply because the background matches.
 function castFitsRoute(semantic,family,mode){
  if(!semantic)return true;
@@ -130,10 +131,11 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  // Free creation gets a genuine zero-provider-cost library pass before the
  // semantic designer. Imported search results alone are not verified art.
  // Do not accept partial or unqualified packs, and never substitute a world.
+ let libraryMiss=null;
  if(openCreation&&universal&&aiEnabled&&typeof resolveLibraryOnly==='function'){
   onProgress?.('[LIBRARY] Checking complete compatible artwork before requesting AI interpretation.',75);
   try{
-   const gen=await resolveLibraryOnly({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}:{})},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true});
+   const gen=await resolveLibraryOnly({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}:{})},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true,libraryProbe:true});
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
    const coherence=gen?.assetMeta?.visualQuality?.coherence;
    if(!gen?.staticBoot&&gen?.config?.gameType===config.gameType&&gen.config.artFamily===choice.family&&gen.config.sourcePrompt===prompt&&coherence?.complete&&!coherence.candidateOnly&&hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)&&gen.preloadedImages?.loot_chest&&gen.preloadedImages?.loot_chest_open){
@@ -144,11 +146,14 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
     const v=coverage.visual;
     if(v?.complete&&v.qualityOk&&!v.missing?.length&&!v.pendingAnimatedOrReward?.length&&!v.details?.some(d=>d.explicit&&d.status!=='library')){
      assertOpenCreationResult(result,{gameType:config.gameType,family:choice.family,prompt});
+     await gen.commitLibraryProbe?.();
+     if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
      onProgress?.('[LIBRARY] Complete compatible artwork ready. No new AI artwork requested.',95);
      return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'library-cache-slots',pendingSlots:[]}}};
     }
+    libraryMiss={missingSlots:v?.missing||[],reusedSlots:v?.reused||[]};
    }
-  }catch(error){if(error?.cancelled||cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});}
+  }catch(error){if(error?.cancelled||cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});libraryMiss={missingSlots:error?.missingSlots||[],reusedSlots:error?.reusedSlots||[]};}
   onProgress?.('[LIBRARY] A complete qualified pack was not available; checking targeted completion.',76);
  }
  let preparedForGeneration=null;
@@ -219,7 +224,13 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  if(choice.route==='unavailable'){const e=Error('This prompt needs artwork that is not available in the offline library. Library-only mode is active: no Gemini calls. Your prompt and selected mode have been kept.');e.kind='hybrid-unavailable';throw e;}
  if(typeof generateHybrid!=='function')throw Error('Hybrid generator is unavailable.');
  onProgress?.('[LIBRARY] No complete native match. Checking compatible cached and catalog artwork before requesting missing art.',75);
- const gen=await generateHybrid({config:{...config,artFamily:choice.family,...(qualifiedOnly||preparedForGeneration?{contextualArtQuality:true}: {}),...(preparedForGeneration?{themeKey:preparedForGeneration.themeKey,secondaryThemeKey:preparedForGeneration.themeKey}: {})},userPrompt:prompt,onProgress,cancelToken,...(preparedForGeneration?{preparedCandidates:preparedForGeneration}: {})});
+ let gen;
+ try{gen=await generateHybrid({config:{...config,artFamily:choice.family,...(qualifiedOnly||preparedForGeneration?{contextualArtQuality:true}: {}),...(preparedForGeneration?{themeKey:preparedForGeneration.themeKey,secondaryThemeKey:preparedForGeneration.themeKey}: {})},userPrompt:prompt,onProgress,cancelToken,...(preparedForGeneration?{preparedCandidates:preparedForGeneration}: {})});}
+ catch(error){if(libraryMiss&&!error?.cancelled)error.libraryMiss=libraryMiss;throw error;}
+ if(gen?.staticBoot&&openCreation&&gen.failureKind){
+  const error=Object.assign(Error(generationFailureMessage(gen.failureKind)),{kind:gen.failureKind,libraryMiss});
+  throw error;
+ }
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  const coherence=gen?.assetMeta?.visualQuality?.coherence;
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
