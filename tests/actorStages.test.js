@@ -97,3 +97,36 @@ test('free side-view creation requires a real scene rather than a prepared atlas
   const subject=fullSceneSubject('landscape',p);assert.ok(subject.includes(p));assert.match(subject,/continuous, grounded environment/);assert.match(subject,/no floating icons/);
  }
 });
+
+import {fastActorPlan,atlasOrientationPlan,fastMotionReady} from '../src/game/assetPipeline/fastActorAtlas.js';
+import {runParallelActorStages} from '../src/game/assetPipeline/actorStages.js';
+test('one combined atlas preserves playable motion contracts in all three modes',()=>{
+ for(const mode of ['runner','platformer','shooter'])for(const {role} of requiredActorStages(mode)){
+  const p=fastActorPlan(mode,role),f=p.frames;
+  assert.ok(f.runFrameCount>=5);assert.ok(f.idleFrameIndex>=f.runFrameCount);
+  if(mode!=='runner'){assert.equal(f.clips.attack.length,3);assert.equal(f.clips.hurt.length,2);}
+  if(mode!=='shooter'&&role==='player')assert.ok(f.jumpFrameIndex>=f.runFrameCount);
+  assert.equal(p.overhead,mode==='shooter');
+  assert.equal(fastMotionReady({motionVerified:true,frames:f,actionMotionVerified:true},mode),false);
+  assert.equal(fastMotionReady({orientationVerified:true,motionVerified:true,frames:f,actionMotionVerified:true},mode),true);
+ }
+});
+test('atlas orientation is checked cell by cell, rejects ambiguity or inverted pose and corrects known left/east',()=>{
+ const p=fastActorPlan('platformer','player'),orientations=Array(12).fill('right');orientations[3]='left';
+ const qa={sameCharacter:true,correctActions:true,orientations};
+ assert.equal(atlasOrientationPlan(qa,p)[3],'mirror');
+ assert.equal(atlasOrientationPlan({...qa,orientations:orientations.map((s,i)=>i===4?'invalid':s)},p),null);
+ assert.equal(atlasOrientationPlan({...qa,orientations:['right']},p),null);
+ assert.equal(atlasOrientationPlan({...qa,correctActions:false},p),null);
+ assert.deepEqual(atlasOrientationPlan({...qa,orientations:Array(12).fill('up')},fastActorPlan('shooter','player')),Array(12).fill(1));
+});
+test('two actor lanes keep per-role dependencies, finish all roles and never exceed two in flight',async()=>{
+ const q=['player','player_sheet','enemy','boss'],order=[];let active=0,peak=0;
+ await runParallelActorStages({mode:'platformer',queue:q,runSlot:async s=>{active++;peak=Math.max(peak,active);order.push(s);await Promise.resolve();active--;},validate:async s=>{assert.ok(order.includes(s.role));if(s.role==='player')assert.ok(order.includes('player_sheet'));order.push('verify:'+s.role);}});
+ assert.equal(q.length,0);assert.equal(peak,2);assert.ok(order.indexOf('enemy')<order.indexOf('verify:player'));assert.equal(order.filter(s=>s.startsWith('verify:')).length,3);
+});
+test('parallel actor failure prevents dispatch of further stages and preserves original error',async()=>{
+ const rejection=Object.assign(Error('Provider declined'),{kind:'safety'});let failed=false;const order=[];
+ await assert.rejects(runParallelActorStages({mode:'platformer',queue:['player','player_sheet','enemy','boss'],runSlot:async s=>{order.push(s);if(s==='player')throw rejection;await Promise.resolve();},validate:async()=>{},onFailure:()=>{failed=true;}}),e=>e===rejection);
+ assert.equal(failed,true);assert.ok(!order.includes('boss'));
+});

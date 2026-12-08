@@ -1,9 +1,10 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
-import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
+import {runRequiredActorStages,runParallelActorStages,requiredActorStages} from './actorStages.js';
+import {fastActorPlan,atlasOrientationPlan,fastMotionReady} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
-import {motionRoute,pixelAvailability} from './motionRoute.js';
+import {motionRoute,pixelAvailability,isPixelLabCreditRefusal} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
@@ -36,7 +37,7 @@ import { finishPixellabSheet } from './pixellabRung';
 import { selectMotionPhaseIndices, nativeMotionPlan } from './motionPhaseSelection.js';
 import { pixelActorDescription } from './actorPrompt.js';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
-import { reviewSprite as checkSprite, reviewGround as checkGround } from './qa';
+import { reviewSprite as checkSprite, reviewGround as checkGround, reviewFastActorAtlas } from './qa';
 import { withGameAdmission } from './gameAdmissionClient.js';
 import { runGroundLadder, groundVerdict } from './groundGate';
 import { bakeStochastic, proceduralGround, hashSeed, paletteOfCenter } from './tiling';
@@ -71,7 +72,7 @@ const cancelledError = () => Object.assign(new Error('Generation cancelled'), { 
 // redraws them instead (assetCache, tryReuse). 2026-11-05 lesson: every sprite
 // fix since Nov 3 reached only new art, while the client's re-tests replayed the
 // Nov 3 sprites from the cache (shooter `9136bee3` reused `7a0f5208`'s player).
-export const ART_REV = 20261208;
+export const ART_REV = 20261209;
 
 // Set once the animation endpoint proves unavailable this session (no key on the server,
 // provider out of credit, quota, 404 on plain `npm run dev`): later heroes skip the PixelLab
@@ -758,12 +759,15 @@ async function generateAssetsInRun({
   const reviewGround = (image, options) => checkGround(image, { ...options, admission });
   const preloadedImages = { ...initialPreloadedImages };
   const anchorEnabled = anchorPremiumPack && isCoherentFamily(artFamily);
+  const fastActors=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!boundedQuestUpgrade&&!motionTargets&&['runner','platformer','shooter'].includes(gameType));
   const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
   const pixelState=pixelAvailability(pixelActors);
   const pixelRole=slot=>pixelState.active()&&['player','enemy','boss'].includes(slot);
   const animationRoute=()=>motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors:pixelState.active()});
   const switchOnCreditRefusal=error=>{
-    if(cancelToken?.cancelled||fatal||!pixelState.onRefusal(error))return false;
+    if(cancelToken?.cancelled||fatal||!isPixelLabCreditRefusal(error))return false;
+    if(!pixelState.active())return true; // another actor already observed the same definite billing refusal
+    if(!pixelState.onRefusal(error))return false;
     onProgress('[ASSETS] PixelLab credits unavailable. Switching remaining actor artwork to the configured FLUX route; all quality checks remain active.',null);
     return true;
   };
@@ -826,7 +830,7 @@ async function generateAssetsInRun({
     playerSubject
   };
   let doneCount = 0;
-  const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
+  const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>fastActors?!fastMotionReady(initialMeta[role],gameType):!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
   const plannedWork=Math.max(1,slots.length+pendingActionMotion.size);
   // A required slot that dies rejects the whole run — stop idle workers from
   // starting more slots after the UI has moved on.
@@ -954,7 +958,7 @@ async function generateAssetsInRun({
 
     const chroma = chromaFromPrompt(prompt);
     // Native sprites have real alpha; measure it before vision sees a diagnostic matte.
-    if(pixelRole(slot)){
+    if(raw.provider==='pixellab'){
       const checked=await inspectVisualSlot(img,{slot,direction:{family:artFamily,view:runState.gameType==='shooter'?'topdown':'side'},chroma:null});
       if(checked.report.status!=='pass')throw Object.assign(Error('Native sprite failed pixel-level artwork review.'),{kind:'asset-processing',slot});
       img=checked.image;
@@ -967,15 +971,15 @@ async function generateAssetsInRun({
     // "props" (mini paintings) rather than a wrong facing.
     const kind = spec.qa.clean ? 'layer' : 'sprite';
     const failed = (r) => r && (!r.backgroundClean || r.cutoutShapes === false);
-    let review = await reviewSprite(img.src, { kind, label: `qa:${slot}`, nativeMatte:pixelRole(slot) });
-    if (failed(review)&&pixelRole(slot))throw Object.assign(Error('Native transparent character failed artwork review.'),{kind:'asset-processing',slot});
+    let review = await reviewSprite(img.src, { kind, label: `qa:${slot}`, nativeMatte:raw.provider==='pixellab' });
+    if (failed(review)&&raw.provider==='pixellab')throw Object.assign(Error('Native transparent character failed artwork review.'),{kind:'asset-processing',slot});
     if (failed(review)) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
       img = await postProcessAsset(raw.dataUrl, spec, { keyOverrides: { seedTol: 60, stepTol: 20 }, chroma });
       review = (await reviewSprite(img.src, { kind, label: `qa:${slot}` })) || review;
       // The regeneration below is a PAID full ladder walk — quality mode only.
       // The cost defaults keep the free corrections (re-key above, mirror below).
-      if (failed(review) && runState.qualityMode && !pixelRole(slot)) {
+      if (failed(review) && runState.qualityMode && raw.provider!=='pixellab') {
         report(`[ASSETS] QA: regenerating ${slot}...`);
         try {
           const retryRaw = await generateSlotImage(slot, prompt, seed + 1, report, maxAttemptsPerProvider, runState);
@@ -1005,8 +1009,8 @@ async function generateAssetsInRun({
   // rotating the art to point right (the game's rotation 0).
   const QUARTERS_TO_RIGHT = { up: 1, right: 0, down: 3, left: 2 };
   const applyTopdownQa = async (slot, spec, raw, img, prompt, chroma, outcome) => {
-    let review = await reviewSprite(img.src, { kind: 'topdown', label: `qa:${slot}`, nativeMatte:pixelRole(slot) });
-    if(review&&!review.backgroundClean&&pixelRole(slot))throw Object.assign(Error('Native transparent overhead character failed artwork review.'),{kind:'asset-processing',slot});
+    let review = await reviewSprite(img.src, { kind: 'topdown', label: `qa:${slot}`, nativeMatte:raw.provider==='pixellab' });
+    if(review&&!review.backgroundClean&&raw.provider==='pixellab')throw Object.assign(Error('Native transparent overhead character failed artwork review.'),{kind:'asset-processing',slot});
     if (review && !review.backgroundClean) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
       img = await postProcessAsset(raw.dataUrl, spec, { keyOverrides: { seedTol: 60, stepTol: 20 }, chroma });
@@ -1028,7 +1032,7 @@ async function generateAssetsInRun({
     };
     let oriented = await orient(img, review);
     let problem = shapeProblem(oriented, review);
-    if (problem&&pixelRole(slot))throw Object.assign(Error('PixelLab character does not match the overhead camera.'),{kind:'asset-processing',slot});
+    if (problem&&raw.provider==='pixellab')throw Object.assign(Error('PixelLab character does not match the overhead camera.'),{kind:'asset-processing',slot});
     if (problem) {
       report(`[ASSETS] QA: ${slot} ${problem} — redrawing once...`);
       try {
@@ -2056,7 +2060,7 @@ async function generateAssetsInRun({
         // The prompt is the single source of truth for which backdrop was asked for —
         // keying itself is color-agnostic, but residue checks and despill need it.
         const chroma = chromaFromPrompt(attemptPrompt);
-        let img = await postProcessAsset(raw.dataUrl, pixelRole(slot)?{...spec,canvas:{width:128,height:128},post:{...spec.post,fit:'contain-alpha',keying:false,outline:false,trimBorder:false}}:spec, { chroma:pixelRole(slot)?null:chroma });
+        let img = await postProcessAsset(raw.dataUrl, raw.provider==='pixellab'?{...spec,canvas:{width:128,height:128},post:{...spec.post,fit:'contain-alpha',keying:false,outline:false,trimBorder:false}}:spec, { chroma:raw.provider==='pixellab'?null:chroma });
         // The same raw image can survive over-aggressive border trimming. Re-run
         // only local processing, not the paid generation. Preserve the flat/seam gate.
         if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&slot==='floor'&&img.pmTile?.flat&&spec.post.trimBorder){
@@ -2073,7 +2077,7 @@ async function generateAssetsInRun({
           if (t.flat) throw new Error('generated tile is flat (no detail to show)');
         }
         assetStage='quality';
-        if(!pixelRole(slot))img = await enforceKeyQuality(slot, spec, raw, img, chroma);
+        if(raw.provider!=='pixellab')img = await enforceKeyQuality(slot, spec, raw, img, chroma);
         const { img: finalImg, outcome } = await applyQualityAssurance(slot, spec, raw, img, attemptPrompt);
         if (spec.qa?.clean) {
           recordLayerAttempt({
@@ -2083,7 +2087,7 @@ async function generateAssetsInRun({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome, libraryReferenceApplied:!!(!pixelRole(slot)&&anchorEnabled&&slot!=='background_far'&&source?.dataUrl) };
+        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&source?.dataUrl) };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -2108,7 +2112,7 @@ async function generateAssetsInRun({
         const canvas = drawToCanvas(image, { width: image.naturalWidth, height: image.naturalHeight, fit: 'stretch' });
         return isBoxedSprite(canvas);
       };
-      if(pixelRole(slot)&&isBoxed(result))throw Object.assign(Error('PixelLab sprite contains a background card.'),{kind:'asset-processing',slot});
+      if(result.raw.provider==='pixellab'&&isBoxed(result))throw Object.assign(Error('PixelLab sprite contains a background card.'),{kind:'asset-processing',slot});
       if (isBoxed(result)) {
         report(`[ASSETS] ${slot} is still boxed on its backdrop after keying — re-rolling once...`);
         const noCardPrompt = prompt + '. The backdrop color touches the subject\'s outline directly on every side: ' +
@@ -2286,6 +2290,54 @@ async function generateAssetsInRun({
     delete slotFraction['props_grid'];
   };
 
+  const runFastActorAtlas=async slot=>{
+    if(fastMotionReady(meta[slot],gameType))return;
+    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot];
+    const fail=message=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion'});
+    if(!plan||!base||!old)throw fail('Missing actor reference');
+    if(plan.overhead&&old.topdownIssue)throw fail('Actor reference does not match overhead camera');
+    const source=old.frames?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
+    if(!source)throw fail('Missing actor idle reference');
+    const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
+    const frames=plan.frames;
+    const spec={canvas:plan.canvas,frames,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
+    const ref=prepareHeroFrame(source);
+    const prompt='Edit Image 1 into ONE complete animation atlas, exactly '+frames.cols+' columns and '+frames.rows+' rows, read left to right then top to bottom. '+plan.poses+' Same actor, face, species, colors, proportions, equipment and costume as Image 1 in every cell. '+qualityStyle(artFamily)+' '+(plan.overhead?'Directly overhead orthographic, front points RIGHT in each pose. Never depict a full-body side-view figure.':'Upright side-view, all poses face RIGHT, feet toward bottom, never upside down or facing away.')+' Stable scale, body anchor and generous empty gutters. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, text, frame lines, or duplicate characters.';
+    report('[FAST] '+slot+': generating all movements in one atlas');
+    const t0=performance.now();
+    const raw=await generateSlotImage(slot+'_motion',prompt,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:'2K'}});
+    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    const processed=await processSheet(raw.dataUrl,spec,{chroma});
+    if(processed.cells.length!==frames.cols*frames.rows||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw fail('Incomplete actor atlas');
+    report('[FAST] '+slot+': verifying identity and orientation');
+    const review=await reviewFastActorAtlas(processed.cells,source,plan,{admission,label:'qa:'+slot+'_motion'});
+    const transforms=atlasOrientationPlan(review,plan);
+    if(!transforms)throw fail('Actor pose identity, action or orientation could not be verified');
+    const cells=await Promise.all(processed.cells.map(async(cell,i)=>{
+      const transform=transforms[i];if(!transform)return cell;
+      const image=transform==='mirror'?await mirrorImage(cell):await rotateImageQuarter(cell,transform);
+      return drawToCanvas(image,{width:cell.width,height:cell.height,fit:'contain'});
+    }));
+    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    const sheet=await finalizeSheetFrames(cells,spec,{framesMeta:frames,anchor:plan.overhead?'center':'feet',pixelated:artFamily==='retro'});
+    if(!sheet)throw fail('Missing actor atlas');
+    const checked=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:plan.overhead?'topdown':'side'},chroma});
+    const finalCells=sliceSheetFrames(checked.image,sheet.frames);
+    const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
+    const run=finalCells.slice(0,frames.runFrameCount);
+    const f=sheet.frames;
+    if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!moving(run))throw fail('Movement atlas failed pixel-level motion check');
+    if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
+    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    preloadedImages[slot]=checked.image;
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:'gemini',baseProvider:old.provider,baseModel:old.model,orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:'combined-atlas-v1',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    delete meta[slot].animationFailed;
+    if(slot==='player'&&slots.includes('player_sheet'))doneCount++;
+    if(pendingActionMotion.delete(slot))doneCount++;
+    report('[FAST] '+slot+': verified animation atlas ready');
+  };
+
   const runActionMotion = async slot => {
       const overhead=runState.gameType==='shooter';
       if(!preloadedImages[slot])throw Object.assign(new Error('Missing '+slot+' animation reference'),{kind:'asset-processing',slot:slot+'_motion'});
@@ -2399,6 +2451,7 @@ async function generateAssetsInRun({
   const earlyActorGate=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!motionTargets&&requiredActorStages(runState.gameType).length);
   const validateActor=async ({role,actionMotion})=>{
     if(runState.skipError)throw runState.skipError;
+    if(fastActors){await runFastActorAtlas(role);return;}
     if(role==='player'&&runState.gameType!=='shooter'&&!meta.player?.motionVerified)
       throw Object.assign(new Error('Hero animation did not pass; remaining artwork requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
     if(actionMotion)await runActionMotion(role);
@@ -2406,21 +2459,22 @@ async function generateAssetsInRun({
   const executeSlot=async item=>{
     if(fatal||cancelToken?.cancelled)throw cancelledError();
     if(runState.skipError)throw runState.skipError;
+    if(fastActors&&item==='player_sheet')return; // handled once in the combined actor atlas
     if(item==='__props_grid__')await runPropsGrid(activeGrid);
     else await runSlot(item);
     if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
     if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass; remaining upgrade requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
   };
   if(earlyActorGate&&!boundedQuestUpgrade){
-    report('[ASSETS] Creating character motion and independent scene artwork in parallel.');
+    report(fastActors?'[FAST] Creating bounded actor atlases and scene artwork in parallel.':'[ASSETS] Creating character motion and independent scene artwork in parallel.');
     await runWorldWorkers({
       queue,actorSlots:requiredActorStages(runState.gameType).flatMap(stage=>stage.slots),
-      runActors:(actorQueue,stopped)=>runRequiredActorStages({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped}),
+      runActors:(actorQueue,stopped)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:2,onFailure:error=>{fatal=true;runState.skipError??=error;}}),
       runScene:executeSlot,
       dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
       shouldStop:()=>!!cancelToken?.cancelled,
       onFailure:error=>{fatal=true;runState.skipError??=error;},
-      concurrency
+      concurrency,actorConcurrency:fastActors?2:1
     });
   }else{
     if(earlyActorGate)await runRequiredActorStages({mode:runState.gameType,queue,runSlot:executeSlot,validate:validateActor,cancelled:()=>!!cancelToken?.cancelled});

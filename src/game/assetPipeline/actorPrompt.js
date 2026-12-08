@@ -17,5 +17,5 @@ export function isolatedActorSubject(subject){
  return base+'; keep the exact character design and held equipment, only the movable character silhouette. No scenery, buildings, rooftops, platforms, floor, ground, pedestal, or attached backdrop.';
 }
 export function pixelActorDescription(subject,view){
- return isolatedActorSubject(subject).slice(0,3600)+'; original full-body 16-bit pixel art game sprite, isolated, '+(view==='topdown'?'direct overhead camera facing east':'side view facing right')+'.';
+ return isolatedActorSubject(subject).slice(0,3600)+'; original full-body 16-bit pixel art game sprite, isolated, '+(view==='topdown'?'direct overhead camera facing east':'upright side view facing right, head above feet, face or snout points to the right, no back view or rotated body')+'.';
 }

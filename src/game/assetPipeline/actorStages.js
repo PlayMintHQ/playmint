@@ -19,3 +19,28 @@ export async function runRequiredActorStages({mode,queue,runSlot,validate,cancel
  }
  return queue;
 }
+
+// Two bounded independent actor lanes; each keeps its own reference->atlas
+// dependency. On failure stop new work, settle all already-dispatched jobs.
+export async function runParallelActorStages({mode,queue,runSlot,validate,cancelled=()=>false,concurrency=2,onFailure=()=>{}}){
+ const stages=requiredActorStages(mode);let cursor=0,failure=null;
+ const stopped=()=>!!failure||cancelled();
+ const check=()=>{if(stopped())throw failure||Object.assign(Error('Generation cancelled'),{cancelled:true});};
+ const worker=async()=>{
+  while(!stopped()&&cursor<stages.length){
+   const stage=stages[cursor++];
+   try{
+    check();
+    for(const slot of stage.slots){
+     const i=queue.indexOf(slot);
+     if(i!==-1){queue.splice(i,1);await runSlot(slot);check();}
+    }
+    await validate(stage);check();
+   }catch(error){if(!failure){failure=error;onFailure(error);}break;}
+  }
+ };
+ await Promise.allSettled(Array.from({length:Math.min(Math.max(1,Math.min(2,concurrency)),stages.length)},worker));
+ if(failure)throw failure;
+ if(cancelled())throw Object.assign(Error('Generation cancelled'),{cancelled:true});
+ return queue;
+}

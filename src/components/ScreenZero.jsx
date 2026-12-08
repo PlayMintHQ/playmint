@@ -925,7 +925,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   return motion ? <p>{'Animating '+(motion[1]==='player'?'your hero':motion[1])+' — '+motion[2].replace(' + ',' and ')}</p> : null;
                 })()}
                 <progress aria-label="Generation progress" value={progress} max="100" />
-                <small>{progress}% — completed creation stages (not a time estimate)</small>
+                {progress >= 75 && progress < 95 && terminalLogs.at(-1)?.startsWith('[FAST] ') && <p role="status">{terminalLogs.at(-1).slice(7)}</p>}
+                <small style={{display:'block',marginBottom:12}}>{progress}% — completed stages</small>
                 <button type="button" className="pm-btn pm-btn-muted" onClick={()=>{runTokenRef.current?.cancel();resetToPrompt();}}>Cancel creation</button>
               </>
             )}

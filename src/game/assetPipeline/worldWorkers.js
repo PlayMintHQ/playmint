@@ -1,7 +1,7 @@
 // The original engine used a three-worker pool. Preserve that throughput
 // while separating the actor dependency chain from independent world art.
 // Dynamic grid fallbacks can append work to the shared scene queue.
-export async function runWorldWorkers({queue,actorSlots,runActors,runScene,dependencies=()=>[],shouldStop=()=>false,onFailure=()=>{},concurrency=3}){
+export async function runWorldWorkers({queue,actorSlots,runActors,runScene,dependencies=()=>[],shouldStop=()=>false,onFailure=()=>{},concurrency=3,actorConcurrency=1}){
  const actorSet=new Set(actorSlots),actors=queue.filter(slot=>actorSet.has(slot));
  for(let i=queue.length-1;i>=0;i--)if(actorSet.has(queue[i]))queue.splice(i,1);
  let failure=null;const active=new Map();
@@ -14,7 +14,7 @@ export async function runWorldWorkers({queue,actorSlots,runActors,runScene,depen
  // One actor lane preserves identity/frame dependencies and PixelLab's job
  // concurrency. The other lanes generate independent scene resources.
  const actorTask=Promise.resolve().then(()=>runActors(actors,stopped)).catch(fail);
- const limit=Math.max(1,Math.min(2,concurrency-1));
+ const limit=Math.max(1,Math.min(2,concurrency-actorConcurrency));
  while(!stopped()&&(queue.length||active.size)){
   while(!stopped()&&active.size<limit){
    const i=queue.findIndex(slot=>!dependencies(slot).some(dep=>queue.includes(dep)||active.has(dep)));

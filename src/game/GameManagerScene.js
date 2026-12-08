@@ -612,7 +612,7 @@ export default class GameManagerScene extends Phaser.Scene {
         autoScale: false, // We already scaled it above
         // Vision-QA-verified sprites are guaranteed right-facing; without the override
         // the pixel-density heuristic can wrongly re-flip them
-        knownFacing: this.gameConfig.assetMeta?.slots?.player?.facingVerified ? 'right' : null
+        knownFacing: this.gameConfig.assetMeta?.slots?.player?.orientationVerified || this.gameConfig.assetMeta?.slots?.player?.facingVerified ? 'right' : null
       });
     } else {
       // Set precise hitbox size and offsets for static assets

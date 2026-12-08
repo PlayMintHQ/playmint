@@ -286,3 +286,23 @@ export async function reviewGround(dataUrl, { label = 'qa:ground', admission } =
   if (!review) review = await reviewSprite(small, { kind: 'ground', label, admission });
   return review;
 }
+
+// One compact vision review for the whole atlas, including its source image.
+// Unknown/invalid orientation is a rejection, never an assumed right-facing.
+export async function reviewFastActorAtlas(cells,reference,plan,{admission,label}={}){
+ const {cols,rows}=plan.frames;
+ if(cells.length!==cols*rows)throw Object.assign(Error('Incomplete actor atlas'),{kind:'animation-quality'});
+ const size=144,header=20,c=document.createElement('canvas');
+ c.width=size*(cols+1);c.height=(size+header)*rows;
+ const x=c.getContext('2d');x.fillStyle='#d8dce2';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;
+ const draw=(im,px,py,name)=>{
+  const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,k=Math.min((size-12)/w,(size-12)/h);
+  x.drawImage(im,px+(size-w*k)/2,py+header+(size-h*k)/2,w*k,h*k);
+  x.fillStyle='#263141';x.font='bold 14px sans-serif';x.fillText(name,px+5,py+15);
+ };
+ draw(reference,0,0,'SOURCE');
+ cells.forEach((im,i)=>draw(im,(1+i%cols)*size,Math.floor(i/cols)*(size+header),String(i+1)));
+ const directions=plan.overhead?['right','left','up','down','invalid']:['right','left','neutral','invalid'];
+ const prompt='Compare SOURCE to each numbered pose of the same game actor. Ignore the diagnostic gray matte. Check all '+cells.length+' cells in numbered order. '+plan.poses+' sameCharacter: true only if all cells retain source species, identity, outfit and equipment. correctActions: true only if the numbered movements match the requested action groups and are distinct, not duplicated. orientations: exactly '+cells.length+' strings in order. '+(plan.overhead?'For each genuinely directly overhead actor, report the direction its front points: right, left, up, down. Use invalid for any standing side-view, front-view, lying-down figure, corrupt or unclear pose.':'Judge the face, snout or front of equipment, not cape or tail. Report right or left for an upright side-view pose; neutral only for a genuinely symmetric upright pose with no direction; invalid for upside-down, rotated, rear/front-view, unclear, incomplete or corrupt poses.')+' Do not guess missing cells.';
+ return generateJson({prompt,responseSchema:{type:'OBJECT',properties:{sameCharacter:{type:'BOOLEAN'},correctActions:{type:'BOOLEAN'},orientations:{type:'ARRAY',items:{type:'STRING',enum:directions}}},required:['sameCharacter','correctActions','orientations']},imageDataUrl:c.toDataURL('image/png'),admission,label,recover:true});
+}
