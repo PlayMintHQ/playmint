@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,fastMotionReady} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
@@ -830,7 +830,7 @@ async function generateAssetsInRun({
     playerSubject
   };
   let doneCount = 0;
-  const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>fastActors?!fastMotionReady(initialMeta[role],gameType):!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
+  const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>fastActors?!reusableVerifiedAtlas(initialMeta[role],gameType,role,initialPreloadedImages[role]):!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
   const scheduledSlots=fastActors?ensureActorReferences(gameType,slots,initialPreloadedImages):slots;
   const plannedWork=Math.max(1,scheduledSlots.length+pendingActionMotion.size);
   // A required slot that dies rejects the whole run — stop idle workers from
@@ -2293,7 +2293,7 @@ async function generateAssetsInRun({
 
   const ensureActive=()=>{if(cancelToken?.cancelled)throw cancelledError();if(runState.skipError)throw runState.skipError;if(fatal)throw Object.assign(Error('Artwork run stopped'),{kind:'asset-processing'});};
   const runFastActorAtlas=async slot=>{
-    if(preloadedImages[slot]&&fastMotionReady(meta[slot],gameType))return;
+    if(reusableVerifiedAtlas(meta[slot],gameType,slot,preloadedImages[slot]))return;
     ensureActive();
     // Defensive guard for callers with a sheet-only queue.
     if(!preloadedImages[slot])await runSlot(slot);
@@ -2336,7 +2336,7 @@ async function generateAssetsInRun({
     if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
     ensureActive();
     preloadedImages[slot]=checked.image;
-    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:'gemini',baseProvider:old.provider,baseModel:old.model,orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:'combined-atlas-v1',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:'gemini',baseProvider:old.provider,baseModel:old.model,orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:'combined-atlas-v1',motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
     if(slot==='player'&&slots.includes('player_sheet'))doneCount++;
     if(pendingActionMotion.delete(slot))doneCount++;
@@ -2795,6 +2795,10 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
   if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)onProgress('[LIBRARY] Missing or incompatible visual slots: '+(slots.join(', ')||'none')+'.',null);
   if(cancelToken?.cancelled)throw cancelledError();
+  if(noPaid&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&premium&&!verifiedMotionPack(config.gameType,initialPreloadedImages,initialMeta)){
+    const missingSlots=requiredActorStages(config.gameType).map(s=>s.role).filter(role=>!reusableVerifiedAtlas(initialMeta[role],config.gameType,role,initialPreloadedImages[role]));
+    throw Object.assign(Error('Compatible verified motion is still missing.'),{kind:'library-slot-miss',missingSlots,reusedSlots:reusable.filter(s=>!missingSlots.includes(s))});
+  }
   if(noPaid&&slots.length){
     const missingSlots=slots.map(s=>s==='player_sheet'?'player':s);
     const error=Object.assign(new Error('Compatible individual artwork is still missing: '+missingSlots.join(', ')+'. Gemini is disabled; no paid generation was attempted.'),{kind:'library-slot-miss',missingSlots,reusedSlots:reusable});
@@ -2862,6 +2866,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     ...(cost ? { cost } : {})
   };
   assertSlotCompleteness(allRequestedSlots, preloadedImages, meta);
+  if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&premium&&!skipSlots.length&&!verifiedMotionPack(config.gameType,preloadedImages,meta))throw Object.assign(Error('Required character orientation or motion could not be verified.'),{kind:'animation-quality'});
   if (isCoherentFamily(direction?.family) && !skipSlots.length && !assetMeta.visualQuality.coherence?.complete) throw Object.assign(new Error('Premium pack incomplete: '+(assetMeta.visualQuality.coherence?.missing || []).join(', ')),{kind:'asset-processing',missingSlots:assetMeta.visualQuality.coherence?.missing||[]});
   if(contextArt&&!skipSlots.length&&!previewSourceSlots.length)requireQualifiedStyle({...config,sourcePrompt:userPrompt||config.sourcePrompt,artFamily:direction.family,preloadedImages,assetMeta},direction.family);
   return { preloadedImages, meta, promptSet: finalPrompts, design, assetMeta };

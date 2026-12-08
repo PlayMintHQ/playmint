@@ -20,3 +20,24 @@ export function atlasOrientationPlan(review,plan){
 export function fastMotionReady(meta,mode){
  return meta?.motionVerified===true&&meta?.orientationVerified===true&&!!meta.frames&&(mode==='runner'||meta.actionMotionVerified===true);
 }
+
+// A cache flag alone is insufficient: verify decoded image geometry, indices,
+// view and complete motion contract. This is a structural gate, not a new
+// claim that an AI vision verdict guarantees visual perfection.
+export function reusableVerifiedAtlas(meta,mode,role,image){
+ if(!fastMotionReady(meta,mode)||!image||meta.dropped||meta.animationFailed||meta.visualQuality?.status==='invalid'||meta.topdownIssue)return false;
+ const plan=fastActorPlan(mode,role),f=meta.frames;
+ if(!plan)return false;
+ const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
+ if(![f.cols,f.rows,f.frameWidth,f.frameHeight,w,h].every(n=>Number.isSafeInteger(n)&&n>0)||w!==f.cols*f.frameWidth||h!==f.rows*f.frameHeight)return false;
+ const n=f.cols*f.rows,idx=i=>Number.isSafeInteger(i)&&i>=0&&i<n;
+ const clip=(v,min)=>Array.isArray(v)&&v.length>=min&&v.every(idx)&&new Set(v).size===v.length;
+ if(!Number.isSafeInteger(f.runFrameCount)||f.runFrameCount<5||f.runFrameCount>=n||!idx(f.idleFrameIndex)||f.idleFrameIndex<f.runFrameCount)return false;
+ if(role==='player'&&mode!=='shooter'&&(!idx(f.jumpFrameIndex)||f.jumpFrameIndex<f.runFrameCount||f.jumpFrameIndex===f.idleFrameIndex))return false;
+ if(mode!=='runner'&&(!clip(f.clips?.walk,3)||!clip(f.clips?.attack,3)||!clip(f.clips?.hurt,2)))return false;
+ return meta.motionView===(plan.overhead?'topdown':'side');
+}
+export function verifiedMotionPack(mode,images,slots){
+ const roles=mode==='runner'?['player']:['platformer','shooter'].includes(mode)?['player','enemy','boss']:[];
+ return roles.length>0&&roles.every(role=>reusableVerifiedAtlas(slots?.[role],mode,role,images?.[role]));
+}

@@ -153,3 +153,22 @@ test('world worker keeps provider safety error when concurrent scene stops befor
 test('genuine cancellation still propagates without misclassifying as provider failure',async()=>{
  await assert.rejects(runWorldWorkers({queue:[],actorSlots:[],runActors:async()=>{},runScene:async()=>{},shouldStop:()=>true}),e=>e.cancelled===true);
 });
+
+import {reusableVerifiedAtlas,verifiedMotionPack} from '../src/game/assetPipeline/fastActorAtlas.js';
+test('cached actor must have verified view, actual image geometry and distinct required frame indices',()=>{
+ for(const mode of ['runner','platformer','shooter']){
+  const roles=requiredActorStages(mode).map(s=>s.role),images={},meta={};
+  for(const role of roles){
+   const f={...fastActorPlan(mode,role).frames,frameWidth:64,frameHeight:64};
+   const m={frames:f,motionVerified:true,orientationVerified:true,actionMotionVerified:true,motionView:mode==='shooter'?'topdown':'side'};
+   const im={width:64*f.cols,height:64*f.rows};images[role]=im;meta[role]=m;
+   assert.equal(reusableVerifiedAtlas(m,mode,role,im),true);
+   assert.equal(reusableVerifiedAtlas({...m,motionView:'wrong'},mode,role,im),false);
+   assert.equal(reusableVerifiedAtlas(m,mode,role,{...im,width:1}),false);
+   assert.equal(reusableVerifiedAtlas({...m,orientationVerified:false},mode,role,im),false);
+   if(mode!=='runner')assert.equal(reusableVerifiedAtlas({...m,frames:{...f,clips:{...f.clips,attack:[7,7,7]}}},mode,role,im),false);
+  }
+  assert.equal(verifiedMotionPack(mode,images,meta),true);
+  assert.equal(verifiedMotionPack(mode,{...images,player:null},meta),false);
+ }
+});

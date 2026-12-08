@@ -17,6 +17,8 @@ import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
 import {isCatalogWorldPreview} from './catalogWorldPreview.js';
 import {generationFailureMessage} from './generationErrors.js';
 import {previewSessionKey,readPreviewSession,savePreviewSession,clearPreviewSession} from './previewSessionCache.js';
+import {verifiedMotionPack} from './fastActorAtlas.js';
+const motionCacheOK=(strict,mode,result)=>!strict||verifiedMotionPack(mode,result?.preloadedImages,result?.assetMeta?.slots);
 // A named unsupported cast must not pass simply because the background matches.
 function castFitsRoute(semantic,family,mode){
  if(!semantic)return true;
@@ -57,7 +59,7 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,openCreation=false,readAtlasIndex=readAtlasSceneryIndex,searchReport=null}={}){
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,openCreation=false,strictActorMotion=false,readAtlasIndex=readAtlasSceneryIndex,searchReport=null}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
  if(openCreation){
@@ -123,7 +125,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
   onProgress?.('[CACHE] Checking exact compatible artwork before requesting new art.',74);
   let cached;try{cached=await restoreExact({config:{...config,artFamily:semantic.family,...(qualifiedOnly?{contextualArtQuality:true}: {})},userPrompt:prompt,onProgress,cancelToken,cacheOnlyOverride:true,exactOnly:true});}catch(e){if(e?.cancelled)throw e;}
   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
-  if(cached?.fromCache&&!cached.staticBoot&&cached.config?.gameType===config.gameType&&cached.config?.artFamily===semantic.family&&cached.assetMeta?.visualQuality?.coherence?.complete&&hasPremiumCoreImages(cached.preloadedImages,semantic.family,config.gameType)&&cached.preloadedImages?.loot_chest&&cached.preloadedImages?.loot_chest_open){
+  if(motionCacheOK(strictActorMotion,config.gameType,cached)&&cached?.fromCache&&!cached.staticBoot&&cached.config?.gameType===config.gameType&&cached.config?.artFamily===semantic.family&&cached.assetMeta?.visualQuality?.coherence?.complete&&hasPremiumCoreImages(cached.preloadedImages,semantic.family,config.gameType)&&cached.preloadedImages?.loot_chest&&cached.preloadedImages?.loot_chest_open){
    const restored=applyNewGameSettings({...config,...cached.config,sourcePrompt:prompt,dynamicAssetUrls:true,preloadedImages:cached.preloadedImages,assetMeta:cached.assetMeta,loot:{...config.loot,version:1,chests:true}},overrides);
    if(qualifiedOnly)requireQualifiedStyle(restored,semantic.family);
    const coverage=await plan(restored,prompt);return {...restored,assetMeta:{...restored.assetMeta,assetPlan:{...coverage,route:'exact-cache'}}};
@@ -139,7 +141,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    const gen=await resolveLibraryOnly({config:{...config,artFamily:choice.family,...(qualifiedOnly?{contextualArtQuality:true}:{})},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true,libraryProbe:true});
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
    const coherence=gen?.assetMeta?.visualQuality?.coherence;
-   if(!gen?.staticBoot&&gen?.config?.gameType===config.gameType&&gen.config.artFamily===choice.family&&gen.config.sourcePrompt===prompt&&coherence?.complete&&!coherence.candidateOnly&&hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)&&gen.preloadedImages?.loot_chest&&gen.preloadedImages?.loot_chest_open){
+   if(motionCacheOK(strictActorMotion,config.gameType,gen)&&!gen?.staticBoot&&gen?.config?.gameType===config.gameType&&gen.config.artFamily===choice.family&&gen.config.sourcePrompt===prompt&&coherence?.complete&&!coherence.candidateOnly&&hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)&&gen.preloadedImages?.loot_chest&&gen.preloadedImages?.loot_chest_open){
     const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
     if(qualifiedOnly)requireQualifiedStyle(result,choice.family);
     const coverage=await plan(result,prompt);
@@ -255,7 +257,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 }
 
 export async function generateHybridCreator(config,prompt,options={}){
- const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
+ let search=null;
  try{
   const family=resolveFamily(config.artFamilyChoice||config.artFamily,prompt);
   let forceFresh=false;try{forceFresh=['PM_FORCE_FRESH','PM_DEMO_MODE','PM_QUALITY_MODE'].some(k=>localStorage.getItem(k)==='1');}catch{}
@@ -263,8 +265,13 @@ export async function generateHybridCreator(config,prompt,options={}){
   const key=usePreviewCache?previewSessionKey(config,prompt,family,options.overrides):null;
   if(options.openCreation&&!options.previewScope)clearPreviewSession();
   let result=key?readPreviewSession(options.previewScope,key):null;
-  if(result){if(options.cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});options.onProgress?.('[CACHE] Exact staging review game reused. No new artwork requested.',95);}
-  else result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
+  if(result&&!motionCacheOK(options.strictActorMotion,config.gameType,result))result=null;
+  if(result){if(options.cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});search=result.assetMeta?.librarySearch?.search||null;options.onProgress?.('[CACHE] Exact staging review game reused. No new artwork requested.',95);}
+  else {
+   search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
+   result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
+  }
+  if(!motionCacheOK(options.strictActorMotion,config.gameType,result))throw Object.assign(Error('Required character motion or orientation is not verified. No substitute game was launched.'),{kind:'animation-quality'});
   if(options.openCreation)assertOpenCreationResult(result,{gameType:config.gameType,family,prompt});
   const final=stampLibrarySearch(attachGenreQuality(result),search);
   if(key&&!options.cancelToken?.cancelled&&final.assetMeta?.run?.tier!=='preview-session-cache')savePreviewSession(options.previewScope,key,final);
