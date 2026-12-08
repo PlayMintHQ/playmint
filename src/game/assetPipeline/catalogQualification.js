@@ -5,7 +5,7 @@ export function qualifiedCatalogMeta(meta){
  const q=meta?.catalogQualification;
  return meta?.provider==='catalog'&&q?.referenceOnly===false&&q?.sourceReview==='pass'&&q?.technicalQA==='pass'&&q?.artReview==='pass'&&reviewedLicense(q.license)&&Number.isFinite(q.qualityRank)&&q.qualityRank>=0&&q.qualityRank<=5&&typeof q.assetId==='string'&&q.assetId.length>0;
 }
-export const acceptedArtProvider=m=>m?.provider==='gemini'||qualifiedCatalogMeta(m);
+export const acceptedArtProvider=m=>m?.provider==='gemini'||(m?.provider==='pixellab'&&m?.motionVerified===true&&['create-image-pixflux','animate-with-text-v3','pixellab-animate-with-skeleton-v3'].includes(m.model)&&m?.visualQuality?.status==='pass')||qualifiedCatalogMeta(m);
 export function compareLibraryQuality(a,b){
  const ma=a?.meta||a,mb=b?.meta||b;
  const pass=m=>Number(m?.visualQuality?.status==='pass'||m?.artReview==='pass');
