@@ -53,7 +53,7 @@ export async function prepareCreationDesign({admission,config,prompt,family,desi
 }
 export function readCreationDesign(admission,{userPrompt,gameType,artFamily}){
  const entry=admission?.creationDesign;
- return entry?.prompt===userPrompt&&entry.gameType===gameType&&entry.family===artFamily&&isSemanticDesign(entry.design)?structuredClone(entry.design):null;
+ return entry&&entry.prompt===userPrompt&&entry.gameType===gameType&&entry.family===artFamily&&isSemanticDesign(entry.design)?structuredClone(entry.design):null;
 }
 export function includeCreationDesignCost(game,interpretation){
  if(!interpretation)return game;
