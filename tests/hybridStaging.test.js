@@ -52,3 +52,34 @@ test('PixelLab evaluation is opt-in, branch restricted, credential gated and bou
  for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'other'},{PIXELLAB_API_KEY:''},{PLAYMINT_STAGING_PIXELLAB_ENABLED:'0'},{PLAYMINT_PAID_AI_DISABLED:'1'}])assert.equal(pixellabStagingConfigured({...cf,...patch},now),false);
  assert.equal(pixellabStagingCeiling('estimate'),6000);assert.equal(pixellabStagingCeiling('start',10),70000);assert.equal(pixellabStagingCeiling('start',12),null);assert.equal(pixellabStagingCeiling('poll'),null);
 });
+
+
+test('persistent Cloudflare admits guests and verified accounts without a campaign expiry, but never bypasses isolation or emergency pause',async()=>{
+ const {stagingCreationAllowed}=await import('../server/paidAiPolicy.js');
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only',PIXELLAB_API_KEY:'test-only',PLAYMINT_STAGING_PIXELLAB_ENABLED:'1',PLAYMINT_STAGING_AI_EXPIRES_AT:undefined,PLAYMINT_STAGING_TESTER_ID:undefined};
+ const later=Date.parse('2027-06-01T00:00:00Z');
+ assert.equal(hybridStagingConfigured(cf,later),true);
+ assert.equal(pixellabStagingConfigured(cf,later),true);
+ assert.equal(geminiPaidAiIsPaused(cf,later),false);
+ assert.equal(stagingCreationAllowed({isAuth:false,admissionIp:'192.0.2.1'},cf),true);
+ assert.equal(stagingCreationAllowed({isAuth:true,userId:id},cf),true);
+ assert.equal(stagingCreationAllowed({isAuth:false,admissionIp:'192.0.2.1',unverifiedToken:true},cf),false);
+ assert.equal(stagingCreationAllowed({isAuth:false,admissionIp:'unknown'},cf),false);
+ assert.equal(stagingCreationAllowed({isAuth:false,admissionIp:'192.0.2.1'},env),false);
+ for(const patch of [{VERCEL_ENV:'production'},{PLAYMINT_PAID_AI_DISABLED:'1'},{PLAYMINT_GAME_ADMISSION_NAMESPACE:'other'},{PLAYMINT_LIBRARY_ONLY:'1'},{CLOUDFLARE_API_TOKEN:''}]){
+  assert.equal(hybridStagingConfigured({...cf,...patch},later),false);
+ }
+});
+test('staging PixelLab poll token is bound to the exact job, identity and expiry',async()=>{
+ const {issueStagingPollToken,verifyStagingPollToken}=await import('../server/paidAiPolicy.js');
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare'};
+ const guest={isAuth:false,admissionIp:'192.0.2.1'},job='fixture-job';
+ const token=issueStagingPollToken(job,guest,cf,now);
+ assert.ok(token);
+ assert.equal(verifyStagingPollToken(token,job,guest,cf,now),true);
+ assert.equal(verifyStagingPollToken(token,'other-job',guest,cf,now),false);
+ assert.equal(verifyStagingPollToken(token,job,{...guest,admissionIp:'192.0.2.2'},cf,now),false);
+ assert.equal(verifyStagingPollToken(token,job,guest,cf,now+20*60*1000),false);
+ assert.equal(verifyStagingPollToken(token.slice(0,-1),job,guest,cf,now),false);
+ assert.equal(verifyStagingPollToken(null,job,guest,cf,now),false);
+});
