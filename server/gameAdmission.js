@@ -75,7 +75,7 @@ export async function runGameAdmission({ req, res, identity, operation, invoke, 
   res.setHeader('X-PlayMint-Admission', 'tracked');
   let result;
   try {
-    result = await invoke();
+    result = await invoke(owner.p_run_id);
   } catch (error) {
     try { await admissionRpc('game_admission_finish_call', { ...ids, p_usable_art: false }); }
     catch { /* hold the unresolved call until its lease ends */ }
