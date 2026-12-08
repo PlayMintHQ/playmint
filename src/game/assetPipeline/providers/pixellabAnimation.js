@@ -22,6 +22,7 @@ export class PixelLabError extends Error {
     super(message);
     this.name = 'PixelLabError';
     this.kind = kind;
+    if(kind==='cancelled')this.cancelled=true;
   }
 }
 
