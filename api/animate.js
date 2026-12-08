@@ -15,12 +15,12 @@
 //   poll     -> GET  /background-jobs/{id}                                  -> { status, images? }
 
 import { isIsolatedEnvironment } from '../server/environmentIsolation.js';
-import { paidAiIsPaused, respondPaidAiPaused, pixellabStagingConfigured, pixellabStagingCeiling, stagingCreationAllowed, issueStagingPollToken, verifyStagingPollToken } from '../server/paidAiPolicy.js';
+import { paidAiIsPaused, respondPaidAiPaused, pixellabStagingConfigured, pixellabStagingCeiling, stagingCreationAllowed, issueStagingPollToken, readStagingPollToken } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
-import { AiBudgetError, runBudgetedAttempt } from '../server/aiBudget.js';
+import { AiBudgetError, runBudgetedAttempt, budgetRpc } from '../server/aiBudget.js';
 
 const API = 'https://api.pixellab.ai/v2';
 
@@ -163,11 +163,11 @@ export default async function handler(req, res) {
       const accepted=r=>sprite?r?.status===200&&!!spriteBytes(r):[200,202].includes(r?.status)&&isJobId(r.data?.background_job_id);
       const r=await runGameAdmission({req,res,identity:tester,operation,hasArt:accepted,invoke:validationRun=>runBudgetedAttempt({validationRun,provider:'pixellab',operation:'start',model,ceiling,
        settlement:r=>{const u=r?.data?.usage;const estimate=sprite&&accepted(r)&&u?.type==='usd'&&typeof u.usd==='number'&&Number.isFinite(u.usd)&&u.usd>=0&&u.usd<=ceiling/1e6?Math.ceil(u.usd*1e6):null;return {p_outcome:accepted(r)?'succeeded':'failed',p_estimate:estimate,p_failure_kind:accepted(r)?null:classifyGenerationError({status:r?.status})};},
-       invoke:()=>pl('POST','/'+model,payload,operation)
+       invoke:async attemptId=>({...await pl('POST','/'+model,payload,operation),budgetAttemptId:attemptId})
       })});
       if(!accepted(r))return upstreamError(res,r?.status||502,r?.data);
       if(sprite)return res.status(200).json({image:spriteBytes(r),usage:r.data.usage||null,model});
-      return res.status(200).json({jobId:r.data.background_job_id,pollToken:issueStagingPollToken(r.data.background_job_id,tester),status:'processing'});
+      return res.status(200).json({jobId:r.data.background_job_id,pollToken:issueStagingPollToken(r.data.background_job_id,tester,process.env,Date.now(),r.budgetAttemptId),status:'processing'});
     }
 
     if (action === 'estimate') {
@@ -242,7 +242,8 @@ export default async function handler(req, res) {
     if (action === 'poll') {
       const { jobId, pollToken } = req.body;
       if (!isJobId(jobId)) return res.status(400).json({ error: 'jobId invalid.' });
-      if(staging&&!verifyStagingPollToken(pollToken,jobId,tester))return res.status(403).json({kind:'game-admission-unavailable',error:'Animation job authorization failed.'});
+      const receipt=staging?readStagingPollToken(pollToken,jobId,tester):null;
+      if(staging&&!receipt)return res.status(403).json({kind:'game-admission-unavailable',error:'Animation job authorization failed.'});
       const r = await pl('GET', `/background-jobs/${jobId}`);
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       const status = r.data?.status;
@@ -250,6 +251,14 @@ export default async function handler(req, res) {
         const imgs = r.data?.last_response?.images || [];
         const images = imgs.map((im) => (typeof im === 'string' ? im : im?.base64)).filter(Boolean);
         const usage = r.data?.usage || r.data?.last_response?.usage || null;
+        // Only a signed staging receipt and an upstream USD report can reconcile
+        // this job. Duplicate polls are idempotent. Missing prices keep the hold.
+        if(receipt?.attemptId&&usage?.type==='usd'&&typeof usage.usd==='number'&&Number.isFinite(usage.usd)&&usage.usd>=0&&usage.usd<=1e6){
+          try{
+            const settled=await budgetRpc('ai_budget_transition',{p_id:receipt.attemptId,p_action:'reconcile',p_outcome:'succeeded',p_estimate:Math.ceil(usage.usd*1e6),p_usage:{type:'usd',usd:usage.usd},p_reference:'PixelLab completed job '+jobId},'staging-validation');
+            if(!['settled','duplicate'].includes(settled))console.warn('[AI budget] PixelLab completion needs reconciliation');
+          }catch{console.warn('[AI budget] PixelLab completion needs reconciliation');}
+        }
         return res.status(200).json({ status, images, usage });
       }
       if (status === 'failed') {
