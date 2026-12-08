@@ -3,6 +3,7 @@ import {OFFLINE_PREMIUM_EXAMPLES,generateOfflinePremium} from './offlinePremiumC
 import {EXPANDED_WORLD_EXAMPLES,generateExpandedWorld} from './expandedWorlds.js';
 import {resolveFamily} from '../visualQuality/families.js';
 import {requirePlayableMode} from '../modes/catalog.js';
+import {QUICK_START_WORLDS,viewForMode} from '../quickStart.js';
 
 // Empty input delegates the creative choice to PlayMint. Explicit input never
 // enters this path, and the mode and selected visual family remain authoritative.
@@ -44,4 +45,36 @@ export async function generateAutomaticWorld({mode,style,buildConfig,overrides,o
   }catch(error){if(error?.cancelled||cancelToken?.cancelled)throw error;lastError=error;}
  }
  throw lastError||Error('Automatic world could not be loaded.');
+}
+
+
+// The original Quick Start pool supplies ideas, not mandatory artwork.
+// Route the chosen description into the same free-prompt hybrid engine:
+// reuse exact/compatible art if present, purchase missing art if allowed.
+export function automaticPromptOptions(mode){
+ const selected=requirePlayableMode(mode);
+ return (QUICK_START_WORLDS[viewForMode(selected.key)]||[]).filter(w=>typeof w.prompt==='string'&&w.prompt.trim());
+}
+export function chooseAutomaticPrompt(mode,style,{recent=[],random=Math.random}={}){
+ const pool=automaticPromptOptions(mode);
+ if(!pool.length)throw Error('No automatic prompt for this mode.');
+ const available=pool.filter(w=>!recent.includes(w.id));
+ const choices=available.length?available:pool.filter(w=>w.id!==recent[0]);
+ const final=choices.length?choices:pool;
+ return final[Math.min(final.length-1,Math.max(0,Math.floor(random()*final.length)))];
+}
+export function pickAutomaticPrompt(mode,style,{random=Math.random}={}){
+ const key='PM_AUTO_PROMPT:'+requirePlayableMode(mode).gameType+':'+resolveFamily(style);
+ let recent=[];try{const saved=JSON.parse(globalThis.localStorage?.getItem(key)||'[]');if(Array.isArray(saved))recent=saved;}catch{}
+ const chosen=chooseAutomaticPrompt(mode,style,{recent,random});
+ try{globalThis.localStorage?.setItem(key,JSON.stringify([chosen.id,...recent.filter(id=>id!==chosen.id)].slice(0,5)));}catch{}
+ return chosen;
+}
+export function resolveCreationInput(input,{mode,style,useNativeCatalog,aiEnabled,cacheOnly=false,pick=pickAutomaticPrompt}={}){
+ const text=String(input??'').trim();
+ if(text)return {text,automatic:null,route:'prompt'};
+ if(!useNativeCatalog)return {text:'',automatic:null,route:'legacy'};
+ if(!aiEnabled||cacheOnly)return {text:'',automatic:null,route:'library'};
+ const world=pick(mode,style);
+ return {text:world.prompt,automatic:world.id,route:'prompt'};
 }
