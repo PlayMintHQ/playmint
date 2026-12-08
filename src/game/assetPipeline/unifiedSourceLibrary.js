@@ -4,6 +4,7 @@ import {contextualVariantNeeds,chooseContextualVariant} from './contextualVarian
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {worldQualityProfile,modeLootSlots} from '../visualQuality/worldQuality.js';
 import {catalogSlotSpecs,NATIVE_WORLD_KEY,OFFLINE_WORLD_KEYS} from './catalogWorldPreview.js';
+import {resolveAtlasPickupSource} from './fullPixelAtlas.js';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const hashOk=s=>/^[a-f0-9]{64}$/.test(s||'');
 const checkCancel=t=>{if(t?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
@@ -78,7 +79,7 @@ async function neutralPack(family,mode,fetcher){
  if(bundle.manifest?.worldKey!==key)return null;
  return {specs:catalogSlotSpecs(bundle.manifest,mode),assets:bundle.assets,key};
 }
-export async function resolveUnifiedSourceSlots({config,direction,prompt,requested,occupied=[],cancelToken,fetcher=globalThis.fetch,decoder=decode,scaleIcon=scalePixelIcon,loadNeutral=neutralPack,variantRecords}){
+export async function resolveUnifiedSourceSlots({config,direction,prompt,requested,occupied=[],cancelToken,fetcher=globalThis.fetch,decoder=decode,scaleIcon=scalePixelIcon,loadNeutral=neutralPack,variantRecords,atlasPickup=resolveAtlasPickupSource}){
  const images={},meta={},selected=[];
  const finish=()=>({images,meta,reused:Object.keys(images),selected,reviewOnly:true});
  const profile=worldQualityProfile(config.gameType,direction?.family);
@@ -127,6 +128,12 @@ export async function resolveUnifiedSourceSlots({config,direction,prompt,request
    const rec=chooseContextualVariant(records,need,profile);
    if(rec)await safe(()=>add(need.slot,rec,rec.png,{index:'contextual-variants/props.json',view:rec.view,source:rec.source}));
   }
+ });
+ // The full imported atlas is available to free prompts, not only to
+ // curated world previews. Strict explicit pickup matching stays review-only.
+ if(family==='retro'&&missing.has('collectible')&&!images.collectible&&/\b(?:collect(?:s|ing)?|pick up|pickup[s]?|ramasse(?:r|s|nt)?|collecte(?:r|s|nt)?|recupere(?:r|s|nt)?)\b/.test(norm(prompt)))await safe(async()=>{
+  const match=await atlasPickup(prompt,{fetcher,cancelToken});
+  if(match)await add('collectible',match.record,match.encoded,match.source);
  });
  checkCancel(cancelToken);
  return finish();
