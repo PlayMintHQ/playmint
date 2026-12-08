@@ -17,14 +17,28 @@ export async function recoveryFingerprint(scope,payload){
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }
+// Recovery is optional: a storage lock or a slow mobile disk must not hold
+// a successful provider response hostage. Bound both opening and transactions.
+export const RECOVERY_IO_TIMEOUT_MS=2000;
+export function boundedRecovery(work,{timeoutMs=RECOVERY_IO_TIMEOUT_MS,onTimeout=()=>{}}={}){
+ return new Promise(resolve=>{
+  let finished=false;
+  const finish=value=>{if(finished)return;finished=true;clearTimeout(timer);resolve(value);};
+  const timer=setTimeout(()=>{if(finished)return;finished=true;try{onTimeout();}catch{}resolve(null);},timeoutMs);
+  Promise.resolve().then(work).then(finish,()=>finish(null));
+ });
+}
 let openPromise;
 function open(){
  if(!globalThis.indexedDB)return Promise.resolve(null);
  return openPromise??=new Promise(resolve=>{
+  let finished=false;
+  const finish=db=>{if(finished){db?.close();return;}finished=true;clearTimeout(timer);resolve(db);};
+  const timer=setTimeout(()=>finish(null),RECOVERY_IO_TIMEOUT_MS);
   try{const req=indexedDB.open('playmint-request-recovery',1);
    req.onupgradeneeded=()=>req.result.createObjectStore('results',{keyPath:'key'});
-   req.onsuccess=()=>resolve(req.result);req.onerror=req.onblocked=()=>resolve(null);
-  }catch{resolve(null);}
+   req.onsuccess=()=>finish(req.result);req.onerror=req.onblocked=()=>finish(null);
+  }catch{finish(null);}
  });
 }
 const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -34,7 +48,7 @@ async function txn(mode,work){
  try{const db=await open();if(!db)return null;
   const tx=db.transaction('results',mode),store=tx.objectStore('results');
   const done=new Promise(resolve=>{tx.oncomplete=()=>resolve(true);tx.onabort=tx.onerror=()=>resolve(false);});
-  const result=await work(store);return await done?result:null;
+  return await boundedRecovery(async()=>{const result=await work(store);return await done?result:null;},{onTimeout:()=>tx.abort()});
  }catch{return null;}
 }
 export async function recoveryContext(auth,run,enabled=true){
