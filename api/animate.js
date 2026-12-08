@@ -112,8 +112,9 @@ function upstreamError(res, status, data) {
   if (status === 402) return res.status(503).json({ error: 'Animation is temporarily unavailable.', kind: 'billing' });
   if (status === 401) return res.status(503).json({ error: 'Animation provider key rejected.', kind: 'unconfigured' });
   if (status === 429) return res.status(429).json({ error: 'Animation provider is busy, try again shortly.', kind: 'busy' });
-  const detail = typeof data?.detail === 'string' ? data.detail : Array.isArray(data?.detail) ? JSON.stringify(data.detail).slice(0, 300) : '';
-  return res.status(502).json({ error: `Animation provider error (${status}). ${detail}`.trim(), kind: 'upstream' });
+  const detail=typeof data?.detail==='string'?data.detail:JSON.stringify(data?.detail||'');
+  if(/moderation|safety|content policy|policy violation/i.test(detail))return res.status(422).json({error:'PixelLab declined this artwork request.',kind:'safety'});
+  return res.status(502).json({error:'PixelLab provider error ('+status+').',kind:status===422||status===400?'invalid-request':'upstream'});
 }
 
 export default async function handler(req, res) {
@@ -139,6 +140,28 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'PIXELLAB_API_KEY is not configured on the server.', kind: 'unconfigured' });
   }
   try {
+    // New staging-only sprite and text-animation routes. Both use the same
+    // persistent admission and budget ledger as the existing providers.
+    if (action === 'sprite' || action === 'text-start') {
+      if(!staging)return respondPaidAiPaused(res);
+      const sprite=action==='sprite';
+      const {description,view,firstFrame,motion,frameCount,seed}=req.body;
+      const motions={run:'Run in place through a complete natural running cycle, stable camera and anchor.',jump:'Jump in place, takeoff, airborne pose and landing; keep the same actor.',walk:'Walk in place through a natural walking cycle.',attack:'Perform a stylized game attack using only the existing character and equipment, anticipation, action and recovery.',hurt:'Brief stylized recoil and recovery, preserving the original character.'};
+      if(sprite&&(typeof description!=='string'||!description.trim()||description.length>4000||!['side','topdown'].includes(view)))return res.status(400).json({kind:'invalid-request',error:'Invalid sprite description or view.'});
+      if(!sprite&&(!isB64(firstFrame)||!Object.hasOwn(motions,motion)||![4,8].includes(frameCount)))return res.status(400).json({kind:'invalid-request',error:'Invalid animation request.'});
+      const operation=sprite?'image':'start',model=sprite?'create-image-pixflux':'animate-with-text-v3';
+      const payload=sprite?{description:description.trim(),image_size:{width:128,height:128},view:view==='side'?'side':'high top-down',direction:'east',no_background:true,seed:0}:{first_frame:{type:'base64',base64:firstFrame,format:'png'},action:motions[motion],frame_count:frameCount,no_background:true,seed:0,enhance_prompt:false};
+      const ceiling=sprite?15000:45000;
+      const accepted=r=>sprite?r?.status===200&&typeof r.data?.image?.base64==='string':[200,202].includes(r?.status)&&isJobId(r.data?.background_job_id);
+      const r=await runGameAdmission({req,res,identity:tester,operation,hasArt:accepted,invoke:validationRun=>runBudgetedAttempt({validationRun,provider:'pixellab',operation,model,ceiling,
+       settlement:r=>{const u=r?.data?.usage;const estimate=sprite&&accepted(r)&&u?.type==='usd'&&typeof u.usd==='number'&&Number.isFinite(u.usd)&&u.usd>=0&&u.usd<=ceiling/1e6?Math.ceil(u.usd*1e6):null;return {p_outcome:accepted(r)?'succeeded':'failed',p_estimate:estimate,p_failure_kind:accepted(r)?null:classifyGenerationError({status:r?.status})};},
+       invoke:()=>pl('POST','/'+model,payload,operation)
+      })});
+      if(!accepted(r))return upstreamError(res,r?.status||502,r?.data);
+      if(sprite){const image=r.data.image.base64.replace(/^data:image\\/png;base64,/,'');if(!isB64(image))return res.status(502).json({kind:'bad-output',error:'Invalid sprite response.'});return res.status(200).json({image,usage:r.data.usage||null,model});}
+      return res.status(200).json({jobId:r.data.background_job_id,pollToken:issueStagingPollToken(r.data.background_job_id,tester),status:'processing'});
+    }
+
     if (action === 'estimate') {
       const { image } = req.body;
       if (!isB64(image)) return res.status(400).json({ error: 'image must be a small base64 PNG.' });
