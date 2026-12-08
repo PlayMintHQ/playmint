@@ -166,13 +166,13 @@ const isFieldRejectionError = (err, field) => {
 let usageTally = null;
 export function resetUsageTally() {
   usageTally = {
-    imageCalls: 0, visionCalls: 0, animationCalls: 0, imageFailures: 0, visionFailures: 0,
+    imageCalls: 0, visionCalls: 0, animationCalls: 0, unknownCostCalls: 0, imageFailures: 0, visionFailures: 0,
     promptTokens: 0, outputTokens: 0, thoughtsTokens: 0, estUsd: 0, calls: []
   };
 }
 export function getUsageTally() {
   return usageTally
-    ? { ...usageTally, calls: [...usageTally.calls], estUsd: Math.round(usageTally.estUsd * 1000) / 1000 }
+    ? { ...usageTally, calls: [...usageTally.calls], estUsd: Math.round(usageTally.estUsd * 1000000) / 1000000 }
     : null;
 }
 
@@ -216,7 +216,9 @@ export function recordExternalCall({ kind = 'animation', label, model, estUsd = 
     outputTokens: 0,
     thoughtsTokens: 0,
     ...(elapsedMs != null ? { elapsedMs } : {}),
-    estUsd: known?Math.round(estUsd * 10000) / 10000:null
+    upstreamProvider:'pixellab',
+    ...(!known?{costUnknown:true}:{}),
+    estUsd: known?Math.round(estUsd * 1000000) / 1000000:null
   });
 }
 
@@ -231,6 +233,7 @@ export function recordExternalCall({ kind = 'animation', label, model, estUsd = 
 function recordFailure(kind, extra = {}) {
   if (!usageTally) return;
   if (kind === 'image') usageTally.imageFailures++; else usageTally.visionFailures++;
+  if(extra.priorProviderAttempt||!isSpendRestriction(extra.failureKind))usageTally.unknownCostCalls++;
   usageTally.calls.push({
     at: new Date().toISOString(),
     kind,
@@ -264,6 +267,7 @@ function recordUsage(kind, model, usage, extra = {}) {
   usageTally.outputTokens += out;
   usageTally.thoughtsTokens += thoughts;
   usageTally.estUsd += estUsd;
+  if(measured===null)usageTally.unknownCostCalls++;
   // Full per-call log — rides on assetMeta.cost so the UI can offer it as a
   // downloadable report instead of sending testers to the DevTools console.
   usageTally.calls.push({
