@@ -890,7 +890,12 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
             ) : (
               <>
                 <p role="status">{progress < 75 ? 'Preparing the game' : progress < 95 ? 'Preparing artwork' : 'Getting ready to play'}</p>
-                <progress aria-label="Generation progress" value={progress} max="100" />
+                {progress >= 75 && progress < 95 && (() => {
+                  const motion=terminalLogs.at(-1)?.match(/^\[MOTION\] (player|enemy|boss): ((?:run|jump|attack|hurt|walk)(?: \+ (?:run|jump|attack|hurt|walk))?)$/);
+                  return motion ? <p>{'Animating '+(motion[1]==='player'?'your hero':motion[1])+' — '+motion[2].replace(' + ',' and ')}</p> : null;
+                })()}
+                <progress aria-label="Generation progress" value={progress >= 75 && progress < 95 ? undefined : progress} max="100" />
+                <button type="button" className="pm-btn pm-btn-muted" onClick={()=>{runTokenRef.current?.cancel();resetToPrompt();}}>Cancel creation</button>
               </>
             )}
             {DEV_TOOLS && <details className="pm-beta-dev">
