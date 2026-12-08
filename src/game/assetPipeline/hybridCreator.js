@@ -255,7 +255,14 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 }
 
 export async function generateHybridCreator(config,prompt,options={}){
- const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
+ let search=null;
+ try{search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});}
+ catch(error){
+  if(error?.cancelled||options.cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  // A metadata search outage must not make an otherwise valid exact-cache
+  // or guarded provider creation impossible. Do not claim indexes were searched.
+  options.onProgress?.('[LIBRARY] Search index unavailable; checking independently verified runtime slots.',72);
+ }
  try{
   const family=resolveFamily(config.artFamilyChoice||config.artFamily,prompt);
   let forceFresh=false;try{forceFresh=['PM_FORCE_FRESH','PM_DEMO_MODE','PM_QUALITY_MODE'].some(k=>localStorage.getItem(k)==='1');}catch{}
