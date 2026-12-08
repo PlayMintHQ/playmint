@@ -505,7 +505,7 @@ export async function generateImage({
  * Pass `imageDataUrl` for vision calls (the QA reviewer) — the image rides along as an
  * inlineData part. Any failure surfaces as a ProviderError so callers can fall back.
  */
-export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null, admission }) {
+export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null, admission, recover = true }) {
   const t0 = performance.now();
 
   // 1. Server-Side Protected Gateway
@@ -515,7 +515,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
       const authHeaders=await authForCreation(admission,getAuthHeader);
       const reviewImage=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&imageDataUrl?await cloudflareReference(imageDataUrl,1024):imageDataUrl;
       const body={action:'json',prompt,responseSchema,imageDataUrl:reviewImage,model:GEMINI_TEXT_MODEL,label};
-      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recoverJsonRequest(label,imageDataUrl,!!import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW));
+      const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recover&&recoverJsonRequest(label,imageDataUrl,!!import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW));
       const saved=await readRecovery(checkpoint,body);
       if(saved!=null){if(usageTally)usageTally.calls.push({kind:'recovered',label,model:GEMINI_TEXT_MODEL,estUsd:0,at:new Date().toISOString()});return saved;}
       const serverRes=await fetchWithGameAdmission('/api/generate',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify(body)},admission);
