@@ -165,7 +165,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   const [phaserLoaded, setPhaserLoaded] = useState(false);
   // { reason, config, retry, boot, themeKey } while the user chooses what to do after a failed run.
   const [fallbackChoice, setFallbackChoice] = useState(null);
-  const { status: authStatus, openSignIn } = useAuth();
+  const { status: authStatus, user: authUser, openSignIn } = useAuth();
   const canSignIn = authStatus === 'guest';
   // Cancellation for the in-flight generation run. Every new run cancels the
   // previous one, and unmounting (✕ Close, successful boot, logo re-open cycle)
@@ -550,7 +550,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
         let config=await withGameAdmission(undefined,admission=>{
           const resolveAssets=options=>generateOrRestoreAssets({...options,admission,promptKey:makePromptKey(text,result.config.gameType)});
-          return generateHybridCreator({...result.config,artFamilyChoice,unifiedSourcePreview:!!(freeCreator&&import.meta.env.PLAYMINT_HYBRID_PREVIEW)},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,generatePartial:options=>completeLibraryVisuals({...options,admission}),overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:resolveAssets});
+          return generateHybridCreator({...result.config,artFamilyChoice,unifiedSourcePreview:!!(freeCreator&&import.meta.env.PLAYMINT_HYBRID_PREVIEW)},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,previewScope:authStatus==='guest'?'guest':authStatus==='authed'&&authUser?.id?'account:'+authUser.id:null,preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,generatePartial:options=>completeLibraryVisuals({...options,admission}),overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:resolveAssets});
         });
         if(token.cancelled)return;
         if(freeCreator)assertOpenCreationResult(config,{gameType:findGameMode(selectedMode).gameType,family:resolveFamily(artFamilyChoice,text),prompt:text});
