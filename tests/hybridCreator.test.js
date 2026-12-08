@@ -173,3 +173,24 @@ test('verified PixelLab actors pass the final contextual and pack gates in all t
   assert.ok(qualifiedStyleIssues(completed,'retro').includes('player'));
  }
 });
+
+
+test('native alpha fit must never paint the legacy matte, even for an exact 128px sprite',async t=>{
+ const {drawToCanvas}=await import('../src/game/assetPipeline/postprocess.js');
+ const prior=Object.getOwnPropertyDescriptor(globalThis,'document');
+ const calls=[];
+ const ctx={fillRect(...a){calls.push(['fill',...a]);},drawImage(...a){calls.push(['draw',...a.slice(1)]);},getImageData(){return {data:new Uint8Array([0,0,0,0])};}};
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement(){return {width:0,height:0,getContext:()=>ctx}}}});
+ t.after(()=>prior?Object.defineProperty(globalThis,'document',prior):delete globalThis.document);
+ const sprite={width:128,height:128,naturalWidth:128,naturalHeight:128};
+ const result=drawToCanvas(sprite,{width:128,height:128,fit:'contain-alpha'});
+ assert.deepEqual([result.width,result.height],[128,128]);
+ assert.deepEqual(calls,[['draw',0,0,128,128]]);
+ assert.equal(ctx.imageSmoothingEnabled,false);
+ calls.length=0;
+ drawToCanvas({width:64,height:128},{width:128,height:128,fit:'contain-alpha'});
+ assert.deepEqual(calls,[['draw',32,0,64,128]]);
+ calls.length=0;
+ drawToCanvas(sprite,{width:128,height:128,fit:'contain'});
+ assert.ok(calls.some(c=>c[0]==='fill'),'legacy chroma providers retain their existing matte behavior');
+});
