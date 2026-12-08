@@ -136,3 +136,19 @@ test('PixelLab actor routing accepts only quality-verified motion for reuse',asy
  assert.equal(acceptedArtProvider({provider:'pixellab',model:'animate-with-text-v3',motionVerified:false,visualQuality:{status:'pass'}}),false);
  assert.equal(acceptedArtProvider({provider:'pixellab',model:'animate-with-text-v3',motionVerified:true,visualQuality:{status:'invalid'}}),false);
 });
+
+
+test('Text V3 includes the original input plus eight generated frames; trim only a verified reference',async()=>{
+ const {normalizeTextAnimationFrames,sameVisibleRgba,TEXT_ANIMATION_TIMEOUT_MS}=await import('../src/game/assetPipeline/textAnimationContract.js');
+ const source=new Uint8Array([9,8,7,255,1,2,3,0]);
+ const input=new Uint8Array([9,8,7,255,0,0,0,0]);
+ const frames=Array.from({length:8},(_,i)=>new Uint8Array([i,8,7,255,0,0,0,0]));
+ assert.equal(sameVisibleRgba(source,input),true);
+ assert.deepEqual(normalizeTextAnimationFrames([input,...frames],8,source,sameVisibleRgba),frames);
+ assert.deepEqual(normalizeTextAnimationFrames(frames,8,source,sameVisibleRgba),frames);
+ assert.equal(normalizeTextAnimationFrames([frames[0],...frames],8,source,sameVisibleRgba),null);
+ assert.equal(normalizeTextAnimationFrames(frames.slice(0,7),8,source,sameVisibleRgba),null);
+ assert.deepEqual(normalizeTextAnimationFrames([input,...frames.slice(0,4)],4,source,sameVisibleRgba),frames.slice(0,4));
+ assert.equal(sameVisibleRgba(new Uint8Array([9,8,7,254]),new Uint8Array([9,8,7,255])),false);
+ assert.ok(TEXT_ANIMATION_TIMEOUT_MS>=180000);
+});
