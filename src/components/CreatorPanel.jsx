@@ -370,15 +370,15 @@ const CreatorPanel = ({
 
         {onArtFamilyChange && <SettingsGroup title="Graphical style · current game">
           <ArtFamilySelect value={chosenStyle} onChange={value=>{setStyleDraft(value);setStyleResult('');}} disabled={styleBusy||promptBusy} inGame />
-          <small>Current style: {liveParams.artFamily || 'retro'} · {styleAiEnabled?'Guarded AI available for missing assets':'Library and cache only · Gemini not configured'}.</small>
+          <small>Current style: {liveParams.artFamily || 'retro'} · {styleAiEnabled?'Guarded AI available for missing assets':'Library and cache only · new artwork unavailable'}.</small>
           <button type="button" className="pm-btn pm-btn-primary" disabled={styleBusy||promptBusy||(chosenStyle===liveParams.artFamily&&!styleAiEnabled)} onClick={handleStyleApply}>{styleBusy?'Loading artwork…':chosenStyle===liveParams.artFamily?'Improve current artwork':'Apply style to this game'}</button>
           {liveParams.assetMeta?.styleStudy && <p className="pm-beta-setting-help" role="status">Experimental style reconstruction of this game, not a certified premium art pack.</p>}
           {styleResult && <p className="pm-beta-setting-help" role="status">{styleResult}</p>}
         </SettingsGroup>}
         {liveParams.assetMeta?.librarySearch && <SettingsGroup title="Library search · test report">
           <small>{liveParams.assetMeta.librarySearch.search.sourceCount} imported indexes searched for the last request. Raw archives are not all converted.</small>
-          <p>Resolved visuals: {liveParams.assetMeta.librarySearch.total} · Library: {liveParams.assetMeta.librarySearch.library} · Cache: {liveParams.assetMeta.librarySearch.cache} · Gemini: {liveParams.assetMeta.librarySearch.gemini} · Other: {liveParams.assetMeta.librarySearch.other}</p>
-          <small>Production goal: ≥90% reuse, ≤10% new Gemini assets; not a per-game quota.</small>
+          <p>Resolved visuals: {liveParams.assetMeta.librarySearch.total} · Library: {liveParams.assetMeta.librarySearch.library} · Cache: {liveParams.assetMeta.librarySearch.cache} · Cloudflare: {liveParams.assetMeta.librarySearch.cloudflare ?? 0} · PixelLab: {liveParams.assetMeta.librarySearch.pixellab ?? 0} · Gemini: {liveParams.assetMeta.librarySearch.gemini ?? 0} · Other: {liveParams.assetMeta.librarySearch.other ?? 0}</p>
+          <small>Production goal: ≥90% reuse, ≤10% new AI artwork across providers; not a per-game quota.</small>
           {!!liveParams.assetMeta.librarySearch.pending.length && <p>Still unresolved: {liveParams.assetMeta.librarySearch.pending.join(', ')}</p>}
         </SettingsGroup>}
         <SettingsGroup title="Gameplay & difficulty">
