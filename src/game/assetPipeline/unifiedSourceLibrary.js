@@ -21,6 +21,23 @@ async function decode(encoded,record){
  return image;
 }
 const slotKey=s=>s==='player_sheet'?'player':s;
+// Native pixel icons legitimately use 7–9 pixel grids. Enlarge by an
+// integer factor only; preserve every original pixel and transparent edge.
+export function nativeIconScale(record,slot,family){
+ if(family!=='retro'||record.medium!=='native-pixel-2d'||!slot.startsWith('loot_')||record.actor||record.frames)return 1;
+ const {width:w,height:h}=record;
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<4||h<4||w>128||h>128)return 1;
+ return Math.max(1,Math.ceil(64/Math.min(w,h)));
+}
+async function scalePixelIcon(image,factor){
+ if(factor===1)return image;
+ const canvas=document.createElement('canvas');
+ canvas.width=(image.naturalWidth||image.width)*factor;
+ canvas.height=(image.naturalHeight||image.height)*factor;
+ const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(image,0,0,canvas.width,canvas.height);
+ const result=new Image();result.src=canvas.toDataURL('image/png');await result.decode();return result;
+}
 // The explicit reward appearance wins; avoid even a neutral default on a
 // prompt that describes a special reward, weapon, chest, color or power-up.
 export function genericRewardAllowed(slot,prompt){
@@ -61,7 +78,7 @@ async function neutralPack(family,mode,fetcher){
  if(bundle.manifest?.worldKey!==key)return null;
  return {specs:catalogSlotSpecs(bundle.manifest,mode),assets:bundle.assets,key};
 }
-export async function resolveUnifiedSourceSlots({config,direction,prompt,requested,occupied=[],cancelToken,fetcher=globalThis.fetch,decoder=decode,loadNeutral=neutralPack,variantRecords}){
+export async function resolveUnifiedSourceSlots({config,direction,prompt,requested,occupied=[],cancelToken,fetcher=globalThis.fetch,decoder=decode,scaleIcon=scalePixelIcon,loadNeutral=neutralPack,variantRecords}){
  const images={},meta={},selected=[];
  const finish=()=>({images,meta,reused:Object.keys(images),selected,reviewOnly:true});
  const profile=worldQualityProfile(config.gameType,direction?.family);
@@ -71,10 +88,14 @@ export async function resolveUnifiedSourceSlots({config,direction,prompt,request
  const add=async(slot,record,encoded,source)=>{
   if(!missing.has(slot)||images[slot]||record.actor||record.frames||!hashOk(record.sha256))return;
   checkCancel(cancelToken);
-  const image=await decoder(encoded,record);
-  if((image.naturalWidth||image.width)!==record.width||(image.naturalHeight||image.height)!==record.height||record.width<16||record.height<16)return;
+  let image=await decoder(encoded,record);
+  if((image.naturalWidth||image.width)!==record.width||(image.naturalHeight||image.height)!==record.height)return;
+  const factor=nativeIconScale(record,slot,family);
+  if(factor>1)image=await scaleIcon(image,factor);
+  const width=record.width*factor,height=record.height*factor;
+  if((image.naturalWidth||image.width)!==width||(image.naturalHeight||image.height)!==height||width<16||height<16)return;
   checkCancel(cancelToken);
-  images[slot]=image;meta[slot]={provider:'catalog',source:'catalog',previewSourceOnly:true,qualification:'source-candidate-staging-review',role:slot,family,world,view:source.view||'neutral',width:record.width,height:record.height,medium:record.medium,sourceSha256:record.sha256,librarySource:source,visualQuality:{status:'source-verified'}};
+  images[slot]=image;meta[slot]={provider:'catalog',source:'catalog',previewSourceOnly:true,qualification:'source-candidate-staging-review',role:slot,family,world,view:source.view||'neutral',width,height,medium:record.medium,sourceSha256:record.sha256,librarySource:source,visualQuality:{status:'source-verified'},...(factor>1?{sourceGeometry:{width:record.width,height:record.height,scale:factor,method:'nearest-neighbor'}}:{})};
   selected.push({slot,id:record.id||record.path,source:source.index});
  };
  const safe=async(work)=>{try{await work();}catch(e){if(e?.cancelled||cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});}};
