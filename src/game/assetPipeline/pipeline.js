@@ -14,7 +14,7 @@ import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from 
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { applyPromptWorldBrief } from '../visualQuality/promptWorldBrief.js';
-import {useSemanticDesigner,isSemanticDesign,preserveTraversalStructure} from './openPromptPolicy.js';
+import {useSemanticDesigner,isSemanticDesign,preserveTraversalStructure,readCreationDesign} from './openPromptPolicy.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction, premiumCoreSlots } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit.js';
@@ -2566,7 +2566,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   gemini.resetUsageTally();
   const designInput={admission,userPrompt,gameType:config.gameType,artFamily:config.artFamily,themeKey:config.themeKey,assetDesignDirections:config.assetDesignDirections};
   const semantic=useSemanticDesigner({configured:!noPaid,libraryOnly,fixture:!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW,guardedPreview:!!(import.meta.env.PLAYMINT_HYBRID_PREVIEW&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW),prompt:userPrompt});
-  const design = semantic ? await designAssetPrompts(designInput) : localDesign(designInput);
+  const design = readCreationDesign(admission,designInput) || (semantic ? await designAssetPrompts(designInput) : localDesign(designInput));
   if(cancelToken?.cancelled)throw cancelledError();
   const contextArt=config.contextualArtQuality===true?applyContextualArtBrief(design,config,userPrompt||config.sourcePrompt):null;
   const explicitWorld=applyPromptWorldBrief(design,userPrompt||config.sourcePrompt);
