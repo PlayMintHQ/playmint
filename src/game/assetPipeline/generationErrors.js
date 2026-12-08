@@ -9,7 +9,7 @@ const MESSAGES = {
   'game-admission-expired': 'This AI creation session ended. You can start again or use built-in artwork.',
   'game-admission-attempts': 'This creation reached its artwork attempt limit. Try a cached or built-in game.',
   billing: 'The artwork provider has a billing or credit restriction. This is not your personal creation allowance. Please use existing games or built-in artwork for now.',
-  quota: 'The AI art service is at its usage limit right now. Please try again later.',
+  quota: 'The artwork provider has reached a usage limit. This is separate from your PlayMint creation allowance. Please try again when the provider is available. You can still play existing games.',
   auth: 'The AI art service is temporarily unavailable. Please try again later.',
   'no-key': 'The AI art service is temporarily unavailable. Please try again later.',
   'model-unavailable': 'The artwork model is temporarily unavailable. Please try again later.',
@@ -67,4 +67,7 @@ export const isSharedSpendRestriction = (kind) => [
   'game-admission-expired', 'game-admission-attempts',
 ].includes(kind);
 export const isSpendRestriction = (kind) => isSharedSpendRestriction(kind) || ['provider-paused', 'budget-unpriced'].includes(kind);
-export const stopsImageRun = (error) => isSpendRestriction(error?.kind) || ['auth', 'no-key', 'billing'].includes(error?.kind);
+// The Cloudflare staging text and image endpoints share the provider's quota.
+ // Stop this creation after a quota refusal instead of spending more on other slots.
+export const stopsSharedQuota = (error, sharedQuota = !!import.meta.env?.PLAYMINT_CLOUDFLARE_PREVIEW) => sharedQuota && generationFailureCause(error)?.kind === 'quota';
+export const stopsImageRun = (error, sharedQuota = !!import.meta.env?.PLAYMINT_CLOUDFLARE_PREVIEW) => isSpendRestriction(error?.kind) || ['auth', 'no-key', 'billing'].includes(error?.kind) || stopsSharedQuota(error, sharedQuota);
