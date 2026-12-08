@@ -4,7 +4,7 @@ import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js
 import {withProjectilePowers} from '../game/combat/weaponProfiles.js';
 import { generateHybridCreator, getPreparedCandidates } from '../game/assetPipeline/hybridCreator.js';
 import {assertOpenCreationResult} from '../game/assetPipeline/openPromptPolicy.js';
-import {generateAutomaticWorld} from '../game/assetPipeline/automaticWorld.js';
+import {generateAutomaticWorld,resolveCreationInput} from '../game/assetPipeline/automaticWorld.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
@@ -545,9 +545,11 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   };
 
   const processPrompt = async (input) => {
-    const text = input.trim();
     if(freeCreator && !findGameMode(selectedMode)?.playable){showToast('Select the game mode you want first.');return;}
-    if(freeCreator && !text){if(useNativeCatalog)await launchAutomaticWorld();else await generateRandom();return;}
+    const creation=freeCreator?resolveCreationInput(input,{mode:selectedMode,style:artFamilyChoice,useNativeCatalog,aiEnabled:hybridEnabled,cacheOnly:readCacheOnlyFlag()}):{text:input.trim(),automatic:null,route:'prompt'};
+    const text=creation.text;
+    if(freeCreator&&creation.route==='library'){await launchAutomaticWorld();return;}
+    if(freeCreator&&creation.route==='legacy'){await generateRandom();return;}
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
@@ -560,7 +562,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       if(BANNED_WORDS.some(word=>new RegExp('\\b'+word+'\\b','i').test(text))){setCatalogError('Describe a playable world without prohibited words.');return;}
       const token=beginRun();
       setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
-      setTerminalLogs(['[LIBRARY] Reading your prompt — checking reusable resources first.']);
+      setTerminalLogs([creation.automatic?'[SYSTEM] Inventing a game automatically — checking compatible library resources and AI completion.':'[LIBRARY] Reading your prompt — checking reusable resources first.']);
       await nextPaint();
       let previewConfig=null;
       try{
@@ -572,6 +574,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         });
         if(token.cancelled)return;
         if(freeCreator)assertOpenCreationResult(config,{gameType:findGameMode(selectedMode).gameType,family:resolveFamily(artFamilyChoice,text),prompt:text});
+        if(creation.automatic)config={...config,layoutSeed:Math.floor(Math.random()*0x100000000).toString(36)+'-'+Date.now().toString(36),assetMeta:{...config.assetMeta,automaticCreation:{source:'hybrid',world:creation.automatic,mode:config.gameType,family:config.artFamily}}};
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
         if(config.assetMeta?.unifiedLibrary?.reviewOnly)showToast('Staging artwork review: compatible source assets reused. This test game is not saved or published automatically.');
@@ -964,7 +967,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
-                {useNativeCatalog && <><p role="status">{hybridEnabled?'Choose a mode and style. Leave the description empty for automatic library-based creation, or enter your own prompt for custom artwork.':'New AI artwork is unavailable in this environment. Your description, mode and style are kept; compatible existing art may still be reused.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p>{partialReport&&<div style={{color:'var(--pm-text, #eee)',padding:'10px',border:'1px solid #786188',borderRadius:'12px'}}><strong>Source preparation report</strong><p>Setting: {partialReport.environment}{partialReport.environmentInferred?' (suggested, not explicitly requested)':''}. {partialReport.action?'Requested action: '+partialReport.action+'. ':''}</p><p>Prepared source candidates ({partialReport.ready.length}): {partialReport.ready.join(', ')}</p><p>Still unresolved ({partialReport.missing.length}): {partialReport.missing.join(', ')}</p>{partialReport.staticActors.map(a=><p key={a.subject}>{a.count} static atlas candidates for {a.subject}. Not verified as the requested character or usable as animated sheets.</p>)}<small>Prepared art is not a finished game or certified commercial art. No unrelated character substituted.</small></div>}{!freeCreator&&<div className="pm-route__actions">{offlineExamples.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div>}</div>}{!freeCreator&&<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a>}</>}
+                {useNativeCatalog && <><p role="status">{hybridEnabled?'Choose a mode and style. Leave the description empty to let PlayMint invent a game, or enter your own prompt. Both use compatible library art and AI for missing or insufficient artwork.':'New AI artwork is unavailable in this environment. Your description, mode and style are kept; compatible existing art may still be reused.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p>{partialReport&&<div style={{color:'var(--pm-text, #eee)',padding:'10px',border:'1px solid #786188',borderRadius:'12px'}}><strong>Source preparation report</strong><p>Setting: {partialReport.environment}{partialReport.environmentInferred?' (suggested, not explicitly requested)':''}. {partialReport.action?'Requested action: '+partialReport.action+'. ':''}</p><p>Prepared source candidates ({partialReport.ready.length}): {partialReport.ready.join(', ')}</p><p>Still unresolved ({partialReport.missing.length}): {partialReport.missing.join(', ')}</p>{partialReport.staticActors.map(a=><p key={a.subject}>{a.count} static atlas candidates for {a.subject}. Not verified as the requested character or usable as animated sheets.</p>)}<small>Prepared art is not a finished game or certified commercial art. No unrelated character substituted.</small></div>}{!freeCreator&&<div className="pm-route__actions">{offlineExamples.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div>}</div>}{!freeCreator&&<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a>}</>}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && cacheOnly && <div role="status" className="pm-route__actions"><span>Cache only is on. No new artwork will be generated.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleCacheOnly}>Allow new AI artwork</button></div>}
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
                 {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
