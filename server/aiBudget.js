@@ -1,5 +1,5 @@
 import process from 'node:process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { budgetDatabaseUrl } from './budgetDatabaseUrl.js';
 import { classifyGenerationError, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
 
@@ -44,21 +44,37 @@ export async function budgetRpc(name, args = {}, namespace = budgetNamespace()) 
   throw new AiBudgetError('budget-unavailable');
 }
 
+// Staging-only per-run observability. The raw admission token, identity, prompt,
+ // images and credentials never enter the log. Unknown cost is not zero.
+export function validationCostRecord({runId,attemptId,provider,operation,model,ceiling,outcome,settlementConfirmed=false,estimate=null,failureKind=null}){
+ if(typeof runId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(runId))return null;
+ const n=Number.isSafeInteger(estimate)&&estimate>=0?estimate:null;
+ const cap=Number.isSafeInteger(ceiling)&&ceiling>=0?ceiling:null;
+ return {event:'playmint.ai.validation-cost.v1',run:createHash('sha256').update('playmint-validation:'+runId).digest('hex').slice(0,32),attemptId,provider,operation,model,outcome,settlementConfirmed,estimatedMicrousd:settlementConfirmed?n:null,reservedMicrousd:cap,uncertainMicrousd:outcome==='not-dispatched'?0:settlementConfirmed&&n!==null?0:cap,...(failureKind?{failureKind}:{})};
+}
 // With enforcement off, the legacy gateway and its quota still run. With an
 // opted-in namespace, every paid dispatch needs an acknowledged reservation
 // and transition. Ambiguous authorization is never retried against a provider.
-export async function runBudgetedAttempt({ provider, operation, model, ceiling, retry = false, authorize, invoke, settlement, creation }) {
+export async function runBudgetedAttempt({ provider, operation, model, ceiling, retry = false, authorize, invoke, settlement, creation, validationRun }) {
   const namespace = budgetNamespace();
-  let transition;
+  let transition,attemptId;
+  const trace=(fields)=>{
+    if(namespace!=='staging-validation'||!validationRun)return;
+    const event=validationCostRecord({runId:validationRun,attemptId,provider,operation,model,ceiling,...fields});
+    if(event)console.info(JSON.stringify(event));
+  };
   if (creation && !budgetEnabled()) throw new AiBudgetError('budget-unavailable');
   if (budgetEnabled()) {
-    const attemptId = randomUUID();
+    attemptId = randomUUID();
     const reserved = await budgetRpc(creation ? 'creation_budget_reserve' : 'ai_budget_reserve', {
       ...creation,
       p_id: attemptId, p_provider: provider, p_operation: operation, p_model: model,
       p_version: BUDGET_PRICING_VERSION, p_ceiling: ceiling, p_retry: retry,
     }, namespace);
-    if (reserved !== 'reserved') throw new AiBudgetError(reserved);
+    if (reserved !== 'reserved') {
+      trace({outcome:'not-dispatched',failureKind:reserved});
+      throw new AiBudgetError(reserved);
+    }
     transition = (action, fields = {}) => budgetRpc('ai_budget_transition', {
       p_id: attemptId, p_action: action, ...fields,
     }, namespace);
@@ -69,10 +85,12 @@ export async function runBudgetedAttempt({ provider, operation, model, ceiling, 
     try {
       const result = await transition(action, fields);
       if (result !== expected) console.warn('[AI budget] Unexpected transition', { action, result });
+      return result===expected;
     } catch {
       // An unresolved dispatch remains reserved. Never turn a successful result
       // into a retry or refund its hold on an ambiguous settlement.
       console.warn('[AI budget] Transition requires reconciliation', { provider, action });
+      return false;
     }
   };
 
@@ -97,13 +115,16 @@ export async function runBudgetedAttempt({ provider, operation, model, ceiling, 
   try {
     response = await invoke();
   } catch (error) {
-    await finish('settle', 'settled', { p_outcome: 'failed', p_failure_kind: classifyGenerationError(error) });
+    const kind=classifyGenerationError(error);
+    const settled=await finish('settle', 'settled', { p_outcome: 'failed', p_failure_kind: kind });
+    trace({outcome:'failed',failureKind:kind,settlementConfirmed:settled===true});
     throw error;
   }
   if (transition) {
     let fields;
     try { fields = settlement(response); } catch { fields = { p_outcome: 'unknown' }; }
-    await finish('settle', 'settled', fields);
+    const settled=await finish('settle', 'settled', fields);
+    trace({outcome:fields?.p_outcome||'unknown',estimate:fields?.p_estimate,failureKind:fields?.p_failure_kind,settlementConfirmed:settled===true});
   }
   return response;
 }
