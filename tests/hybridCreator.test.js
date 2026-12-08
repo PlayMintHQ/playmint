@@ -194,3 +194,32 @@ test('native alpha fit must never paint the legacy matte, even for an exact 128p
  drawToCanvas(sprite,{width:128,height:128,fit:'contain'});
  assert.ok(calls.some(c=>c[0]==='fill'),'legacy chroma providers retain their existing matte behavior');
 });
+
+
+test('completed staging review game is reused only within the exact scope, prompt, mode, style and settings',async()=>{
+ const {previewSessionKey,readPreviewSession,savePreviewSession,clearPreviewSession}=await import('../src/game/assetPipeline/previewSessionCache.js');
+ clearPreviewSession();
+ const prompt='samurai in african modern city with monsters',config={gameType:'runner',artFamily:'retro'};
+ const key=previewSessionKey(config,prompt,'retro',{difficulty:2,runSpeed:200});
+ assert.equal(key,previewSessionKey(config,prompt,'retro',{runSpeed:200,difficulty:2}));
+ const game={...config,sourcePrompt:prompt,autoSaveExempt:true,preloadedImages:{player:{width:64,height:64},loot_shield:{width:64,height:64}},assetMeta:{visualQuality:{coherence:{candidateOnly:true,complete:true}},slots:{player:{provider:'pixellab',source:'generated'},loot_shield:{provider:'catalog',source:'catalog'}},cost:{estUsd:.053572}}};
+ assert.equal(savePreviewSession('guest',key,game,1000),true);
+ assert.equal(readPreviewSession('guest',previewSessionKey({...config,gameType:'platformer'},prompt,'retro',{difficulty:2,runSpeed:200}),1001),null);
+ assert.equal(readPreviewSession('guest',previewSessionKey(config,prompt+' at night','retro',{difficulty:2,runSpeed:200}),1001),null);
+ assert.equal(readPreviewSession('guest',previewSessionKey(config,prompt,'illustrated',{difficulty:2,runSpeed:200}),1001),null);
+ assert.equal(readPreviewSession('guest',previewSessionKey(config,prompt,'retro',{difficulty:3,runSpeed:200}),1001),null);
+ const cached=readPreviewSession('guest',key,1001);
+ assert.equal(cached.assetMeta.cost.estUsd,0);
+ assert.equal(cached.assetMeta.originalCost.estUsd,.053572);
+ assert.equal(cached.assetMeta.slots.player.source,'cache');
+ assert.equal(cached.assetMeta.slots.loot_shield.source,'catalog');
+ assert.equal(cached.autoSaveExempt,true);
+ cached.assetMeta.slots.player.source='mutated';
+ assert.equal(readPreviewSession('guest',key,1001).assetMeta.slots.player.source,'cache');
+ assert.equal(readPreviewSession('account:someone',key,1001),null);
+ assert.equal(readPreviewSession('guest',key,1001),null);
+ assert.equal(savePreviewSession('guest',key,{...game,autoSaveExempt:false},1000),false);
+ assert.equal(savePreviewSession('guest',key,game,1000),true);
+ assert.equal(readPreviewSession('guest',key,1000+31*60*1000),null);
+ clearPreviewSession();
+});
