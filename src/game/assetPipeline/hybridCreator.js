@@ -234,15 +234,16 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  const coherence=gen?.assetMeta?.visualQuality?.coherence;
  if(gen?.staticBoot||gen?.config?.gameType!==config.gameType||gen?.config?.artFamily!==choice.family||!coherence?.complete||!hasPremiumCoreImages(gen.preloadedImages,choice.family,config.gameType)||!gen.preloadedImages.loot_chest||!gen.preloadedImages.loot_chest_open)throw Error('The requested world is incomplete. No unrelated or lower-quality world will be substituted.');
- const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
- if(qualifiedOnly)requireQualifiedStyle(result,choice.family);
+ const unifiedReview=!!(openCreation&&config.unifiedSourcePreview===true&&gen?.assetMeta?.unifiedLibrary?.reviewOnly===true&&coherence.candidateOnly);
+ const result=applyNewGameSettings({...gen.config,...(unifiedReview?{autoSaveExempt:true}:{}),dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
+ if(qualifiedOnly&&!unifiedReview)requireQualifiedStyle(result,choice.family);
  if(coherence.candidateOnly){
-  if(!preparedForGeneration||qualifiedOnly)throw Error('Unapproved source candidate cannot enter qualified artwork.');
+  if(!unifiedReview&&(!preparedForGeneration||qualifiedOnly))throw Error('Unapproved source candidate cannot enter qualified artwork.');
   const key=JSON.stringify([config.gameType,choice.family,prompt]);
   completedPreviewCandidates.set(key,result);while(completedPreviewCandidates.size>3)completedPreviewCandidates.delete(completedPreviewCandidates.keys().next().value);
  }
  const coverage=await plan(result,prompt);
- return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:coherence.candidateOnly?'guarded-prepared-preview':'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
+ return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:unifiedReview?'guarded-unified-source-review':coherence.candidateOnly?'guarded-prepared-preview':'guarded-cache-or-hybrid',...(semantic?{promptRequirements:{world:semantic.world,mode:semantic.mode,family:semantic.family,namedCast:semantic.namedCast}}:{})}}};
 }
 
 export async function generateHybridCreator(config,prompt,options={}){
