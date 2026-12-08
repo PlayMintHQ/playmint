@@ -108,8 +108,35 @@ async function pl(method, path, body, paidOperation = null) {
   return { status: res.status, data };
 }
 
+// Read-only provider diagnosis. Do not send balance, subscription or raw
+// upstream data to guests. Only the coarse state goes to the staging client.
+let balanceCache=null;
+async function pixelLabBalance(){
+ const now=Date.now();
+ if(balanceCache&&now-balanceCache.at<60000)return balanceCache.state;
+ let state='unknown',status=null,credits=null,generations=null,total=null,daily=null;
+ try{
+  const response=await fetch(API+'/balance',{headers:{Authorization:'Bearer '+(process.env.PIXELLAB_API_KEY||'').trim()},signal:AbortSignal.timeout(6000)});
+  status=response.status;
+  if(response.ok){
+   const data=await response.json();
+   const num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+   credits=num(data?.credits?.usd??data?.usd);
+   generations=num(data?.subscription?.generations);
+   total=num(data?.subscription?.total);
+   daily=num(data?.subscription?.daily_generations_remaining??data?.daily_generations_remaining);
+   // The documented balance may omit daily free generations: it cannot
+   // prove eligibility for a particular model or authorize paid spending.
+   if(credits>0||generations>0||daily>0)state='reported-balance';
+   else if(credits===0&&generations!==null&&generations<=0)state='reported-exhausted';
+  }
+ }catch{/* diagnostic failure must not change the original refusal */}
+ console.info(JSON.stringify({event:'playmint.pixellab.balance.v1',status,state,credits,generations,total,daily}));
+ balanceCache={at:now,state};
+ return state;
+}
 function upstreamError(res, status, data) {
-  if (status === 402) return res.status(503).json({ error: 'Animation is temporarily unavailable.', kind: 'billing' });
+  if (status === 402) return res.status(503).json({ error: 'PixelLab reports insufficient credits.', kind: 'billing', provider:'pixellab', providerStatus:402 });
   if (status === 401) return res.status(503).json({ error: 'Animation provider key rejected.', kind: 'unconfigured' });
   if (status === 429) return res.status(429).json({ error: 'Animation provider is busy, try again shortly.', kind: 'busy' });
   const detail=typeof data?.detail==='string'?data.detail:JSON.stringify(data?.detail||'');
@@ -140,6 +167,11 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'PIXELLAB_API_KEY is not configured on the server.', kind: 'unconfigured' });
   }
   try {
+    if(action==='provider-status'){
+      if(!staging)return respondPaidAiPaused(res);
+      // Same staging identity guard as creation; no account details are exposed.
+      return res.status(200).json({provider:'pixellab',balance:await pixelLabBalance()});
+    }
     // New staging-only sprite and text-animation routes. Both use the same
     // persistent admission and budget ledger as the existing providers.
     if (action === 'sprite' || action === 'text-start') {
@@ -165,7 +197,10 @@ export default async function handler(req, res) {
        settlement:r=>{const u=r?.data?.usage;const estimate=sprite&&accepted(r)&&u?.type==='usd'&&typeof u.usd==='number'&&Number.isFinite(u.usd)&&u.usd>=0&&u.usd<=ceiling/1e6?Math.ceil(u.usd*1e6):null;return {p_outcome:accepted(r)?'succeeded':'failed',p_estimate:estimate,p_failure_kind:accepted(r)?null:classifyGenerationError({status:r?.status})};},
        invoke:async attemptId=>({...await pl('POST','/'+model,payload,operation),budgetAttemptId:attemptId})
       })});
-      if(!accepted(r))return upstreamError(res,r?.status||502,r?.data);
+      if(!accepted(r)){
+        if(r?.status===402)await pixelLabBalance();
+        return upstreamError(res,r?.status||502,r?.data);
+      }
       if(sprite)return res.status(200).json({image:spriteBytes(r),usage:r.data.usage||null,model});
       return res.status(200).json({jobId:r.data.background_job_id,pollToken:issueStagingPollToken(r.data.background_job_id,tester,process.env,Date.now(),r.budgetAttemptId),status:'processing'});
     }
