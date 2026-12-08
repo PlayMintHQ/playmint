@@ -144,8 +144,8 @@ export default async function handler(req, res) {
       if (!isB64(image)) return res.status(400).json({ error: 'image must be a small base64 PNG.' });
       const r = await runGameAdmission({
         req, res, operation: action, identity: tester || (isGameAdmissionEnabled() ? await resolveAiIdentity(req) : null),
-        invoke: () => runBudgetedAttempt({
-          provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: staging?pixellabStagingCeiling(action):null,
+        invoke: (validationRun) => runBudgetedAttempt({
+          validationRun: staging?validationRun:undefined, provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: staging?pixellabStagingCeiling(action):null,
           ...(staging?{settlement:stagingSettlement}:{}),
           invoke: () => pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action),
         }),
@@ -178,8 +178,8 @@ export default async function handler(req, res) {
       };
       const r = await runGameAdmission({
         req, res, identity: id, operation: action, hasArt: (result) => result?.status === 200 && isJobId(result.data?.background_job_id),
-        invoke: () => runBudgetedAttempt({
-          provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: staging?pixellabStagingCeiling(action,frames.length):null, authorize,
+        invoke: (validationRun) => runBudgetedAttempt({
+          validationRun: staging?validationRun:undefined, provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: staging?pixellabStagingCeiling(action,frames.length):null, authorize,
           ...(staging?{settlement:stagingSettlement}:{}),
           invoke: () => pl('POST', '/animate-with-skeleton-v3', {
             description: description.trim(),
