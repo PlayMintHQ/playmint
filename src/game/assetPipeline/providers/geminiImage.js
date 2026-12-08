@@ -199,9 +199,11 @@ function addToSessionSpend(kind, estUsd) {
  * so it shows up in assetMeta.cost and the cost report; `estUsd` is an ESTIMATE.
  */
 export function recordExternalCall({ kind = 'animation', label, model, estUsd = 0, generations = null, elapsedMs = null }) {
-  if(kind!=='recovered')addToSessionSpend('animation', estUsd);
+  const known=typeof estUsd==='number'&&Number.isFinite(estUsd)&&estUsd>=0;
+  if(kind!=='recovered'&&known)addToSessionSpend(kind==='image'?'image':'animation', estUsd);
   if (!usageTally) return;
-  usageTally.estUsd += estUsd;
+  if(known)usageTally.estUsd += estUsd;
+  else usageTally.unknownCostCalls=(usageTally.unknownCostCalls||0)+1;
   usageTally.calls.push({
     at: new Date().toISOString(),
     kind,
@@ -212,7 +214,7 @@ export function recordExternalCall({ kind = 'animation', label, model, estUsd = 
     outputTokens: 0,
     thoughtsTokens: 0,
     ...(elapsedMs != null ? { elapsedMs } : {}),
-    estUsd: Math.round(estUsd * 10000) / 10000
+    estUsd: known?Math.round(estUsd * 10000) / 10000:null
   });
 }
 
