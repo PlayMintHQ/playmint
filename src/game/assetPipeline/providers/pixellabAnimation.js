@@ -150,7 +150,7 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
   while (performance.now() - t0 < timeoutMs) {
     if (isCancelled()) throw new PixelLabError('cancelled', 'cancelled');
     await sleep(3000);
-    const r = await post({ action: 'poll', jobId: started.jobId }, signal, false);
+    const r = await post({ action: 'poll', jobId: started.jobId, pollToken: started.pollToken }, signal, false);
     if (r.status === 'completed') { result = r; break; }
     if (r.status === 'failed') throw new PixelLabError(r.error || 'animation job failed', 'upstream');
   }
