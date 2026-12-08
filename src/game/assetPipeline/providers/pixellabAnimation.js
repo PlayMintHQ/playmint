@@ -182,7 +182,7 @@ export async function createPixelSprite({description,view,admission,isCancelled=
  const body={action:'sprite',description,view};
  const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
  const saved=await readRecovery(checkpoint,body);
- if(saved?.image){if(isCancelled())throw new PixelLabError('cancelled','cancelled');return {...saved,fromCheckpoint:true};}
+ if(saved?.image){if(isCancelled())throw new PixelLabError('cancelled','cancelled');recordExternalCall({kind:'recovered',label:'pixel-sprite',model:'create-image-pixflux',estUsd:0});return {...saved,fromCheckpoint:true};}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
  const r=await post(body,undefined,admission);
  if(typeof r.image!=='string'||!r.image.length)throw new PixelLabError('No sprite returned','bad-output');
@@ -199,7 +199,7 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
  const first=prepareHeroFrame(source),body={action:'text-start',firstFrame:b64(first),motion,frameCount};
  const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
  const saved=await readRecovery(checkpoint,body);
- if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');return decodeFrames(saved.images,{native:true});}
+ if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');const cells=await decodeFrames(saved.images,{native:true});recordExternalCall({kind:'recovered',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:0});return cells;}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
  onProgress('[ASSETS] PixelLab: '+motion+' animation...');
  const job=await post(body,undefined,admission);
