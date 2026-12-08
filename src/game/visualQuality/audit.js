@@ -77,7 +77,7 @@ export async function auditGeneratedSprites(images, slots, direction) {
     const metadata = slots[slot];
     if (!metadata || metadata.dropped || !images[slot]) continue;
     try {
-      const result = await inspectVisualSlot(images[slot], { slot, frames: metadata.frames, direction, chroma:/#00FF00/i.test(metadata.promptUsed||'')?'green':/#FF00FF/i.test(metadata.promptUsed||'')?'magenta':null });
+      const result = await inspectVisualSlot(images[slot], { slot, frames: metadata.frames, direction, chroma:metadata.provider==='pixellab'?null:/#00FF00/i.test(metadata.promptUsed||'')?'green':/#FF00FF/i.test(metadata.promptUsed||'')?'magenta':null });
       metadata.visualQuality = { ...result.report, directionKey };
       if (result.report.status === 'invalid') {
         delete images[slot];
