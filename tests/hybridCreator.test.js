@@ -296,9 +296,22 @@ test('native motion batches keep two jobs maximum, preserve ordered results, and
 });
 
 
-test('staging motion route uses a complete sheet for every art style without altering the production route',async()=>{
+test('motion routing preserves native retro clips and complete painted sheets without altering the production route',async()=>{
  const {motionRoute}=await import('../src/game/assetPipeline/motionRoute.js');
- for(const family of ['retro','illustrated','cinematic'])assert.equal(motionRoute({cloudflarePreview:true,pixelActors:family==='retro'}),'sheet');
+ for(const family of ['retro','illustrated','cinematic'])assert.equal(motionRoute({cloudflarePreview:true,pixelActors:family==='retro'}),family==='retro'?'native-clips':'sheet');
  assert.equal(motionRoute({cloudflarePreview:false,pixelActors:true}),'native-clips');
  assert.equal(motionRoute({cloudflarePreview:false,pixelActors:false}),'legacy');
+});
+
+
+test('overlap only an independent scene slot, preserving chest and actor dependencies and stopping after failure',async()=>{
+ const {overlapMotionWithScene}=await import('../src/game/assetPipeline/overlapSceneMotion.js');
+ const queue=['loot_chest_open','enemy','__props_grid__','floor','platform'];
+ const order=[];let motionStarted=false;
+ const output=await overlapMotionWithScene({queue,motion:async()=>{motionStarted=true;order.push('motion');await Promise.resolve();return 'verified motion';},runSlot:async slot=>{assert.equal(motionStarted,true);order.push(slot);}});
+ assert.equal(output,'verified motion');assert.deepEqual(order,['motion','floor']);assert.deepEqual(queue,['loot_chest_open','enemy','__props_grid__','platform']);
+ const refusal=Object.assign(Error('provider refused'),{kind:'safety'});let finished=false;
+ await assert.rejects(overlapMotionWithScene({queue,motion:async()=>{throw refusal},runSlot:async()=>{await Promise.resolve();finished=true;}}),e=>e===refusal);
+ assert.equal(finished,true);assert.deepEqual(queue,['loot_chest_open','enemy','__props_grid__']);
+ assert.equal(await overlapMotionWithScene({queue,motion:()=>42,runSlot:()=>assert.fail('dependent work scheduled')}),42);
 });
