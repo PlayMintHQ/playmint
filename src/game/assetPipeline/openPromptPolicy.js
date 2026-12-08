@@ -16,3 +16,15 @@ export function preserveSemanticSubject(design,slot,fallback,guard=''){
  const base=isSemanticDesign(design)&&typeof actual==='string'&&actual.trim()?actual:fallback;
  return [base,guard].filter(Boolean).join('; ');
 }
+
+// The normal creator requires an explicit runtime mode. The Auto art option,
+// if deliberately selected, may still infer the family from the description.
+export function openCreationRoute({aiEnabled=false,family}={}){
+ return {route:aiEnabled?'hybrid':'unavailable',family};
+}
+export function assertOpenCreationResult(result,{gameType,family,prompt}){
+ if(result?.gameType!==gameType||result?.artFamily!==family||result?.sourcePrompt!==prompt){
+  throw Object.assign(Error('Creation did not preserve the selected mode, style and description. No substitute game was launched.'),{kind:'asset-processing'});
+ }
+ return result;
+}

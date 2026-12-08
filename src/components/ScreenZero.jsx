@@ -3,6 +3,7 @@ import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
 import {withProjectilePowers} from '../game/combat/weaponProfiles.js';
 import { generateHybridCreator, getPreparedCandidates } from '../game/assetPipeline/hybridCreator.js';
+import {assertOpenCreationResult} from '../game/assetPipeline/openPromptPolicy.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
 import { resolveFamily } from '../game/visualQuality/families.js';
@@ -85,7 +86,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   const [modeChoice, setModeChoice] = useState(handoff?.mode?.key ?? (handoff ? null : undefined));
   const [needsMode, setNeedsMode] = useState(Boolean(handoff && !handoff.mode?.playable));
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
-  const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
+  const freeCreator = !libraryReview && !currentConfig?.remixParentTitle;
+  const modeOptions = freeCreator || modeChoice !== undefined ? { mode: selectedMode } : { suggestedMode: selectedMode };
   const [settingsByMode, setSettingsByMode] = useState({});
   const showCreationSettings = page === 'create' && !isOverlay && !currentConfig?.remixParentTitle;
   // Gameplay overrides are applied at boot, after cached or generated artwork
@@ -526,6 +528,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
 
   const processPrompt = async (input) => {
     const text = input.trim();
+    if(freeCreator && !findGameMode(selectedMode)?.playable){showToast('Select the game mode you want first.');return;}
+    if(freeCreator && !text){showToast('Describe your own game before generating.');return;}
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
@@ -544,8 +548,9 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
-        let config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(artFamilyChoice),allowSourcePreview:true,preparePartial:true,offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),resolveLibraryOnly:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),generatePartial:completeLibraryVisuals,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
+        let config=await generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,preparePartial:true,offlinePremium:true,universal:true,restoreExact:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),resolveLibraryOnly:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)}),generatePartial:completeLibraryVisuals,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:options=>generateOrRestoreAssets({...options,promptKey:makePromptKey(text,result.config.gameType)})});
         if(token.cancelled)return;
+        if(freeCreator)assertOpenCreationResult(config,{gameType:findGameMode(selectedMode).gameType,family:resolveFamily(artFamilyChoice,text),prompt:text});
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
@@ -890,36 +895,16 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         ) : (
           <>
             <section className="pm-beta-workbench">
-              <form className="pm-beta-prompt" onSubmit={handleGenerate}>
-                {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
-                <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
-                <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
-                  placeholder={remixBase ? 'What should change? Try “add dragon enemies”.' : useNativeCatalog ? 'A samurai crossing a misty forest…' : 'A samurai running through a futuristic Tokyo…'} />
-                {!isHome && !remixBase && (
-                  <div className="pm-beta-prompt-examples" role="group" aria-label="Example prompts">
-                    {useNativeCatalog ? offlineExamples.map(example=><button key={(example.world||example.family||'base')+'-'+example.mode} type="button" className="pm-beta-auto" title={example.prompt} onClick={()=>chooseNativeExample(example)}>{example.label}</button>) : PROMPT_EXAMPLES.map(({ label, prompt: example }) => (
-                      <button key={label} type="button" className="pm-beta-auto" title={example}
-                        onClick={() => setPrompt(example)}>{label}</button>
-                    ))}
-                  </div>
-                )}
-                {useNativeCatalog && <><p role="status">{hybridEnabled?'Universal prompt preview · library and cache first · missing artwork uses guarded AI.':'Universal prompt preview · individual library/cache resources first. Gemini is disabled in this deployment; missing slots are reported.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p>{partialReport&&<div style={{color:'var(--pm-text, #eee)',padding:'10px',border:'1px solid #786188',borderRadius:'12px'}}><strong>Source preparation report</strong><p>Setting: {partialReport.environment}{partialReport.environmentInferred?' (suggested, not explicitly requested)':''}. {partialReport.action?'Requested action: '+partialReport.action+'. ':''}</p><p>Prepared source candidates ({partialReport.ready.length}): {partialReport.ready.join(', ')}</p><p>Still unresolved ({partialReport.missing.length}): {partialReport.missing.join(', ')}</p>{partialReport.staticActors.map(a=><p key={a.subject}>{a.count} static atlas candidates for {a.subject}. Not verified as the requested character or usable as animated sheets.</p>)}<small>Prepared art is not a finished game or certified commercial art. No unrelated character substituted.</small></div>}<div className="pm-route__actions">{offlineExamples.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></div>}<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a></>}
-                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
-                {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && cacheOnly && <div role="status" className="pm-route__actions"><span>Cache only is on. No new artwork will be generated.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleCacheOnly}>Allow new AI artwork</button></div>}
-                {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
-                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
-                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
-              </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
                 <div className="pm-beta-section-heading">
                   <h2 id="pm-beta-modes"><IconGamepad /> Select game mode</h2>
-                  <button type="button" className="pm-beta-auto" aria-pressed={selectedMode === null}
-                    onClick={() => { setNeedsMode(false); setModeChoice(null); }}>Use prompt</button>
+                  {!freeCreator&&<button type="button" className="pm-beta-auto" aria-pressed={selectedMode === null}
+                    onClick={() => { setNeedsMode(false); setModeChoice(null); }}>Use prompt</button>}
                 </div>
-                {needsMode && <p role="status">This game mode is unavailable. Select a mode to continue.</p>}
+                {needsMode ? <p role="status">This game mode is unavailable. Select a mode to continue.</p> : freeCreator&&<p>Choose any available mode. Your description defines the world, not the gameplay mode.</p>}
                 <div className="pm-beta-mode-grid">
                   {playableModes.map(({ key, label, desc, art }) => (
-                    <button key={key} type="button" className="pm-beta-mode-card" aria-pressed={selectedMode === key}
+                    <button key={key} type="button" className="pm-beta-mode-card" disabled={isGenerating} aria-pressed={selectedMode === key}
                       onClick={() => { setNeedsMode(false); setModeChoice(key); setCatalogError('');setPartialReport(null); }}>
                       <img src={art} alt="" width="704" height="440" />
                       {selectedMode === key && <span className="pm-beta-mode-check"><IconCheck /></span>}
@@ -936,6 +921,26 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   </ul>
                 </details>
               </section>
+              <form className="pm-beta-prompt" onSubmit={handleGenerate}>
+                {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
+                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
+                <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
+                <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
+                  disabled={isGenerating} placeholder={remixBase ? 'What should change?' : 'Describe the world and characters you imagine, in your own words…'} />
+                {!freeCreator && !isHome && !remixBase && (
+                  <div className="pm-beta-prompt-examples" role="group" aria-label="Example prompts">
+                    {useNativeCatalog ? offlineExamples.map(example=><button key={(example.world||example.family||'base')+'-'+example.mode} type="button" className="pm-beta-auto" title={example.prompt} onClick={()=>chooseNativeExample(example)}>{example.label}</button>) : PROMPT_EXAMPLES.map(({ label, prompt: example }) => (
+                      <button key={label} type="button" className="pm-beta-auto" title={example}
+                        onClick={() => setPrompt(example)}>{label}</button>
+                    ))}
+                  </div>
+                )}
+                {useNativeCatalog && <><p role="status">{hybridEnabled?'Your description, selected mode and style are kept. Compatible library and cached art are reused first.':'New AI artwork is unavailable in this environment. Your description, mode and style are kept; compatible existing art may still be reused.'}</p>{catalogError&&<div role="alert" style={{color:'#ffb2b2'}}><p>{catalogError}</p>{partialReport&&<div style={{color:'var(--pm-text, #eee)',padding:'10px',border:'1px solid #786188',borderRadius:'12px'}}><strong>Source preparation report</strong><p>Setting: {partialReport.environment}{partialReport.environmentInferred?' (suggested, not explicitly requested)':''}. {partialReport.action?'Requested action: '+partialReport.action+'. ':''}</p><p>Prepared source candidates ({partialReport.ready.length}): {partialReport.ready.join(', ')}</p><p>Still unresolved ({partialReport.missing.length}): {partialReport.missing.join(', ')}</p>{partialReport.staticActors.map(a=><p key={a.subject}>{a.count} static atlas candidates for {a.subject}. Not verified as the requested character or usable as animated sheets.</p>)}<small>Prepared art is not a finished game or certified commercial art. No unrelated character substituted.</small></div>}{!freeCreator&&<div className="pm-route__actions">{offlineExamples.map(example=><button key={example.mode} type="button" className="pm-btn pm-btn-muted" onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div>}</div>}{!freeCreator&&<a href="/catalog-world-review" className="pm-btn pm-btn-muted">Play existing library worlds directly</a>}</>}
+                {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && cacheOnly && <div role="status" className="pm-route__actions"><span>Cache only is on. No new artwork will be generated.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleCacheOnly}>Allow new AI artwork</button></div>}
+                {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
+                {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
+                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&(!selectedMode||!prompt.trim()))}><IconRemix /> Generate</button>
+              </form>
               {isHome ? (
                 <>
                   <section className="pm-beta-coming" aria-labelledby="pm-beta-coming">
@@ -952,13 +957,13 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     </ul>
                   </section>
                   <div className="pm-beta-guest">
-                    <p>No account needed to generate and play.</p>
-                    {!useNativeCatalog && <button type="button" className="pm-btn pm-btn-muted" disabled={needsMode} onClick={(event) => generateRandom(undefined, event)} >{isPremiumFamily(artFamilyChoice) ? 'Generate premium world (AI)' : 'Quick Start'}</button>}
+                    <p>{hybridEnabled?'Test environment: sign in with the authorized tester account for new AI artwork.':'No account needed to generate and play.'}</p>
+                    {!freeCreator && !useNativeCatalog && <button type="button" className="pm-btn pm-btn-muted" disabled={needsMode} onClick={(event) => generateRandom(undefined, event)} >{isPremiumFamily(artFamilyChoice) ? 'Generate premium world (AI)' : 'Quick Start'}</button>}
                   </div>
                 </>
               ) : (
                 <>
-                  {!needsMode && !useNativeCatalog && <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} premium={isPremiumFamily(artFamilyChoice)} />}
+                  {!freeCreator && !needsMode && !useNativeCatalog && <QuickStartPicker key={selectedMode} mode={selectedMode} onPlay={generateRandom} premium={isPremiumFamily(artFamilyChoice)} />}
                   {showCreationSettings && (
                     <CreateGameSettings gameType={GAME_PRESETS[modeChoice]?.gameType} overrides={creationOverrides || {}}
                       onSetValue={(name, value) => setSettingsByMode(previous => ({

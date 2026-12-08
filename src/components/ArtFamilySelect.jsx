@@ -11,7 +11,7 @@ export default function ArtFamilySelect({ value, onChange, disabled = false, nat
         {!inGame && <option value="auto">Auto · use prompt</option>}
         {Object.entries(families).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
-      <small>{inGame ? 'Change the artwork of this game, using the original prompt. The mode and gameplay settings are kept. If matching artwork is unavailable, the current game is kept.' : 'Choose the art style for a written prompt or a world below. Premium worlds require a matching premium pack; original artwork is never silently labeled premium.'}</small>
+      <small>{inGame ? 'Change the artwork of this game, using the original prompt. The mode and gameplay settings are kept. If matching artwork is unavailable, the current game is kept.' : 'Choose your art style. Your selection is kept regardless of the description. Auto lets the description determine the style.'}</small>
       {!inGame && import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !hybridPreview && <small>{nativePreview ? 'Library-only preview: Retro, Illustrated and Cinematic candidates are available for the listed themes. No AI artwork. Artistic approval is pending.' : 'Test preview: new AI artwork is disabled.'}</small>}
     </fieldset>
   );

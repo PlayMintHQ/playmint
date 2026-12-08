@@ -27,3 +27,16 @@ test('native hit never calls paid generator',async()=>{
  const result=await generateHybridCreator(config,'A forest trail',{aiEnabled:true,generateNative:async()=>({native:true}),generateHybrid:async()=>{throw Error('unexpected paid call')}});
  assert.deepEqual(result,{native:true});
 });
+
+test('free creation does not launch a curated example even when the words match it',async()=>{
+ for(const gameType of ['runner','platformer','shooter'])for(const family of ['retro','illustrated','cinematic']){
+  const config={gameType,artFamilyChoice:family};
+  const prompt='A forest trail';
+  const images=Object.fromEntries([...premiumCoreSlots(gameType),'loot_chest','loot_chest_open'].map(s=>[s,{}]));
+  const result=await generateHybridCreator(config,prompt,{openCreation:true,aiEnabled:true,generateNative:async()=>{throw Error('Unexpected curated game')},generateHybrid:async options=>{
+   assert.equal(options.userPrompt,prompt);assert.equal(options.config.gameType,gameType);assert.equal(options.config.artFamily,family);
+   return {config:{...options.config},preloadedImages:images,assetMeta:{visualQuality:{coherence:{complete:true}}}};
+  }});
+  assert.equal(result.sourcePrompt,prompt);assert.equal(result.gameType,gameType);assert.equal(result.artFamily,family);
+ }
+});

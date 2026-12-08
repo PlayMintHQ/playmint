@@ -11,7 +11,7 @@ import {selectExpandedWorld,generateExpandedWorld,EXPANDED_WORLD_EXAMPLES} from 
 import { selectOfflinePremium,generateOfflinePremium,OFFLINE_PREMIUM_EXAMPLES } from './offlinePremiumCreator.js';
 import {resolveFamily} from '../visualQuality/families.js';
 import {selectCreatorCatalog,generateCatalogCreator,NATIVE_CREATOR_EXAMPLES} from './catalogCreator.js';
-import {exactCuratedPrompt,routeOpenPrompt} from './openPromptPolicy.js';
+import {exactCuratedPrompt,routeOpenPrompt,openCreationRoute,assertOpenCreationResult} from './openPromptPolicy.js';
 import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
 import {isCatalogWorldPreview} from './catalogWorldPreview.js';
@@ -55,16 +55,22 @@ export function hybridRoute(config,prompt,{native=true,aiEnabled=false,offlinePr
 }
 // The native candidate is allowed only on review surfaces. Every unmatched
 // prompt goes to the same guarded cache/library/provider pipeline, unchanged.
-async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,readAtlasIndex=readAtlasSceneryIndex,searchReport=null}={}){
+async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=false,offlinePremium=false,overrides,onProgress,cancelToken,generateExpanded=generateExpandedWorld,generateNative=generateCatalogCreator,generateOffline=generateOfflinePremium,generateHybrid,generatePartial,plan=planLibraryFirst,attachAtlas=attachAtlasVariants,attachVariants=attachContextualVariants,universal=false,compose=composePromptWorld,resolveOpen=resolveOpenPrompt,restoreExact,resolveLibraryOnly,qualifiedOnly=false,allowSourcePreview=false,preparePartial=false,openCreation=false,readAtlasIndex=readAtlasSceneryIndex,searchReport=null}={}){
  let choice=hybridRoute(config,prompt,{native,aiEnabled,offlinePremium,universal,qualifiedOnly,allowSourcePreview});
  let semantic=universal?analyzeUniversalPrompt(config,prompt):null;
- if(semantic&&preparePartial)choice=routeOpenPrompt(choice,{interactive:true,aiEnabled,family:semantic.family,exactExample:exactCuratedPrompt(config,prompt,semantic.family,[...NATIVE_CREATOR_EXAMPLES,...EXPANDED_WORLD_EXAMPLES,...OFFLINE_PREMIUM_EXAMPLES])||(!aiEnabled&&allowSourcePreview&&matchingSourcePreview(config,prompt))});
+ if(openCreation){
+  // Free creation never launches a curated example or an unverified source preview.
+  // Exact saved art and compatible individual library slots remain eligible.
+  allowSourcePreview=false;
+  choice=openCreationRoute({aiEnabled,family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt)});
+ }
+ if(!openCreation&&semantic&&preparePartial)choice=routeOpenPrompt(choice,{interactive:true,aiEnabled,family:semantic.family,exactExample:exactCuratedPrompt(config,prompt,semantic.family,[...NATIVE_CREATOR_EXAMPLES,...EXPANDED_WORLD_EXAMPLES,...OFFLINE_PREMIUM_EXAMPLES])||(!aiEnabled&&allowSourcePreview&&matchingSourcePreview(config,prompt))});
  // A modular scenery pack has placeholder actors. In paid staging, complete
  // the missing cast rather than returning that unrelated cast as a success.
  if(preparePartial&&!qualifiedOnly&&choice.route==='modular')choice={route:aiEnabled?'hybrid':'unavailable',family:semantic.family};
  if(cancelToken?.cancelled){const e=Error('Cancelled');e.cancelled=true;throw e;}
  let openBase=null;
- if(!qualifiedOnly&&universal&&native&&!preparePartial&&['unavailable','hybrid'].includes(choice.route)){
+ if(!openCreation&&!qualifiedOnly&&universal&&native&&!preparePartial&&['unavailable','hybrid'].includes(choice.route)){
   const open=await resolveOpen(semantic);
   if(open&&canComposePrompt(open)){
    try{openBase=await compose(config,open,{overrides,onProgress,cancelToken});semantic=open;choice={route:'modular',family:open.family,semantic};}
@@ -208,6 +214,7 @@ export async function generateHybridCreator(config,prompt,options={}){
  const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
  try{
   const result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
+  if(options.openCreation)assertOpenCreationResult(result,{gameType:config.gameType,family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt),prompt});
   return stampLibrarySearch(attachGenreQuality(result),search);
  }catch(error){if(search&&!error?.cancelled)error.librarySearch=search;throw error;}
 }

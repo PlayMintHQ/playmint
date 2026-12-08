@@ -47,3 +47,17 @@ test('semantic cache decisions can be recovered only for exact guarded requests'
  assert.equal(recoverJsonRequest('cache-match',null,false),false);
  assert.equal(recoverJsonRequest('cache-match','image',true),false);
 });
+
+import {openCreationRoute,assertOpenCreationResult} from '../src/game/assetPipeline/openPromptPolicy.js';
+test('free creation only routes through compatible cache/library and the guarded generator',()=>{
+ for(const family of ['retro','illustrated','cinematic']){
+  assert.deepEqual(openCreationRoute({family,aiEnabled:true}),{route:'hybrid',family});
+  assert.deepEqual(openCreationRoute({family,aiEnabled:false}),{route:'unavailable',family});
+ }
+});
+test('a different mode, style or description cannot launch as the requested game',()=>{
+ const req={gameType:'runner',family:'illustrated',prompt:'Une méduse dans une ville de verre'};
+ const result={gameType:req.gameType,artFamily:req.family,sourcePrompt:req.prompt};
+ assert.equal(assertOpenCreationResult(result,req),result);
+ for(const patch of [{gameType:'shooter'},{artFamily:'retro'},{sourcePrompt:'forest'}])assert.throws(()=>assertOpenCreationResult({...result,...patch},req),/preserve/);
+});
