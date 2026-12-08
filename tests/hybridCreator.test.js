@@ -246,3 +246,21 @@ test('free retro prompts use the full atlas only for an exact explicitly request
  }
  assert.equal(calls,3);
 });
+
+
+test('motion phase selection retains real ordered phases, including the first returned pose',async()=>{
+ const {selectMotionPhaseIndices}=await import('../src/game/assetPipeline/motionPhaseSelection.js');
+ // All four are delivered frames; frame 1 and 2 are identical. Dropping
+ // the first frame would lose the only large movement phase.
+ const d=[[0,.22,.22,.15],[.22,0,0,.03],[.22,0,0,.03],[.15,.03,.03,0]];
+ assert.deepEqual(selectMotionPhaseIndices(d,3),[0,1,3]);
+ assert.deepEqual(selectMotionPhaseIndices(d,2),[0,2]);
+ assert.equal(selectMotionPhaseIndices([[0,NaN],[NaN,0]],2),null);
+ assert.equal(selectMotionPhaseIndices([[0]],3),null);
+ const still=Array.from({length:4},()=>Array(4).fill(0));
+ const chosen=selectMotionPhaseIndices(still,3);
+ assert.equal(chosen.length,3);assert.equal(new Set(chosen).size,3);
+ // A downstream motion gate still rejects these static poses.
+ const {motionEvidence}=await import('../src/game/visualQuality/questPremium.js');
+ assert.equal(motionEvidence(chosen.map((x,i)=>still[x][chosen[(i+1)%3]]),3).pass,false);
+});
