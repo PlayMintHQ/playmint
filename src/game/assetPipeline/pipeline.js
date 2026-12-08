@@ -4,7 +4,7 @@ import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attac
 import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
 import {runClipBatch} from './clipBatch.js';
 import {motionRoute} from './motionRoute.js';
-import {overlapMotionWithScene} from './overlapSceneMotion.js';
+import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -147,6 +147,7 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
   const budgetLeft = () => runState.imageCalls < (runState.maxImageCalls ?? Infinity);
   for (let attempt = 1; attempt <= maxAttemptsPerProvider; attempt++) {
     if (runState.cancelToken?.cancelled) throw cancelledError();
+    if(runState.skipError)throw runState.skipError;
     if (!budgetLeft()) {
       onProgress(`[COST] Gemini call budget reached — "${slot}" will not be generated.`, null);
       break;
@@ -760,7 +761,7 @@ async function generateAssetsInRun({
   const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
   const pixelRole=slot=>pixelActors&&['player','enemy','boss'].includes(slot);
   const animationRoute=motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors});
-  const pixelOptions={admission,isCancelled:()=>!!cancelToken?.cancelled,onProgress:text=>onProgress(text,null)};
+  const pixelOptions={admission,isCancelled:()=>!!cancelToken?.cancelled||fatal,onProgress:text=>onProgress(text,null)};
   let worldReference = null;
   let legacyReferenceUsed = false;
   const compactReference = image => {
@@ -2375,28 +2376,38 @@ async function generateAssetsInRun({
   // Existing compatible cached actors use the same validated motion contract.
   // Targeted edits keep their existing isolated slot workflow.
   const earlyActorGate=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!motionTargets&&requiredActorStages(runState.gameType).length);
-  if(earlyActorGate){
-    report('[ASSETS] Validating required characters and animations before remaining world assets.');
-    const overlap=motion=>animationRoute==='native-clips'&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW?overlapMotionWithScene({queue,motion,runSlot,cancelled:()=>!!cancelToken?.cancelled}):motion();
-    await runRequiredActorStages({mode:runState.gameType,queue,runSlot:slot=>slot==='player_sheet'?overlap(()=>runSlot(slot)):runSlot(slot),cancelled:()=>!!cancelToken?.cancelled,
-      validate:async ({role,actionMotion})=>{
-        if(runState.skipError)throw runState.skipError;
-        if(role==='player'&&runState.gameType!=='shooter'&&!meta.player?.motionVerified)
-          throw Object.assign(new Error('Hero animation did not pass; remaining artwork requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
-        if(actionMotion)await overlap(()=>runActionMotion(role));
-      }
+  const validateActor=async ({role,actionMotion})=>{
+    if(runState.skipError)throw runState.skipError;
+    if(role==='player'&&runState.gameType!=='shooter'&&!meta.player?.motionVerified)
+      throw Object.assign(new Error('Hero animation did not pass; remaining artwork requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
+    if(actionMotion)await runActionMotion(role);
+  };
+  const executeSlot=async item=>{
+    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    if(runState.skipError)throw runState.skipError;
+    if(item==='__props_grid__')await runPropsGrid(activeGrid);
+    else await runSlot(item);
+    if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
+    if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass; remaining upgrade requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
+  };
+  if(earlyActorGate&&!boundedQuestUpgrade){
+    report('[ASSETS] Creating character motion and independent scene artwork in parallel.');
+    await runWorldWorkers({
+      queue,actorSlots:requiredActorStages(runState.gameType).flatMap(stage=>stage.slots),
+      runActors:(actorQueue,stopped)=>runRequiredActorStages({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped}),
+      runScene:executeSlot,
+      dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
+      shouldStop:()=>!!cancelToken?.cancelled,
+      onFailure:error=>{fatal=true;runState.skipError??=error;},
+      concurrency
     });
+  }else{
+    if(earlyActorGate)await runRequiredActorStages({mode:runState.gameType,queue,runSlot:executeSlot,validate:validateActor,cancelled:()=>!!cancelToken?.cancelled});
+    const workers=Array.from({length:Math.min(anchorEnabled?1:concurrency,queue.length)},async()=>{
+      while(queue.length&&!fatal&&!cancelToken?.cancelled)await executeSlot(queue.shift());
+    });
+    await Promise.all(workers);
   }
-  const workers = Array.from({ length: Math.min(anchorEnabled ? 1 : concurrency, queue.length) }, async () => {
-    while (queue.length > 0 && !fatal && !cancelToken?.cancelled) {
-      const item = queue.shift();
-      if (item === '__props_grid__') await runPropsGrid(activeGrid);
-      else await runSlot(item);
-      if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
-      if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass; remaining upgrade requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
-    }
-  });
-  await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
   if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Runner animation did not pass the movement check.'),{kind:'animation-quality',slot:'player_sheet'});
   if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
