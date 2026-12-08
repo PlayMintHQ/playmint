@@ -36,3 +36,17 @@ export function fetchWithGameAdmission(url, options, admission) {
     return response;
   });
 }
+
+
+// Read the session once for the whole creation. Re-acquiring the Supabase
+// cross-tab auth lock before every image, review and animation can stall mobile.
+export async function authForCreation(run,readAuth,{timeoutMs=8000}={}){
+ const read=()=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Object.assign(Error('Session verification timed out.'),{kind:'auth'})),timeoutMs);
+  Promise.resolve().then(readAuth).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+ });
+ if(!run||typeof run!=='object')return read();
+ if(run.authorization!==undefined)return run.authorization?{Authorization:run.authorization}:{};
+ run.authHeaderPromise??=read();
+ return run.authHeaderPromise;
+}
