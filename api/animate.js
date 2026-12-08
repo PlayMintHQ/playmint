@@ -152,13 +152,21 @@ export default async function handler(req, res) {
       const operation=sprite?'image':'start',model=sprite?'create-image-pixflux':'animate-with-text-v3';
       const payload=sprite?{description:description.trim(),image_size:{width:128,height:128},view:view==='side'?'side':'high top-down',direction:'east',no_background:true,seed:0}:{first_frame:{type:'base64',base64:firstFrame,format:'png'},action:motions[motion],frame_count:frameCount,no_background:true,seed:0,enhance_prompt:false};
       const ceiling=sprite?15000:45000;
-      const accepted=r=>sprite?r?.status===200&&typeof r.data?.image?.base64==='string':[200,202].includes(r?.status)&&isJobId(r.data?.background_job_id);
-      const r=await runGameAdmission({req,res,identity:tester,operation,hasArt:accepted,invoke:validationRun=>runBudgetedAttempt({validationRun,provider:'pixellab',operation,model,ceiling,
+      const spriteBytes=r=>{
+       const encoded=r?.data?.image?.base64;
+       if(typeof encoded!=='string')return null;
+       const bare=encoded.replace(/^data:image\/png;base64,/,'');
+       if(!isB64(bare))return null;
+       const header=Buffer.from(bare.slice(0,40),'base64');
+       return header.length>=24&&header.subarray(0,8).toString('hex')==='89504e470d0a1a0a'&&header.toString('ascii',12,16)==='IHDR'&&header.readUInt32BE(16)===128&&header.readUInt32BE(20)===128?bare:null;
+      };
+      const accepted=r=>sprite?r?.status===200&&!!spriteBytes(r):[200,202].includes(r?.status)&&isJobId(r.data?.background_job_id);
+      const r=await runGameAdmission({req,res,identity:tester,operation,hasArt:accepted,invoke:validationRun=>runBudgetedAttempt({validationRun,provider:'pixellab',operation:'start',model,ceiling,
        settlement:r=>{const u=r?.data?.usage;const estimate=sprite&&accepted(r)&&u?.type==='usd'&&typeof u.usd==='number'&&Number.isFinite(u.usd)&&u.usd>=0&&u.usd<=ceiling/1e6?Math.ceil(u.usd*1e6):null;return {p_outcome:accepted(r)?'succeeded':'failed',p_estimate:estimate,p_failure_kind:accepted(r)?null:classifyGenerationError({status:r?.status})};},
        invoke:()=>pl('POST','/'+model,payload,operation)
       })});
       if(!accepted(r))return upstreamError(res,r?.status||502,r?.data);
-      if(sprite){const image=r.data.image.base64.replace(/^data:image\\/png;base64,/,'');if(!isB64(image))return res.status(502).json({kind:'bad-output',error:'Invalid sprite response.'});return res.status(200).json({image,usage:r.data.usage||null,model});}
+      if(sprite)return res.status(200).json({image:spriteBytes(r),usage:r.data.usage||null,model});
       return res.status(200).json({jobId:r.data.background_job_id,pollToken:issueStagingPollToken(r.data.background_job_id,tester),status:'processing'});
     }
 
