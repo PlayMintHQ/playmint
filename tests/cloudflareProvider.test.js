@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudflareDimensions,prepareCloudflareRequest,executeCloudflareRequest,cloudflareSettlement,CF_IMAGE_MODEL,CF_TEXT_MODEL} from '../server/cloudflareAi.js';
+import {cloudflareDimensions,prepareCloudflareRequest,executeCloudflareRequest,cloudflareSettlement,cloudflareWireRequest,cloudflareFailureDetails,CF_IMAGE_MODEL,CF_TEXT_MODEL} from '../server/cloudflareAi.js';
 const env={CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only'};
 const fakePng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2YAAAAASUVORK5CYII=';
 test('FLUX dimensions and multipart references follow the model contract',()=>{
@@ -19,4 +19,19 @@ test('image and structured text result adaptation, no live provider calls',async
  assert.deepEqual(JSON.parse(structured.text),{ok:true});assert.equal(cloudflareSettlement(structured).p_estimate,13);
  await assert.rejects(executeCloudflareRequest(p,{env,fetcher:async()=>new Response('{}',{status:429})}),e=>e.kind==='quota');
  await assert.rejects(executeCloudflareRequest(p,{env:{},fetcher:async()=>{throw Error('not called');}}),e=>e.kind==='no-key');
+});
+
+test('actual wire multipart includes correct boundary, CRLF and reconstructible fields',async()=>{
+ const p=prepareCloudflareRequest({action:'image',prompt:'An African city with monsters',aspectRatio:'16:9',referenceImageDataUrls:['data:image/png;base64,'+fakePng]});
+ const wire=await cloudflareWireRequest(p);
+ assert.match(wire.contentType,/^multipart\/form-data; boundary=/);
+ assert.equal(wire.body.subarray(-2).toString(),'\r\n');
+ const form=await new Response(wire.body,{headers:{'Content-Type':wire.contentType}}).formData();
+ assert.equal(form.get('prompt'),'An African city with monsters');assert.equal(form.get('width'),'1024');assert.equal(form.get('height'),'576');
+ assert.equal(Buffer.from(await form.get('input_image_0').arrayBuffer()).toString('base64'),fakePng);
+ assert.deepEqual(cloudflareDimensions('8:1','1K'),{width:1024,height:256});
+});
+test('provider rejection logs safe code and category, never raw values',async()=>{
+ const d=await cloudflareFailureDetails(new Response(JSON.stringify({errors:[{code:5006,message:"required properties at '/' are 'multipart'; secret: example"}]})));
+ assert.deepEqual(d,{codes:[5006],categories:['multipart']});assert.ok(!JSON.stringify(d).includes('secret'));
 });

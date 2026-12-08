@@ -13,7 +13,7 @@ export function cloudflareDimensions(aspect='1:1',size='1K'){
  const match=String(aspect||'1:1').match(/^(\d{1,2}):(\d{1,2})$/);
  if(!match||+match[1]<1||+match[2]<1)throw fail('invalid-request',400);
  const ratio=+match[1]/+match[2],edge=({'0.5K':512,'1K':1024,'2K':1536,'4K':1536})[size||'1K'];
- if(!edge||ratio<.25||ratio>4)throw fail('invalid-request',400);
+ if(!edge||ratio<.125||ratio>8)throw fail('invalid-request',400);
  const align=x=>Math.max(256,Math.round(x/64)*64);
  return {width:align(edge*Math.min(1,ratio)),height:align(edge*Math.min(1,1/ratio))};
 }
@@ -37,7 +37,7 @@ export function prepareCloudflareRequest({action,prompt,aspectRatio,imageSize,re
   refs.forEach((src,i)=>{const r=pngInput(src,511);tiles+=tile(r.w,r.h);bytes+=r.bytes.length;form.append('input_image_'+i,new Blob([r.bytes],{type:'image/png'}),'reference-'+i+'.png');});
   if(bytes>2600000)throw fail('invalid-request',400);
   const estimate=287*tile(width,height)+59*tiles;
-  return {action,model:CF_IMAGE_MODEL,path:'/run/'+CF_IMAGE_MODEL,body:form,estimate,ceiling:Math.ceil(estimate*1.25)};
+  return {action,model:CF_IMAGE_MODEL,path:'/run/'+CF_IMAGE_MODEL,body:form,estimate,ceiling:Math.ceil(estimate*1.25),diagnostic:{width,height,references:refs.length,promptChars:prompt.length,referenceBytes:bytes}};
  }
  if(action!=='json')throw fail('invalid-request',400);
  const schema=responseSchema?JSON.stringify(responseSchema):'';
@@ -60,17 +60,41 @@ function imageMime(data){
  if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')return 'image/webp';
  throw fail('no-image',502);
 }
+// Serialize once and send an explicit Content-Type boundary matching the bytes.
+// This also avoids relying on the hosting runtime's implicit FormData encoding.
+export async function cloudflareWireRequest(request){
+ if(request.action==='json')return {body:request.body,contentType:'application/json'};
+ const serialized=new Response(request.body);
+ const contentType=serialized.headers.get('content-type');
+ if(!contentType?.includes('boundary='))throw fail('invalid-request',400);
+ let body=Buffer.from(await serialized.arrayBuffer());
+ if(body.subarray(-2).toString()!=='\r\n')body=Buffer.concat([body,Buffer.from('\r\n')]);
+ return {body,contentType};
+}
+// Record numeric provider codes and fixed diagnostic categories only. No raw
+// error body, prompt, references, credentials, or account ID are logged.
+export async function cloudflareFailureDetails(res){
+ let data=null;
+ try{const raw=await res.text();if(raw.length<=32000)data=JSON.parse(raw);}catch{}
+ const errors=Array.isArray(data?.errors)?data.errors.slice(0,8):[];
+ const codes=errors.map(e=>Number(e?.code)).filter(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999);
+ const message=errors.map(e=>typeof e?.message==='string'?e.message:'').join(' ').slice(0,4000);
+ const rules=[['multipart',/multipart|boundary|form.data/i],['dimensions',/\bwidth\b|\bheight\b|dimension|resolution/i],['reference',/input_image|reference image|image size|image format|decode image/i],['prompt-length',/prompt.{0,50}(?:long|length|token|limit)|token.{0,50}(?:maximum|limit|exceed)/i],['model',/model.{0,50}(?:unavailable|not found|unsupported)/i],['permission',/permission|unauthoriz|authentication/i],['billing',/credit|billing|payment/i],['quota',/quota|rate limit|neurons/i],['safety',/safety|moderation|policy violation/i]];
+ return {codes,categories:rules.filter(([,re])=>re.test(message)).map(([key])=>key)};
+}
 export async function executeCloudflareRequest(request,{env=process.env,fetcher=globalThis.fetch}={}){
  const account=env.CLOUDFLARE_ACCOUNT_ID,token=env.CLOUDFLARE_API_TOKEN;
  if(!/^[a-f0-9]{32}$/.test(account||'')||!String(token||'').trim())throw fail('no-key',503);
- const headers={Authorization:'Bearer '+token};
- if(request.action==='json')headers['Content-Type']='application/json';
+ const wire=await cloudflareWireRequest(request);
+ const headers={Authorization:'Bearer '+token,'Content-Type':wire.contentType,Accept:'application/json'};
  let res;
- try{res=await fetcher('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai'+request.path,{method:'POST',headers,body:request.body,redirect:'error',signal:AbortSignal.timeout(55000)});}
+ try{res=await fetcher('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai'+request.path,{method:'POST',headers,body:wire.body,redirect:'error',signal:AbortSignal.timeout(55000)});}
  catch(e){throw fail(e?.name==='TimeoutError'?'timeout':'network',e?.name==='TimeoutError'?504:502);}
  if(!res.ok){
-  // Error text is not logged or returned. Use provider HTTP class only.
-  throw fail(res.status===402?'billing':res.status===429?'quota':res.status===401||res.status===403?'auth':res.status===400||res.status===422?'invalid-request':res.status===404?'model-unavailable':'network',res.status);
+  const details=await cloudflareFailureDetails(res);
+  console.warn('[Cloudflare request rejected]',{status:res.status,model:request.model,...request.diagnostic,...details});
+  const kind=details.categories.includes('safety')?'safety':details.categories.includes('billing')?'billing':res.status===402?'billing':res.status===429?'quota':res.status===401||res.status===403?'auth':res.status===400||res.status===422?'invalid-request':res.status===404?'model-unavailable':'network';
+  throw fail(kind,res.status);
  }
  let payload;
  try{payload=await res.json();}catch{throw fail('bad-output',502);}
