@@ -10,7 +10,7 @@ import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderRes
 
 import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
-import { cloudflareStagingSelected, geminiPaidAiIsPaused, respondPaidAiPaused, isHybridStagingTester } from '../server/paidAiPolicy.js';
+import { cloudflareStagingSelected, geminiPaidAiIsPaused, respondPaidAiPaused, stagingCreationAllowed } from '../server/paidAiPolicy.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
@@ -219,7 +219,7 @@ export default async function handler(req, res) {
 
 
   const identity = await resolveAiIdentity(req);
-  if(isHybridStagingPreview()&&!isHybridStagingTester(identity))return res.status(403).json({kind:'paused',error:'Approved staging test account required.'});
+  if(isHybridStagingPreview()&&!stagingCreationAllowed(identity))return res.status(403).json({kind:'game-admission-unavailable',error:'Creation identity could not be verified.'});
   const { isAuth, userId, ip } = identity;
   const rateLimitKey = isAuth ? `user:${userId}` : `ip:${ip}`;
   const isImage = action === 'image';
