@@ -3,6 +3,7 @@ import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
 import {runClipBatch} from './clipBatch.js';
+import {motionRoute} from './motionRoute.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -757,6 +758,7 @@ async function generateAssetsInRun({
   const anchorEnabled = anchorPremiumPack && isCoherentFamily(artFamily);
   const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
   const pixelRole=slot=>pixelActors&&['player','enemy','boss'].includes(slot);
+  const animationRoute=motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors});
   const pixelOptions={admission,isCancelled:()=>!!cancelToken?.cancelled,onProgress:text=>onProgress(text,null)};
   let worldReference = null;
   let legacyReferenceUsed = false;
@@ -1391,12 +1393,12 @@ async function generateAssetsInRun({
         if (pfReview && pfReview.sameCharacter === false) return null;
         const pfMirrored = !!(pfReview && pfReview.facingRight === false);
         let pfMeta = verdict.framesMeta;
-        let finalSheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: pfMirrored, framesMeta: pfMeta });
+        let finalSheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: pfMirrored, framesMeta: pfMeta, pixelated:artFamily==='retro' });
         // Same run-cycle gate as the sheet rungs: drop the worst frame (≤2, ≥4 kept).
         let pfCycle = finalSheet ? shippedCycleIssue(finalSheet) : null;
         for (let k = 0; finalSheet && pfCycle && k < 2 && (pfMeta.runFrameCount ?? keptCells.length) - 1 >= 4; k++) {
           ({ cells: keptCells, meta: pfMeta } = dropRunFrame(keptCells, pfMeta, pfCycle.worst));
-          finalSheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: pfMirrored, framesMeta: pfMeta });
+          finalSheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: pfMirrored, framesMeta: pfMeta, pixelated:artFamily==='retro' });
           pfCycle = finalSheet ? shippedCycleIssue(finalSheet) : null;
         }
         return finalSheet && { sheet: finalSheet, review: pfReview, mirrored: pfMirrored, calls };
@@ -1432,7 +1434,8 @@ async function generateAssetsInRun({
       // missing key / empty credit never makes a game worse than before.
       // PM_ANIM_PROVIDER='gemini' disables it.
       const animOff = (() => { try { return localStorage.getItem('PM_ANIM_PROVIDER') === 'gemini'; } catch { return false; } })();
-      const pixelTrial=cfSheet&&pixelActors;
+      const pixelTrial=cfSheet&&animationRoute==='native-clips';
+      if(animationRoute==='sheet')report('[ASSETS] Drawing complete hero motion sheet from the verified character reference.');
       let pixellabAnimated = false;
       const tryPixellabSheet = async () => {
         for (let attemptNo = 1; attemptNo <= (pixelTrial?1:2); attemptNo++) {
@@ -1467,7 +1470,7 @@ async function generateAssetsInRun({
         }
         return null;
       };
-      if ((pixelTrial||acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro')) && (pixelTrial||!animOff) && (pixelTrial||!pixellabUnavailable) && baseSrc) {
+      if (animationRoute!=='sheet' && (pixelTrial||acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro')) && (pixelTrial||!animOff) && (pixelTrial||!pixellabUnavailable) && baseSrc) {
         try {
           const r = await tryPixellabSheet();
           if (r) {
@@ -1841,7 +1844,7 @@ async function generateAssetsInRun({
         if (baseCanvas) keptCells = lockPalette(keptCells, baseCanvas);
         if(cfSheet&&anchorEnabled&&(!Number.isInteger(shipMeta.idleFrameIndex)||!Number.isInteger(shipMeta.jumpFrameIndex))){lastIssue='missing required idle or jump';dbg.scorerIssue=lastIssue;continue;}
         mirrored = !!(review && review.facingRight === false);
-        sheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: mirrored, framesMeta: shipMeta });
+        sheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: mirrored, framesMeta: shipMeta, pixelated:artFamily==='retro' });
         // Run-cycle gate on the strip that will actually ship (2026-11-05): a
         // frame at another scale or head height pops once per loop. Drop the worst
         // frame (at most twice, never below 4 run frames) and re-check.
@@ -1851,7 +1854,7 @@ async function generateAssetsInRun({
           report(`[ASSETS] Run cycle ${cycle.issue} — dropping frame ${cycle.worst + 1}...`);
           ({ cells: keptCells, meta: shipMeta } = dropRunFrame(keptCells, shipMeta, cycle.worst));
           verdict = { ...verdict, dropped: (verdict.dropped || 0) + 1 };
-          sheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: mirrored, framesMeta: shipMeta });
+          sheet = await finalizeSheetFrames(keptCells, activeSpec, { mirror: mirrored, framesMeta: shipMeta, pixelated:artFamily==='retro' });
           cycle = sheet ? shippedCycleIssue(sheet) : null;
         }
         if (cycle) dbg.cycleIssue = cycle.issue;
@@ -2280,7 +2283,8 @@ async function generateAssetsInRun({
       const sheetSpec={canvas:{width:768,height:1024},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
       report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
       let raw, nativeCells;
-      if(pixelRole(slot)){
+      const nativeMotion=pixelRole(slot)&&animationRoute==='native-clips';
+      if(nativeMotion){
         const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount,onProgress:()=>{}});
         // Each action comes from a distinct actual clip. Reuse the already
         // verified run frames for the side hero, rather than paying twice.
@@ -2309,7 +2313,7 @@ async function generateAssetsInRun({
       if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw motionError('Incomplete '+slot+' animation sheet');
       const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout,anchor:overhead?'center':'feet',pixelated:artFamily==='retro'});
       if(!sheet)throw motionError('Missing '+slot+' animation frames');
-      const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma:pixelRole(slot)?null:chroma});
+      const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma:nativeMotion?null:chroma});
       const cells=sliceSheetFrames(check.image,sheet.frames);
       const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
       if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12))||1-maskIoU(cells[7],cells[8])<.035)throw motionError('Invalid or static '+slot+' movement or attack');
@@ -2324,7 +2328,7 @@ async function generateAssetsInRun({
         meta.player={...meta.player,motionVerified:true,frames:{...original,cols,rows,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:[n+6,n+7,n+8],attack:[n,n+1,n+2],hurt:[n+4,n+5]}},actionMotionVerified:true,motionAttempts:raw.attempts};
       }else{
         preloadedImages[slot]=check.image;
-        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:pixelRole(slot)?'pixellab':'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
+        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:nativeMotion?'pixellab':'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,...(raw.upstreamProvider?{motionUpstreamProvider:raw.upstreamProvider}:{}),promptUsed:request};
       }
       } catch(err) {
         if(err?.cancelled||err?.kind)throw err;
