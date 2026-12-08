@@ -35,3 +35,10 @@ test('provider rejection logs safe code and category, never raw values',async()=
  const d=await cloudflareFailureDetails(new Response(JSON.stringify({errors:[{code:5006,message:"required properties at '/' are 'multipart'; secret: example"}]})));
  assert.deepEqual(d,{codes:[5006],categories:['multipart']});assert.ok(!JSON.stringify(d).includes('secret'));
 });
+
+test('Cloudflare code 3030 is treated conservatively as a content refusal, not a transient request error',async()=>{
+ const p=prepareCloudflareRequest({action:'image',prompt:'An original character animation'});
+ let calls=0;
+ await assert.rejects(executeCloudflareRequest(p,{env,fetcher:async()=>{calls++;return new Response(JSON.stringify({errors:[{code:3030,message:'Your output has been flagged.'}]}),{status:400});}}),e=>e.kind==='safety');
+ assert.equal(calls,1);
+});

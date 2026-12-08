@@ -768,7 +768,7 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
   try {
     return await generateAndCache({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost, admission });
   } catch (err) {
-    if (err?.cancelled) throw err;
+    if (err?.cancelled || classifyGenerationError(generationFailureCause(err))==='safety') throw err;
     console.warn('[AssetCache] Fresh generation failed — using built-in theme art:', err?.message || err);
     return buildFallbackBoot({
       config, onProgress, reason: describeFailure(err), failureKind: classifyGenerationError(generationFailureCause(err))

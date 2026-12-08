@@ -79,7 +79,7 @@ export async function cloudflareFailureDetails(res){
  const errors=Array.isArray(data?.errors)?data.errors.slice(0,8):[];
  const codes=errors.map(e=>Number(e?.code)).filter(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999);
  const message=errors.map(e=>typeof e?.message==='string'?e.message:'').join(' ').slice(0,4000);
- const rules=[['multipart',/multipart|boundary|form.data/i],['dimensions',/\bwidth\b|\bheight\b|dimension|resolution/i],['reference',/input_image|reference image|image size|image format|decode image/i],['prompt-length',/prompt.{0,50}(?:long|length|token|limit)|token.{0,50}(?:maximum|limit|exceed)/i],['model',/model.{0,50}(?:unavailable|not found|unsupported)/i],['permission',/permission|unauthoriz|authentication/i],['billing',/credit|billing|payment/i],['quota',/quota|rate limit|neurons/i],['safety',/safety|moderation|policy violation/i]];
+ const rules=[['multipart',/multipart|boundary|form.data/i],['dimensions',/\bwidth\b|\bheight\b|dimension|resolution/i],['reference',/input_image|reference image|image size|image format|decode image/i],['prompt-length',/prompt.{0,50}(?:long|length|token|limit)|token.{0,50}(?:maximum|limit|exceed)/i],['model',/model.{0,50}(?:unavailable|not found|unsupported)/i],['permission',/permission|unauthoriz|authentication/i],['billing',/credit|billing|payment/i],['quota',/quota|rate limit|neurons/i],['safety',/safety|moderation|policy violation|(?:prompt|output|image|content) (?:has been|was|is) flagged|copyright or\s*public personas/i]];
  return {codes,categories:rules.filter(([,re])=>re.test(message)).map(([key])=>key)};
 }
 export async function executeCloudflareRequest(request,{env=process.env,fetcher=globalThis.fetch}={}){
@@ -93,7 +93,7 @@ export async function executeCloudflareRequest(request,{env=process.env,fetcher=
  if(!res.ok){
   const details=await cloudflareFailureDetails(res);
   console.warn('[Cloudflare request rejected]',{status:res.status,model:request.model,...request.diagnostic,...details});
-  const kind=details.categories.includes('safety')?'safety':details.categories.includes('billing')?'billing':res.status===402?'billing':res.status===429?'quota':res.status===401||res.status===403?'auth':res.status===400||res.status===422?'invalid-request':res.status===404?'model-unavailable':'network';
+  const kind=(details.codes.includes(3030)||details.categories.includes('safety'))?'safety':details.categories.includes('billing')?'billing':res.status===402?'billing':res.status===429?'quota':res.status===401||res.status===403?'auth':res.status===400||res.status===422?'invalid-request':res.status===404?'model-unavailable':'network';
   throw fail(kind,res.status);
  }
  let payload;
