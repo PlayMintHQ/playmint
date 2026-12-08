@@ -96,3 +96,12 @@ test('validation cost trace correlates exact runs without leaking the raw run id
  assert.equal(validationCostRecord({...base,runId:'arbitrary-user-data'}),null);
  assert.notEqual(validationCostRecord({...base,runId:'12345678-1234-1234-1234-123456789abd'}).run,ok.run);
 });
+
+ test('shared Cloudflare quota stops the current creation before additional art or QA requests',async()=>{
+ const {stopsImageRun,stopsSharedQuota,generationFailureMessage}=await import('../src/game/assetPipeline/generationErrors.js');
+ const request=prepareCloudflareRequest({action:'json',prompt:'A city'});
+ let refusal;try{await executeCloudflareRequest(request,{env,fetcher:async()=>new Response(JSON.stringify({errors:[{code:4006,message:'Account quota exceeded'}]}),{status:429})})}catch(e){refusal=e;}
+ assert.equal(refusal?.kind,'quota');assert.equal(stopsImageRun(refusal,true),true);assert.equal(stopsSharedQuota({cause:refusal},true),true);
+ assert.equal(stopsImageRun(refusal,false),false);assert.equal(stopsSharedQuota({kind:'network'},true),false);
+ assert.match(generationFailureMessage('quota'),/separate from your PlayMint creation allowance/);
+ });
