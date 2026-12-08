@@ -2,6 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,requiredActorStages} from './actorStages.js';
+import {runClipBatch} from './clipBatch.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -1440,8 +1441,7 @@ async function generateAssetsInRun({
           try {
             if(pixelTrial){
               const source=baseCanvas||preloadedImages.player;
-              const run=await animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8});
-              const jump=await animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4});
+              const [run,jump]=await runClipBatch([{name:'run',run:()=>animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8,onProgress:()=>{}})},{name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:()=>{}})}],{cancelled:pixelOptions.isCancelled,onBatch:names=>report('[MOTION] player: '+names.join(' + '))});
               res={cells:[...run,prepareHeroFrame(source),jump[2]]};
             }else res = await animateHeroRun(baseCanvas || baseSrc, {
               admission,
@@ -2281,7 +2281,7 @@ async function generateAssetsInRun({
       report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
       let raw, nativeCells;
       if(pixelRole(slot)){
-        const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount});
+        const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount,onProgress:()=>{}});
         // Each action comes from a distinct actual clip. Reuse the already
         // verified run frames for the side hero, rather than paying twice.
         const phases=(cells,count)=>{
@@ -2291,10 +2291,13 @@ async function generateAssetsInRun({
           if(!chosen)throw Object.assign(Error('Incomplete native motion clip'),{kind:'animation-quality',slot:slot+'_motion'});
           return chosen.map(i=>cells[i]);
         };
-        const running=phases(hero?previous.slice(0,original.runFrameCount).map(prepareHeroFrame):await clip('run'),3);
-        const attack=phases(await clip('attack'),3);
-        const hurt=phases(await clip('hurt'),2);
-        const walk=phases(await clip('walk'),3);
+        const names=hero?['attack','hurt','walk']:['run','attack','hurt','walk'];
+        const clips=await runClipBatch(names.map(name=>({name,run:()=>clip(name)})),{cancelled:pixelOptions.isCancelled,onBatch:batch=>report('[MOTION] '+slot+': '+batch.join(' + '))});
+        const byName=Object.fromEntries(names.map((name,i)=>[name,clips[i]]));
+        const running=phases(hero?previous.slice(0,original.runFrameCount).map(prepareHeroFrame):byName.run,3);
+        const attack=phases(byName.attack,3);
+        const hurt=phases(byName.hurt,2);
+        const walk=phases(byName.walk,3);
         nativeCells=[...running,...attack,prepareHeroFrame(source),...hurt,...walk];
         raw={provider:'pixellab',model:'animate-with-text-v3',attempts:hero?3:4};
       }else raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
