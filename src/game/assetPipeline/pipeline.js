@@ -1418,9 +1418,10 @@ async function generateAssetsInRun({
       // missing key / empty credit never makes a game worse than before.
       // PM_ANIM_PROVIDER='gemini' disables it.
       const animOff = (() => { try { return localStorage.getItem('PM_ANIM_PROVIDER') === 'gemini'; } catch { return false; } })();
+      const pixelTrial=cfSheet&&import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&acceptsRunnerSkeleton(runState.gameType,artFamily??'retro');
       let pixellabAnimated = false;
       const tryPixellabSheet = async () => {
-        for (let attemptNo = 1; attemptNo <= 2; attemptNo++) {
+        for (let attemptNo = 1; attemptNo <= (pixelTrial?1:2); attemptNo++) {
           if (runState.cancelToken?.cancelled) throw cancelledError();
           let res;
           try {
@@ -1433,7 +1434,7 @@ async function generateAssetsInRun({
             });
           } catch (err) {
             if (err?.kind === 'cancelled') throw cancelledError();
-            if (isSharedSpendRestriction(err?.kind)) throw err;
+            if (pixelTrial||err?.kind==='safety'||isSharedSpendRestriction(err?.kind)) throw err;
             console.warn(`[AssetPipeline] PixelLab animation failed (${err?.kind || 'error'}): ${err?.message}`);
             if (isSpendRestriction(err?.kind) || err?.kind === 'billing') return null;
             if (['unconfigured', 'quota', 'busy', 'timeout'].includes(err?.kind)) {
@@ -1448,7 +1449,7 @@ async function generateAssetsInRun({
         }
         return null;
       };
-      if (acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro') && !animOff && !pixellabUnavailable && baseSrc) {
+      if (acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro') && (pixelTrial||!animOff) && !pixellabUnavailable && baseSrc) {
         try {
           const r = await tryPixellabSheet();
           if (r) {
@@ -1464,10 +1465,12 @@ async function generateAssetsInRun({
             runState.skipError = err;
             throw err;
           }
+          if(pixelTrial||err?.kind==='safety')throw err;
           console.warn('[AssetPipeline] PixelLab rung crashed:', err);
           report('[ASSETS] PixelLab animation unavailable — using the standard sheet pipeline.');
         }
       }
+      if(pixelTrial&&!sheet)throw Object.assign(new Error('PixelLab animation did not pass the movement quality check.'),{kind:'animation-quality',slot:'player_sheet'});
       // ---- Rigged run cycle (Runner heroes, 2026-11-19) -------------------------
       // The one-call strip copies the reference's arms, so arms/legs never swap. A
       // parts sheet (1 call, ~$0.05) posed in code swaps them by construction and

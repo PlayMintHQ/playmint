@@ -1,4 +1,4 @@
-import { cloudflareStagingSelected, hybridStagingConfigured } from '../server/paidAiPolicy.js';
+import { cloudflareStagingSelected, hybridStagingConfigured, pixellabStagingConfigured } from '../server/paidAiPolicy.js';
 // The visual preview shares a Vercel project with the app. Start Vite in a
 // separate process with an allowlist, before Vite or its plugins read settings.
 import { spawnSync } from 'node:child_process';
@@ -24,6 +24,7 @@ if(fixture&&isHybridStagingPreview(process.env)&&process.env.SUPABASE_URL===stag
 if(fixture&&hybridStagingConfigured(process.env)){
  env.PLAYMINT_STAGING_AI_ENABLED='1';
  if(cloudflareStagingSelected(process.env))env.PLAYMINT_STAGING_PROVIDER='cloudflare';
+ if(pixellabStagingConfigured(process.env))env.PLAYMINT_STAGING_PIXELLAB_ENABLED='1';
 }
 // The new isolated preview runs its regression tests before compiling.
 if (fixture && ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {

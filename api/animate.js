@@ -15,7 +15,7 @@
 //   poll     -> GET  /background-jobs/{id}                                  -> { status, images? }
 
 import { isIsolatedEnvironment } from '../server/environmentIsolation.js';
-import { paidAiIsPaused, respondPaidAiPaused } from '../server/paidAiPolicy.js';
+import { paidAiIsPaused, respondPaidAiPaused, pixellabStagingConfigured, pixellabStagingCeiling, isHybridStagingTester } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
@@ -122,7 +122,18 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   const { action } = req.body || {};
-  if (isIsolatedEnvironment() || ((action === 'estimate' || action === 'start') && paidAiIsPaused())) return respondPaidAiPaused(res);
+  const staging=pixellabStagingConfigured();
+  if (!staging && (isIsolatedEnvironment() || ((action === 'estimate' || action === 'start') && paidAiIsPaused()))) return respondPaidAiPaused(res);
+  // All staging operations, including polling, require the one authorized tester.
+  let tester=null;
+  if(staging){
+    res.setHeader('Cache-Control','no-store');
+    tester=await resolveAiIdentity(req);
+    if(!isHybridStagingTester(tester)||!isGameAdmissionEnabled())return respondPaidAiPaused(res);
+  }
+  // Retain full conservative reservation on unknown/failed upstream usage;
+  // no invented conversion from generation units to dollars.
+  const stagingSettlement=(r)=>({p_outcome:r?.status===200?'succeeded':'failed',p_estimate:null,p_failure_kind:r?.status===200?null:classifyGenerationError({status:r?.status})});
 
   if (!(process.env.PIXELLAB_API_KEY || '').trim()) {
     return res.status(503).json({ error: 'PIXELLAB_API_KEY is not configured on the server.', kind: 'unconfigured' });
@@ -132,9 +143,10 @@ export default async function handler(req, res) {
       const { image } = req.body;
       if (!isB64(image)) return res.status(400).json({ error: 'image must be a small base64 PNG.' });
       const r = await runGameAdmission({
-        req, res, operation: action, identity: isGameAdmissionEnabled() ? await resolveAiIdentity(req) : null,
+        req, res, operation: action, identity: tester || (isGameAdmissionEnabled() ? await resolveAiIdentity(req) : null),
         invoke: () => runBudgetedAttempt({
-          provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: null,
+          provider: 'pixellab', operation: action, model: 'estimate-skeleton', ceiling: staging?pixellabStagingCeiling(action):null,
+          ...(staging?{settlement:stagingSettlement}:{}),
           invoke: () => pl('POST', '/estimate-skeleton', { image: { type: 'base64', base64: image, format: 'png' } }, action),
         }),
       });
@@ -150,13 +162,13 @@ export default async function handler(req, res) {
       }
       const first = cleanSkeleton(firstKeypoints);
       if (!first) return res.status(400).json({ error: 'firstKeypoints invalid.' });
-      if (!Array.isArray(keypoints) || keypoints.length < 3 || keypoints.length > 12) {
+      if (!Array.isArray(keypoints) || (staging&&keypoints.length!==10) || keypoints.length < 3 || keypoints.length > 12) {
         return res.status(400).json({ error: 'keypoints must be 3-12 skeleton frames.' });
       }
       const frames = keypoints.map(cleanSkeleton);
       if (frames.some((f) => !f)) return res.status(400).json({ error: 'keypoints contain an invalid skeleton.' });
 
-      const id = await resolveAiIdentity(req);
+      const id = tester || await resolveAiIdentity(req);
       const limit = id.isAuth ? AUTH_DAILY_ANIM_LIMIT : GUEST_DAILY_ANIM_LIMIT;
       const authorize = async () => {
         const rl = await checkRateLimit(`anim:${id.isAuth ? `user:${id.userId}` : `ip:${id.ip}`}`, limit);
@@ -167,7 +179,8 @@ export default async function handler(req, res) {
       const r = await runGameAdmission({
         req, res, identity: id, operation: action, hasArt: (result) => result?.status === 200 && isJobId(result.data?.background_job_id),
         invoke: () => runBudgetedAttempt({
-          provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: null, authorize,
+          provider: 'pixellab', operation: action, model: 'animate-with-skeleton-v3', ceiling: staging?pixellabStagingCeiling(action,frames.length):null, authorize,
+          ...(staging?{settlement:stagingSettlement}:{}),
           invoke: () => pl('POST', '/animate-with-skeleton-v3', {
             description: description.trim(),
             action: 'run',

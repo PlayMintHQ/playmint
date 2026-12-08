@@ -56,3 +56,15 @@ export function respondPaidAiPaused(res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(503).json({ kind: 'paused', error: generationFailureMessage('paused') });
 }
+
+// Explicit, isolated PixelLab evaluation. Never changes the production gate.
+export function pixellabStagingConfigured(env=process.env,now=Date.now()){
+ return cloudflareStagingSelected(env)&&hybridStagingConfigured(env,now)&&env.PLAYMINT_STAGING_PIXELLAB_ENABLED==='1'&&!!String(env.PIXELLAB_API_KEY||'').trim();
+}
+// Conservative internal reservations based on public estimated USD prices.
+// Actual provider credit usage is not a dollar invoice.
+export function pixellabStagingCeiling(operation,frameCount=10){
+ if(operation==='estimate')return 6000;
+ if(operation==='start'&&frameCount===10)return 70000;
+ return null;
+}

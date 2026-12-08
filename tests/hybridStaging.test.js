@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudflareStagingSelected,hybridStagingReadiness,hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
+import {cloudflareStagingSelected,hybridStagingReadiness,hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester,pixellabStagingConfigured,pixellabStagingCeiling} from '../server/paidAiPolicy.js';
 import {stagingAuthOrigin,isStagingAuthPreview,unsafeServiceSetting,isHybridStagingPreview} from '../server/environmentIsolation.js';
 const now=Date.parse('2026-12-06T12:00:00Z');
 const id='11111111-2222-4333-8444-555555555555';
@@ -44,4 +44,11 @@ test('Cloudflare opt-in is restricted to the isolated branch and needs dedicated
  assert.equal(hybridStagingConfigured({...cf,VERCEL_GIT_COMMIT_REF:'engine/universal-assets-v2-current'},now),false);
  assert.equal(cloudflareStagingSelected({...cf,VERCEL_ENV:'production'}),false);
  assert.equal(hybridStagingConfigured({...cf,PLAYMINT_PAID_AI_DISABLED:'1'},now),false);
+});
+
+test('PixelLab evaluation is opt-in, branch restricted, credential gated and bounded',()=>{
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only',PIXELLAB_API_KEY:'test-only',PLAYMINT_STAGING_PIXELLAB_ENABLED:'1'};
+ assert.equal(pixellabStagingConfigured(cf,now),true);
+ for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'other'},{PIXELLAB_API_KEY:''},{PLAYMINT_STAGING_PIXELLAB_ENABLED:'0'},{PLAYMINT_PAID_AI_DISABLED:'1'}])assert.equal(pixellabStagingConfigured({...cf,...patch},now),false);
+ assert.equal(pixellabStagingCeiling('estimate'),6000);assert.equal(pixellabStagingCeiling('start',10),70000);assert.equal(pixellabStagingCeiling('start',12),null);assert.equal(pixellabStagingCeiling('poll'),null);
 });

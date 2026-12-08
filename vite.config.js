@@ -84,6 +84,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.PLAYMINT_FIXTURE_PREVIEW': JSON.stringify(fixture),
       'import.meta.env.PLAYMINT_HYBRID_PREVIEW': JSON.stringify(hybrid),
       'import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW': JSON.stringify(hybrid&&process.env.PLAYMINT_STAGING_PROVIDER==='cloudflare'),
+      'import.meta.env.PLAYMINT_PIXELLAB_PREVIEW': JSON.stringify(hybrid&&process.env.PLAYMINT_STAGING_PIXELLAB_ENABLED==='1'),
       'import.meta.env.PLAYMINT_REVIEW_ROUTES': JSON.stringify(process.env.VERCEL_ENV === 'preview'),
     },
   }
