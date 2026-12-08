@@ -78,3 +78,49 @@ test('cancellation of a free library probe never starts the paid generator',asyn
  }),e=>e.cancelled===true);
  assert.equal(paid,0);
 });
+
+
+test('unified source slots use verified imported icons, omit occupied or explicitly customized slots, and preserve the mode',async()=>{
+ const {resolveUnifiedSourceSlots,genericRewardAllowed}=await import('../src/game/assetPipeline/unifiedSourceLibrary.js');
+ const hash='a'.repeat(64);
+ const spec=slot=>({path:slot+'.png',width:96,height:96,sha256:hash,medium:'library-composite-2d'});
+ const rewards=['loot_heart','loot_shield','loot_melee','loot_gem','loot_magnet','loot_double','loot_triple','loot_rapid','loot_pierce','loot_chest','loot_chest_open'];
+ const pack={key:'fixture-reviewed-source-candidate',specs:Object.fromEntries(rewards.map(s=>[s,spec(s)])),assets:Object.fromEntries(rewards.map(s=>[s+'.png','test-image']))};
+ for(const gameType of ['runner','platformer','shooter']){
+  const r=await resolveUnifiedSourceSlots({config:{gameType,themeKey:'forest'},direction:{family:'illustrated',view:gameType==='shooter'?'topdown':'side',theme:'forest'},prompt:'A forest world',requested:[...rewards,'player','background_far'],occupied:['loot_shield'],variantRecords:[],loadNeutral:async()=>pack,decoder:async(_,rec)=>({width:rec.width,height:rec.height})});
+  assert.ok(r.reused.length>=2);
+  assert.ok(!r.images.loot_shield&&!r.images.player&&!r.images.background_far);
+  assert.equal(!!r.images.loot_chest,!!r.images.loot_chest_open);
+  assert.ok(r.reused.every(s=>r.meta[s].previewSourceOnly&&r.meta[s].qualification==='source-candidate-staging-review'));
+ }
+ assert.equal(genericRewardAllowed('loot_shield','A blue shield in a forest'),false);
+ assert.equal(genericRewardAllowed('loot_heart','A knight fights monsters and finds treasure'),true);
+ assert.equal(genericRewardAllowed('loot_chest','An iron chest'),false);
+ const r=await resolveUnifiedSourceSlots({config:{gameType:'platformer',themeKey:'forest'},direction:{family:'illustrated',view:'side',theme:'forest'},prompt:'A forest',requested:['loot_chest','loot_chest_open'],loadNeutral:async()=>pack,decoder:async(_,rec)=>{if(rec.path==='loot_chest_open.png')throw Error('checksum failure');return {width:96,height:96};}});
+ assert.deepEqual(r.reused,[]);
+});
+
+test('unified source resolver reads the actual imported illustrated reward pack and validates bytes',async()=>{
+ const {resolveUnifiedSourceSlots}=await import('../src/game/assetPipeline/unifiedSourceLibrary.js');
+ const {readFileSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const fetcher=async path=>({ok:true,json:async()=>JSON.parse(readFileSync('public'+path,'utf8'))});
+ const decoder=async(encoded,rec)=>{assert.equal(createHash('sha256').update(Buffer.from(encoded,'base64')).digest('hex'),rec.sha256);return {width:rec.width,height:rec.height};};
+ const r=await resolveUnifiedSourceSlots({config:{gameType:'platformer',themeKey:'forest'},direction:{family:'illustrated',view:'side',theme:'forest'},prompt:'A knight in a forest',requested:['loot_heart','loot_shield','loot_melee','loot_chest','loot_chest_open','player','floor'],fetcher,decoder,variantRecords:[]});
+ assert.deepEqual(r.reused.sort(),['loot_chest','loot_chest_open','loot_heart','loot_melee','loot_shield'].sort());
+ assert.equal(r.reviewOnly,true);
+});
+
+test('named contextual source props accept exact subjects, never a different color or camera',async()=>{
+ const {resolveUnifiedSourceSlots,exactVariantPhrase}=await import('../src/game/assetPipeline/unifiedSourceLibrary.js');
+ const {readFileSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const records=JSON.parse(readFileSync('public/assets/contextual-variants/props.json','utf8')).records;
+ const base={config:{gameType:'platformer',themeKey:'forest'},direction:{family:'illustrated',view:'side',theme:'forest'},requested:['obstacle'],variantRecords:records,decoder:async(encoded,rec)=>{assert.equal(createHash('sha256').update(Buffer.from(encoded,'base64')).digest('hex'),rec.sha256);return {width:rec.width,height:rec.height};}};
+ assert.equal(exactVariantPhrase({subjectPhrase:'rocks',terms:['rock','stone']}),true);
+ assert.equal(exactVariantPhrase({subjectPhrase:'purple rocks',terms:['rock','stone']}),false);
+ const good=await resolveUnifiedSourceSlots({...base,prompt:'A knight in a forest jumps over rocks'});
+ assert.deepEqual(good.reused,['obstacle']);
+ const other=await resolveUnifiedSourceSlots({...base,prompt:'A knight in a forest jumps over purple rocks'});
+ assert.deepEqual(other.reused,[]);
+ const mismatch=await resolveUnifiedSourceSlots({...base,direction:{...base.direction,view:'topdown'},prompt:'A knight in a forest jumps over rocks'});
+ assert.deepEqual(mismatch.reused,[]);
+});
