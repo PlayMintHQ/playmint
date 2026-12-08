@@ -1,9 +1,10 @@
 // Specific environment/era cues take precedence over broad legacy theme names.
 // This is an art brief, not a gameplay parser. Unrecognized or intentionally
 // mixed worlds retain their original free-text request.
+import {requestedAtmosphere,ATMOSPHERES} from './worldAtmosphere.js';
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export const WORLD_BRIEF_REV=1;
-export function promptWorldBrief(prompt){
+function basePromptWorldBrief(prompt){
  const p=normalize(prompt);
  const modern=/\b(cyberpunk|futuristic|sci[- ]fi|neon|modern|futuriste|moderne|science[- ]fiction|skyscrapers?|gratte[- ]ciel)\b/.test(p);
  const urban=/\b(city|town|village|settlement|ville|cite|bourg)\b/.test(p);
@@ -17,6 +18,11 @@ export function promptWorldBrief(prompt){
  if(urban&&old)return {id:'historic-settlement',scene:'Historically inspired settlement, architecture and landmarks appropriate to the exact place and period requested',material:'period-appropriate stone, timber and earth',platform:'period-appropriate raised stone or timber ledge',obstacle:'fallen masonry or period-appropriate solid obstruction',palette:'natural earth tones, warm stone, muted timber and restrained period-appropriate colors',accent:'saturated contrasting textile colors',lighting:'natural daylight appropriate to the request',era:'historical period as requested',exclusions:'no modern infrastructure, neon signs, asphalt, or skyscrapers'};
  if(/\b(city|town|settlement|ville|cite|bourg)\b/.test(p))return {id:'prompt-settlement',scene:'A settlement whose geography, architecture, period and culture match the user request',material:'ground and construction materials appropriate to the requested settlement',platform:'raised ledge built from local construction materials',obstacle:'one solid obstruction belonging to the requested settlement',palette:'a coherent natural palette appropriate to the specific place and period',accent:'contrasting local colors',lighting:'lighting appropriate to the requested place and time',era:'as requested, do not assume future or modern',exclusions:'no invented futuristic setting or neon skyline'};
  return null;
+}
+export function promptWorldBrief(prompt){
+ const brief=basePromptWorldBrief(prompt),time=requestedAtmosphere(prompt);
+ if(!brief||!time)return brief;
+ const a=ATMOSPHERES[time];return {...brief,lighting:a.lighting,palette:a.palette||brief.palette,scene:brief.scene+'; '+a.lighting};
 }
 export function explicitPickup(prompt,noun){
  const p=normalize(prompt);
@@ -40,5 +46,6 @@ export function applyPromptWorldBrief(design,prompt){
 }
 export function currentPromptWorldPack(entry){
  const brief=promptWorldBrief(entry?.sourcePrompt||entry?.config?.sourcePrompt);
- return !brief||(entry?.assetMeta?.visualQuality?.direction?.worldBriefRevision===WORLD_BRIEF_REV&&entry.assetMeta.visualQuality.direction.world===brief.id);
+ const direction=entry?.assetMeta?.visualQuality?.direction,time=requestedAtmosphere(entry?.sourcePrompt||entry?.config?.sourcePrompt);
+ return (!time||direction?.lighting===ATMOSPHERES[time].lighting)&&(!brief||(direction?.worldBriefRevision===WORLD_BRIEF_REV&&direction.world===brief.id));
 }

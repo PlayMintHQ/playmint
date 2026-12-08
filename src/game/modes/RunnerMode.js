@@ -326,7 +326,8 @@ export default class RunnerMode extends BaseMode {
     const cfg=this.scene.gameConfig;
     const variants=useDynObstacle?Object.entries(cfg.assetMeta?.slots||{}).filter(([k,m])=>k.startsWith('runner_obstacle_')&&m.family===cfg.artFamily&&m.view==='side'&&m.collisionBox&&this.scene.textures.exists(k)).map(([k])=>k):[];
     const textures=useDynObstacle?['dyn_obstacle',...variants] : [this.scene.activeTheme?.obstacleTexture || 'crate'];
-    const obstacleTexture=textures[this.obstacleOrdinal++%textures.length];
+    const ordinal=this.obstacleOrdinal++;
+    const obstacleTexture=textures[ordinal%textures.length];
 
     // Obtain frame dimensions for proper obstacle scaling normalization
     const textureObj = this.scene.textures.get(obstacleTexture);
@@ -341,6 +342,10 @@ export default class RunnerMode extends BaseMode {
     // Center origin and adjust position based on scaled height so it sits on the ground
     const obstacle = this.scene.add.sprite(spawnX, this.scene.LOGICAL_FLOOR_Y - frameHeight*normalizedScaleY/2, obstacleTexture);
     obstacle.setScale(normalizedScaleX, normalizedScaleY);
+    // Mirror an existing approved obstacle for a little visual variation only;
+    // custom asymmetric collision boxes must retain their original orientation.
+    const obstacleMeta=cfg.assetMeta?.slots?.[obstacleTexture==='dyn_obstacle'?'obstacle':obstacleTexture];
+    if(useDynObstacle&&!obstacleMeta?.collisionBox&&ordinal%2===1)obstacle.setFlipX(true);
     this.scene.physics.add.existing(obstacle);
     this.obstacles.add(obstacle);
 

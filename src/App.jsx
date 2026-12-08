@@ -24,6 +24,7 @@ import { interpretEditPrompt, resolveAssetTargets } from './game/gameEditor';
 import GameOverOverlay from './components/GameOverOverlay';
 import RegenOverlay from './components/RegenOverlay';
 import QuickEditOverlay from './components/QuickEditOverlay';
+import {localAtmosphereEdit,incompatibleCombatEdit} from './game/visualQuality/worldAtmosphere.js';
 import MobileControls from './components/MobileControls';
 import {actorWeapon,projectileHud} from './game/combat/weaponProfiles.js';
 import * as metrics from './game/metrics';
@@ -1127,6 +1128,12 @@ function App({ storedReview = null, reviewInstructions = null }) {
   };
 
   const handlePromptGenerate = async (promptText) => {
+    if(hasStarted){
+      const base=liveParamsRef.current||liveParams;
+      if(incompatibleCombatEdit(base,promptText))return {applied:false,summary:'Classic Runner has no combat or enemies. Choose an action game for combat.'};
+      const local=localAtmosphereEdit(base,promptText);
+      if(local){setLiveParams(prev=>({...prev,...local.changes}));setPresetKey('custom');return {applied:true,summary:local.summary};}
+    }
     if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&(liveParams.catalogWorldPreview||liveParams.assetMeta?.assetPlan)){
       const raw=promptText.trim();if(!raw)return {applied:false,summary:'Enter a correction to the current game.'};
       const token=beginEdit(),base=liveParamsRef.current;setIsMenuOpen(false);setIsQuickEditOpen(false);
@@ -1604,6 +1611,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
           AuthDialog above. */}
       <QuickEditOverlay
         isOpen={isQuickEditOpen}
+        config={liveParams}
         onSubmit={handlePromptGenerate}
         onClose={() => setIsQuickEditOpen(false)}
       />

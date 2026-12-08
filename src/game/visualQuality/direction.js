@@ -1,5 +1,6 @@
 import { promptWorldBrief,WORLD_BRIEF_REV } from './promptWorldBrief.js';
 import { worldMaterials } from './worldMaterials.js';
+import {requestedAtmosphere,ATMOSPHERES} from './worldAtmosphere.js';
 import { resolveFamily } from './families.js';
 import { qualityStyle } from './worldQuality.js';
 import { worldComposition, compositionInstruction } from './coherence.js';
@@ -26,6 +27,7 @@ export function makeArtDirection(config, design = {}) {
   const request = config.sourcePrompt || config.userPrompt || '';
   const world = worldMaterials(request);
   const explicit=promptWorldBrief(request);
+  const time=requestedAtmosphere(request),atmosphere=time?ATMOSPHERES[time]:null;
   const family = resolveFamily(config.artFamilyChoice || config.artFamily, request);
   const painted = family !== 'retro';
   return {
@@ -37,10 +39,10 @@ export function makeArtDirection(config, design = {}) {
     theme,
     ...(explicit?{world:explicit.id,worldBriefRevision:WORLD_BRIEF_REV,worldEra:explicit.era,worldExclusions:explicit.exclusions}:{}),
     style: family === 'cinematic' ? 'cinematic semi-realistic painting' : painted ? 'premium painted illustration' : qualityStyle('retro'),
-    palette: explicit?.palette || brief(colorPalette, 160) || world?.palette || null,
+    palette: atmosphere?.palette || explicit?.palette || brief(colorPalette, 160) || world?.palette || null,
     accent: explicit?.accent || brief(accentPalette, 100) || null,
     material: explicit?.material || brief(design.subjects?.floor, 160) || world?.material || material,
-    lighting:explicit?.lighting||lighting,
+    lighting:atmosphere?.lighting||explicit?.lighting||lighting,
     // Source detail guides. Gameplay dimensions still come from Phaser.
     density: painted ? 'fine painted material detail' : gameType === 'shooter' ? 'compact top-down clusters' : 'fine side-view clusters',
   };

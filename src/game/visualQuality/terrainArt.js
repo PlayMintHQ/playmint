@@ -31,7 +31,14 @@ export function paintHazard(g, { x, top, width, kind }, terrainShade) {
   const rock = mix(terrainShade, middle, 0.27);
   g.fillStyle(depth, 0.98).fillRect(x, top, width, 220);
   if (kind === 'void') {
-    g.fillStyle(middle, 0.72).fillRect(x, top, width, 11);
+    // Depth is visual only: stepped shadows and local material at the banks;
+    // never paint a fake horizontal walkway across the opening.
+    for(const [dy,alpha,height] of [[0,.5,9],[9,.33,18],[27,.18,25]])g.fillStyle(middle,alpha).fillRect(x,top+dy,width,height);
+    const bank=Math.min(9,width/5);
+    for(const [edge,sign] of [[x,1],[x+width,-1]])for(let row=0;row<5;row++){
+      const w=Math.max(2,bank-row);const px=sign>0?edge:edge-w;
+      g.fillStyle(mix(terrainShade,depth,.2+row*.12),.9).fillRect(px,top+row*11,w,12);
+    }
   } else {
     for (const [dy, opacity, height] of [[0, 0.91, 8], [8, 0.80, 14], [22, 0.44, 21], [43, 0.23, 24]]) {
       g.fillStyle(middle, opacity).fillRect(x, top + dy, width, height);

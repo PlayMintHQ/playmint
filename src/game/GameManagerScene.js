@@ -16,6 +16,7 @@ import { getTheme } from './themes';
 import GameModeManager from './GameModeManager';
 import { MELEE_CLIP_SLOT } from './meleeClip';
 import MultiCameraManager from './MultiCameraManager';
+import {atmospherePaint,panoramaDrift} from './visualQuality/worldAtmosphere.js';
 import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
 import HitFx from './fx/HitFx';
@@ -323,6 +324,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.bgLayers = [];
     this.createBackgroundLayers();
     this.drawBackground(width, height); // Draw background immediately (fixes black screen)
+    this.drawWorldAtmosphere();
 
     // Score state is managed in React. Update via DOM event.
     if (this.gameConfig.gameType === 'runner') {
@@ -732,6 +734,7 @@ export default class GameManagerScene extends Phaser.Scene {
         `hasPlayer: ${!!this.player}`);
 
       this.gameConfig = { ...this.gameConfig, ...newConfig };
+      if(newConfig.worldAtmosphere!==oldConfig.worldAtmosphere)this.drawWorldAtmosphere();
       if (this.time.now < this._bootGraceUntil) return;
 
       if (newConfig.gameType !== oldConfig.gameType) {
@@ -849,6 +852,14 @@ export default class GameManagerScene extends Phaser.Scene {
     this.events.once('shutdown', cleanupScene);
     this.events.once('destroy', cleanupScene);
     this._creating = false;
+  }
+
+  drawWorldAtmosphere(){
+    const paint=atmospherePaint(this.gameConfig?.worldAtmosphere);
+    if(!paint.alpha){this.worldAtmosphereLayer?.destroy();this.worldAtmosphereLayer=null;return;}
+    if(!this.worldAtmosphereLayer?.scene)this.worldAtmosphereLayer=this.add.graphics().setScrollFactor(0).setDepth(20);
+    const w=this.scale.width/Math.min(1,this.cameras.main.zoom||1),h=this.scale.height/Math.min(1,this.cameras.main.zoom||1);
+    this.worldAtmosphereLayer.clear().fillStyle(paint.color,paint.alpha).fillRect(-w,-h,3*w,3*h);
   }
 
   drawBackground(width, height) {
@@ -1076,6 +1087,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const zoomFactor = this.cameras.main.zoom;
 
       this.drawBackground(width, height);
+      this.drawWorldAtmosphere();
       if(this.bgLayers?.some(layer=>layer.__nativeBackdropRole))this.createBackgroundLayers();
       if (this.bgLayers && this.bgLayers.length) {
         this.bgLayers.forEach((layer) => {
@@ -1475,7 +1487,8 @@ export default class GameManagerScene extends Phaser.Scene {
           layer.tilePositionX = (scrollX * (layer.__scrollSpeed || 0.1)) / (layer.tileScaleX || 1);
           layer.y = groundY;
         } else if (layer.__unifiedWorld || this.gameConfig.gameType === 'runner') {
-          layer.x = screenWidth / 2;
+          const viewWidth=screenWidth/(this.cameras.main.zoom||1);
+          layer.x = screenWidth / 2 + (layer.__unifiedWorld?panoramaDrift(scrollX,layer.displayWidth,viewWidth):0);
         } else {
           layer.x = (screenWidth / 2) - (scrollX * (layer.__scrollSpeed || 0.1));
         }

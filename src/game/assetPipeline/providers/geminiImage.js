@@ -199,7 +199,7 @@ function addToSessionSpend(kind, estUsd) {
  * so it shows up in assetMeta.cost and the cost report; `estUsd` is an ESTIMATE.
  */
 export function recordExternalCall({ kind = 'animation', label, model, estUsd = 0, generations = null, elapsedMs = null }) {
-  addToSessionSpend('animation', estUsd);
+  if(kind!=='recovered')addToSessionSpend('animation', estUsd);
   if (!usageTally) return;
   usageTally.estUsd += estUsd;
   usageTally.calls.push({
@@ -266,6 +266,7 @@ function recordUsage(kind, model, usage, extra = {}) {
     at: new Date().toISOString(),
     kind,
     ...(measured===null?{costUnknown:true}:{}),
+    ...(extra.upstreamProvider?{upstreamProvider:extra.upstreamProvider}:{}),
     ...(extra.label ? { label: extra.label } : {}),
     model,
     ...(extra.requestedSize ? { requestedSize: extra.requestedSize } : {}),
@@ -369,6 +370,7 @@ export async function generateImage({
         try { served = await imageDims(dataUrl); } catch { /* dimension probe is optional */ }
         recordUsage('image', resData.model || activeModel, resData.usage, {
           label,
+          upstreamProvider:resData.provider||'gemini',
           requestedSize: imageSize || null,
           served,
           elapsedMs: Math.round(performance.now() - t0)
@@ -513,7 +515,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
       if (resData) {
         if (resData.data == null) throw new ProviderError(generationFailureMessage('bad-output'), 'bad-output');
         serverGenerateAvailable = true;
-        recordUsage('vision', resData.model || GEMINI_TEXT_MODEL, resData.usage, { label, elapsedMs: Math.round(performance.now() - t0) });
+        recordUsage('vision', resData.model || GEMINI_TEXT_MODEL, resData.usage, { label, upstreamProvider:resData.provider||'gemini',elapsedMs: Math.round(performance.now() - t0) });
         await writeRecovery(checkpoint,body,resData.data);
         return resData.data;
       }

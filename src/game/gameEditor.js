@@ -1,6 +1,7 @@
 import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage.js';
 import { GENERATED_SLOTS } from './assetPipeline/slotSpecs.js';
 import { parsePromptKeywords } from './promptUtils.js';
+import {localAtmosphereEdit,incompatibleCombatEdit} from './visualQuality/worldAtmosphere.js';
 
 /**
  * AI game editor — interprets a Creator Panel prompt against the CURRENT game config.
@@ -102,7 +103,7 @@ export function resolveAssetTargets(targets, config) {
       slots.add(slot);
     }
   }
-  return [...slots];
+  return [...slots].filter(s=>config?.gameType!=='runner'||!['enemy','boss','projectile'].includes(s));
 }
 
 const EDITOR_RESPONSE_SCHEMA = {
@@ -416,6 +417,8 @@ function localInterpret(config, instruction) {
 }
 
 export async function interpretEditPrompt(config, instruction, {localOnly=false}={}) {
+  if(incompatibleCombatEdit(config,instruction))return {intent:'tweak',changes:{},summary:'Classic Runner has no enemies or combat.',source:'local'};
+  const atmosphere=localAtmosphereEdit(config,instruction);if(atmosphere)return atmosphere;
   if(localOnly){
     // Feed the historical local editor an English-normalized instruction
     // while retaining the original French prompt for the asset resolver.

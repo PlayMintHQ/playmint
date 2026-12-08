@@ -12,6 +12,7 @@
 
 import { getSessionSpend } from './providers/geminiImage';
 import { getCacheStats } from '../assetCache/index.js';
+import {providerRollup,assetOrigin} from './providerProvenance.js';
 
 const pad = (value, len) => String(value ?? '').padEnd(len);
 const usd = (n, dp = 3) => `$${(n || 0).toFixed(dp)}`;
@@ -56,6 +57,10 @@ export function buildCostReport(liveParams) {
 
   // ── This run's spend ───────────────────────────────────────────────────────
   const calls = cost?.calls || [];
+  const provenance=providerRollup(calls,slots);
+  lines.push('PROVIDER / REUSE BREAKDOWN (client records, not provider invoices)');
+  for(const [p,r] of Object.entries(provenance.byProvider))lines.push('  '+p+': '+r.records+' records, '+r.completed+' completed, '+r.failed+' failed, '+r.recovered+' recovered, '+usd(r.estimatedUsd,4)+' estimated; '+r.unknownCost+' unknown charges');
+  lines.push('  Resolved slots: '+Object.entries(provenance.byOrigin).map(([k,n])=>k+'='+n).join(', '),'');
   const unknownCalls = calls.filter((call) => call.costUnknown===true||(call.failed&&call.costUnknown!==false)).length;
   const recovered=calls.filter(call=>call.kind==='recovered').length;
   if(recovered)lines.push(`${recovered} exact intermediate response(s) recovered without a provider call.`, '');
@@ -97,7 +102,7 @@ export function buildCostReport(liveParams) {
     });
     lines.push('');
   }
-  if (unknownCalls) lines.push(`${unknownCalls} call(s) have unknown charges and are excluded from estimated dollar totals. Google billing is authoritative.`, '');
+  if (unknownCalls) lines.push(`${unknownCalls} call(s) have unknown charges and are excluded from estimated dollar totals. Provider billing is authoritative.`, '');
   if (blockedCalls) lines.push(`${blockedCalls} request(s) were blocked before provider dispatch.`, '');
 
   // ── Per-asset cost rollup (group this run's calls by label) ────────────────
@@ -134,7 +139,7 @@ export function buildCostReport(liveParams) {
       const shared = m.via && sharedCalls[m.via];
       const costBit = roll ? `, ${usd(roll.estUsd, 4)} in ${secs(roll.ms)} (${roll.calls} call(s))`
         : shared ? `, via ${m.via} ≈ ${usd(shared.share, 4)} share` : '';
-      const origin = m.source === 'cache' ? 'CACHE' : m.source === 'generated' ? 'GENERATED' : '?';
+      const origin = assetOrigin(m).toUpperCase();
       lines.push(`- ${slot} [${origin}]: ${m.provider || 'cache'}${m.model ? ` (${m.model})` : ''}` +
         `${m.attempts ? `, ${m.attempts} attempt(s)` : ''}` +
         `${m.sheet ? `, animated${m.perFrame ? ' per-frame' : ''}` : ''}` +
@@ -200,7 +205,7 @@ export function buildCostReport(liveParams) {
     lines.push('');
   }
 
-  lines.push('Dollar figures estimate Gemini cost from returned tokens or fallback token assumptions,');
+  lines.push('Dollar figures estimate Cloudflare and Gemini costs from recorded usage,');
   lines.push('and PixelLab cost from generation units and an unverified conversion.');
   lines.push('Use provider billing for authoritative spend. See the server log report for UTC totals across users.');
   lines.push('(Per-call ms includes retries and the local image-decode probe.)');

@@ -107,7 +107,7 @@ export default class TerrainGeometry {
     const x = gap.left + offset;
     const width = gap.right - gap.left;
     const g = this.graphics;
-    if (this.lips) {
+    if (this.lips || this.scene.coherentWorld) {
       if(this.scene.gameConfig?.assetMeta?.modeReview==='winter-runner'&&gap.kind==='void')g.fillStyle(0x172638,.96).fillRect(x,gap.top-35,width,35);
       paintHazard(g, { x, top: gap.top, width, kind: gap.kind }, this.artwork.shade);
       return;

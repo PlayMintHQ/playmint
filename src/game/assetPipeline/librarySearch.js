@@ -1,12 +1,13 @@
 // Every prompt/correction re-queries every imported index. Index loads may be
 // cached, query results may not. Raw archives not imported are not counted.
 import {resolveFamily} from '../visualQuality/families.js';
+import {assetOrigin} from './providerProvenance.js';
 import {analyzeUniversalPrompt} from './universalPrompt.js';
 import {universalWorldSlots} from './universalWorldContract.js';
 export const REUSE_TARGET={reuse:.90,gemini:.10};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const words=s=>new Set(norm(s).split(' ').filter(x=>x.length>2));
-const synonyms={village:['hut','cottage'],africain:['baobab','acacia','sahel'],african:['baobab','acacia','sahel'],monstres:['monster','creature'],monstre:['monster','creature'],rocher:['rock','stone'],rochers:['rock','stone'],caisse:['crate'],caisses:['crate'],tonneau:['barrel'],cristaux:['crystal','gem'],chevalier:['knight'],sorcier:['mage'],magicien:['mage'],foret:['forest'],neige:['snow','winter'],espace:['space'],musique:['music'],bruitages:['effect'],saut:['jump'],course:['run'],attaque:['attack']};
+const synonyms={desert:['arid','sand','sandstone','dune','sahara'],ancient:['historic','antique','preindustrial'],sandstone:['stone','rock','sand'],night:['moonlight','nighttime','nocturnal'],nuit:['night','moonlight'],medieval:['historic','castle'],antique:['ancient','historic'],village:['hut','cottage'],africain:['baobab','acacia','sahel'],african:['baobab','acacia','sahel'],monstres:['monster','creature'],monstre:['monster','creature'],rocher:['rock','stone'],rochers:['rock','stone'],caisse:['crate'],caisses:['crate'],tonneau:['barrel'],cristaux:['crystal','gem'],chevalier:['knight'],sorcier:['mage'],magicien:['mage'],foret:['forest'],neige:['snow','winter'],espace:['space'],musique:['music'],bruitages:['effect'],saut:['jump'],course:['run'],attaque:['attack']};
 // One relevance model for the global index and verified runtime candidates.
 const stop=new Set(['the','and','with','from','into','through','dans','avec','des','les','une','pour','sur','this','that','game','pixel','art','sprite','collect','collects','collecting','ramasse','collecte','explores','explore','joue']);
 const tokens=x=>[...words(x)].filter(w=>!stop.has(w));
@@ -72,10 +73,10 @@ export async function searchImportedLibraries(config,prompt,{onProgress,cancelTo
 export function assetReuseReport(config,search){
  const pending=new Set([...(config.assetMeta?.assetPlan?.pendingSlots||[]),...(config.assetMeta?.universalPrompt?.pending||[]).map(x=>x.slot)]);
  const slots=Object.entries(config.preloadedImages||{}).filter(([s,img])=>img&&config.assetMeta?.slots?.[s]&&!pending.has(s));
- let library=0,cache=0,gemini=0,other=0;
- for(const [s] of slots){const m=config.assetMeta.slots[s];if(m.originalLocalArt===true)other++;else if(m.source==='cache')cache++;else if(m.provider==='catalog'||m.source==='catalog')library++;else if(m.provider==='gemini')gemini++;else other++;}
- const total=slots.length;
- return {version:1,scope:'resolved visual slots, not API calls or total asset library',library,cache,gemini,other,total,reuseRate:total?(library+cache)/total:null,geminiRate:total?gemini/total:null,target:REUSE_TARGET,pending:[...pending],search};
+ const sources={library:0,cache:0,gemini:0,cloudflare:0,pixellab:0,other:0};
+ for(const [s] of slots)sources[assetOrigin(config.assetMeta.slots[s])]++;
+ const {library,cache,gemini,cloudflare,pixellab,other}=sources,total=slots.length;
+ return {version:1,scope:'resolved visual slots, not API calls or total asset library',library,cache,gemini,cloudflare,pixellab,other,total,reuseRate:total?(library+cache)/total:null,geminiRate:total?gemini/total:null,aiRate:total?(gemini+cloudflare+pixellab)/total:null,target:REUSE_TARGET,pending:[...pending],search};
 }
 export function stampLibrarySearch(config,search){
  if(!search||!config?.assetMeta)return config;

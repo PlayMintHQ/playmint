@@ -2098,6 +2098,8 @@ async function generateAssetsInRun({
       preloadedImages[slot] = result.finalImg;
       meta[slot] = {
         provider: result.raw.provider,
+        ...(result.raw.upstreamProvider?{upstreamProvider:result.raw.upstreamProvider}:{}),
+        ...(result.raw.fromCheckpoint?{fromCheckpoint:true}:{}),
         attempts: result.raw.attempts,
         promptUsed: prompt,
         ...(result.libraryReferenceApplied?{libraryReferenceApplied:true}:{}),
@@ -2219,6 +2221,8 @@ async function generateAssetsInRun({
         preloadedImages[slot] = img;
         meta[slot] = {
           provider: raw.provider,
+          ...(raw.upstreamProvider?{upstreamProvider:raw.upstreamProvider}:{}),
+          ...(raw.fromCheckpoint?{fromCheckpoint:true}:{}),
           attempts: raw.attempts,
           promptUsed: plan.prompt,
           ...(raw.model ? { model: raw.model } : {}),
@@ -2622,7 +2626,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   if(Object.keys(libraryReferences).length)onProgress('[LIBRARY] High-resolution source references selected for missing slots: '+Object.keys(libraryReferences).join(', ')+'. Gemini adapts these, rather than treating them as finished premium art.',null);
   // Draw hero, enemy and boss separately, not as tiny cells in a props grid.
   const lootSlots=modeLootSlots(config.gameType).filter(s=>slots.includes(s));
-  const smallExtras=(config.gameType==='platformer'?['collectible','projectile']:config.gameType==='shooter'?['collectible']:[]).filter(s=>slots.includes(s));
+  // Explicit score items have a dedicated image and compact silhouette gate in every mode.
+  const smallExtras=(config.gameType==='platformer'?['projectile']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = noPaid ? {preloadedImages:initialPreloadedImages,meta:initialMeta,backgroundAnchored:!!reused.background_far?.anchor,legacyReferenceUsed:false} : await generateAssets({
     artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
@@ -2642,7 +2647,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
 
   const generated = Object.values(meta).filter(m => !m.dropped&&m.provider==='gemini'&&m.source!=='cache').length;
   onProgress(
-    `[ASSETS] Complete — ${generated} image(s) generated via Gemini. ` +
+    `[ASSETS] Complete — ${generated} generated asset slot(s). ` +
     `Prompt design: ${design.source}.`,
     95
   );
@@ -2891,7 +2896,7 @@ async function regenerateAssetSlotsInRun({ config, instruction = '', slots, onPr
 
   const updated = Object.values(meta).filter(m => !m.dropped).length;
   onProgress(
-    `[ASSETS] Updated ${updated}/${slots.length} slot(s) via Gemini.`,
+    `[ASSETS] Updated ${updated}/${slots.length} slot(s).`,
     95
   );
   const cost = reportRunCost(onProgress);

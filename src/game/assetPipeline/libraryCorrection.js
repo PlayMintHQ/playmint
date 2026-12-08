@@ -4,6 +4,7 @@ import {attachAtlasVariants} from './fullPixelAtlas.js';
 import {searchImportedLibraries,stampLibrarySearch} from './librarySearch.js';
 import {preserveLibraryAssets} from './libraryFirstResolver.js';
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
+import {localAtmosphereEdit,incompatibleCombatEdit} from '../visualQuality/worldAtmosphere.js';
 
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const staticSlots=new Set(['player','enemy','boss','background_far','floor','platform','obstacle','collectible','projectile','cover','rim','surround','hazard']);
@@ -26,6 +27,10 @@ export function correctionSlots(edit,base){
  return [...new Set(resolveAssetTargets(edit.assetTargets,base).map(s=>s==='player_sheet'?'player':s).filter(s=>base.preloadedImages?.[s]))];
 }
 export async function correctLibraryGame(base,instruction,{onProgress,cancelToken,aiEnabled=false,generatePartial,search=searchImportedLibraries,interpret=interpretEditPrompt,attachVariants=attachContextualVariants,attachAtlas=attachAtlasVariants}={}){
+ check(cancelToken);
+ if(incompatibleCombatEdit(base,instruction))return {applied:false,summary:'Classic Runner has no enemies or combat.'};
+ const atmosphere=localAtmosphereEdit(base,instruction);
+ if(atmosphere)return {applied:true,config:{...base,...atmosphere.changes},summary:atmosphere.summary,restart:false};
  const report=await search(base,instruction,{onProgress,cancelToken});check(cancelToken);
  const edit=await interpret(base,instruction,{localOnly:true});check(cancelToken);
  if(edit.intent==='tweak'){

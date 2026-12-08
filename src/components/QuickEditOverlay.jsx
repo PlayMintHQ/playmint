@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AttachmentPreview from './AttachmentPreview';
 import { appendReferenceText } from '../game/localAttachment.js';
+import {quickEditSuggestions} from '../game/visualQuality/worldAtmosphere.js';
 
 /**
  * A one-field prompt box over the running game. The full Creator Panel is a
@@ -9,7 +10,7 @@ import { appendReferenceText } from '../game/localAttachment.js';
  * SAME App handler as the panel, so tweak / restyle / regenerate semantics are
  * identical — this component only collects the sentence.
  */
-const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
+const QuickEditOverlay = ({ isOpen, onClose, onSubmit, config }) => {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
@@ -144,7 +145,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
         {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={busy} surface="quick-edit" onInsertText={excerpt => setText(previous => appendReferenceText(previous, excerpt).replace(/\n/g, ' '))} />}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {['Make it night', 'Replace the enemies with robots', 'Change this into a fire world', 'Make the player faster'].map((chip) => (
+          {quickEditSuggestions(config).map((chip) => (
             <button key={chip} type="button" className="pm-btn pm-btn-outline" disabled={busy}
               onClick={() => { setText(chip); inputRef.current?.focus(); }}
               style={{ fontSize: '12px', padding: '4px 10px' }}>
