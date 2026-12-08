@@ -10,12 +10,13 @@ import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderRes
 
 import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
-import { geminiPaidAiIsPaused, respondPaidAiPaused, isHybridStagingTester } from '../server/paidAiPolicy.js';
+import { cloudflareStagingSelected, geminiPaidAiIsPaused, respondPaidAiPaused, isHybridStagingTester } from '../server/paidAiPolicy.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { AiBudgetError, budgetEnabled, budgetRpc, runBudgetedAttempt } from '../server/aiBudget.js';
 import { geminiBudgetProfile, geminiBudgetSettlement, PRICED_TEXT_MODEL } from '../server/geminiBudgetPricing.js';
+import { CF_IMAGE_MODEL, CF_TEXT_MODEL, prepareCloudflareRequest, executeCloudflareRequest, cloudflareSettlement } from '../server/cloudflareAi.js';
 
 // Rate limiting in-memory store (sliding window, 24 hours)
 // Map<identifier, { count: number, resetAt: number }>
@@ -250,10 +251,33 @@ export default async function handler(req, res) {
   const admissionContext = { req, res, identity };
 
   // 3. Process Action
-  const activeModel = isImage
+  const useCloudflare=cloudflareStagingSelected();
+  const activeModel = useCloudflare?(isImage?CF_IMAGE_MODEL:CF_TEXT_MODEL):isImage
     ? (ALLOWED_IMAGE_MODELS.has(model) ? model : 'gemini-3.1-flash-image')
     : (enforcingBudget ? PRICED_TEXT_MODEL : (ALLOWED_TEXT_MODELS.has(model) ? model : 'gemini-flash-latest'));
   try {
+    if(useCloudflare){
+      if(!enforcingBudget||!isGameAdmissionEnabled())throw new AiBudgetError('budget-unavailable');
+      const request=prepareCloudflareRequest({action,prompt,aspectRatio,imageSize,referenceImageDataUrls,responseSchema,imageDataUrl});
+      const meta={provider:'cloudflare',operation:action,model:activeModel,slot:assetLabel(req.body?.label)};
+      const result=await runGameAdmission({...admissionContext,operation:action,hasArt:isImage?containsGeneratedImage:null,invoke:()=>runBudgetedAttempt({...meta,ceiling:request.ceiling,authorize:authorizeBudgetedRequest,settlement:cloudflareSettlement,invoke:async()=>{
+        try{
+          const answer=await executeCloudflareRequest(request);
+          recordProviderAttempt({...meta,outcome:'succeeded',status:200,usage:answer.usageMetadata});
+          return answer;
+        }catch(error){
+          recordProviderAttempt({...meta,outcome:'failed',status:generationErrorStatus(error),failureKind:classifyGenerationError(error)});
+          throw error;
+        }
+      }})});
+      if(result===null)return sendQuotaExceeded();
+      if(isImage){
+        if(!containsGeneratedImage(result))return artworkFailure(res,{status:500,kind:'no-image',action,model:activeModel,slot:req.body?.label});
+        const image=result.candidates[0].content.parts[0].inlineData;
+        return res.status(200).json({ok:true,dataUrl:'data:'+image.mimeType+';base64,'+image.data,model:activeModel,provider:'cloudflare',usage:result.usageMetadata});
+      }
+      return res.status(200).json({ok:true,data:JSON.parse(result.text),model:activeModel,provider:'cloudflare',usage:result.usageMetadata});
+    }
     const ai = getServerClient();
 
     if (action === 'image') {

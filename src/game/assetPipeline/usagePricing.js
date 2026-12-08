@@ -12,6 +12,11 @@ export const GEMINI_PRICE = new Map([
 
 const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
 export function estimateGeminiUsageMicrousd(model,usage,isImage){
+ // Historical gateway function also handles the explicitly identified
+ // Cloudflare staging models. This is equivalent list-price usage, not a bill.
+ if(model==='@cf/black-forest-labs/flux-2-klein-4b'||model==='@cf/google/gemma-4-26b-a4b-it'){
+  const n=count(usage?.cloudflareEstimatedMicrousd);return n!==null&&n<=1e12?n:null;
+ }
  const rate=GEMINI_PRICE.get(model),input=count(usage?.promptTokenCount),output=count(usage?.candidatesTokenCount),thinking=count(usage?.thoughtsTokenCount);
  if(!rate||input===null||output===null||(isImage&&output===0))return null;
  const details=Array.isArray(usage.candidatesTokensDetails)?usage.candidatesTokensDetails:[];

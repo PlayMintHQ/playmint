@@ -1,4 +1,4 @@
-import { hybridStagingConfigured } from '../server/paidAiPolicy.js';
+import { cloudflareStagingSelected, hybridStagingConfigured } from '../server/paidAiPolicy.js';
 // The visual preview shares a Vercel project with the app. Start Vite in a
 // separate process with an allowlist, before Vite or its plugins read settings.
 import { spawnSync } from 'node:child_process';
@@ -21,7 +21,10 @@ if(fixture&&isHybridStagingPreview(process.env)&&process.env.SUPABASE_URL===stag
  env.VITE_SUPABASE_URL=stagingAuthOrigin;
  env.VITE_SUPABASE_ANON_KEY=process.env.PLAYMINT_STAGING_PUBLISHABLE_KEY;
 }
-if(fixture&&hybridStagingConfigured(process.env))env.PLAYMINT_STAGING_AI_ENABLED='1';
+if(fixture&&hybridStagingConfigured(process.env)){
+ env.PLAYMINT_STAGING_AI_ENABLED='1';
+ if(cloudflareStagingSelected(process.env))env.PLAYMINT_STAGING_PROVIDER='cloudflare';
+}
 // The new isolated preview runs its regression tests before compiling.
 if (fixture && ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
   // Deterministic preview-only asset preparation: pinned archive hashes, no credentials.
@@ -36,7 +39,7 @@ if (fixture && ['engine/universal-assets-v2-current','feat/contextual-world-deta
     run('/tmp/pm-native-venv/bin/python',['scripts/build_native_animation_library.py','public/assets/native-source-library','public/assets/native-animation-library']);
     run('python3',['scripts/build_library_search_index.py']);
   }
-  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js', 'tests/catalogCreator.test.js', 'tests/universalChests.test.js', 'tests/premiumLibrary.test.js', 'tests/hybridCreator.test.js', 'tests/hybridStaging.test.js', 'tests/universalPackRevision.test.js','tests/offlinePremium.test.js','tests/contextualWorld.test.js','tests/sourceDetailLibrary.test.js','tests/expandedWorldAudio.test.js','tests/libraryFirstResolver.test.js','tests/fullAtlasAudio.test.js','tests/contextualVariants.test.js','tests/advancedContextualAssets.test.js','tests/universalPrompt.test.js','tests/styleVariants.test.js','tests/librarySearch.test.js','tests/libraryCorrection.test.js','tests/preparedSourceCompletion.test.js'], { env, stdio: 'inherit' });
+  const tests = spawnSync(process.execPath, ['--test', 'tests/universalCatalog.test.js', 'tests/catalogPickups.test.js', 'tests/catalogStyleTerrain.test.js', 'tests/libraryPackReadiness.test.js', 'tests/catalogWorldPreview.test.js', 'tests/nativePixelFacing.test.js', 'tests/nativeWorld.test.js', 'tests/catalogCreator.test.js', 'tests/universalChests.test.js', 'tests/premiumLibrary.test.js', 'tests/hybridCreator.test.js', 'tests/hybridStaging.test.js','tests/cloudflareProvider.test.js', 'tests/universalPackRevision.test.js','tests/offlinePremium.test.js','tests/contextualWorld.test.js','tests/sourceDetailLibrary.test.js','tests/expandedWorldAudio.test.js','tests/libraryFirstResolver.test.js','tests/fullAtlasAudio.test.js','tests/contextualVariants.test.js','tests/advancedContextualAssets.test.js','tests/universalPrompt.test.js','tests/styleVariants.test.js','tests/librarySearch.test.js','tests/libraryCorrection.test.js','tests/preparedSourceCompletion.test.js'], { env, stdio: 'inherit' });
   if (tests.error) throw tests.error;
   if (tests.status !== 0) process.exit(tests.status ?? 1);
 }

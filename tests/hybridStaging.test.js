@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hybridStagingReadiness,hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
+import {cloudflareStagingSelected,hybridStagingReadiness,hybridStagingConfigured,geminiPaidAiIsPaused,paidAiIsPaused,isHybridStagingTester} from '../server/paidAiPolicy.js';
 import {stagingAuthOrigin,isStagingAuthPreview,unsafeServiceSetting,isHybridStagingPreview} from '../server/environmentIsolation.js';
 const now=Date.parse('2026-12-06T12:00:00Z');
 const id='11111111-2222-4333-8444-555555555555';
@@ -35,4 +35,13 @@ test('staging readiness returns only missing requirement names and rejects reuse
  const r=hybridStagingReadiness({...env,PLAYMINT_STAGING_GEMINI_API_KEY:'same-key',GEMINI_API_KEY:'same-key',PLAYMINT_LIBRARY_ONLY:'1'},now);
  assert.equal(r.ready,false);assert.ok(r.missing.includes('dedicatedGeminiKey'));assert.ok(r.missing.includes('libraryOnlyOff'));assert.ok(!JSON.stringify(r).includes('same-key'));
  assert.equal(hybridStagingConfigured({...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details'},now),true);
+});
+
+test('Cloudflare opt-in is restricted to the isolated branch and needs dedicated credentials',()=>{
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare',PLAYMINT_STAGING_GEMINI_API_KEY:'',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only'};
+ assert.equal(cloudflareStagingSelected(cf),true);assert.equal(hybridStagingConfigured(cf,now),true);
+ assert.equal(hybridStagingConfigured({...cf,CLOUDFLARE_API_TOKEN:''},now),false);
+ assert.equal(hybridStagingConfigured({...cf,VERCEL_GIT_COMMIT_REF:'engine/universal-assets-v2-current'},now),false);
+ assert.equal(cloudflareStagingSelected({...cf,VERCEL_ENV:'production'}),false);
+ assert.equal(hybridStagingConfigured({...cf,PLAYMINT_PAID_AI_DISABLED:'1'},now),false);
 });

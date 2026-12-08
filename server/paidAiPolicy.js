@@ -27,6 +27,8 @@ export const paidAiIsPaused = (env = process.env, now = Date.now()) => isIsolate
 // Strictly opt-in, separate credentials, independent ledger, one approved tester.
 // Never turn on production AI or PixelLab from this staging policy.
 // Diagnostic names only; never return environment values, keys or tester IDs.
+// Cloudflare is an explicit isolated-branch choice, never a production fallback.
+export const cloudflareStagingSelected=(env=process.env)=>isHybridStagingPreview(env)&&env.VERCEL_GIT_COMMIT_REF==='feat/contextual-world-details'&&env.PLAYMINT_STAGING_PROVIDER==='cloudflare';
 export function hybridStagingReadiness(env=process.env,now=Date.now()){
  const expiry=Date.parse(env.PLAYMINT_STAGING_AI_EXPIRES_AT||'');
  const nextMonth=new Date(now);nextMonth.setUTCDate(1);nextMonth.setUTCHours(0,0,0,0);nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
@@ -37,7 +39,9 @@ export function hybridStagingReadiness(env=process.env,now=Date.now()){
   stagingDatabase:env.SUPABASE_URL===stagingAuthOrigin&&env.PLAYMINT_STAGING_SUPABASE_URL===stagingAuthOrigin,
   stagingPublicKey:/^sb_publishable_[a-zA-Z0-9_-]+$/.test(env.PLAYMINT_STAGING_PUBLISHABLE_KEY||'')&&env.SUPABASE_ANON_KEY===env.PLAYMINT_STAGING_PUBLISHABLE_KEY,
   stagingServiceRole:!!String(env.SUPABASE_SERVICE_ROLE_KEY||'').trim(),
-  dedicatedGeminiKey:!!String(env.PLAYMINT_STAGING_GEMINI_API_KEY||'').trim()&&(!env.GEMINI_API_KEY||env.PLAYMINT_STAGING_GEMINI_API_KEY!==env.GEMINI_API_KEY),
+  selectedProvider:!env.PLAYMINT_STAGING_PROVIDER||env.PLAYMINT_STAGING_PROVIDER==='gemini'||cloudflareStagingSelected(env),
+  dedicatedGeminiKey:cloudflareStagingSelected(env)||!!String(env.PLAYMINT_STAGING_GEMINI_API_KEY||'').trim()&&(!env.GEMINI_API_KEY||env.PLAYMINT_STAGING_GEMINI_API_KEY!==env.GEMINI_API_KEY),
+  cloudflareCredentials:!cloudflareStagingSelected(env)||(/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID||'')&&!!String(env.CLOUDFLARE_API_TOKEN||'').trim()),
   independentLedger:env.PLAYMINT_AI_BUDGET_NAMESPACE==='staging-validation'&&env.PLAYMINT_GAME_ADMISSION_NAMESPACE==='staging-validation',
   authorizedTester:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.PLAYMINT_STAGING_TESTER_ID||''),
   validExpiry:Number.isFinite(expiry)&&expiry>now&&expiry<=nextMonth.getTime()

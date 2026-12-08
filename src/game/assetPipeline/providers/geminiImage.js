@@ -290,8 +290,18 @@ function imageDims(src) {
   });
 }
 
+// FLUX.2 accepts up to four references smaller than 512px.
+async function cloudflareReference(src,max=384){
+ const img=new Image();img.src=src;await img.decode();
+ if(!img.naturalWidth||!img.naturalHeight)throw new ProviderError('Invalid reference image.','invalid-request');
+ const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+ const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png');
+}
 /**
- * Generate a single image. Returns { dataUrl, provider: 'gemini', model }.
+ * Generate a single image. The legacy provider family tag is kept for the
+ * engine's generated-art compatibility contract; actual backend is recorded
+ * in model and upstreamProvider and in the server spend ledger.
  * - `model`: which image model to use (spec-driven; defaults to the legacy fallback).
  *   A model the key can't serve is remembered and transparently replaced by
  *   GEMINI_IMAGE_FALLBACK_MODEL — new model IDs never hard-break a key without access.
@@ -336,7 +346,9 @@ export async function generateImage({
   if (useServerGateway) {
     try {
       const authHeaders = await getAuthHeader();
-      const body={action:'image',prompt,aspectRatio,referenceImageDataUrls:refs,model:activeModel,imageSize,label};
+      if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&refs.length>4)throw new ProviderError('Cloudflare accepts at most four references.','invalid-request');
+      const preparedRefs=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW?await Promise.all(refs.map(r=>cloudflareReference(r))):refs;
+      const body={action:'image',prompt,aspectRatio,referenceImageDataUrls:preparedRefs,model:activeModel,imageSize,label};
       const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recover);
       const saved=await readRecovery(checkpoint,body);
       if(saved&&typeof saved.dataUrl==='string'&&/^data:image\/[^;,]+;base64,[A-Za-z0-9+/]/i.test(saved.dataUrl)){
@@ -361,7 +373,7 @@ export async function generateImage({
           served,
           elapsedMs: Math.round(performance.now() - t0)
         });
-        const result={dataUrl,provider:'gemini',model:resData.model||activeModel,width:served?.w,height:served?.h};
+        const result={dataUrl,provider:'gemini',upstreamProvider:resData.provider||'gemini',model:resData.model||activeModel,width:served?.w,height:served?.h};
         await writeRecovery(checkpoint,body,result);
         return result;
       }
@@ -491,7 +503,8 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
   if (useServerGateway) {
     try {
       const authHeaders=await getAuthHeader();
-      const body={action:'json',prompt,responseSchema,imageDataUrl,model:GEMINI_TEXT_MODEL,label};
+      const reviewImage=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&imageDataUrl?await cloudflareReference(imageDataUrl,1024):imageDataUrl;
+      const body={action:'json',prompt,responseSchema,imageDataUrl:reviewImage,model:GEMINI_TEXT_MODEL,label};
       const checkpoint=await recoveryContext(authHeaders.Authorization,admission,label==='design'&&!imageDataUrl);
       const saved=await readRecovery(checkpoint,body);
       if(saved!=null){if(usageTally)usageTally.calls.push({kind:'recovered',label,model:GEMINI_TEXT_MODEL,estUsd:0,at:new Date().toISOString()});return saved;}

@@ -17,6 +17,9 @@ export function recordProviderAttempt({ provider, operation, model, outcome, sta
     if (units && (operation !== 'image' || output > 0)) {
       estimatedMicrousd = estimateGeminiUsageMicrousd(model,usage,operation==='image');
     }
+  } else if(provider==='cloudflare') {
+    estimatedMicrousd=recordedNumber(usage?.cloudflareEstimatedMicrousd);
+    units={input:recordedNumber(usage?.promptTokenCount),output:recordedNumber(usage?.candidatesTokenCount),generations:recordedNumber(usage?.generations)};
   } else {
     const generations = recordedNumber(usage?.generations);
     if (generations !== null) units = { generations };
