@@ -550,12 +550,13 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
         let config=await withGameAdmission(undefined,admission=>{
           const resolveAssets=options=>generateOrRestoreAssets({...options,admission,promptKey:makePromptKey(text,result.config.gameType)});
-          return generateHybridCreator({...result.config,artFamilyChoice},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,generatePartial:options=>completeLibraryVisuals({...options,admission}),overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:resolveAssets});
+          return generateHybridCreator({...result.config,artFamilyChoice,unifiedSourcePreview:!!(freeCreator&&import.meta.env.PLAYMINT_HYBRID_PREVIEW)},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,generatePartial:options=>completeLibraryVisuals({...options,admission}),overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:resolveAssets});
         });
         if(token.cancelled)return;
         if(freeCreator)assertOpenCreationResult(config,{gameType:findGameMode(selectedMode).gameType,family:resolveFamily(artFamilyChoice,text),prompt:text});
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
+        if(config.assetMeta?.unifiedLibrary?.reviewOnly)showToast('Staging artwork review: compatible source assets reused. This test game is not saved or published automatically.');
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
         if(missing.length)showToast('Preview: some requested elements are not available ('+missing.join(', ')+'). Compatible art is retained.');
         if(isOverlay){setTransitionPhase('done');onGenerate('custom',config);}
