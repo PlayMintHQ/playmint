@@ -182,6 +182,8 @@ function App({ storedReview = null, reviewInstructions = null }) {
   const [isGameOver, setIsGameOver] = useState(false);
   const [gameOverData, setGameOverData] = useState(null);
   const [gameKey, setGameKey] = useState(0);
+  const creatorEpochRef=useRef(0);
+  const [creatorEpoch,setCreatorEpoch]=useState(0);
   const [activeError, setActiveError] = useState(null);
   // Run ids whose "built-in world" notice was dismissed (or timed out).
   const [dismissedNotice, setDismissedNotice] = useState(null);
@@ -658,6 +660,11 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // route gates below never mounted anything. Navigating away is a second,
   // unconditional exit from that state.
   const leaveRunningGame = () => {
+    // Returning home during the boot/fade must invalidate the old creator's
+    // timers and callbacks, rather than letting it reopen the abandoned game.
+    creatorEpochRef.current++;
+    setCreatorEpoch(creatorEpochRef.current);
+    setAwaitingEntry(false);
     setHasStarted(false);
     setIsMenuOpen(false);
     setIsAudioSettingsOpen(false);
@@ -1570,15 +1577,18 @@ function App({ storedReview = null, reviewInstructions = null }) {
           {route.name === 'not-found' && <RouteStubPage />}
           {(route.name === 'home' || route.name === 'create') && (
             <ScreenZero
+              key={route.name+':'+creatorEpoch}
               page={route.name}
               onPlaySaved={requestSavedPlay}
               currentConfig={liveParams}
               onStartTransition={(config) => {
+                if(creatorEpoch!==creatorEpochRef.current)return;
                 setGameKey(k => k + 1);
                 setIsTransitioning(true);
                 setLiveParams(withNewGame(config));
               }}
               onCompleteTransition={() => {
+                if(creatorEpoch!==creatorEpochRef.current)return;
                 setAwaitingEntry(!gameAudio.canStart());
                 setHasStarted(true);
                 setIsTransitioning(false);
