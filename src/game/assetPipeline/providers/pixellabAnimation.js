@@ -170,3 +170,48 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
   });
   return { cells, generations, estUsd, firstFrame: first };
 }
+
+
+// Primary retro artwork route. An error is propagated; no alternate provider
+// retry is made after a declined request. Exact accepted responses can be reused.
+export async function createPixelSprite({description,view,admission,isCancelled=()=>false}){
+ const body={action:'sprite',description,view};
+ const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
+ const saved=await readRecovery(checkpoint,body);
+ if(saved?.image){if(isCancelled())throw new PixelLabError('cancelled','cancelled');return {...saved,fromCheckpoint:true};}
+ if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+ const r=await post(body,undefined,admission);
+ if(typeof r.image!=='string'||!r.image.length)throw new PixelLabError('No sprite returned','bad-output');
+ const dataUrl='data:image/png;base64,'+r.image.replace(/^data:image\/png;base64,/,'');
+ const img=new Image();img.src=dataUrl;await img.decode();
+ if(img.naturalWidth!==128||img.naturalHeight!==128)throw new PixelLabError('Unexpected sprite dimensions','bad-output');
+ if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+ const result={image:r.image,dataUrl,provider:'pixellab',upstreamProvider:'pixellab',model:'create-image-pixflux',attempts:1};
+ await writeRecovery(checkpoint,body,result);
+ recordExternalCall({kind:'image',label:'pixel-sprite',model:result.model,estUsd:r.usage?.type==='usd'?r.usage.usd:null});
+ return result;
+}
+export async function animatePixelClip(source,{motion,frameCount=4,admission,isCancelled=()=>false,onProgress=()=>{}}){
+ const first=prepareHeroFrame(source),body={action:'text-start',firstFrame:b64(first),motion,frameCount};
+ const checkpoint=await recoveryContext((await getAuthHeader()).Authorization,admission,true);
+ const saved=await readRecovery(checkpoint,body);
+ if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');return decodeFrames(saved.images);}
+ if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+ onProgress('[ASSETS] PixelLab: '+motion+' animation...');
+ const job=await post(body,undefined,admission);
+ if(!job.jobId||!job.pollToken)throw new PixelLabError('Animation job not authorized','bad-output');
+ const deadline=performance.now()+150000;
+ while(performance.now()<deadline){
+  await sleep(3000);if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+  const r=await post({action:'poll',jobId:job.jobId,pollToken:job.pollToken},undefined,false);
+  if(r.status==='failed')throw new PixelLabError(r.error||'Animation failed',r.kind||'upstream');
+  if(r.status!=='completed')continue;
+  if(!Array.isArray(r.images)||r.images.length!==frameCount)throw new PixelLabError('Unexpected number of animation frames','bad-output');
+  const cells=await decodeFrames(r.images);
+  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+  await writeRecovery(checkpoint,body,{images:r.images});
+  recordExternalCall({kind:'animation',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:r.usage?.type==='usd'?r.usage.usd:null});
+  return cells;
+ }
+ throw new PixelLabError('Animation job timed out','timeout');
+}
