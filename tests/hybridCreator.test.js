@@ -264,3 +264,16 @@ test('motion phase selection retains real ordered phases, including the first re
  const {motionEvidence}=await import('../src/game/visualQuality/questPremium.js');
  assert.equal(motionEvidence(chosen.map((x,i)=>still[x][chosen[(i+1)%3]]),3).pass,false);
 });
+
+test('actor requests isolate the movable character without discarding its appearance',async()=>{
+ const {isolatedActorSubject,pixelActorDescription}=await import('../src/game/assetPipeline/actorPrompt.js');
+ const boss=isolatedActorSubject("A colossal shadow beast emerging from a skyscraper's rooftop");
+ assert.match(boss,/^A colossal shadow beast;/);
+ assert.match(boss,/No scenery, buildings, rooftops/);
+ assert.doesNotMatch(boss,/emerging from/);
+ assert.match(isolatedActorSubject('A knight standing on a rooftop, wearing crimson armor'),/wearing crimson armor/);
+ assert.equal(isolatedActorSubject('A monster made of buildings'),'A monster made of buildings');
+ const hero='Samurai in traditional patterned robes with modern tactical gear';
+ assert.equal(pixelActorDescription(hero,'side'),hero+'; original full-body 16-bit pixel art game sprite, isolated, side view facing right.');
+ assert.match(pixelActorDescription('A knight standing on a bridge','topdown'),/direct overhead camera facing east/);
+});
