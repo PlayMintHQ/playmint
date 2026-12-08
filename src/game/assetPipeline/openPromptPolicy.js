@@ -28,3 +28,9 @@ export function assertOpenCreationResult(result,{gameType,family,prompt}){
  }
  return result;
 }
+
+// Keep a named bridge/ledge/structure rather than replacing it with a generic tile.
+export function preserveTraversalStructure(design,material){
+ const requested=design?.subjects?.platform;
+ return (typeof requested==='string'&&requested.trim()?requested.trim():String(material||'world material'))+'; dedicated playable structure with a clear walkable lip, match world material '+String(material||'world material')+', no scenery crop';
+}
