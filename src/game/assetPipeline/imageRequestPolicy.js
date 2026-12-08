@@ -1,7 +1,14 @@
 // Lite image model rejected optional configuration in the live test; use its
 // accepted default resolution rather than purchasing a second attempted request.
 export const isLiteImageModel = model => model === 'gemini-3.1-flash-lite-image';
-export const assetLabel = value => typeof value === 'string' && /^[a-z][a-z0-9_-]{0,47}$/.test(value) ? value : null;
+// Known structured animation/QA labels are normalized before safe logging.
+// Never log prompt text or arbitrary provider output.
+export const assetLabel = value => {
+ if(typeof value!=='string')return null;
+ if(/^[a-z][a-z0-9_-]{0,47}$/.test(value))return value;
+ if(/^(?:player_sheet:(?:frame|rig-parts)|qa:[a-z][a-z0-9_-]{0,40})$/.test(value))return value.replace(':','-');
+ return null;
+};
 export function imageRequestConfig(model,aspectRatio,imageSize) {
   const lite=isLiteImageModel(model);
   return {responseModalities:['IMAGE'],imageConfig:{aspectRatio:aspectRatio||'1:1',...(!lite&&imageSize?{imageSize}:{})},...(!lite?{thinkingConfig:{thinkingBudget:0}}:{})};
