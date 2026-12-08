@@ -2028,7 +2028,7 @@ async function generateAssetsInRun({
         // The prompt is the single source of truth for which backdrop was asked for —
         // keying itself is color-agnostic, but residue checks and despill need it.
         const chroma = chromaFromPrompt(attemptPrompt);
-        let img = await postProcessAsset(raw.dataUrl, pixelRole(slot)?{...spec,canvas:{width:128,height:128},post:{...spec.post,fit:'contain',keying:false,outline:false}}:spec, { chroma:pixelRole(slot)?null:chroma });
+        let img = await postProcessAsset(raw.dataUrl, pixelRole(slot)?{...spec,canvas:{width:128,height:128},post:{...spec.post,fit:'contain-alpha',keying:false,outline:false,trimBorder:false}}:spec, { chroma:pixelRole(slot)?null:chroma });
         // The same raw image can survive over-aggressive border trimming. Re-run
         // only local processing, not the paid generation. Preserve the flat/seam gate.
         if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&slot==='floor'&&img.pmTile?.flat&&spec.post.trimBorder){
