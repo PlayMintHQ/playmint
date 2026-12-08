@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cloudflareDimensions,prepareCloudflareRequest,executeCloudflareRequest,cloudflareSettlement,cloudflareWireRequest,cloudflareFailureDetails,CF_IMAGE_MODEL,CF_TEXT_MODEL} from '../server/cloudflareAi.js';
-import {cloudflarePlayerSheet} from '../src/game/assetPipeline/cloudflareSheetLayout.js';
+import {cloudflarePlayerSheet,prioritizeCloudflareActor} from '../src/game/assetPipeline/cloudflareSheetLayout.js';
+import {classifyGenerationError,mayRetryGeneration} from '../src/game/assetPipeline/generationErrors.js';
 const env={CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only'};
 const fakePng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2YAAAAASUVORK5CYII=';
 test('FLUX dimensions and multipart references follow the model contract',()=>{
@@ -49,4 +50,14 @@ test('Cloudflare player animation uses a five by two grid with ten ordered poses
  const a=cloudflarePlayerSheet(original,'Draw one horizontal sprite-sheet strip of ten animation frames, reading left to right, of the EXACT SAME video game character: explorer.');
  assert.equal(a.spec.gen.aspectRatio,'3:2');assert.equal(a.spec.gen.imageSize,'2K');assert.equal(a.spec.frames.cols,5);assert.equal(a.spec.frames.rows,2);assert.equal(a.spec.frames.runFrameCount,8);assert.equal(a.spec.frames.idleFrameIndex,8);assert.equal(a.spec.frames.jumpFrameIndex,9);assert.equal(a.spec.post,original.post);assert.equal(original.frames.cols,10);assert.ok(!a.prompt.includes('horizontal sprite-sheet strip'));assert.match(a.prompt,/row two frames 6–10/);
  const request=prepareCloudflareRequest({action:'image',prompt:a.prompt,...a.spec.gen});assert.equal(request.body.get('width'),'1536');assert.equal(request.body.get('height'),'1024');
+});
+
+test('staging checks mandatory player motion before other artwork without adding or removing slots',()=>{
+ const original=['__props_grid__','floor','enemy','boss','player','player_sheet','loot'];
+ assert.deepEqual(prioritizeCloudflareActor(original),['player','player_sheet','__props_grid__','floor','enemy','boss','loot']);
+ assert.deepEqual(prioritizeCloudflareActor(['floor','player_sheet']),['player_sheet','floor']);
+ assert.deepEqual(prioritizeCloudflareActor(['floor','player']),['floor','player']);
+ assert.equal(original[0],'__props_grid__');
+ assert.equal(classifyGenerationError({kind:'animation-quality'}),'animation-quality');
+ assert.equal(mayRetryGeneration('animation-quality'),false);
 });

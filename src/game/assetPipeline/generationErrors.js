@@ -19,10 +19,11 @@ const MESSAGES = {
   safety: 'The artwork provider declined this content. Return to your prompt and choose a different, suitable game description.',
   'no-image': 'The AI art service did not return a usable image. Please try again.',
   'bad-output': 'The AI art service returned an incomplete result. Please try again.',
+  'animation-quality': 'Artwork was generated, but the character animation did not pass the movement quality check. The game has not been published.',
 };
 
 export const generationFailureMessage = (kind) => MESSAGES[kind] || MESSAGES.network;
-export const mayRetryGeneration = kind => !['billing','paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','safety'].includes(kind);
+export const mayRetryGeneration = kind => !['billing','paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','safety','animation-quality'].includes(kind);
 
 export function generationErrorStatus(error) {
   for (const value of [error?.status, error?.statusCode, error?.code]) {

@@ -1,5 +1,5 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
-import {cloudflarePlayerSheet} from './cloudflareSheetLayout.js';
+import {cloudflarePlayerSheet,prioritizeCloudflareActor} from './cloudflareSheetLayout.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -2222,6 +2222,10 @@ async function generateAssetsInRun({
     activeGrid = gridPlan;
     for (const s of gridPlan.cellSlots) queue.splice(queue.indexOf(s), 1);
     queue.unshift('__props_grid__');
+  }
+  if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled){
+    const ordered=prioritizeCloudflareActor(queue);
+    queue.splice(0,queue.length,...ordered);
   }
   const workers = Array.from({ length: Math.min(anchorEnabled ? 1 : concurrency, queue.length) }, async () => {
     while (queue.length > 0 && !fatal && !cancelToken?.cancelled) {
