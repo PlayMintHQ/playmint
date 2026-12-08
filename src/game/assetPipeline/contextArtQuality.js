@@ -42,7 +42,7 @@ export function contextualArtBrief(config,prompt=config.sourcePrompt){
  }else{
   subjects.background_far='Immersive ground-level environment, recognizable landmarks close to the play area and layered natural depth, no excessive empty sky; '+subject;
  }
- if(config.gameType==='runner')subjects.player+='; agile running character, light gear, no weapon or cape';
+ if(config.gameType==='runner')subjects.player+='; readable species-appropriate running motion, preserving the requested body shape, outfit and equipment';
  if(config.gameType==='shooter')subjects.player+='; overhead combat character, equipment consistent with the requested world';
  return {revision:CONTEXT_ART_REV,prompt:norm(source),mode:config.gameType,world,cast,subjects,style:qualityStyle(p.family),family:p.family};
 }
@@ -50,7 +50,7 @@ export function applyContextualArtBrief(design,config,prompt){
  const brief=contextualArtBrief(config,prompt);
  // Preserve specific entity descriptors extracted by the existing prompt designer.
  for(const [slot,subject] of Object.entries(brief.subjects)){
-  if(isSemanticDesign(design))design.subjects[slot]=preserveSemanticSubject(design,slot,subject,slot==='background_far'?'Immersive, readable environment with layered natural depth':slot==='player'&&config.gameType==='runner'?'Agile running character, light gear, no weapon or cape':null);
+  if(isSemanticDesign(design))design.subjects[slot]=preserveSemanticSubject(design,slot,subject,slot==='background_far'?(config.gameType==='shooter'?'Directly overhead orthographic arena; preserve the requested setting, flat playable ground and no horizon':'Immersive, readable environment with layered natural depth'):slot==='player'&&config.gameType==='runner'?'Readable species-appropriate running motion; preserve the requested body shape, outfit and equipment':null);
   else if(slot==='obstacle'&&design.entities?.hazard)design.subjects[slot]=design.subjects[slot]+'; match this world';
   else design.subjects[slot]=subject;
  }
