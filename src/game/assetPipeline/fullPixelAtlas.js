@@ -196,3 +196,32 @@ export async function loadAtlasSceneryComponents(subject,seed,{fetcher=globalThi
  }
  return results;
 }
+
+
+// Free creation: source candidates for an explicitly requested pickup, without
+// a curated world. Only exact nouns and supported modifiers qualify. Captions
+// are approximate, so these remain staging review assets, never commercial art.
+export function exactAtlasPickupRequest(index,prompt){
+ const need=requestedAtlasPickup(index,prompt);
+ if(!need)return null;
+ const p=norm(prompt);
+ const match=p.match(/\b(?:collect(?:s|ing)?|pick up|pickup[s]?|ramasse(?:r|s|nt)?|collecte(?:r|s|nt)?|recupere(?:r|s|nt)?)\s+(.{2,100}?)(?=\s+(?:and|then|et|puis|while|pour|before|avant|with|avec|from|dans|in)\b|$)/);
+ if(!match)return null;
+ const articles=new Set(['a','an','the','some','un','une','des','du','de','les','le','la']);
+ const parts=s=>singular(translate(s)).split(' ').filter(x=>x&&!articles.has(x));
+ const actual=parts(match[1]).sort().join(' ');
+ const supported=parts([need.subject,...need.modifiers].join(' ')).sort().join(' ');
+ return actual===supported?need:null;
+}
+export async function resolveAtlasPickupSource(prompt,{fetcher=globalThis.fetch,cancelToken}={}){
+ const m=await manifest(fetcher),need=exactAtlasPickupRequest(m.index,prompt);
+ if(!need)return null;
+ if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+ const rows=await loadAtlasSubject(m,need.subject,fetcher);
+ const row=chooseAtlasRow(rows,need,prompt);
+ if(!row)return null;
+ const image=await decodeImage(row,await palette(m,fetcher),64,64);
+ if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+ const png=image.src.split(',')[1],bytes=Uint8Array.from(atob(png),x=>x.charCodeAt(0));
+ return {record:{id:'atlas:'+row.id,width:64,height:64,medium:'native-pixel-2d',sha256:await digest(bytes)},encoded:png,source:{index:'full-pixel-atlas/manifest.json',view:'neutral',subject:need.subject,caption:row.caption,archiveSha256:SHA,rangeSha256:m.index[need.subject].sha256,reviewOnly:true}};
+}
