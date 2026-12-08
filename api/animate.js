@@ -15,7 +15,7 @@
 //   poll     -> GET  /background-jobs/{id}                                  -> { status, images? }
 
 import { isIsolatedEnvironment } from '../server/environmentIsolation.js';
-import { paidAiIsPaused, respondPaidAiPaused, pixellabStagingConfigured, pixellabStagingCeiling, isHybridStagingTester } from '../server/paidAiPolicy.js';
+import { paidAiIsPaused, respondPaidAiPaused, pixellabStagingConfigured, pixellabStagingCeiling, stagingCreationAllowed, issueStagingPollToken, verifyStagingPollToken } from '../server/paidAiPolicy.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
 import { classifyGenerationError } from '../src/game/assetPipeline/generationErrors.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
@@ -124,12 +124,12 @@ export default async function handler(req, res) {
   const { action } = req.body || {};
   const staging=pixellabStagingConfigured();
   if (!staging && (isIsolatedEnvironment() || ((action === 'estimate' || action === 'start') && paidAiIsPaused()))) return respondPaidAiPaused(res);
-  // All staging operations, including polling, require the one authorized tester.
+  // Guest or authenticated staging creation is metered; polling requires a signed job token.
   let tester=null;
   if(staging){
     res.setHeader('Cache-Control','no-store');
     tester=await resolveAiIdentity(req);
-    if(!isHybridStagingTester(tester)||!isGameAdmissionEnabled())return respondPaidAiPaused(res);
+    if(!stagingCreationAllowed(tester)||!isGameAdmissionEnabled())return res.status(403).json({kind:'game-admission-unavailable',error:'Creation identity could not be verified.'});
   }
   // Retain full conservative reservation on unknown/failed upstream usage;
   // no invented conversion from generation units to dollars.
@@ -205,12 +205,13 @@ export default async function handler(req, res) {
       if (isGameAdmissionEnabled() && !isJobId(r.data?.background_job_id)) {
         return res.status(502).json({ error: 'No animation job was returned.', kind: 'bad-output' });
       }
-      return res.status(200).json({ jobId: r.data.background_job_id, status: r.data.status || 'processing' });
+      return res.status(200).json({ jobId: r.data.background_job_id, status: r.data.status || 'processing', ...(staging?{pollToken:issueStagingPollToken(r.data.background_job_id,tester)}:{}) });
     }
 
     if (action === 'poll') {
-      const { jobId } = req.body;
+      const { jobId, pollToken } = req.body;
       if (!isJobId(jobId)) return res.status(400).json({ error: 'jobId invalid.' });
+      if(staging&&!verifyStagingPollToken(pollToken,jobId,tester))return res.status(403).json({kind:'game-admission-unavailable',error:'Animation job authorization failed.'});
       const r = await pl('GET', `/background-jobs/${jobId}`);
       if (r.status !== 200) return upstreamError(res, r.status, r.data);
       const status = r.data?.status;
