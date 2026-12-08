@@ -59,6 +59,17 @@ export function drawToCanvas(img, { width, height, fit = 'stretch' }) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
+  // True-alpha sources must never enter the legacy contain mode: it paints an
+  // opaque corner-color background for providers that need chroma keying.
+  if(fit==='contain-alpha'){
+    const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
+    if(!sw||!sh)throw Error('Invalid transparent sprite dimensions');
+    const scale=Math.min(width/sw,height/sh);
+    const dw=Math.max(1,Math.round(sw*scale)),dh=Math.max(1,Math.round(sh*scale));
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(img,Math.floor((width-dw)/2),Math.floor((height-dh)/2),dw,dh);
+    return canvas;
+  }
   const src = preshrink(img, width, height);
   if (fit === 'contain') {
     // Aspect-preserving fit, padded with the source's own corner colour so the
