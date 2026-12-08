@@ -3,7 +3,9 @@ import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
 import {withProjectilePowers} from '../game/combat/weaponProfiles.js';
 import { generateHybridCreator, getPreparedCandidates } from '../game/assetPipeline/hybridCreator.js';
-import {assertOpenCreationResult} from '../game/assetPipeline/openPromptPolicy.js';
+import {assertOpenCreationResult,prepareCreationDesign,includeCreationDesignCost} from '../game/assetPipeline/openPromptPolicy.js';
+import {designAssetPrompts} from '../game/assetPipeline/promptDesigner.js';
+import {resetUsageTally,getUsageTally} from '../game/assetPipeline/providers/geminiImage.js';
 import {generateAutomaticWorld,resolveCreationInput} from '../game/assetPipeline/automaticWorld.js';
 import { CATALOG_COVERAGE, NATIVE_CREATOR_EXAMPLES } from '../game/assetPipeline/catalogCreator.js';
 import ArtFamilySelect from './ArtFamilySelect';
@@ -562,15 +564,20 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       if(BANNED_WORDS.some(word=>new RegExp('\\b'+word+'\\b','i').test(text))){setCatalogError('Describe a playable world without prohibited words.');return;}
       const token=beginRun();
       setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
-      setTerminalLogs([creation.automatic?'[SYSTEM] Inventing a game automatically — checking compatible library resources and AI completion.':'[LIBRARY] Reading your prompt — checking reusable resources first.']);
+      setTerminalLogs([creation.automatic?'[SYSTEM] Inventing a game automatically — checking compatible library resources and AI completion.':'[SYSTEM] Reading your game description before checking reusable artwork.']);
       await nextPaint();
       let previewConfig=null;
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
-        let config=await withGameAdmission(undefined,admission=>{
+        let config=await withGameAdmission(undefined,async admission=>{
+          const aiEnabled=hybridEnabled&&!readCacheOnlyFlag();
+          const interpretation=freeCreator&&aiEnabled?await prepareCreationDesign({admission,config:result.config,prompt:text,family:resolveFamily(artFamilyChoice,text),design:designAssetPrompts,resetUsage:resetUsageTally,readUsage:getUsageTally,cancelToken:token,onProgress:assetProgressHandler}):null;
           const resolveAssets=options=>generateOrRestoreAssets({...options,admission,promptKey:makePromptKey(text,result.config.gameType)});
-          return generateHybridCreator({...result.config,artFamilyChoice,unifiedSourcePreview:!!(freeCreator&&import.meta.env.PLAYMINT_HYBRID_PREVIEW)},text,{aiEnabled:hybridEnabled&&!readCacheOnlyFlag(),qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,previewScope:authStatus==='guest'?'guest':authStatus==='authed'&&authUser?.id?'account:'+authUser.id:null,preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,generatePartial:options=>completeLibraryVisuals({...options,admission}),overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:resolveAssets});
+          const generated=await generateHybridCreator({...result.config,artFamilyChoice,unifiedSourcePreview:!!(freeCreator&&import.meta.env.PLAYMINT_HYBRID_PREVIEW)},text,{aiEnabled,qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:!freeCreator,openCreation:freeCreator,previewScope:authStatus==='guest'?'guest':authStatus==='authed'&&authUser?.id?'account:'+authUser.id:null,preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,generatePartial:options=>completeLibraryVisuals({...options,admission}),overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token,generateHybrid:resolveAssets});
+          const final=includeCreationDesignCost(generated,interpretation);
+          if(interpretation&&final.assetMeta?.cost)metrics.annotate({estUsd:final.assetMeta.cost.estUsd});
+          return final;
         });
         if(token.cancelled)return;
         if(freeCreator)assertOpenCreationResult(config,{gameType:findGameMode(selectedMode).gameType,family:resolveFamily(artFamilyChoice,text),prompt:text});
