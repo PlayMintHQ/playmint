@@ -277,3 +277,20 @@ test('actor requests isolate the movable character without discarding its appear
  assert.equal(pixelActorDescription(hero,'side'),hero+'; original full-body 16-bit pixel art game sprite, isolated, side view facing right.');
  assert.match(pixelActorDescription('A knight standing on a bridge','topdown'),/direct overhead camera facing east/);
 });
+
+
+test('native motion batches keep two jobs maximum, preserve ordered results, and do not duplicate accepted jobs',async()=>{
+ const {runClipBatch}=await import('../src/game/assetPipeline/clipBatch.js');
+ let active=0,maximum=0;const batches=[];
+ const tasks=['run','attack','hurt','walk'].map(name=>({name,run:async()=>{active++;maximum=Math.max(maximum,active);await Promise.resolve();active--;return name;}}));
+ assert.deepEqual(await runClipBatch(tasks,{onBatch:b=>batches.push(b)}),['run','attack','hurt','walk']);
+ assert.equal(maximum,2);assert.deepEqual(batches,[['run','attack'],['hurt','walk']]);
+ let tries=0,firstFinished=false;
+ assert.deepEqual(await runClipBatch([{name:'run',run:async()=>{await Promise.resolve();firstFinished=true;return 'run';}},{name:'jump',run:async()=>{if(++tries===1)throw Object.assign(Error('busy'),{kind:'busy',beforeAcceptance:true});assert.equal(firstFinished,true);return 'jump';}}]),['run','jump']);
+ assert.equal(tries,2);
+ for(const error of [Object.assign(Error('busy poll'),{kind:'busy'}),Object.assign(Error('denied'),{kind:'safety'}),Object.assign(Error('network'),{kind:'network'})]){
+  let invoked=0,later=0;
+  await assert.rejects(runClipBatch([{name:'run',run:async()=>{invoked++;throw error;}},{name:'jump',run:async()=>1},{name:'attack',run:async()=>{later++;}}]),e=>e===error);
+  assert.equal(invoked,1);assert.equal(later,0);
+ }
+});
