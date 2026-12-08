@@ -16,6 +16,7 @@ import {applyNewGameSettings} from '../gameplaySettings.js';
 import {hasPremiumCoreImages} from '../visualQuality/coherence.js';
 import {isCatalogWorldPreview} from './catalogWorldPreview.js';
 import {generationFailureMessage} from './generationErrors.js';
+import {previewSessionKey,readPreviewSession,savePreviewSession,clearPreviewSession} from './previewSessionCache.js';
 // A named unsupported cast must not pass simply because the background matches.
 function castFitsRoute(semantic,family,mode){
  if(!semantic)return true;
@@ -256,8 +257,17 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
 export async function generateHybridCreator(config,prompt,options={}){
  const search=await searchImportedLibraries(config,prompt,{onProgress:options.onProgress,cancelToken:options.cancelToken,...options.searchOptions});
  try{
-  const result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
-  if(options.openCreation)assertOpenCreationResult(result,{gameType:config.gameType,family:resolveFamily(config.artFamilyChoice||config.artFamily,prompt),prompt});
-  return stampLibrarySearch(attachGenreQuality(result),search);
+  const family=resolveFamily(config.artFamilyChoice||config.artFamily,prompt);
+  let forceFresh=false;try{forceFresh=['PM_FORCE_FRESH','PM_DEMO_MODE','PM_QUALITY_MODE'].some(k=>localStorage.getItem(k)==='1');}catch{}
+  const usePreviewCache=!!(options.openCreation&&config.unifiedSourcePreview===true&&options.previewScope&&!forceFresh);
+  const key=usePreviewCache?previewSessionKey(config,prompt,family,options.overrides):null;
+  if(options.openCreation&&!options.previewScope)clearPreviewSession();
+  let result=key?readPreviewSession(options.previewScope,key):null;
+  if(result){if(options.cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});options.onProgress?.('[CACHE] Exact staging review game reused. No new artwork requested.',95);}
+  else result=await generateHybridCreatorCore(config,prompt,{...options,searchReport:search});
+  if(options.openCreation)assertOpenCreationResult(result,{gameType:config.gameType,family,prompt});
+  const final=stampLibrarySearch(attachGenreQuality(result),search);
+  if(key&&!options.cancelToken?.cancelled&&final.assetMeta?.run?.tier!=='preview-session-cache')savePreviewSession(options.previewScope,key,final);
+  return final;
  }catch(error){if(search&&!error?.cancelled)error.librarySearch=search;throw error;}
 }
