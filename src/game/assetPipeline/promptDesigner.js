@@ -1,6 +1,7 @@
 import { promptWorldBrief,explicitPickup } from '../visualQuality/promptWorldBrief.js';
 import { neutralLootStyle } from '../visualQuality/worldQuality.js';
 import { paintedDirection } from '../visualQuality/families.js';
+import { paintedSlotStyleClauses } from './paintedSlotPolicy.js';
 import { directionPrompt } from '../visualQuality/direction.js';
 /**
  * Asset prompt designer.
@@ -373,7 +374,7 @@ function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = nul
     `- floor: the ground/terrain surface material (max 15 words)\n` +
     `- platform: a floating platform block (max 15 words)\n` +
     (gameType === 'runner'
-      ? `- player: the hero of an endless RUNNER — a lean, agile sprinter in light gear that suits the world, no held weapon and no long cape (max 20 words)\n`
+      ? `- player: the hero of an endless RUNNER — preserve the requested species, body shape, outfit and equipment; default to light running gear only when unspecified (max 30 words)\n`
       : `- player: the hero character (max 20 words)\n`) +
     `- enemy: a patrolling enemy creature${must(entities.enemy)} (max 20 words)\n` +
     (gameType === 'shooter'
@@ -661,10 +662,7 @@ export function chromaFromPrompt(prompt) {
 function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = null } = {}) {
   const accent = styleGuide.accentPalette || DEFAULT_ACCENT;
   if (paintedDirection(styleGuide.artDirection)) {
-    const distant = ['background_far', 'background_mid', 'surround'].includes(slotKey);
-    if (distant) return 'One continuous painting across the full frame, including near and far depth. Rich atmosphere, rendered landmarks and restrained contrast; avoid pixelated scenery, isolated silhouette strips or pasted panels.';
-    if (['floor','platform','rim','cover','hazard'].includes(slotKey) || (gameType === 'shooter' && slotKey === 'background_far')) return 'Match the world reference material and palette with fine hand-painted wear, subtle surface variation and clear contact edges; preserve flat walkable geometry and tileability where required.';
-    return 'Premium illustrated finish with layered color, fine material detail and clean anti-aliased contours; no pixel-art sprite look. Keep silhouette and gameplay contrast clear.';
+    return paintedSlotStyleClauses(slotKey,styleGuide.artDirection.family,gameType);
   }
   if (GAMEPLAY_SLOTS.has(slotKey)) {
     // Accent-as-dominant is the readability rule for designer-invented sprites —
@@ -672,7 +670,7 @@ function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = n
     // lava world's complementary teal accent must not repaint spikes blue. The
     // named branch keeps saturation/outline/silhouette (contrast survives) and
     // demotes the accent to rim-light/trim.
-    const colorClause = userNamed
+    const colorClause = userNamed || slotKey === 'player' || slotKey === 'player_sheet'
       ? `its natural iconic colors, accented with ${accent} rim-light and trim details`
       : `dominant colors: ${accent}`;
     return `${colorClause}, vivid and highly saturated, bold dark ` +
@@ -681,7 +679,7 @@ function slotStyleClauses(slotKey, styleGuide, { userNamed = false, gameType = n
   if (slotKey === 'collectible') {
     // Pickups read as rewards: bright metallic gold, never the accent hue (a coin
     // must look like a coin) — unless the designer's subject says otherwise.
-    return `bright iconic colors with a metallic gold default, glowing ` +
+    return `bright iconic colors faithful to the specified object; metallic gold only for an unspecified default coin, glowing ` +
       `highlight, bold dark outline, instantly readable at very small size`;
   }
   // Shooter ground surfaces (ground / floor / hazard tiles): a flat material seen from above. The
