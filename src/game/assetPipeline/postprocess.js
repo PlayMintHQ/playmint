@@ -12,12 +12,14 @@ import { tileCanvas } from './tiling.js';
 /**
  * Load an image element and resolve once it is decoded.
  */
-export function loadImage(src, { crossOrigin = 'anonymous' } = {}) {
+export function loadImage(src, { crossOrigin = 'anonymous', timeoutMs = 15000 } = {}) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     if (crossOrigin) img.crossOrigin = crossOrigin;
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to load image data.'));
+    const finish=(error)=>{clearTimeout(timer);img.onload=img.onerror=null;error?reject(error):resolve(img);};
+    const timer=setTimeout(()=>finish(Object.assign(Error('Image decoding timed out.'),{kind:'asset-processing'})),timeoutMs);
+    img.onload = () => finish();
+    img.onerror = () => finish(new Error('Failed to load image data.'));
     img.src = src;
   });
 }
