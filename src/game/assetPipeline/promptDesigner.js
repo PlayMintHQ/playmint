@@ -160,12 +160,12 @@ function customDirectionsFromPrompt(promptText, gameType) {
     .replace(/\b(?:video\s*)?game\s*(?:about|with|of|set in)?\s*/i, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim()
-    .slice(0, 140) || promptText.trim().slice(0, 140);
+    .slice(0, 1200) || promptText.trim().slice(0, 1200);
   const player = gameType === 'platformer'
     ? `the armed hero character of "${subject}"`
     : gameType === 'shooter'
       ? `the tactical top-down hero of "${subject}"`
-      : `the athletic running hero of "${subject}"`;
+      : `the requested hero of "${subject}", using species-appropriate locomotion and retaining requested appearance and equipment`;
   // User-named entities become the HEAD of the subject phrase: image models
   // weight the head noun, so "a menacing skeleton enemy, styled to match …" wins
   // where the old phrasing (head noun "enemy creature", the player's word buried
@@ -368,17 +368,18 @@ function buildDesignerPrompt(userPrompt, gameType, entities = {}, themeKey = nul
     `hue that CONTRASTS strongly with the environment palette (complementary or ` +
     `near-complementary, brighter and more saturated), so gameplay elements pass the ` +
     `squint test against the scenery (max 8 words)\n` +
-    `- background_far: the distant background scenery (max 20 words)\n` +
+    `- background_far: the exact requested setting, distinctive landmarks and architecture, including explicitly named structures and geography; do not substitute a generic landscape (max 45 words)\n` +
     `- background_mid: midground silhouette elements, e.g. structures or terrain shapes (max 15 words)\n` +
     `- background_near: closer foreground scenery elements (max 15 words)\n` +
     `- floor: the ground/terrain surface material (max 15 words)\n` +
-    `- platform: a floating platform block (max 15 words)\n` +
+    `- platform: the requested traversable structure or platform material and shape; preserve any named bridge, ledge, road or structure (max 25 words)\n` +
     (gameType === 'runner'
       ? `- player: the hero of an endless RUNNER — preserve the requested species, body shape, outfit and equipment; default to light running gear only when unspecified (max 30 words)\n`
       : `- player: the hero character (max 20 words)\n`) +
     `- enemy: a patrolling enemy creature${must(entities.enemy)} (max 20 words)\n` +
     (gameType === 'shooter'
       ? `- obstacle: a solid COVER prop for the arena — a crate, barrier or wall block that clearly belongs to this world${must(entities.hazard)} (max 15 words)\n`
+      : gameType==='runner' ? `- obstacle: the actual creature or object that the player is asked to dodge or jump over, adapted to a readable obstacle silhouette; only invent a generic hazard if none is requested${must(entities.hazard)} (max 25 words)\n`
       : `- obstacle: a stationary hazard object${must(entities.hazard)} (max 15 words)\n`) +
     `- collectible: the small score pickup the player collects, a coin by default${must(entities.collectible)} (max 12 words)\n` +
     `- projectile: the small ranged shot the hero fires, matching the accentPalette (max 10 words)\n` +
