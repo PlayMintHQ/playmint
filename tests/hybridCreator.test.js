@@ -294,3 +294,11 @@ test('native motion batches keep two jobs maximum, preserve ordered results, and
   assert.equal(invoked,1);assert.equal(later,0);
  }
 });
+
+
+test('staging motion route uses a complete sheet for every art style without altering the production route',async()=>{
+ const {motionRoute}=await import('../src/game/assetPipeline/motionRoute.js');
+ for(const family of ['retro','illustrated','cinematic'])assert.equal(motionRoute({cloudflarePreview:true,pixelActors:family==='retro'}),'sheet');
+ assert.equal(motionRoute({cloudflarePreview:false,pixelActors:true}),'native-clips');
+ assert.equal(motionRoute({cloudflarePreview:false,pixelActors:false}),'legacy');
+});
