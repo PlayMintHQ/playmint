@@ -206,7 +206,19 @@ function buildPrompt(kind, grid) {
  * Review a post-processed sprite (PNG data URL).
  * @returns {{facingRight: boolean, backgroundClean: boolean, gridConsistent?: boolean} | null}
  */
-export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, label = null, admission } = {}) {
+export function nativeMatteReviewPrompt(kind,grid){
+ const original=buildPrompt(kind,grid);
+ return 'This is a sprite composited by the game engine on a uniform light gray (#d8dce2) diagnostic matte. The gray matte is NOT artwork. Ignore that uniform matte, and judge only actual visible art. For backgroundClean answer true if the sprite is isolated with no separate painted backdrop, card, frame or scenery; do not require alpha in this diagnostic image. For orientation look at the front of the face, snout or equipment, NOT the tail or cape. '+original.replace(/on a transparent background/gi,'on the diagnostic matte').replace(/fully transparent\/empty/gi,'only the uniform diagnostic matte').replace(/transparent\/empty/gi,'only the uniform diagnostic matte');
+}
+async function compositeNativeReview(dataUrl){
+ const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Native sprite review image failed to decode'));i.src=dataUrl;});
+ const scale=Math.min(3,Math.max(1,Math.floor(480/Math.max(img.naturalWidth,img.naturalHeight))));
+ const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+ const c=document.createElement('canvas');c.width=w+48;c.height=h+48;
+ const ctx=c.getContext('2d');ctx.fillStyle='#d8dce2';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=false;ctx.drawImage(img,24,24,w,h);
+ return c.toDataURL('image/png');
+}
+export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, label = null, admission, nativeMatte=false } = {}) {
   // Single provider gate: when the free path is forced, NO Gemini call may fire —
   // a null review just means "proceed unverified", exactly like a failed call.
   if (!isGeminiConfigured()) return null;
@@ -218,9 +230,9 @@ export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, labe
       : kind === 'ground' ? GROUND_SCHEMA
       : SPRITE_SCHEMA;
     const result = await generateJson({
-      prompt: buildPrompt(kind, grid),
+      prompt: nativeMatte?nativeMatteReviewPrompt(kind,grid):buildPrompt(kind, grid),
       responseSchema: schema,
-      imageDataUrl: dataUrl,
+      imageDataUrl: nativeMatte?await compositeNativeReview(dataUrl):dataUrl,
       admission,
       label: label || `qa:${kind}` // cost-report attribution
     });
