@@ -223,3 +223,26 @@ test('completed staging review game is reused only within the exact scope, promp
  assert.equal(readPreviewSession('guest',key,1000+31*60*1000),null);
  clearPreviewSession();
 });
+
+
+test('free retro prompts use the full atlas only for an exact explicitly requested pickup',async()=>{
+ const {exactAtlasPickupRequest}=await import('../src/game/assetPipeline/fullPixelAtlas.js');
+ const {resolveUnifiedSourceSlots}=await import('../src/game/assetPipeline/unifiedSourceLibrary.js');
+ const index={coin:{},apple:{},crystal:{}};
+ assert.deepEqual(exactAtlasPickupRequest(index,'A runner in Tokyo collecting blue crystals'),{subject:'crystal',modifiers:['blue']});
+ assert.deepEqual(exactAtlasPickupRequest(index,'Un jeu où on ramasse des pommes rouges'),{subject:'apple',modifiers:['red']});
+ assert.equal(exactAtlasPickupRequest(index,'A runner collecting giant crystal eggs'),null);
+ assert.equal(exactAtlasPickupRequest(index,'A runner without collecting coins'),null);
+ assert.equal(exactAtlasPickupRequest(index,'A city with crystals'),null);
+ let calls=0;
+ const atlasPickup=async prompt=>{calls++;const n=exactAtlasPickupRequest(index,prompt);if(!n)return null;return {record:{id:'atlas:42',width:64,height:64,medium:'native-pixel-2d',sha256:'a'.repeat(64)},encoded:'fixture',source:{index:'full-pixel-atlas/manifest.json',view:'neutral',subject:n.subject,reviewOnly:true}};};
+ for(const gameType of ['runner','platformer','shooter']){
+  const base={config:{gameType,themeKey:'city'},direction:{family:'retro',view:gameType==='shooter'?'topdown':'side',theme:'city'},requested:['collectible'],variantRecords:[],atlasPickup,decoder:async()=>({width:64,height:64})};
+  const r=await resolveUnifiedSourceSlots({...base,prompt:'A game in Tokyo collecting blue crystals'});
+  assert.deepEqual(r.reused,['collectible']);assert.equal(r.meta.collectible.previewSourceOnly,true);
+  assert.equal(r.meta.collectible.librarySource.index,'full-pixel-atlas/manifest.json');
+  const occupied=await resolveUnifiedSourceSlots({...base,prompt:'A game in Tokyo collecting blue crystals',occupied:['collectible']});
+  assert.deepEqual(occupied.reused,[]);
+ }
+ assert.equal(calls,3);
+});
