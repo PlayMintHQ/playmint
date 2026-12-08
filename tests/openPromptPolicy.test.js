@@ -61,3 +61,50 @@ test('a different mode, style or description cannot launch as the requested game
  assert.equal(assertOpenCreationResult(result,req),result);
  for(const patch of [{gameType:'shooter'},{artFamily:'retro'},{sourcePrompt:'forest'}])assert.throws(()=>assertOpenCreationResult({...result,...patch},req),/preserve/);
 });
+
+
+import {RUNNER_HERO_CLAUSE,SLOT_SPECS} from '../src/game/assetPipeline/slotSpecs.js';
+import {paintedSlotStyleClauses} from '../src/game/assetPipeline/paintedSlotPolicy.js';
+import {premiumCoreSlots,premiumPackContract} from '../src/game/visualQuality/coherence.js';
+import {contextualArtBrief,qualifiedStyleIssues} from '../src/game/assetPipeline/contextArtQuality.js';
+
+for(const gameType of ['runner','platformer','shooter'])for(const family of ['retro','illustrated','cinematic']){
+ test('cross-mode art contract '+gameType+' × '+family+' preserves arbitrary cast, colors, style and mandatory motion',()=>{
+  const prompt='A violet glass octopus with a crimson cape and golden staff in a city of floating glass bridges';
+  const config={gameType,artFamily:family,artFamilyChoice:family,themeKey:'city',sourcePrompt:prompt};
+  const subject='violet glass octopus with a crimson cape and golden staff';
+  const design={source:'gemini',subjects:{player:subject,enemy:'clockwork beetle',boss:'floating lantern guardian',background_far:'floating glass bridges',floor:'glass tiles',platform:'glass ledge',obstacle:'glass barrier',collectible:'violet crystal'},styleGuide:{colorPalette:'violet and gold',accentPalette:'green',lighting:'sunrise'},entities:{}};
+  applyContextualArtBrief(design,config,prompt);applyPromptWorldBrief(design,prompt);
+  assert.ok(design.subjects.player.includes(subject));
+  assert.doesNotMatch(design.subjects.player,/no weapon|no cape|no held weapon/i);
+  const direction=makeArtDirection(config,design);
+  assert.equal(direction.family,family);assert.equal(direction.mode,gameType);assert.equal(direction.view,gameType==='shooter'?'topdown':'side');
+  if(gameType==='runner'){
+   assert.match(RUNNER_HERO_CLAUSE,/preserve the requested species, body shape, outfit, held items and equipment/);
+   assert.doesNotMatch(RUNNER_HERO_CLAUSE,/no sword|no long flowing cape|hands empty/i);
+   assert.ok(SLOT_SPECS.player.scaffold(subject,'STYLE',{gameType,chroma:'magenta'}).includes(subject));
+  }
+  if(family!=='retro'){
+   const bg=paintedSlotStyleClauses('background_far',family,gameType);
+   assert.match(bg,family==='cinematic'?/Cinematic stylized realism/:/Detailed hand-painted illustration/);
+   if(gameType==='shooter'){assert.match(bg,/Directly overhead orthographic flat playable surface/);assert.doesNotMatch(bg,/near and far depth|rendered landmarks/);}
+   else assert.match(bg,/near and far depth/);
+   assert.match(paintedSlotStyleClauses('player',family,gameType),/Keep the requested subject, colors, equipment/);
+  }
+  const slots={},images={};
+  for(const slot of premiumCoreSlots(gameType)){
+   const actor=['player','enemy','boss'].includes(slot);
+   const sideHero=slot==='player'&&gameType!=='shooter';
+   const frames=sideHero?{cols:8,rows:3,frameWidth:8,frameHeight:8,runFrameCount:8,idleFrameIndex:8,jumpFrameIndex:9,attackFrameIndex:10,hurtFrameIndex:13,clips:{attack:[10,11,12],hurt:[13,14],walk:[15,16,17]}}:{cols:3,rows:4,frameWidth:8,frameHeight:8,runFrameCount:3,idleFrameIndex:6,attackFrameIndex:4,hurtFrameIndex:7,clips:{attack:[3,4,5],hurt:[7,8],walk:[9,10,11]}};
+   slots[slot]={provider:'gemini',visualQuality:{status:'pass'},...(actor?{motionVerified:true,actionMotionVerified:true,frames}:{})};
+   images[slot]=actor?{width:frames.cols*8,height:frames.rows*8}:{width:64,height:64};
+  }
+  const pack=()=>premiumPackContract({direction,images,meta:slots,backgroundAnchored:true});
+  assert.equal(pack().complete,true);
+  const assetMeta={contextArt:contextualArtBrief(config,prompt),slots,visualQuality:{direction,coherence:pack()}};
+  assert.deepEqual(qualifiedStyleIssues({...config,assetMeta,preloadedImages:images},family),[]);
+  slots.player.motionVerified=false;assert.equal(pack().complete,false);
+  slots.player.motionVerified=true;
+  if(gameType!=='runner'){slots.boss.frames={...slots.boss.frames,clips:{...slots.boss.frames.clips,attack:[3,3,3]}};assert.equal(pack().complete,false);}
+ });
+}
