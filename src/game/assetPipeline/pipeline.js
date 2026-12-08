@@ -11,7 +11,7 @@ import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from 
 import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { applyPromptWorldBrief } from '../visualQuality/promptWorldBrief.js';
-import {useSemanticDesigner,isSemanticDesign} from './openPromptPolicy.js';
+import {useSemanticDesigner,isSemanticDesign,preserveTraversalStructure} from './openPromptPolicy.js';
 import { makeArtDirection } from '../visualQuality/direction.js';
 import { isPremiumFamily, premiumPackContract, referenceInstruction, premiumCoreSlots } from '../visualQuality/coherence.js';
 import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit.js';
@@ -2659,8 +2659,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
     if(config.gameType!=='shooter') {
       const material=direction.material;
       finalPrompts.floor=buildFinalPrompt('floor',{...design.subjects,floor:material+'; continuous side-view terrain cross section, narrow natural walkable top and solid material below'},design.styleGuide,{gameType:config.gameType});
-      finalPrompts.platform=buildFinalPrompt('platform',{...design.subjects,platform:config.gameType==='platformer'?design.subjects.platform+'; dedicated architectural or natural ledge, no scenery crop':material+'; raised ledge made of exactly the same material as the ground'},design.styleGuide,{gameType:config.gameType});
-      if(config.gameType!=='platformer')design.subjects.platform=material+'; raised ledge of the same ground material';
+      design.subjects.platform=preserveTraversalStructure(design,material);
+      finalPrompts.platform=buildFinalPrompt('platform',design.subjects,design.styleGuide,{gameType:config.gameType});
     }
   }
   if(premium){
