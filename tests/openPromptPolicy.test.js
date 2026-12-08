@@ -117,3 +117,42 @@ test('the requested traversable structure is preserved instead of replaced by ge
  assert.match(preserveTraversalStructure(design,'violet glass'),/clear walkable lip/);
  assert.match(preserveTraversalStructure({subjects:{}},'sandstone'),/sandstone/);
 });
+
+import {prepareCreationDesign,readCreationDesign,includeCreationDesignCost} from '../src/game/assetPipeline/openPromptPolicy.js';
+import {resolveCreationInput} from '../src/game/assetPipeline/automaticWorld.js';
+for(const [mode,gameType] of Object.entries({standard:'runner',action_quest:'platformer',shooter_arena:'shooter'}))for(const family of ['retro','illustrated','cinematic'])for(const explicit of [true,false]){
+ test('V12.3 semantic-first creation '+gameType+' '+family+' '+(explicit?'prompt':'automatic'),async()=>{
+  const text='A glass city with violet lanterns and a brave fox';
+  const input=resolveCreationInput(explicit?text:'',{mode,style:family,useNativeCatalog:true,aiEnabled:true,pick:()=>({id:'test-world',prompt:text})});
+  assert.equal(input.route,'prompt');assert.equal(input.text,text);assert.equal(input.automatic,explicit?null:'test-world');
+  const admission={},calls=[],token={cancelled:false};
+  const source={source:'gemini',subjects:{player:'brave fox',background_far:'glass city'},styleGuide:{}};
+  const usage={estUsd:.0002,visionCalls:1,calls:[{kind:'vision',label:'design',upstreamProvider:'cloudflare',model:'@cf/google/gemma-4-26b-a4b-it'}]};
+  const interpretation=await prepareCreationDesign({admission,config:{gameType},prompt:input.text,family,cancelToken:token,
+   resetUsage:()=>calls.push('reset'),readUsage:()=>usage,design:async opts=>{calls.push('interpret');assert.equal(opts.userPrompt,text);assert.equal(opts.gameType,gameType);assert.equal(opts.artFamily,family);assert.equal(opts.strict,true);return source;}});
+  calls.push('library');
+  const design=readCreationDesign(admission,{userPrompt:text,gameType,artFamily:family});
+  assert.deepEqual(design,source);design.subjects.player='changed';
+  assert.equal(readCreationDesign(admission,{userPrompt:text,gameType,artFamily:family}).subjects.player,'brave fox');
+  assert.equal(readCreationDesign(admission,{userPrompt:text+'!',gameType,artFamily:family}),null);
+  const output=includeCreationDesignCost({gameType,artFamily:family,sourcePrompt:text,assetMeta:{cost:{estUsd:.001,visionCalls:1,unknownCostCalls:1,calls:[{kind:'image',costUnknown:true}]},run:{tier:'reuse-partial',estUsd:.001}}},interpretation);
+  assert.deepEqual(calls,['reset','interpret','library']);
+  assert.equal(output.assetMeta.cost.estUsd,.0012);assert.equal(output.assetMeta.cost.visionCalls,2);
+  assert.equal(output.assetMeta.cost.unknownCostCalls,1);assert.equal(output.assetMeta.creationDesign.provider,'cloudflare');
+  assert.equal(output.assetMeta.run.estUsd,.0012);
+  assert.equal(assertOpenCreationResult(output,{gameType,family,prompt:text}),output);
+ });
+}
+test('V12.3 design refuses local substitution, preserves safety error and cancellation',async()=>{
+ const input={admission:{},config:{gameType:'runner'},prompt:'A fox',family:'retro',resetUsage:()=>{},readUsage:()=>null};
+ await assert.rejects(prepareCreationDesign({...input,design:async()=>({source:'local',subjects:{}})}),e=>e.kind==='bad-output');
+ assert.equal(input.admission.creationDesign,undefined);
+ const denied=Object.assign(Error('Provider refused'),{kind:'safety'});
+ let calls=0;
+ await assert.rejects(prepareCreationDesign({...input,design:async()=>{calls++;throw denied;}}),e=>e===denied);
+ assert.equal(calls,1);
+ const token={cancelled:false};
+ await assert.rejects(prepareCreationDesign({...input,cancelToken:token,design:async()=>{token.cancelled=true;return {source:'gemini',subjects:{}};}}),e=>e.cancelled===true);
+ assert.equal(input.admission.creationDesign,undefined);
+ assert.equal(readCreationDesign(null,{userPrompt:'A fox',gameType:'runner',artFamily:'retro'}),null);
+});
