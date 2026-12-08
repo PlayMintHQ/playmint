@@ -947,6 +947,7 @@ async function generateAssetsInRun({
     const kind = spec.qa.clean ? 'layer' : 'sprite';
     const failed = (r) => r && (!r.backgroundClean || r.cutoutShapes === false);
     let review = await reviewSprite(img.src, { kind, label: `qa:${slot}` });
+    if (failed(review)&&pixelRole(slot))throw Object.assign(Error('Native transparent character failed artwork review.'),{kind:'asset-processing',slot});
     if (failed(review)) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
       img = await postProcessAsset(raw.dataUrl, spec, { keyOverrides: { seedTol: 60, stepTol: 20 }, chroma });
@@ -984,6 +985,7 @@ async function generateAssetsInRun({
   const QUARTERS_TO_RIGHT = { up: 1, right: 0, down: 3, left: 2 };
   const applyTopdownQa = async (slot, spec, raw, img, prompt, chroma, outcome) => {
     let review = await reviewSprite(img.src, { kind: 'topdown', label: `qa:${slot}` });
+    if(review&&!review.backgroundClean&&pixelRole(slot))throw Object.assign(Error('Native transparent overhead character failed artwork review.'),{kind:'asset-processing',slot});
     if (review && !review.backgroundClean) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
       img = await postProcessAsset(raw.dataUrl, spec, { keyOverrides: { seedTol: 60, stepTol: 20 }, chroma });
@@ -1145,7 +1147,7 @@ async function generateAssetsInRun({
     }
     if(anchorEnabled && preloadedImages[spec.fallbackSlot]) {
       const baseMeta=meta[spec.fallbackSlot];
-      const checked=await inspectVisualSlot(preloadedImages[spec.fallbackSlot],{slot:'player',direction:{family:artFamily,view:'side'},chroma:chromaFromPrompt(baseMeta?.promptUsed)});
+      const checked=await inspectVisualSlot(preloadedImages[spec.fallbackSlot],{slot:'player',direction:{family:artFamily,view:'side'},chroma:baseMeta?.provider==='pixellab'?null:chromaFromPrompt(baseMeta?.promptUsed)});
       if(checked.report.status==='invalid')throw new Error('Hero background residue: cannot use a contaminated animation reference.');
       preloadedImages[spec.fallbackSlot]=checked.image;
     }
@@ -1457,7 +1459,7 @@ async function generateAssetsInRun({
             }
             continue;
           }
-          const done = await finishPixellabSheet(res.cells, { baseCanvas, spec: activeSpec, review: reviewSprite });
+          const done = await finishPixellabSheet(res.cells, { baseCanvas, spec: activeSpec, review: reviewSprite, pixelated:artFamily==='retro' });
           if (done.issue) { report(`[ASSETS] PixelLab sheet rejected (${done.issue})`); continue; }
           return { sheet: done.sheet, review: done.review, mirrored: done.mirrored, calls: attemptNo };
         }
@@ -1936,7 +1938,7 @@ async function generateAssetsInRun({
         if(!validQuestAnimation(sheet.frames,runState.gameType==='runner'?4:5)||!motion.pass)throw new Error('Hero animation does not contain five visibly distinct running phases.');
       }
       if(anchorEnabled){
-        const check=await inspectVisualSlot(sheet.img,{slot:'player',frames:sheet.frames,direction:{family:artFamily,view:'side'},chroma});
+        const check=await inspectVisualSlot(sheet.img,{slot:'player',frames:sheet.frames,direction:{family:artFamily,view:'side'},chroma:pixelTrial?null:chroma});
         if(check.report.status==='invalid')throw new Error('Animation contains visible background residue.');
         sheet={...sheet,img:check.image};
       }
@@ -2026,7 +2028,7 @@ async function generateAssetsInRun({
         // The prompt is the single source of truth for which backdrop was asked for —
         // keying itself is color-agnostic, but residue checks and despill need it.
         const chroma = chromaFromPrompt(attemptPrompt);
-        let img = await postProcessAsset(raw.dataUrl, pixelRole(slot)?{...spec,post:{...spec.post,keying:false}}:spec, { chroma });
+        let img = await postProcessAsset(raw.dataUrl, pixelRole(slot)?{...spec,canvas:{width:128,height:128},post:{...spec.post,fit:'contain',keying:false,outline:false}}:spec, { chroma:pixelRole(slot)?null:chroma });
         // The same raw image can survive over-aggressive border trimming. Re-run
         // only local processing, not the paid generation. Preserve the flat/seam gate.
         if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&slot==='floor'&&img.pmTile?.flat&&spec.post.trimBorder){
@@ -2280,7 +2282,7 @@ async function generateAssetsInRun({
         const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount});
         // Each action comes from a distinct actual clip. Reuse the already
         // verified run frames for the side hero, rather than paying twice.
-        const running=hero?previous.slice(0,3).map(prepareHeroFrame):(await clip('run')).slice(1);
+        const running=hero?[0,Math.floor(original.runFrameCount/3),Math.floor(original.runFrameCount*2/3)].map(i=>prepareHeroFrame(previous[i])):(await clip('run')).slice(1);
         const attack=(await clip('attack')).slice(1);
         const hurt=(await clip('hurt')).slice(1,3);
         const walk=(await clip('walk')).slice(1);
@@ -2295,7 +2297,7 @@ async function generateAssetsInRun({
       if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw motionError('Incomplete '+slot+' animation sheet');
       const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout,anchor:overhead?'center':'feet',pixelated:artFamily==='retro'});
       if(!sheet)throw motionError('Missing '+slot+' animation frames');
-      const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma});
+      const check=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma:pixelRole(slot)?null:chroma});
       const cells=sliceSheetFrames(check.image,sheet.frames);
       const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
       if(check.report.status==='invalid'||!moving(cells.slice(0,3))||!moving(cells.slice(3,6))||!moving(cells.slice(9,12))||1-maskIoU(cells[7],cells[8])<.035)throw motionError('Invalid or static '+slot+' movement or attack');
@@ -2628,7 +2630,8 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
       const profile=planBoss({...config,progression:{levels:3},bossEnabled:true,assetMeta:{tags:design.taxonomy?.tags||[],visualQuality:{direction}}},{prompt:userPrompt||config.sourcePrompt||''});
       const subject=(isSemanticDesign(design)?design.subjects.boss:null)||contextArt?.subjects.boss||bossDescription(profile)||('A distinctive final guardian of this world: '+String(design.subjects?.enemy||design.subjects?.background_far||'fantasy world').slice(0,160));
       bossDesign={label:profile?.requested?.label||'World Guardian',name:profile?.verified?.name||profile?.requested?.label||'World Guardian'};
-      finalPrompts.boss=buildFinalPrompt('boss',{...design.subjects,boss:subject},design.styleGuide,{userNamed:true,gameType:config.gameType});
+      design.subjects.boss=subject;
+      finalPrompts.boss=buildFinalPrompt('boss',design.subjects,design.styleGuide,{userNamed:true,gameType:config.gameType});
       slots.push('boss');
     }
     if(config.gameType==='platformer'){
@@ -2704,7 +2707,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   // Which edge kind the kit art was drawn for: the scene only uses it while the rules still match.
   if (kit) for (const slot of kit.slots) if (meta[slot]) meta[slot].kind = kit.kinds[slot];
 
-  const generated = Object.values(meta).filter(m => !m.dropped&&m.provider==='gemini'&&m.source!=='cache').length;
+  const generated = Object.values(meta).filter(m => !m.dropped&&['gemini','pixellab'].includes(m.provider)&&m.source!=='cache'&&m.source!=='catalog').length;
   onProgress(
     `[ASSETS] Complete — ${generated} generated asset slot(s). ` +
     `Prompt design: ${design.source}.`,
@@ -2751,11 +2754,12 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
 // comes from usageMetadata + a static price table — an estimate, not a bill.
 function reportRunCost(onProgress) {
   const cost = gemini.getUsageTally();
-  if (!cost || (!cost.imageCalls && !cost.visionCalls)) return null;
+  if (!cost || (!cost.imageCalls && !cost.visionCalls && !cost.animationCalls && !cost.calls?.length)) return null;
   const failures = (cost.imageFailures || 0) + (cost.visionFailures || 0);
   onProgress(
     `[COST] ≈ $${cost.estUsd.toFixed(2)} estimated — ${cost.imageCalls} image call(s), ` +
-    `${cost.visionCalls} vision call(s)` +
+    `${cost.visionCalls} vision call(s), ${cost.animationCalls||0} animation call(s)` +
+    (cost.unknownCostCalls ? `, ${cost.unknownCostCalls} call(s) with unknown cost` : '') +
     (cost.thoughtsTokens ? `, ${cost.thoughtsTokens} thinking tokens` : '') +
     (failures ? `, ${failures} FAILED call(s)` : ''),
     95
