@@ -28,7 +28,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
-import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
+import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite as checkSprite, reviewGround as checkGround } from './qa';
@@ -745,13 +745,16 @@ async function generateAssetsInRun({
   composition = null,
   // Designer's description of the hero ("a hooded runner in red boots") — PixelLab needs a
   // noun phrase of what the character LOOKS like next to the reference frame.
-  playerSubject = '',
+  playerSubject = '', actorSubjects = {},
   admission
 }) {
   const reviewSprite = (image, options) => checkSprite(image, { ...options, admission });
   const reviewGround = (image, options) => checkGround(image, { ...options, admission });
   const preloadedImages = { ...initialPreloadedImages };
   const anchorEnabled = anchorPremiumPack && isCoherentFamily(artFamily);
+  const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
+  const pixelRole=slot=>pixelActors&&['player','enemy','boss'].includes(slot);
+  const pixelOptions={admission,isCancelled:()=>!!cancelToken?.cancelled,onProgress:text=>onProgress(text,null)};
   let worldReference = null;
   let legacyReferenceUsed = false;
   const compactReference = image => {
@@ -950,7 +953,7 @@ async function generateAssetsInRun({
       review = (await reviewSprite(img.src, { kind, label: `qa:${slot}` })) || review;
       // The regeneration below is a PAID full ladder walk — quality mode only.
       // The cost defaults keep the free corrections (re-key above, mirror below).
-      if (failed(review) && runState.qualityMode) {
+      if (failed(review) && runState.qualityMode && !pixelRole(slot)) {
         report(`[ASSETS] QA: regenerating ${slot}...`);
         try {
           const retryRaw = await generateSlotImage(slot, prompt, seed + 1, report, maxAttemptsPerProvider, runState);
@@ -1002,6 +1005,7 @@ async function generateAssetsInRun({
     };
     let oriented = await orient(img, review);
     let problem = shapeProblem(oriented, review);
+    if (problem&&pixelRole(slot))throw Object.assign(Error('PixelLab character does not match the overhead camera.'),{kind:'asset-processing',slot});
     if (problem) {
       report(`[ASSETS] QA: ${slot} ${problem} — redrawing once...`);
       try {
@@ -1423,14 +1427,19 @@ async function generateAssetsInRun({
       // missing key / empty credit never makes a game worse than before.
       // PM_ANIM_PROVIDER='gemini' disables it.
       const animOff = (() => { try { return localStorage.getItem('PM_ANIM_PROVIDER') === 'gemini'; } catch { return false; } })();
-      const pixelTrial=cfSheet&&import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&acceptsRunnerSkeleton(runState.gameType,artFamily??'retro');
+      const pixelTrial=cfSheet&&pixelActors;
       let pixellabAnimated = false;
       const tryPixellabSheet = async () => {
         for (let attemptNo = 1; attemptNo <= (pixelTrial?1:2); attemptNo++) {
           if (runState.cancelToken?.cancelled) throw cancelledError();
           let res;
           try {
-            res = await animateHeroRun(baseCanvas || baseSrc, {
+            if(pixelTrial){
+              const source=baseCanvas||preloadedImages.player;
+              const run=await animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8});
+              const jump=await animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4});
+              res={cells:[...run,prepareHeroFrame(source),jump[2]]};
+            }else res = await animateHeroRun(baseCanvas || baseSrc, {
               admission,
               description: runState.playerSubject || 'game hero character',
               seed: attemptNo === 1 ? 0 : Math.floor(Math.random() * 1e6),
@@ -1454,12 +1463,12 @@ async function generateAssetsInRun({
         }
         return null;
       };
-      if (acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro') && (pixelTrial||!animOff) && !pixellabUnavailable && baseSrc) {
+      if ((pixelTrial||acceptsRunnerSkeleton(runState.gameType, artFamily ?? 'retro')) && (pixelTrial||!animOff) && (pixelTrial||!pixellabUnavailable) && baseSrc) {
         try {
           const r = await tryPixellabSheet();
           if (r) {
             sheet = r.sheet; review = r.review; mirrored = r.mirrored;
-            provider = 'pixellab'; servedModel = 'pixellab-animate-with-skeleton-v3'; attempts += r.calls; pixellabAnimated = true;
+            provider = 'pixellab'; servedModel = pixelTrial?'animate-with-text-v3':'pixellab-animate-with-skeleton-v3'; attempts += r.calls; pixellabAnimated = true;
           } else {
             report('[ASSETS] PixelLab animation unavailable — using the standard sheet pipeline.');
           }
@@ -2010,14 +2019,14 @@ async function generateAssetsInRun({
           if(refs.length)refImage=refs.length===1?refs[0]:refs;
         }
         const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
-        const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
+        const raw = pixelRole(slot)?await createPixelSprite({description:String(actorSubjects[slot]|| (slot==='player'?playerSubject:'') || prompt).slice(0,3600)+'; original full-body 16-bit pixel art game sprite, isolated, '+(gameType==='shooter'?'direct overhead camera facing east':'side view facing right')+'.',view:gameType==='shooter'?'topdown':'side',...pixelOptions}):await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
         assetStage='postprocess';
         // The prompt is the single source of truth for which backdrop was asked for —
         // keying itself is color-agnostic, but residue checks and despill need it.
         const chroma = chromaFromPrompt(attemptPrompt);
-        let img = await postProcessAsset(raw.dataUrl, spec, { chroma });
+        let img = await postProcessAsset(raw.dataUrl, pixelRole(slot)?{...spec,post:{...spec.post,keying:false}}:spec, { chroma });
         // The same raw image can survive over-aggressive border trimming. Re-run
         // only local processing, not the paid generation. Preserve the flat/seam gate.
         if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&slot==='floor'&&img.pmTile?.flat&&spec.post.trimBorder){
@@ -2034,7 +2043,7 @@ async function generateAssetsInRun({
           if (t.flat) throw new Error('generated tile is flat (no detail to show)');
         }
         assetStage='quality';
-        img = await enforceKeyQuality(slot, spec, raw, img, chroma);
+        if(!pixelRole(slot))img = await enforceKeyQuality(slot, spec, raw, img, chroma);
         const { img: finalImg, outcome } = await applyQualityAssurance(slot, spec, raw, img, attemptPrompt);
         if (spec.qa?.clean) {
           recordLayerAttempt({
@@ -2044,7 +2053,7 @@ async function generateAssetsInRun({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome, libraryReferenceApplied:!!(anchorEnabled&&slot!=='background_far'&&source?.dataUrl) };
+        return { raw, finalImg, outcome, libraryReferenceApplied:!!(!pixelRole(slot)&&anchorEnabled&&slot!=='background_far'&&source?.dataUrl) };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -2069,6 +2078,7 @@ async function generateAssetsInRun({
         const canvas = drawToCanvas(image, { width: image.naturalWidth, height: image.naturalHeight, fit: 'stretch' });
         return isBoxedSprite(canvas);
       };
+      if(pixelRole(slot)&&isBoxed(result))throw Object.assign(Error('PixelLab sprite contains a background card.'),{kind:'asset-processing',slot});
       if (isBoxed(result)) {
         report(`[ASSETS] ${slot} is still boxed on its backdrop after keying — re-rolling once...`);
         const noCardPrompt = prompt + '. The backdrop color touches the subject\'s outline directly on every side: ' +
@@ -2265,12 +2275,23 @@ async function generateAssetsInRun({
       const layout={cols:3,rows:4,runFrameCount:3,idleFrameIndex:6,attackFrameIndex:4,hurtFrameIndex:7};
       const sheetSpec={canvas:{width:768,height:1024},frames:layout,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
       report('[ASSETS] Animating '+slot+' movement and attack from its world sprite...');
-      const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
+      let raw, nativeCells;
+      if(pixelRole(slot)){
+        const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount});
+        // Each action comes from a distinct actual clip. Reuse the already
+        // verified run frames for the side hero, rather than paying twice.
+        const running=hero?previous.slice(0,3).map(prepareHeroFrame):(await clip('run')).slice(1);
+        const attack=(await clip('attack')).slice(1);
+        const hurt=(await clip('hurt')).slice(1,3);
+        const walk=(await clip('walk')).slice(1);
+        nativeCells=[...running,...attack,prepareHeroFrame(source),...hurt,...walk];
+        raw={provider:'pixellab',model:'animate-with-text-v3',attempts:hero?3:4};
+      }else raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
       // A successful HTTP image response is not proof of a usable animation.
       // Preserve provider refusals, and distinguish local decoding/QA failures.
       const motionError=(message,cause)=>Object.assign(new Error(message),{kind:'animation-quality',slot:slot+'_motion',...(cause?{cause}:{})});
       try {
-      const processed=await processSheet(raw.dataUrl,sheetSpec,{chroma});
+      const processed=nativeCells?{cells:nativeCells}:await processSheet(raw.dataUrl,sheetSpec,{chroma});
       if(processed.cells.length!==12||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw motionError('Incomplete '+slot+' animation sheet');
       const sheet=await finalizeSheetFrames(processed.cells,sheetSpec,{framesMeta:layout,anchor:overhead?'center':'feet',pixelated:artFamily==='retro'});
       if(!sheet)throw motionError('Missing '+slot+' animation frames');
@@ -2289,7 +2310,7 @@ async function generateAssetsInRun({
         meta.player={...meta.player,motionVerified:true,frames:{...original,cols,rows,hurtFrameIndex:n+4,attackFrameIndex:n+1,clips:{walk:[n+6,n+7,n+8],attack:[n,n+1,n+2],hurt:[n+4,n+5]}},actionMotionVerified:true,motionAttempts:raw.attempts};
       }else{
         preloadedImages[slot]=check.image;
-        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
+        meta[slot]={...meta[slot],motionVerified:true,frames:{...sheet.frames,clips:{walk:[9,10,11],attack:[3,4,5],hurt:[7,8]}},animSource:pixelRole(slot)?'pixellab':'gemini',actionMotionVerified:true,motionAttempts:raw.attempts,promptUsed:request};
       }
       } catch(err) {
         if(err?.cancelled||err?.kind)throw err;
@@ -2668,7 +2689,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const smallExtras=(config.gameType==='platformer'?['projectile']:[]).filter(s=>slots.includes(s));
   const gridPlan = premium ? (buildPropsGridPrompt([...lootSlots,...smallExtras],design.subjects,design.styleGuide,namedBySlot)||buildPropsGridPrompt(lootSlots,design.subjects,design.styleGuide,{})) : planPropsGrid(premium?slots.filter(s=>!['enemy','platform','obstacle'].includes(s)):slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta, backgroundAnchored, legacyReferenceUsed } = noPaid ? {preloadedImages:initialPreloadedImages,meta:initialMeta,backgroundAnchored:!!reused.background_far?.anchor,legacyReferenceUsed:false} : await generateAssets({
-    artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',
+    artFamily: direction?.family, admission, finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '',actorSubjects:design.subjects,
     anchorPremiumPack: !skipSlots.length, legacyReference, composition:direction?.composition,initialPreloadedImages,initialMeta,libraryReferences,
   });
   for(const [slot,ref] of Object.entries(libraryReferences)){if(meta[slot]?.provider==='gemini'&&meta[slot]?.libraryReferenceApplied&&preloadedImages[slot]){const {dataUrl,...provenance}=ref;meta[slot].libraryReference=provenance;}}
