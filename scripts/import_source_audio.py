@@ -17,15 +17,30 @@ SOURCES=[
  ('wind','SketchMan3','https://opengameart.org/content/wind-whoosh-loop','https://opengameart.org/sites/default/files/wind%20woosh%20loop.ogg','ogg'),
  ('forest','TinyWorlds','https://opengameart.org/content/forest-ambience','https://opengameart.org/sites/default/files/Forest_Ambience.mp3','mp3'),
 ]
+# The two official Kenney endpoints may return HTML rather than ZIP bytes.
+# Only these explicitly reviewed alternative URLs are accepted. The Impact mirror
+# must match the independently published original archive digest exactly.
+FALLBACKS={
+ 'impact':[('https://kenney.nl/assets/impact-sounds','https://cdn.codexve.cn/impact-sounds/impact-sounds.zip','029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8')],
+ 'digital':[('https://opengameart.org/node/12493','https://opengameart.org/sites/default/files/Digital_SFX_Set.zip',None)],
+}
 def fetch(s):
  k,author,page,url,fmt=s
- try:
-  with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'PlayMint asset importer/1.0'}),timeout=12) as res:
-   if urlparse(res.url).hostname not in ('opengameart.org','www.opengameart.org','kenney.nl','www.kenney.nl'):raise ValueError('unexpected host')
-   raw=res.read(65*1024*1024+1)
-  if len(raw)>65*1024*1024:raise ValueError('size limit')
-  return s,raw,None
- except Exception as e:return s,None,str(e)
+ errors=[]
+ for candidate_page,candidate_url,expected_hash in [(page,url,None),*FALLBACKS.get(k,[])]:
+  try:
+   headers={'User-Agent':'PlayMint asset importer/1.0','Accept':'application/zip,application/octet-stream,audio/*','Referer':candidate_page}
+   with urllib.request.urlopen(urllib.request.Request(candidate_url,headers=headers),timeout=12) as res:
+    host=urlparse(res.url).hostname
+    allowed=('opengameart.org','www.opengameart.org','kenney.nl','www.kenney.nl')
+    if host not in allowed and not (expected_hash and host=='cdn.codexve.cn'):raise ValueError('unexpected host')
+    raw=res.read(65*1024*1024+1)
+   if len(raw)>65*1024*1024:raise ValueError('size limit')
+   if expected_hash and hashlib.sha256(raw).hexdigest()!=expected_hash:raise ValueError('archive hash mismatch')
+   if fmt=='zip' and not zipfile.is_zipfile(io.BytesIO(raw)):raise ValueError('response is not a ZIP archive')
+   return (k,author,candidate_page,candidate_url,fmt),raw,None
+  except Exception as e:errors.append(str(e)[:160])
+ return s,None,'; '.join(errors)
 def classify(k,name):
  n=name.lower().replace('_',' ').replace('-',' ')
  if k=='chipmusic':return 'music','retro',[],['runner','platformer','shooter'],[]
