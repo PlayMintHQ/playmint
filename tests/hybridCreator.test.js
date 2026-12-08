@@ -315,3 +315,31 @@ test('overlap only an independent scene slot, preserving chest and actor depende
  assert.equal(finished,true);assert.deepEqual(queue,['loot_chest_open','enemy','__props_grid__']);
  assert.equal(await overlapMotionWithScene({queue,motion:()=>42,runSlot:()=>assert.fail('dependent work scheduled')}),42);
 });
+
+
+test('optional recovery IO resolves a stalled operation and aborts its transaction',async()=>{
+ const {boundedRecovery}=await import('../src/game/assetPipeline/requestRecovery.js');
+ let aborted=0;
+ assert.equal(await boundedRecovery(()=>new Promise(()=>{}),{timeoutMs:10,onTimeout:()=>aborted++}),null);
+ assert.equal(aborted,1);
+ assert.equal(await boundedRecovery(async()=>42,{timeoutMs:1000}),42);
+ assert.equal(await boundedRecovery(async()=>{throw Error('storage unavailable')}),null);
+});
+test('session snapshot is read only once, including concurrent image and animation calls',async()=>{
+ const {authForCreation}=await import('../src/game/assetPipeline/gameAdmissionClient.js');
+ const run={authorization:undefined};let reads=0;
+ const read=async()=>{reads++;await Promise.resolve();return {Authorization:'Bearer fixture-token'};};
+ const values=await Promise.all([authForCreation(run,read),authForCreation(run,read)]);
+ assert.deepEqual(values,[{Authorization:'Bearer fixture-token'},{Authorization:'Bearer fixture-token'}]);
+ assert.equal(reads,1);
+ run.authorization='Bearer fixture-token';
+ assert.deepEqual(await authForCreation(run,()=>assert.fail('reread session')),{Authorization:'Bearer fixture-token'});
+ assert.deepEqual(await authForCreation({authorization:null},()=>assert.fail('reread guest session')),{});
+ await assert.rejects(authForCreation({},()=>new Promise(()=>{}),{timeoutMs:10}),e=>e.kind==='auth');
+});
+test('image load rejects a nonresponding decoder instead of blocking the generation',async()=>{
+ const {loadImage}=await import('../src/game/assetPipeline/postprocess.js');
+ const previous=globalThis.Image;
+ try{globalThis.Image=class {set src(_){}};await assert.rejects(loadImage('data:image/png;base64,fixture',{timeoutMs:10}),e=>e.kind==='asset-processing');}
+ finally{if(previous===undefined)delete globalThis.Image;else globalThis.Image=previous;}
+});
