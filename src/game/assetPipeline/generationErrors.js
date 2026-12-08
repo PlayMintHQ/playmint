@@ -69,5 +69,6 @@ export const isSharedSpendRestriction = (kind) => [
 export const isSpendRestriction = (kind) => isSharedSpendRestriction(kind) || ['provider-paused', 'budget-unpriced'].includes(kind);
 // The Cloudflare staging text and image endpoints share the provider's quota.
  // Stop this creation after a quota refusal instead of spending more on other slots.
-export const stopsSharedQuota = (error, sharedQuota = !!import.meta.env?.PLAYMINT_CLOUDFLARE_PREVIEW) => sharedQuota && generationFailureCause(error)?.kind === 'quota';
-export const stopsImageRun = (error, sharedQuota = !!import.meta.env?.PLAYMINT_CLOUDFLARE_PREVIEW) => isSpendRestriction(error?.kind) || ['auth', 'no-key', 'billing'].includes(error?.kind) || stopsSharedQuota(error, sharedQuota);
+const sharedQuotaPreview=()=>{try{return !!import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW;}catch{return false;}};
+export const stopsSharedQuota = (error, sharedQuota = sharedQuotaPreview()) => sharedQuota && generationFailureCause(error)?.kind === 'quota';
+export const stopsImageRun = (error, sharedQuota = sharedQuotaPreview()) => isSpendRestriction(error?.kind) || ['auth', 'no-key', 'billing'].includes(error?.kind) || stopsSharedQuota(error, sharedQuota);
