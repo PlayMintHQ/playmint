@@ -1,4 +1,5 @@
 import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
+import {cloudflarePlayerSheet} from './cloudflareSheetLayout.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
 import { CHEST_SLOTS } from './universalWorldContract.js';
@@ -1150,6 +1151,11 @@ async function generateAssetsInRun({
       activeSpec = { ...activeSpec, gen: { ...activeSpec.gen, imageSize: '2K' } };
     }
 
+    const cfSheet=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&slot==='player_sheet';
+    if(cfSheet){
+      const adapted=cloudflarePlayerSheet(activeSpec,prompt);
+      activeSpec=adapted.spec;prompt=adapted.prompt;
+    }
     report(`[ASSETS] Generating animated ${spec.outputKey || slot}...`);
     const onAttempt = attemptTicker(slot);
     try {
@@ -1542,7 +1548,7 @@ async function generateAssetsInRun({
         const useReference = baseSrc && gemini.isGeminiConfigured() && !runState.skipGemini;
         // Runner heroes: attach the stick-figure pose guide as a 2nd reference (see
         // GUIDE_SHEET_PREAMBLE). OFF by default: PM_POSE_GUIDE='1' enables it.
-        const guideOn = useReference && !isRepair && runState.gameType === 'runner' &&
+        const guideOn = !cfSheet && useReference && !isRepair && runState.gameType === 'runner' &&
           (() => { try { return localStorage.getItem('PM_POSE_GUIDE') === '1'; } catch { return false; } })(); // opt-in: live test showed the model repeats right-lead poses and pastes stick figures
         const guideSrc = guideOn ? renderPoseGuide() : null;
         const sheetPrompt = guideOn
@@ -1550,7 +1556,7 @@ async function generateAssetsInRun({
           : useReference
           ? `Using the provided image of the character, redraw THIS EXACT character — keep ` +
             `every feature completely unchanged, do not reinvent anything about it — as the ` +
-            `following sprite strip. ${prompt}` + (anchorEnabled?' Every empty area must be a single uniform specified key color. Never draw a transparency checkerboard, a patterned card, speckles, background texture, or a colored outline halo. Preserve the clean figure and silhouette.':'')
+            `following sprite ${cfSheet?'sheet':'strip'}. ${prompt}` + (anchorEnabled?' Every empty area must be a single uniform specified key color. Never draw a transparency checkerboard, a patterned card, speckles, background texture, or a colored outline halo. Preserve the clean figure and silhouette.':'')
           : prompt;
         let raw;
         try {
@@ -2223,12 +2229,12 @@ async function generateAssetsInRun({
       if (item === '__props_grid__') await runPropsGrid(activeGrid);
       else await runSlot(item);
       if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;
-      if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass; remaining upgrade requests skipped.');
+      if(anchorEnabled&&item==='player_sheet'&&!meta.player?.motionVerified)throw Object.assign(new Error('Hero animation did not pass; remaining upgrade requests skipped.'),{kind:'animation-quality',slot:'player_sheet'});
     }
   });
   await Promise.all(workers);
   if (cancelToken?.cancelled) throw cancelledError();
-  if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw new Error('Runner animation did not pass the movement check.');
+  if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Runner animation did not pass the movement check.'),{kind:'animation-quality',slot:'player_sheet'});
   if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
     const overhead=runState.gameType==='shooter';
     if(!overhead&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw new Error('Hero animation did not pass the movement check; no further image requests.');
