@@ -27,3 +27,22 @@ test('automatic creation tries another compatible world on missing artwork but n
  await generateAutomaticWorld(options);assert.equal(calls,2);
  await assert.rejects(generateAutomaticWorld({...options,cancelToken:{cancelled:true}}),e=>e.cancelled===true);assert.equal(calls,2);
 });
+
+
+import {resolveCreationInput,automaticPromptOptions,chooseAutomaticPrompt} from '../src/game/assetPipeline/automaticWorld.js';
+for(const mode of Object.keys(modes))for(const style of ['retro','illustrated','cinematic']){
+ test('AI-enabled automatic and explicit creation share the same hybrid prompt route '+mode+' '+style,()=>{
+  const base={mode,style,useNativeCatalog:true,aiEnabled:true};
+  const pool=automaticPromptOptions(mode);
+  assert.ok(pool.length>3);
+  const a=chooseAutomaticPrompt(mode,style,{random:()=>0});
+  assert.notEqual(chooseAutomaticPrompt(mode,style,{random:()=>0,recent:[a.id]}).id,a.id);
+  const automatic=resolveCreationInput('',{...base,pick:()=>a});
+  assert.deepEqual(automatic,{text:a.prompt,automatic:a.id,route:'prompt'});
+  const userPrompt='Un renard violet dans une cité de verre, avec un manteau rouge';
+  assert.deepEqual(resolveCreationInput(userPrompt,base),{text:userPrompt,automatic:null,route:'prompt'});
+  assert.equal(resolveCreationInput('',{...base,cacheOnly:true}).route,'library');
+  assert.equal(resolveCreationInput('',{...base,aiEnabled:false}).route,'library');
+  assert.equal(resolveCreationInput(userPrompt,{...base,cacheOnly:true}).text,userPrompt);
+ });
+}
