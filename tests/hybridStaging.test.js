@@ -83,3 +83,56 @@ test('staging PixelLab poll token is bound to the exact job, identity and expiry
  assert.equal(verifyStagingPollToken(token.slice(0,-1),job,guest,cf,now),false);
  assert.equal(verifyStagingPollToken(null,job,guest,cf,now),false);
 });
+
+
+test('PixelLab staging sprite and text animation proxy uses exact API contracts, shared ledger, signed polls, and no retry on safety',async t=>{
+ const {default:handler}=await import('../api/animate.js');
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only',PIXELLAB_API_KEY:'test-only',PLAYMINT_STAGING_PIXELLAB_ENABLED:'1',PLAYMINT_PAID_AI_DISABLED:'0'};
+ const saved=Object.fromEntries(Object.keys(cf).map(k=>[k,process.env[k]]));Object.assign(process.env,cf);
+ t.after(()=>{for(const [k,v] of Object.entries(saved)){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
+ const png=Buffer.alloc(32);Buffer.from('89504e470d0a1a0a','hex').copy(png);png.write('IHDR',12);png.writeUInt32BE(128,16);png.writeUInt32BE(128,20);
+ const image=png.toString('base64'),job='12345678-1234-1234-1234-123456789abc',calls=[];
+ let decline=false;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  const u=new URL(url),body=options?.body?JSON.parse(options.body):null;
+  calls.push({path:u.pathname,body});
+  const reply=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
+  if(u.hostname==='api.pixellab.ai'){
+   if(decline)return reply({detail:'content policy moderation'},422);
+   if(u.pathname.endsWith('/create-image-pixflux'))return reply({image:{base64:image},usage:{type:'usd',usd:0.00848}});
+   if(u.pathname.endsWith('/animate-with-text-v3'))return reply({background_job_id:job,status:'processing'},202);
+   if(u.pathname.endsWith('/'+job))return reply({status:'completed',last_response:{images:Array(4).fill({base64:image})}});
+  }
+  if(u.pathname.endsWith('/game_admission_claim'))return reply('claimed');
+  if(u.pathname.endsWith('/game_admission_finish_call'))return reply('finished');
+  if(u.pathname.endsWith('/ai_budget_reserve'))return reply('reserved');
+  if(u.pathname.endsWith('/ai_budget_transition'))return reply(body.p_action==='dispatch'?'dispatched':'settled');
+  throw Error('Unexpected mocked route '+u.pathname);
+ });
+ async function request(body,ip='192.0.2.1'){
+  let status,payload;const res={setHeader(){},status(v){status=v;return this;},json(v){payload=v;return this;}};
+  await handler({method:'POST',headers:{'x-vercel-forwarded-for':ip,'x-playmint-game-run':'12345678-1234-1234-1234-123456789abd'},body},res);
+  return {status,payload};
+ }
+ const sprite=await request({action:'sprite',description:'Original samurai game character',view:'side'});
+ assert.equal(sprite.status,200);assert.equal(sprite.payload.image,image);
+ const call=calls.find(c=>c.path.endsWith('/create-image-pixflux'));
+ assert.deepEqual(call.body.image_size,{width:128,height:128});assert.equal(call.body.view,'side');assert.equal(call.body.no_background,true);
+ const reserve=calls.find(c=>c.path.endsWith('/ai_budget_reserve'));assert.equal(reserve.body.p_provider,'pixellab');assert.equal(reserve.body.p_operation,'start');assert.equal(reserve.body.p_model,'create-image-pixflux');assert.equal(reserve.body.p_ceiling,15000);
+ const settled=calls.find(c=>c.path.endsWith('/ai_budget_transition')&&c.body.p_action==='settle');assert.equal(settled.body.p_estimate,8480);
+ const start=await request({action:'text-start',firstFrame:image,motion:'jump',frameCount:4});
+ assert.equal(start.status,200);assert.equal(start.payload.jobId,job);assert.ok(start.payload.pollToken);
+ const anim=calls.find(c=>c.path.endsWith('/animate-with-text-v3'));assert.equal(anim.body.frame_count,4);assert.equal(anim.body.enhance_prompt,false);assert.equal(anim.body.first_frame.base64,image);
+ const blocked=await request({action:'poll',jobId:job,pollToken:start.payload.pollToken},'192.0.2.2');assert.equal(blocked.status,403);
+ const poll=await request({action:'poll',jobId:job,pollToken:start.payload.pollToken});assert.equal(poll.status,200);assert.equal(poll.payload.images.length,4);
+ decline=true;
+ const before=calls.filter(c=>c.path.endsWith('/create-image-pixflux')).length;
+ const refusal=await request({action:'sprite',description:'Game character',view:'side'});assert.equal(refusal.payload.kind,'safety');
+ assert.equal(calls.filter(c=>c.path.endsWith('/create-image-pixflux')).length,before+1);
+});
+test('PixelLab actor routing accepts only quality-verified motion for reuse',async()=>{
+ const {acceptedArtProvider}=await import('../src/game/assetPipeline/catalogQualification.js');
+ assert.equal(acceptedArtProvider({provider:'pixellab',model:'animate-with-text-v3',motionVerified:true,visualQuality:{status:'pass'}}),true);
+ assert.equal(acceptedArtProvider({provider:'pixellab',model:'animate-with-text-v3',motionVerified:false,visualQuality:{status:'pass'}}),false);
+ assert.equal(acceptedArtProvider({provider:'pixellab',model:'animate-with-text-v3',motionVerified:true,visualQuality:{status:'invalid'}}),false);
+});
