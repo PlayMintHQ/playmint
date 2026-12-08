@@ -454,7 +454,7 @@ const CreatorPanel = ({
             }}>{import.meta.env.VITE_GEMINI_API_KEY || apiKey ? 'Gemini key configured' : 'Configure Gemini key'}</button>
             {!!liveParams.assetMeta && (
               <button type="button" className="pm-btn pm-btn-outline" onClick={() => downloadCostReport(liveParams)}>
-                Cost report (≈ ${(liveParams.assetMeta.cost?.estUsd ?? 0).toFixed(2)} USD)
+                Cost report ({liveParams.assetMeta.cost?.unknownCostCalls ? 'partial estimate: ' : '≈ '}${(liveParams.assetMeta.cost?.estUsd ?? 0).toFixed(4)} USD{liveParams.assetMeta.cost?.unknownCostCalls ? ' + unknown charges' : ''})
               </button>
             )}
             {timingRuns > 0 && (
