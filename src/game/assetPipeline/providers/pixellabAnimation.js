@@ -13,6 +13,8 @@
  */
 import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
 import { buildRunSkeletons } from '../runCycle.js';
+import {recoveryContext,readRecovery,writeRecovery} from '../requestRecovery.js';
+import {animationRecoveryPayload,usableAnimationCheckpoint} from '../animationRecovery.js';
 import { recordExternalCall } from './geminiImage.js';
 
 export class PixelLabError extends Error {
@@ -113,6 +115,16 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
   const t0 = performance.now();
   const first = prepareHeroFrame(heroSrc);
   const firstB64 = b64(first);
+  const checkpoint=import.meta.env.PLAYMINT_PIXELLAB_PREVIEW?await recoveryContext((await getAuthHeader()).Authorization,admission,true):null;
+  const payload=animationRecoveryPayload(firstB64,description,seed);
+  const saved=await readRecovery(checkpoint,payload);
+  if(usableAnimationCheckpoint(saved)){
+    if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+    const cells=await decodeFrames(saved.images);
+    onProgress('[CACHE] Recovered completed PixelLab animation ($0).');
+    recordExternalCall({kind:'recovered',label:'player_sheet:pixellab-skeleton',model:'pixellab-animate-with-skeleton-v3',estUsd:0,generations:0,elapsedMs:Math.round(performance.now()-t0)});
+    return {cells,generations:0,estUsd:0,firstFrame:first,fromCheckpoint:true};
+  }
 
   onProgress('[ASSETS] Reading the hero skeleton...');
   const est = await post({ action: 'estimate', image: firstB64 }, signal, admission);
@@ -150,6 +162,8 @@ export async function animateHeroRun(heroSrc, { description = 'game hero charact
   const cells = await decodeFrames(result.images);
   const generations = Number(result.usage?.generations ?? 3) + Number(est.usage?.generations ?? 0.1);
   const estUsd = generations * PIXELLAB_USD_PER_GENERATION;
+  const completed={images:result.images,generations};
+  if(usableAnimationCheckpoint(completed))await writeRecovery(checkpoint,payload,completed);
   recordExternalCall({
     kind: 'animation', label: 'player_sheet:pixellab-skeleton', model: 'pixellab-animate-with-skeleton-v3',
     estUsd, generations, elapsedMs: Math.round(performance.now() - t0)

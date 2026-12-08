@@ -20,6 +20,8 @@ const MESSAGES = {
   'no-image': 'The AI art service did not return a usable image. Please try again.',
   'bad-output': 'The AI art service returned an incomplete result. Please try again.',
   'animation-quality': 'Artwork was generated, but the character animation did not pass the movement quality check. The game has not been published.',
+  'asset-processing': 'Artwork was generated, but its local processing or quality check failed. The game has not been published.',
+  'response-size': 'The generated artwork response exceeded the safe delivery size. The game has not been published.',
 };
 
 export const generationFailureMessage = (kind) => MESSAGES[kind] || MESSAGES.network;

@@ -1159,6 +1159,7 @@ async function generateAssetsInRun({
     }
     report(`[ASSETS] Generating animated ${spec.outputKey || slot}...`);
     const onAttempt = attemptTicker(slot);
+    let assetStage='request';
     try {
       // Which backdrop the sheet prompt asked for — drives per-cell despill/residue.
       const chroma = chromaFromPrompt(prompt);
@@ -1994,6 +1995,7 @@ async function generateAssetsInRun({
           : null;
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
+        assetStage='request';
         let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
         let sourceInstruction='';
         const source=libraryReferences[slot];
@@ -2007,10 +2009,17 @@ async function generateAssetsInRun({
         const raw = await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
+        assetStage='postprocess';
         // The prompt is the single source of truth for which backdrop was asked for —
         // keying itself is color-agnostic, but residue checks and despill need it.
         const chroma = chromaFromPrompt(attemptPrompt);
         let img = await postProcessAsset(raw.dataUrl, spec, { chroma });
+        // The same raw image can survive over-aggressive border trimming. Re-run
+        // only local processing, not the paid generation. Preserve the flat/seam gate.
+        if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&slot==='floor'&&img.pmTile?.flat&&spec.post.trimBorder){
+          const untrimmed=await postProcessAsset(raw.dataUrl,{...spec,post:{...spec.post,trimBorder:false}},{chroma});
+          if(untrimmed.pmTile&&!untrimmed.pmTile.flat)img=untrimmed;
+        }
         if (img.pmEdgeBars) report(`[QA] ${slot}: removed ${img.pmEdgeBars} stray divider line(s) beside the sprite.`);
         if (img.pmTile) {
           // Repeating tiles (Arena Kit): the seam measurement is free and always logged.
@@ -2020,6 +2029,7 @@ async function generateAssetsInRun({
           // the game draw its palette-aware built-in instead.
           if (t.flat) throw new Error('generated tile is flat (no detail to show)');
         }
+        assetStage='quality';
         img = await enforceKeyQuality(slot, spec, raw, img, chroma);
         const { img: finalImg, outcome } = await applyQualityAssurance(slot, spec, raw, img, attemptPrompt);
         if (spec.qa?.clean) {
@@ -2112,6 +2122,9 @@ async function generateAssetsInRun({
         doneCount++;
         report(`[ASSETS] Skipped optional layer ${slot} (${doneCount}/${slots.length})`);
         return;
+      }
+      if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&assetStage!=='request'&&!generationFailureCause(err)?.kind){
+        throw Object.assign(new Error('Artwork '+slot+' failed during '+assetStage),{kind:'asset-processing',slot,cause:err});
       }
       const message = `[Asset Pipeline Error] Failed to generate "${slot}".\n• Prompt: "${prompt}"\n• Reason: ${err.message}`;
       console.error(message);

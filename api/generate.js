@@ -274,7 +274,13 @@ export default async function handler(req, res) {
       if(isImage){
         if(!containsGeneratedImage(result))return artworkFailure(res,{status:500,kind:'no-image',action,model:activeModel,slot:req.body?.label});
         const image=result.candidates[0].content.parts[0].inlineData;
-        return res.status(200).json({ok:true,dataUrl:'data:'+image.mimeType+';base64,'+image.data,model:activeModel,provider:'cloudflare',usage:result.usageMetadata});
+        // Provider success is not proof of successful gateway delivery. Log only
+        // size and slot (never artwork, prompt, references or credentials).
+        const payload={ok:true,dataUrl:'data:'+image.mimeType+';base64,'+image.data,model:activeModel,provider:'cloudflare',usage:result.usageMetadata};
+        const bytes=Buffer.byteLength(JSON.stringify(payload));
+        console.info('[Cloudflare artwork delivery]',{slot:meta.slot,bytes,withinLimit:bytes<=4200000});
+        if(bytes>4200000)return artworkFailure(res,{status:502,kind:'response-size',action,model:activeModel,slot:req.body?.label});
+        return res.status(200).json(payload);
       }
       return res.status(200).json({ok:true,data:JSON.parse(result.text),model:activeModel,provider:'cloudflare',usage:result.usageMetadata});
     }
