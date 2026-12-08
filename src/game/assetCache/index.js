@@ -225,7 +225,7 @@ const mergeCosts = (...parts) => {
     sum.imageCalls += c.imageCalls || 0;
     sum.visionCalls += c.visionCalls || 0;
     sum.animationCalls += c.animationCalls || 0;
-    sum.unknownCostCalls += c.unknownCostCalls ?? (c.calls || []).filter(call=>call.costUnknown===true||call.estUsd===null).length;
+    sum.unknownCostCalls += Math.max(c.unknownCostCalls||0,(c.calls || []).filter(call=>call.costUnknown===true||call.estUsd===null).length);
     sum.imageFailures += c.imageFailures || 0;
     sum.visionFailures += c.visionFailures || 0;
     sum.promptTokens += c.promptTokens || 0;
