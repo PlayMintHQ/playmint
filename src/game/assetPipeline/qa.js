@@ -9,6 +9,7 @@
  * pipeline proceeds unverified (the in-game pixel heuristic keeps working as before).
  */
 import { generateJson, isGeminiConfigured } from './providers/geminiImage';
+import {stopsSharedQuota} from './generationErrors.js';
 import { GROUND_DEFECTS } from './groundGate';
 
 const SPRITE_SCHEMA = {
@@ -233,6 +234,7 @@ export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, labe
     if (kind !== 'layer' && typeof result?.facingRight !== 'boolean') return null;
     return result;
   } catch (err) {
+    if(stopsSharedQuota(err)||err?.cancelled)throw err;
     console.warn('[AssetQA] Vision review failed, proceeding unverified:', err.message);
     return null;
   }
