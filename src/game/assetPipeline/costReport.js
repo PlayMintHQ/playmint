@@ -38,7 +38,7 @@ export function buildCostReport(liveParams) {
   lines.push('====================================');
   lines.push(`Game:       ${liveParams?.gameName || 'Untitled'}`);
   lines.push(`Mode:       ${liveParams?.gameType || 'unknown'}`);
-  lines.push(`Design via: ${meta.designSource || 'n/a'}`);
+  lines.push(`Design via: ${meta.creationDesign?.provider || meta.designSource || 'n/a'}${meta.creationDesign?.model ? ' ('+meta.creationDesign.model+')' : ''}`);
   if (meta.propsGrid) lines.push(`Props call: ${meta.propsGrid}`);
   lines.push(`Downloaded: ${new Date().toISOString()}`);
   lines.push('');
@@ -61,7 +61,7 @@ export function buildCostReport(liveParams) {
   lines.push('PROVIDER / REUSE BREAKDOWN (client records, not provider invoices)');
   for(const [p,r] of Object.entries(provenance.byProvider))lines.push('  '+p+': '+r.records+' records, '+r.completed+' completed, '+r.failed+' failed, '+r.recovered+' recovered, '+usd(r.estimatedUsd,4)+' estimated; '+r.unknownCost+' unknown charges');
   lines.push('  Resolved slots: '+Object.entries(provenance.byOrigin).map(([k,n])=>k+'='+n).join(', '),'');
-  const unknownCalls = calls.filter((call) => call.costUnknown===true||(call.failed&&call.costUnknown!==false)).length;
+  const unknownCalls = Math.max(cost?.unknownCostCalls||0,calls.filter((call) => call.costUnknown===true||(call.failed&&call.costUnknown!==false)).length);
   const recovered=calls.filter(call=>call.kind==='recovered').length;
   if(recovered)lines.push(`${recovered} exact intermediate response(s) recovered without a provider call.`, '');
   const blockedCalls = calls.filter((call) => call.failed && call.costUnknown === false).length;
@@ -70,7 +70,7 @@ export function buildCostReport(liveParams) {
     lines.push('No successful provider calls were recorded for this run.');
     lines.push('');
   } else {
-    lines.push(`THIS RUN — ESTIMATED TOTAL: ${usd(cost.estUsd)}`);
+    lines.push(`THIS RUN — ${unknownCalls?'PARTIAL KNOWN ESTIMATE (NOT TOTAL)':'ESTIMATED TOTAL'}: ${usd(cost.estUsd)}`);
     lines.push(`Calls:  ${cost.imageCalls} image (${cost.imageFailures || 0} failed), ` +
       `${cost.visionCalls} vision (${cost.visionFailures || 0} failed), ${animations} completed PixelLab animation(s)`);
     lines.push(`Tokens: ${cost.promptTokens} input, ${cost.outputTokens} output, ${cost.thoughtsTokens} thinking`);
