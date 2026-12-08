@@ -1,4 +1,6 @@
 import process from 'node:process';
+import {isIP} from 'node:net';
+import {createHmac,timingSafeEqual} from 'node:crypto';
 import { generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
 import { isIsolatedEnvironment, isHybridStagingPreview, stagingAuthOrigin } from './environmentIsolation.js';
 import { budgetDatabaseUrl } from './budgetDatabaseUrl.js';
@@ -43,14 +45,35 @@ export function hybridStagingReadiness(env=process.env,now=Date.now()){
   dedicatedGeminiKey:cloudflareStagingSelected(env)||!!String(env.PLAYMINT_STAGING_GEMINI_API_KEY||'').trim()&&(!env.GEMINI_API_KEY||env.PLAYMINT_STAGING_GEMINI_API_KEY!==env.GEMINI_API_KEY),
   cloudflareCredentials:!cloudflareStagingSelected(env)||(/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID||'')&&!!String(env.CLOUDFLARE_API_TOKEN||'').trim()),
   independentLedger:env.PLAYMINT_AI_BUDGET_NAMESPACE==='staging-validation'&&env.PLAYMINT_GAME_ADMISSION_NAMESPACE==='staging-validation',
-  authorizedTester:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.PLAYMINT_STAGING_TESTER_ID||''),
-  validExpiry:Number.isFinite(expiry)&&expiry>now&&expiry<=nextMonth.getTime()
+  authorizedTester:cloudflareStagingSelected(env)||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.PLAYMINT_STAGING_TESTER_ID||''),
+  validExpiry:cloudflareStagingSelected(env)||(Number.isFinite(expiry)&&expiry>now&&expiry<=nextMonth.getTime())
  };
  const missing=Object.keys(requirements).filter(k=>!requirements[k]);
  return {ready:missing.length===0,missing};
 }
 export function hybridStagingConfigured(env=process.env,now=Date.now()){return hybridStagingReadiness(env,now).ready;}
 export const isHybridStagingTester=(identity,env=process.env)=>!!(identity?.isAuth&&identity.userId&&identity.userId===env.PLAYMINT_STAGING_TESTER_ID);
+// Cloudflare preview is a persistent, metered guest-capable evaluation.
+ // Production, emergency pause, dedicated credentials and admission remain unchanged.
+export function stagingCreationAllowed(identity,env=process.env){
+ if(!identity||identity.unverifiedToken)return false;
+ if(!cloudflareStagingSelected(env))return isHybridStagingTester(identity,env);
+ return identity.isAuth?!!identity.userId:!!isIP(identity.admissionIp||'');
+}
+const pollActor=id=>id?.isAuth&&id.userId?'account:'+id.userId:isIP(id?.admissionIp||'')?'guest:'+id.admissionIp:null;
+const pollSignature=(jobId,actor,expiry,secret)=>createHmac('sha256',secret).update(JSON.stringify(['playmint-staging-animation-v1',jobId,actor,expiry])).digest('hex');
+export function issueStagingPollToken(jobId,identity,env=process.env,now=Date.now()){
+ const actor=pollActor(identity),secret=env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!actor||!secret||!stagingCreationAllowed(identity,env))return null;
+ const expiry=now+20*60*1000;
+ return expiry+'.'+pollSignature(jobId,actor,expiry,secret);
+}
+export function verifyStagingPollToken(token,jobId,identity,env=process.env,now=Date.now()){
+ if(typeof token!=='string'||!/^\d{13}\.[a-f0-9]{64}$/.test(token)||!stagingCreationAllowed(identity,env))return false;
+ const [time,sig]=token.split('.'),expiry=Number(time),actor=pollActor(identity),secret=env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!actor||!secret||expiry<=now||expiry>now+20*60*1000)return false;
+ return timingSafeEqual(Buffer.from(sig,'hex'),Buffer.from(pollSignature(jobId,actor,expiry,secret),'hex'));
+}
 export const geminiPaidAiIsPaused=(env=process.env,now=Date.now())=>isHybridStagingPreview(env)?!hybridStagingConfigured(env,now):paidAiIsPaused(env,now);
 export function respondPaidAiPaused(res) {
   res.setHeader('Cache-Control', 'no-store');
