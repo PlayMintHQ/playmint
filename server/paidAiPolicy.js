@@ -52,6 +52,9 @@ export function hybridStagingReadiness(env=process.env,now=Date.now()){
  return {ready:missing.length===0,missing};
 }
 export function hybridStagingConfigured(env=process.env,now=Date.now()){return hybridStagingReadiness(env,now).ready;}
+// Per-creation admission already counts and bounds every image/start and support call.
+// Do not stack the legacy daily image counter on the isolated, metered Cloudflare preview.
+export const usesStagingAdmissionOnly=(env=process.env,now=Date.now())=>cloudflareStagingSelected(env)&&hybridStagingConfigured(env,now);
 export const isHybridStagingTester=(identity,env=process.env)=>!!(identity?.isAuth&&identity.userId&&identity.userId===env.PLAYMINT_STAGING_TESTER_ID);
 // Cloudflare preview is a persistent, metered guest-capable evaluation.
  // Production, emergency pause, dedicated credentials and admission remain unchanged.
