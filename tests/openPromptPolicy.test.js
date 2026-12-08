@@ -108,3 +108,12 @@ for(const gameType of ['runner','platformer','shooter'])for(const family of ['re
   if(gameType!=='runner'){slots.boss.frames={...slots.boss.frames,clips:{...slots.boss.frames.clips,attack:[3,3,3]}};assert.equal(pack().complete,false);}
  });
 }
+
+
+import {preserveTraversalStructure} from '../src/game/assetPipeline/openPromptPolicy.js';
+test('the requested traversable structure is preserved instead of replaced by generic terrain',()=>{
+ const design={source:'gemini',subjects:{platform:'a floating violet glass bridge with gold cables'}};
+ assert.match(preserveTraversalStructure(design,'violet glass'),/a floating violet glass bridge with gold cables/);
+ assert.match(preserveTraversalStructure(design,'violet glass'),/clear walkable lip/);
+ assert.match(preserveTraversalStructure({subjects:{}},'sandstone'),/sandstone/);
+});
