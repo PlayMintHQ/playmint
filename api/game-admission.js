@@ -1,4 +1,4 @@
-import { geminiPaidAiIsPaused, respondPaidAiPaused, isHybridStagingTester } from '../server/paidAiPolicy.js';
+import { geminiPaidAiIsPaused, respondPaidAiPaused, stagingCreationAllowed } from '../server/paidAiPolicy.js';
 import { rejectUnsafeServices, isHybridStagingPreview } from '../server/environmentIsolation.js';
 import { closeGameAdmission, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError } from '../server/gameAdmission.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   if (!isGameAdmissionEnabled()) return res.status(200).json({ status: 'disabled' });
   try {
     const identity=await resolveAiIdentity(req);
-    if(hybrid&&!isHybridStagingTester(identity))return res.status(403).json({kind:'paused',error:'Approved staging test account required.'});
+    if(hybrid&&!stagingCreationAllowed(identity))return res.status(403).json({kind:'game-admission-unavailable',error:'Creation identity could not be verified.'});
     const status = await closeGameAdmission(req, identity);
     if (status !== 'closed' && status !== 'pending') throw new GameAdmissionError(status);
     return res.status(200).json({ status });
