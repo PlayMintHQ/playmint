@@ -8,7 +8,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage, isSpendRestriction } from '../generationErrors.js';
-import { fetchWithGameAdmission } from '../gameAdmissionClient.js';
+import { fetchWithGameAdmission, authForCreation } from '../gameAdmissionClient.js';
 import { estimateGeminiUsageMicrousd } from '../usagePricing.js';
 import { recoveryContext, readRecovery, writeRecovery, recoverJsonRequest } from '../requestRecovery.js';
 
@@ -354,7 +354,7 @@ export async function generateImage({
   const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
   if (useServerGateway) {
     try {
-      const authHeaders = await getAuthHeader();
+      const authHeaders=await authForCreation(admission,getAuthHeader);
       if(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&refs.length>4)throw new ProviderError('Cloudflare accepts at most four references.','invalid-request');
       const preparedRefs=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW?await Promise.all(refs.map(r=>cloudflareReference(r))):refs;
       const body={action:'image',prompt,aspectRatio,referenceImageDataUrls:preparedRefs,model:activeModel,imageSize,label};
@@ -512,7 +512,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
   const useServerGateway = typeof window !== 'undefined' && (usesProtectedGateway() || (serverGenerateAvailable !== false && !localStorage.getItem('GEMINI_API_KEY')));
   if (useServerGateway) {
     try {
-      const authHeaders=await getAuthHeader();
+      const authHeaders=await authForCreation(admission,getAuthHeader);
       const reviewImage=import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&imageDataUrl?await cloudflareReference(imageDataUrl,1024):imageDataUrl;
       const body={action:'json',prompt,responseSchema,imageDataUrl:reviewImage,model:GEMINI_TEXT_MODEL,label};
       const checkpoint=await recoveryContext(authHeaders.Authorization,admission,recoverJsonRequest(label,imageDataUrl,!!import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW));
