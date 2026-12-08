@@ -2317,7 +2317,7 @@ async function generateAssetsInRun({
     const cells=await Promise.all(processed.cells.map(async(cell,i)=>{
       const transform=transforms[i];if(!transform)return cell;
       const image=transform==='mirror'?await mirrorImage(cell):await rotateImageQuarter(cell,transform);
-      return drawToCanvas(image,{width:cell.width,height:cell.height,fit:'contain'});
+      return drawToCanvas(image,{width:cell.width,height:cell.height,fit:'contain-alpha'});
     }));
     if(fatal||cancelToken?.cancelled)throw cancelledError();
     const sheet=await finalizeSheetFrames(cells,spec,{framesMeta:frames,anchor:plan.overhead?'center':'feet',pixelated:artFamily==='retro'});
