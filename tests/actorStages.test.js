@@ -142,3 +142,14 @@ test('sheet-only side-view queue creates hero reference before combined motion, 
  }
  assert.deepEqual(ensureActorReferences('shooter',['player','enemy','boss']),['player','enemy','boss']);
 });
+
+import {runWorldWorkers} from '../src/game/assetPipeline/worldWorkers.js';
+test('world worker keeps provider safety error when concurrent scene stops before actor lane settles',async()=>{
+ const denied=Object.assign(Error('Provider declined'),{kind:'safety',slot:'player_motion'});
+ let root,release;const ready=new Promise(r=>release=r);let later=false;
+ await assert.rejects(runWorldWorkers({queue:['player','enemy','floor','platform'],actorSlots:['player','enemy'],actorConcurrency:2,runActors:async(q,stopped,fail)=>{fail(denied);release();await Promise.resolve();throw denied;},runScene:async slot=>{if(slot==='platform')later=true;await ready;throw Object.assign(Error('Generation cancelled'),{cancelled:true});},onFailure:e=>{root=e;}}),e=>e===denied);
+ assert.equal(root,denied);assert.equal(later,false);
+});
+test('genuine cancellation still propagates without misclassifying as provider failure',async()=>{
+ await assert.rejects(runWorldWorkers({queue:[],actorSlots:[],runActors:async()=>{},runScene:async()=>{},shouldStop:()=>true}),e=>e.cancelled===true);
+});

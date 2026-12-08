@@ -5,7 +5,8 @@ export async function runWorldWorkers({queue,actorSlots,runActors,runScene,depen
  const actorSet=new Set(actorSlots),actors=queue.filter(slot=>actorSet.has(slot));
  for(let i=queue.length-1;i>=0;i--)if(actorSet.has(queue[i]))queue.splice(i,1);
  let failure=null;const active=new Map();
- const fail=error=>{if(!failure){failure=error;onFailure(error);}};
+ // A sibling stopping because the run failed is not the root failure.
+ const fail=error=>{if(!failure||(failure.cancelled&&!error?.cancelled)){failure=error;onFailure(error);}};
  const stopped=()=>!!failure||shouldStop();
  const launch=slot=>{
   const task=Promise.resolve().then(()=>{if(!stopped())return runScene(slot);}).catch(fail).finally(()=>active.delete(slot));
@@ -13,7 +14,7 @@ export async function runWorldWorkers({queue,actorSlots,runActors,runScene,depen
  };
  // One actor lane preserves identity/frame dependencies and PixelLab's job
  // concurrency. The other lanes generate independent scene resources.
- const actorTask=Promise.resolve().then(()=>runActors(actors,stopped)).catch(fail);
+ const actorTask=Promise.resolve().then(()=>runActors(actors,stopped,fail)).catch(fail);
  const limit=Math.max(1,Math.min(2,concurrency-actorConcurrency));
  while(!stopped()&&(queue.length||active.size)){
   while(!stopped()&&active.size<limit){

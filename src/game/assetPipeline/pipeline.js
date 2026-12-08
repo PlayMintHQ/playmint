@@ -2291,12 +2291,13 @@ async function generateAssetsInRun({
     delete slotFraction['props_grid'];
   };
 
+  const ensureActive=()=>{if(cancelToken?.cancelled)throw cancelledError();if(runState.skipError)throw runState.skipError;if(fatal)throw Object.assign(Error('Artwork run stopped'),{kind:'asset-processing'});};
   const runFastActorAtlas=async slot=>{
     if(preloadedImages[slot]&&fastMotionReady(meta[slot],gameType))return;
-    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    ensureActive();
     // Defensive guard for callers with a sheet-only queue.
     if(!preloadedImages[slot])await runSlot(slot);
-    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    ensureActive();
     const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot];
     const fail=message=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion'});
     if(!plan||!base||!old)throw fail('Missing actor reference');
@@ -2311,7 +2312,7 @@ async function generateAssetsInRun({
     report('[FAST] '+slot+': generating all movements in one atlas');
     const t0=performance.now();
     const raw=await generateSlotImage(slot+'_motion',prompt,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:'2K'}});
-    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    ensureActive();
     const processed=await processSheet(raw.dataUrl,spec,{chroma});
     if(processed.cells.length!==frames.cols*frames.rows||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw fail('Incomplete actor atlas');
     report('[FAST] '+slot+': verifying identity and orientation');
@@ -2323,7 +2324,7 @@ async function generateAssetsInRun({
       const image=transform==='mirror'?await mirrorImage(cell):await rotateImageQuarter(cell,transform);
       return drawToCanvas(image,{width:cell.width,height:cell.height,fit:'contain-alpha'});
     }));
-    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    ensureActive();
     const sheet=await finalizeSheetFrames(cells,spec,{framesMeta:frames,anchor:plan.overhead?'center':'feet',pixelated:artFamily==='retro'});
     if(!sheet)throw fail('Missing actor atlas');
     const checked=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:plan.overhead?'topdown':'side'},chroma});
@@ -2333,7 +2334,7 @@ async function generateAssetsInRun({
     const f=sheet.frames;
     if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!moving(run))throw fail('Movement atlas failed pixel-level motion check');
     if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
-    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    ensureActive();
     preloadedImages[slot]=checked.image;
     meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:'gemini',baseProvider:old.provider,baseModel:old.model,orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:'combined-atlas-v1',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
@@ -2424,6 +2425,7 @@ async function generateAssetsInRun({
   // Simple promise pool: at most `concurrency` slots in flight (a full 6-wide
   // burst just converts into image-model 429s)
   const queue = [...scheduledSlots];
+  if(fastActors)onProgress('[ARTWORK] Starting new artwork and animation generation',75);
   if (anchorEnabled && queue.includes('background_far')) {
     // Draw the world first; the remaining existing calls share its image as reference.
     queue.splice(queue.indexOf('background_far'),1);
@@ -2461,7 +2463,7 @@ async function generateAssetsInRun({
     if(actionMotion)await runActionMotion(role);
   };
   const executeSlot=async item=>{
-    if(fatal||cancelToken?.cancelled)throw cancelledError();
+    ensureActive();
     if(runState.skipError)throw runState.skipError;
     if(fastActors&&item==='player_sheet')return; // handled once in the combined actor atlas
     if(item==='__props_grid__')await runPropsGrid(activeGrid);
@@ -2473,11 +2475,11 @@ async function generateAssetsInRun({
     report(fastActors?'[FAST] Creating bounded actor atlases and scene artwork in parallel.':'[ASSETS] Creating character motion and independent scene artwork in parallel.');
     await runWorldWorkers({
       queue,actorSlots:requiredActorStages(runState.gameType).flatMap(stage=>stage.slots),
-      runActors:(actorQueue,stopped)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:2,onFailure:error=>{fatal=true;runState.skipError??=error;}}),
+      runActors:(actorQueue,stopped,fail)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:2,onFailure:fail}),
       runScene:executeSlot,
       dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
       shouldStop:()=>!!cancelToken?.cancelled,
-      onFailure:error=>{fatal=true;runState.skipError??=error;},
+      onFailure:error=>{fatal=true;if(!runState.skipError||(runState.skipError.cancelled&&!error?.cancelled))runState.skipError=error;},
       concurrency,actorConcurrency:fastActors?2:1
     });
   }else{
