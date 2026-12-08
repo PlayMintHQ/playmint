@@ -30,6 +30,7 @@ import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } fro
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
+import { selectMotionPhaseIndices } from './motionPhaseSelection.js';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite as checkSprite, reviewGround as checkGround } from './qa';
 import { withGameAdmission } from './gameAdmissionClient.js';
@@ -2282,10 +2283,17 @@ async function generateAssetsInRun({
         const clip=(motion,frameCount=4)=>animatePixelClip(source,{...pixelOptions,motion,frameCount});
         // Each action comes from a distinct actual clip. Reuse the already
         // verified run frames for the side hero, rather than paying twice.
-        const running=hero?[0,Math.floor(original.runFrameCount/3),Math.floor(original.runFrameCount*2/3)].map(i=>prepareHeroFrame(previous[i])):(await clip('run')).slice(1);
-        const attack=(await clip('attack')).slice(1);
-        const hurt=(await clip('hurt')).slice(1,3);
-        const walk=(await clip('walk')).slice(1);
+        const phases=(cells,count)=>{
+          const aligned=alignFrames(cells,{runFrameCount:cells.length,anchor:overhead?'center':'feet',pixelated:true});
+          const distances=aligned.map(a=>aligned.map(b=>1-maskIoU(a,b)));
+          const chosen=selectMotionPhaseIndices(distances,count);
+          if(!chosen)throw Object.assign(Error('Incomplete native motion clip'),{kind:'animation-quality',slot:slot+'_motion'});
+          return chosen.map(i=>cells[i]);
+        };
+        const running=phases(hero?previous.slice(0,original.runFrameCount).map(prepareHeroFrame):await clip('run'),3);
+        const attack=phases(await clip('attack'),3);
+        const hurt=phases(await clip('hurt'),2);
+        const walk=phases(await clip('walk'),3);
         nativeCells=[...running,...attack,prepareHeroFrame(source),...hurt,...walk];
         raw={provider:'pixellab',model:'animate-with-text-v3',attempts:hero?3:4};
       }else raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:'3:4',model:GEMINI_SLOT_MODEL}});
