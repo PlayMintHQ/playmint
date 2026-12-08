@@ -165,3 +165,14 @@ test('Text V3 includes the original input plus eight generated frames; trim only
  assert.equal(readStagingPollToken(token.replace(attempt,'12345678-1234-1234-1234-123456789abd'),job,guest,cf,now),null);
  assert.equal(readStagingPollToken(token,job+'x',guest,cf,now),null);
  });
+
+
+test('only fully isolated metered Cloudflare staging uses the per-game admission instead of the legacy image quota',async()=>{
+ const {usesStagingAdmissionOnly}=await import('../server/paidAiPolicy.js');
+ const cf={...env,VERCEL_GIT_COMMIT_REF:'feat/contextual-world-details',PLAYMINT_STAGING_PROVIDER:'cloudflare',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'test-only'};
+ assert.equal(usesStagingAdmissionOnly(cf,now),true);
+ assert.equal(usesStagingAdmissionOnly(env,now),false);
+ for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'main'},{PLAYMINT_GAME_ADMISSION_NAMESPACE:undefined},{PLAYMINT_AI_BUDGET_NAMESPACE:undefined},{SUPABASE_URL:'https://pxtpktbykarmrigrvkth.supabase.co'},{PLAYMINT_PAID_AI_DISABLED:'1'},{CLOUDFLARE_API_TOKEN:''}]){
+  assert.equal(usesStagingAdmissionOnly({...cf,...patch},now),false);
+ }
+});
