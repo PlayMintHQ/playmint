@@ -10,7 +10,7 @@ import { imageRequestConfig, stripOptionalConfig, assetLabel, blockedProviderRes
 
 import { GoogleGenAI, ServiceTier } from '@google/genai';
 import { classifyGenerationError, generationErrorStatus, generationFailureMessage } from '../src/game/assetPipeline/generationErrors.js';
-import { cloudflareStagingSelected, geminiPaidAiIsPaused, respondPaidAiPaused, stagingCreationAllowed } from '../server/paidAiPolicy.js';
+import { cloudflareStagingSelected, geminiPaidAiIsPaused, respondPaidAiPaused, stagingCreationAllowed, usesStagingAdmissionOnly } from '../server/paidAiPolicy.js';
 import { resolveAiIdentity } from '../server/aiIdentity.js';
 import { containsGeneratedImage, GameAdmissionError, isGameAdmissionEnabled, respondGameAdmissionError, runGameAdmission } from '../server/gameAdmission.js';
 import { recordProviderAttempt } from '../server/aiUsageLog.js';
@@ -247,7 +247,7 @@ export default async function handler(req, res) {
   const enforcingBudget = budgetEnabled();
   const guarded = enforcingBudget || isGameAdmissionEnabled();
   if (!guarded && !(await authorize())) return sendQuotaExceeded();
-  const authorizeBudgetedRequest = guarded ? authorize : null;
+  const authorizeBudgetedRequest = guarded && !(enforcingBudget && isGameAdmissionEnabled() && usesStagingAdmissionOnly()) ? authorize : null;
   const admissionContext = { req, res, identity };
 
   // 3. Process Action
