@@ -76,3 +76,23 @@ test('Cloudflare quality-only independent poses preserve required idle and jump'
  assert.equal(attachRequiredIdle(v,null),null);
  assert.equal(attachRequiredIdle({...v,framesMeta:{...v.framesMeta,jumpFrameIndex:undefined}},'idle'),null);
 });
+
+
+test('validation cost trace correlates exact runs without leaking the raw run identifier or treating uncertain charges as zero',async()=>{
+ const {validationCostRecord}=await import('../server/aiBudget.js');
+ const runId='12345678-1234-1234-1234-123456789abc';
+ const base={runId,attemptId:'test-attempt',provider:'cloudflare',operation:'json',model:CF_TEXT_MODEL,ceiling:29511};
+ const ok=validationCostRecord({...base,outcome:'succeeded',settlementConfirmed:true,estimate:53});
+ const failed=validationCostRecord({...base,outcome:'failed',failureKind:'safety',settlementConfirmed:true});
+ const rejected=validationCostRecord({...base,outcome:'not-dispatched',failureKind:'budget-limit'});
+ const unsettled=validationCostRecord({...base,outcome:'succeeded',estimate:53,settlementConfirmed:false});
+ assert.match(ok.run,/^[a-f0-9]{32}$/);
+ assert.equal(ok.run,failed.run);assert.equal(ok.run,rejected.run);
+ assert.ok(!JSON.stringify(ok).includes(runId));
+ assert.equal(ok.estimatedMicrousd,53);assert.equal(ok.uncertainMicrousd,0);
+ assert.equal(failed.estimatedMicrousd,null);assert.equal(failed.uncertainMicrousd,29511);
+ assert.equal(rejected.estimatedMicrousd,null);assert.equal(rejected.uncertainMicrousd,0);
+ assert.equal(unsettled.estimatedMicrousd,null);assert.equal(unsettled.uncertainMicrousd,29511);
+ assert.equal(validationCostRecord({...base,runId:'arbitrary-user-data'}),null);
+ assert.notEqual(validationCostRecord({...base,runId:'12345678-1234-1234-1234-123456789abd'}).run,ok.run);
+});
