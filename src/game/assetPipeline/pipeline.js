@@ -13,7 +13,7 @@ import { CHEST_SLOTS } from './universalWorldContract.js';
 import { sharedWorldPlan,stampAssetReuseContracts } from '../visualQuality/sharedWorldReuse.js';
 import { coherentSlotSpec,runtimeReuseGeometry,runtimeRequiredStates,runtimeNeutralSlot } from './reuseGeometry.js';
 import { isCoherentFamily, qualityStyle, modeLootSlots, modeLootSubjects } from '../visualQuality/worldQuality.js';
-import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
+import { QUEST_LOOT_SLOTS, questPropSubjects, motionEvidence, internalMotionEvidence, acceptsInternalMotion, validQuestAnimation, QUEST_UPGRADE_KEEP, QUEST_UPGRADE_REDRAW, QUEST_UPGRADE_IMAGE_LIMIT, questUpgradeReady } from '../visualQuality/questPremium.js';
 import { planBoss, bossDescription } from '../bosses/profile.js';
 import { applyPromptWorldBrief, fullSceneSubject } from '../visualQuality/promptWorldBrief.js';
 import {useSemanticDesigner,isSemanticDesign,preserveTraversalStructure,readCreationDesign} from './openPromptPolicy.js';
@@ -2406,8 +2406,15 @@ async function generateAssetsInRun({
     let raw,processed,transforms,review;
     const actorSubject=rigOptions(slot).subject;
     const groups=splitActorMotionPlan(plan,{subject:actorSubject});
-    const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
-    const validMotion=(cells,f)=>cells.length===f.cols*f.rows&&cells.every(c=>!!contentBoundsOf(c,{alphaMin:16}))&&moving(cells.slice(0,f.runFrameCount))&&(gameType==='runner'||(moving(f.clips.attack.map(i=>cells[i]))&&1-maskIoU(cells[f.clips.hurt[0]],cells[f.clips.hurt[1]])>=.035));
+    const allowInternal=!native&&acceptsInternalMotion(actorSubject);
+    const difference=(a,b)=>{
+      const silhouette=1-maskIoU(a,b);
+      if(!allowInternal||a.width!==b.width||a.height!==b.height||silhouette>=.08)return silhouette;
+      const data=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      return Math.max(silhouette,internalMotionEvidence(data(a),data(b)));
+    };
+    const moving=clip=>motionEvidence(clip.map((cell,i)=>difference(cell,clip[(i+1)%clip.length]))).pass;
+    const validMotion=(cells,f)=>cells.length===f.cols*f.rows&&cells.every(c=>!!contentBoundsOf(c,{alphaMin:16}))&&moving(cells.slice(0,f.runFrameCount))&&(gameType==='runner'||(moving(f.clips.attack.map(i=>cells[i]))&&difference(cells[f.clips.hurt[0]],cells[f.clips.hurt[1]])>=.035));
     const markReady=()=>{if(slot==='player'&&slots.includes('player_sheet'))doneCount++;if(pendingActionMotion.delete(slot))doneCount++;};
     let atlasCheckpoint=null;
     if(!native&&admission&&admission.authorization!==undefined&&source){
