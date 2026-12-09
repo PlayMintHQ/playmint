@@ -355,3 +355,13 @@ test('motion repair is restricted to successful but defective artwork; refusal i
  assert.deepEqual(motionFailureDiagnostic(Object.assign(Error('review rejected'),{motionStage:'vision-review',motionIssue:'action-mismatch',slot:'enemy_motion'})),{stage:'vision-review',issue:'action-mismatch',slot:'enemy_motion'});
  assert.equal(motionFailureDiagnostic(Object.assign(Error('review rejected'),{motionStage:'vision-review',motionIssue:'raw private message'})).issue,null);
 });
+
+import {sideActorReviewIssue} from '../src/game/assetPipeline/fastActorAtlas.js';
+test('source actor camera qualification rejects frontal and unverified sprites before motion generation',()=>{
+ assert.equal(sideActorReviewIssue(null),'missing-verdict');
+ assert.equal(sideActorReviewIssue({facingRight:true,backgroundClean:true}),'missing-verdict');
+ assert.equal(sideActorReviewIssue({sideOrientation:'invalid',backgroundClean:true}),'invalid-orientation');
+ assert.equal(sideActorReviewIssue({sideOrientation:'right',backgroundClean:false}),'identity-or-isolation');
+ for(const sideOrientation of ['left','right','neutral'])assert.equal(sideActorReviewIssue({sideOrientation,backgroundClean:true}),null);
+ assert.equal(sideActorReviewIssue({sideOrientation:'up',backgroundClean:true}),'missing-verdict');
+});
