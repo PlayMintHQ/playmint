@@ -1941,7 +1941,7 @@ export async function generateAssets({
           ? prompt + ', IMPORTANT: a macro photograph of the surface material only; nothing but the flat ' +
             'material fills the frame, with no object, no edge, no border and no perspective anywhere'
           : prompt +
-          ', IMPORTANT: only flat solid silhouette cutout shapes on an empty pure white background, ' +
+          (advancedSlot ? ', IMPORTANT: detailed colored cutout shapes with internal texture on an empty pure white background, ' : ', IMPORTANT: only flat solid silhouette cutout shapes on an empty pure white background, ') +
           'like paper cutouts, at least the upper half of the image must be completely blank white, ' +
           'absolutely no rectangular panels, no framed pictures, no scenery patches';
         result = await attemptOnce(seed + 7, strictPrompt);

@@ -182,6 +182,9 @@ export default class GameManagerScene extends Phaser.Scene {
           this.textures.addImage(textureKey, img);
           console.log(`[Phaser GameManagerScene] Successfully registered preloaded texture: "${textureKey}"`);
         }
+        if (this.gameConfig.assetMeta?.slots?.[key]?.visualRevision === 'adv3' && ['background_far','background_mid','background_near','floor','platform'].includes(key) && this.textures.exists(textureKey)) {
+          this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        }
       });
     }
 

@@ -20,8 +20,8 @@ export function sameVisualCacheTier(entry, requestedTier) {
   const tier = entryCacheTier(entry);
   return tier === requestedTier || (tier === null && requestedTier === 'q0' && entry?.config?.visualProfile !== 'advanced' && entry?.assetMeta?.visualProfile !== 'advanced');
 }
-export function advancedModelForSlot(profile, slot, currentModel, liteModel, upgradedModel) {
-  return profile === 'advanced' && UPGRADED_SLOTS.has(slot) && currentModel === liteModel
+export function advancedModelForSlot(profile, slot, currentModel, liteModel, upgradedModel, mode = null) {
+  return profile === 'advanced' && UPGRADED_SLOTS.has(slot) && (slot !== 'player' || mode === 'shooter') && currentModel === liteModel
     ? upgradedModel : currentModel;
 }
 
