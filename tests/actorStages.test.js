@@ -172,3 +172,23 @@ test('cached actor must have verified view, actual image geometry and distinct r
   assert.equal(verifiedMotionPack(mode,{...images,player:null},meta),false);
  }
 });
+
+import {localRigEligible,localRigPoses,rigPoseContract} from '../src/game/assetPipeline/localRigPlan.js';
+test('local rig is selected upfront only for explicitly compatible unarmed side-view actors',()=>{
+ for(const family of ['retro','illustrated','cinematic'])for(const mode of ['runner','platformer'])assert.equal(localRigEligible({mode,family,subject:'unarmed adult human athlete in blue clothes'}),true);
+ const a={mode:'platformer',family:'retro',subject:'unarmed adult human'};
+ for(const subject of ['human knight with sword','fox','unarmed humanoid with wings','human','unarmed human with shield','unarmed humanoid with a cape'])assert.equal(localRigEligible({...a,subject}),false);
+ assert.equal(localRigEligible({...a,mode:'shooter'}),false);
+ assert.equal(localRigEligible({...a,worldPrompt:'a sword and shield adventure'}),false);
+});
+test('local rig generates all required distinct poses with opposing limbs and no inverted torso',()=>{
+ for(const mode of ['runner','platformer'])for(const {role} of requiredActorStages(mode)){
+  const plan=fastActorPlan(mode,role),poses=localRigPoses(mode,plan);
+  assert.ok(rigPoseContract(poses,plan));
+  assert.equal(poses.length,plan.frames.cols*plan.frames.rows);
+  assert.equal(rigPoseContract(poses.map((p,i)=>i===0?{...p,lean:180}:p),plan),false);
+  assert.equal(rigPoseContract(poses.map(()=>poses[0]),plan),false);
+  if(mode==='platformer'){assert.ok(poses[plan.frames.attackFrameIndex].nearArm>80);assert.ok(poses[plan.frames.hurtFrameIndex].lean<0);}
+ }
+ assert.equal(localRigPoses('shooter',fastActorPlan('shooter','player')),null);
+});

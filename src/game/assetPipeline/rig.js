@@ -29,7 +29,7 @@ const rad = (d) => (d * Math.PI) / 180;
 /* ------------------------------------------------------------------ cutting */
 
 // Column runs of opaque content, merged until `want` segments remain.
-function columnSegments(canvas, want) {
+function columnSegments(canvas, want, strict=false) {
   const w = canvas.width, h = canvas.height;
   const d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
   const col = new Uint8Array(w);
@@ -46,6 +46,7 @@ function columnSegments(canvas, want) {
   }
   // Drop specks, then merge the closest neighbours (a part split by a thin column gap).
   let list = segs.filter((s) => s.x1 - s.x0 + 1 >= Math.max(6, w * 0.012));
+  if(strict)return list; // never merge two disconnected parts to satisfy the count
   while (list.length > want) {
     let best = 0, bestGap = Infinity;
     for (let i = 0; i < list.length - 1; i++) {
@@ -62,8 +63,8 @@ function columnSegments(canvas, want) {
  * { head, torso, upperArm, foreArm, thigh, shin } canvases cropped to content, or
  * null with a human-readable `issue` (the caller falls back to the full-sheet path).
  */
-export function extractRigParts(keyedCanvas) {
-  const segs = columnSegments(keyedCanvas, RIG_PART_NAMES.length);
+export function extractRigParts(keyedCanvas,{strict=false}={}) {
+  const segs = columnSegments(keyedCanvas, RIG_PART_NAMES.length,strict);
   if (segs.length !== RIG_PART_NAMES.length) {
     return { parts: null, issue: `found ${segs.length} separate pieces, expected ${RIG_PART_NAMES.length}` };
   }
@@ -74,7 +75,7 @@ export function extractRigParts(keyedCanvas) {
     seg.width = x1 - x0 + 1;
     seg.height = keyedCanvas.height;
     seg.getContext('2d').drawImage(keyedCanvas, x0, 0, seg.width, seg.height, 0, 0, seg.width, seg.height);
-    removeStrayFragments(seg, { gap: 10, maxFrac: 0.2 });
+    if(!strict)removeStrayFragments(seg, { gap: 10, maxFrac: 0.2 });
     const cropped = cropCanvasToContent(seg);
     if (cropped.width < 4 || cropped.height < 4) return { parts: null, issue: `piece ${RIG_PART_NAMES[i]} is empty` };
     parts[RIG_PART_NAMES[i]] = cropped;
@@ -86,16 +87,20 @@ export function extractRigParts(keyedCanvas) {
   }
   const area = (p) => p.width * p.height;
   if (area(parts.torso) < area(parts.head) * 0.8) return { parts: null, issue: 'torso is smaller than the head' };
+  if(strict){
+    const {head,torso,upperArm,foreArm,thigh,shin}=parts;
+    if(head.height>torso.height*1.35||head.width>torso.width*1.6||[upperArm,foreArm,thigh,shin].some(p=>p.width>torso.width*.8||p.height>torso.height*1.8))return {parts:null,issue:'parts proportions are incompatible'};
+  }
   return { parts, issue: null };
 }
 
 /* ------------------------------------------------------------------ drawing */
 
-function scaleCanvas(src, s) {
+function scaleCanvas(src, s, pixelated=false) {
   let cur = src;
   let w = src.width, h = src.height;
   const tw = Math.max(1, Math.round(w * s)), th = Math.max(1, Math.round(h * s));
-  while (w / 2 >= tw * 1.5 && h / 2 >= th * 1.5) {
+  while (!pixelated && w / 2 >= tw * 1.5 && h / 2 >= th * 1.5) {
     const half = document.createElement('canvas');
     half.width = Math.round(w / 2); half.height = Math.round(h / 2);
     const c = half.getContext('2d');
@@ -106,7 +111,7 @@ function scaleCanvas(src, s) {
   const out = document.createElement('canvas');
   out.width = tw; out.height = th;
   const c = out.getContext('2d');
-  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.imageSmoothingEnabled = !pixelated; c.imageSmoothingQuality = 'high';
   c.drawImage(cur, 0, 0, tw, th);
   return out;
 }
@@ -124,11 +129,11 @@ function shaded(canvas, f) {
 }
 
 /** Scale the parts so the assembled standing figure is HERO_HEIGHT tall. */
-export function buildRig(parts) {
+export function buildRig(parts,{pixelated=false,height=HERO_HEIGHT}={}) {
   const standing = parts.head.height * 0.9 + parts.torso.height * 0.95 + parts.thigh.height * 0.92 + parts.shin.height;
-  const s = HERO_HEIGHT / standing;
+  const s = height / standing;
   const sc = {};
-  for (const k of RIG_PART_NAMES) sc[k] = scaleCanvas(parts[k], s);
+  for (const k of RIG_PART_NAMES) sc[k] = scaleCanvas(parts[k], s,pixelated);
   const far = {
     upperArm: shaded(sc.upperArm, FAR_SHADE), foreArm: shaded(sc.foreArm, FAR_SHADE),
     thigh: shaded(sc.thigh, FAR_SHADE), shin: shaded(sc.shin, FAR_SHADE)
@@ -163,16 +168,16 @@ function drawArm(ctx, upper, fore, armDeg, elbowDeg) {
 }
 
 /** One baked cell. pose = { nearThigh, nearFlex, farThigh, farFlex, nearArm, nearElbow, farArm, farElbow, lean, dy } */
-export function drawRigPose(rig, pose) {
+export function drawRigPose(rig, pose,{pixelated=false,cellSize=CELL}={}) {
   const { near, far } = rig;
   const cell = document.createElement('canvas');
-  cell.width = CELL; cell.height = CELL;
+  cell.width = cellSize; cell.height = cellSize;
   const ctx = cell.getContext('2d');
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = !pixelated; ctx.imageSmoothingQuality = 'high';
 
   const legLen = hangLen(near.thigh) + hangLen(near.shin);
-  const hipX = CELL / 2;
-  const hipY = CELL - 10 - legLen + (pose.dy || 0);
+  const hipX = cellSize / 2;
+  const hipY = cellSize - Math.round(cellSize*.12) - legLen + (pose.dy || 0);
   const torsoH = near.torso.height * 0.95;
   const shoulder = { x: 0, y: -torsoH * 0.82 };
 
@@ -311,4 +316,11 @@ export function renderPoseGuide() {
   poses.push(IDLE_RIG_POSE, JUMP_RIG_POSE);
   poses.forEach((p, i) => drawStick(ctx, 64 + i * 128, 118, p));
   return c.toDataURL('image/png');
+}
+
+// A wider padded cell prevents extended hands and jumping limbs from clipping.
+// Nearest-neighbor in Retro; legacy rig callers keep their previous options.
+export function renderLocalRigPoses(parts,poses,{pixelated=false}={}){
+ const rig=buildRig(parts,{pixelated,height:112});
+ return poses.map(p=>drawRigPose(rig,p,{pixelated,cellSize:192}));
 }
