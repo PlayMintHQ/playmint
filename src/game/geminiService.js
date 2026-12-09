@@ -1,3 +1,4 @@
+import { resolveRpgArt } from './modes/rpgArt.js';
 import { planRpg } from './modes/rpgPlan.js';
 import { requirePlayableMode } from './modes/catalog.js';
 import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils';
@@ -43,7 +44,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     const secondaryTheme = parsed.secondaryThemeKey || theme;
 
     if (gameType === 'rpg') {
-      const rpg = planRpg(promptText, theme, secondaryTheme);
+      const rpg = {...planRpg(promptText, theme, secondaryTheme),art:resolveRpgArt(promptText,options.rpgArt)};
       const builtin = ['forest','ice','city','space','lava'];
       const themeKey = builtin.includes(rpg.regions[0]) ? rpg.regions[0] : 'forest';
       onProgress('[RPG] Quest and room graph compiled locally.', 70);

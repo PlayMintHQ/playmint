@@ -19,26 +19,41 @@ export function pickRpgActors(plan,records){
  const robot=records.find(r=>r.id==='ual-robot-topdown'&&actorOK(r));
  return {hero:plan.role==='mage'&&!sci?mage:null,npc:!sci?mage:null,enemy:sci?robot:null,boss:sci&&plan.bossKind==='robot'?robot:null};
 }
-const keyFor=c=>JSON.stringify([c.sourcePrompt,c.rpg?.regions,c.rpg?.role,c.rpg?.bossKind]);
+const keyFor=c=>JSON.stringify([c.sourcePrompt,c.rpg?.regions,c.rpg?.role,c.rpg?.bossKind,c.rpg?.art]);
 export const getRpgLibrary=c=>ready.get(keyFor(c));
 export async function prepareRpgLibrary(config,onProgress){
  const key=keyFor(config);if(ready.has(key))return ready.get(key);
  const p=config.rpg||{role:'warrior',regions:[config.themeKey||'forest'],bossKind:'champion'};
- const result={actors:{},grounds:{},props:{},report:{library:[],fallback:[],providerCalls:0}};
+ const result={art:p.art||'retro',actors:{},grounds:{},props:{},report:{library:[],fallback:[],providerCalls:0}};
  const add=async(group,slot,record,png,qualification='compatible-preview-candidate')=>{try{const a=await decode(record,png);result[group][slot]={...a,qualification};result.report.library=result.report.library.filter(x=>x.slot!==slot);result.report.library.push({slot,id:record.id||record.key||record.path||record.sha256.slice(0,12),qualification});}catch(e){result.report.fallback.push({slot,reason:e.message});}};
  onProgress?.('[RPG LIBRARY] Resolving compatible top-down assets',78);
  let advanced={records:[]},manifest=null,legacy={},world={};
  try{advanced=await json('contextual-variants/advanced-actors.json');}catch{}
  try{[manifest,legacy,world]=await Promise.all([json('catalog-retro-ruins/manifest.json'),json('catalog-retro-ruins/arena-assets.json'),json('catalog-retro-ruins/world-assets.json')]);}catch{}
  const selected=pickRpgActors(p,advanced.records||[]);
+ const sci=['city','space'].includes(p.regions?.[0]);
+ const art=p.art||'retro';
+ // The illustrated top-down hero, skeleton and wizard boss are distinct
+ // existing, directionally animated source candidates. Prefer them to a
+ // single unarmed mannequin when exact subject matching fails.
+ let castWorld=null;
+ try{castWorld=await json('catalog-offline/illustrated/world.json');}catch{}
+ const addCast=async(slot,role)=>{
+  const rec=castWorld?.manifest?.actors?.['arena-'+role];
+  if(!actorOK(rec))return;
+  try{const b=await json('catalog-offline/illustrated/arena-'+role+'.png.json');await add('actors',slot,rec,b[rec.path],'illustrated-cast-fallback');}catch{}
+ };
  // The guide should be visually distinct from the player, even on a mage run.
  if(p.role==='mage')selected.npc=null;
  const legacyActor=manifest?.actors?.['arena-enemy'];
  await Promise.all(Object.entries(selected).map(async([slot,r])=>{
   if(r)await add('actors',slot,r,r.png,'subject-compatible-preview-candidate');
   // Unarmed humanoid rather than gun-carrying Shooter hero.
+  if(!result.actors[slot]&&!sci)await addCast(slot,slot==='boss'?'boss':slot==='enemy'?'enemy':'player');
+  if(!result.actors[slot]&&sci&&slot==='hero')await addCast(slot,'player');
+  if(!result.actors[slot]&&sci&&slot==='npc')await addCast(slot,'player');
   if(!result.actors[slot]&&legacyActor&&actorOK(legacyActor))await add('actors',slot,legacyActor,legacy[legacyActor.path],'generic-humanoid-fallback');
-  if(result.actors[slot]?.qualification==='generic-humanoid-fallback')result.report.fallback.push({slot,reason:'specific actor identity not present in compatible library'});
+  if(result.actors[slot]?.qualification?.includes('fallback'))result.report.fallback.push({slot,reason:'specific actor identity not present in compatible library'});
  }));
  const biomeKeys=[...new Set(p.regions||['forest'])];
  await Promise.all(biomeKeys.map(async biome=>{
@@ -57,24 +72,43 @@ export async function prepareRpgLibrary(config,onProgress){
  // matches. These small 3/4-view sprites are decorative world objects, never
  // reused as collision-sized actor sheets or approved commercial assets.
  try{const bank=await json('contextual-variants/environment-bank.json');
-  const chosen={baobab:3982,acacia:883064,grass:904541,hut:235979,cottage:1035278,cabin:75642,rock:326778,slate:1119613,palm:384045,pyramid:1060662,sandstone:437096,sand:442699,cactus:720516,gate:470075,templeGate:1050616};
+  const chosen={baobab:3982,baobab2:345308,acacia:883064,acacia2:10395,grass:904541,grass2:493,hut:235979,hut2:322915,hut3:2610,cottage:1035278,cottage2:376368,cabin:75642,cabin2:375282,rock:326778,slate:1119613,palm:384045,palm2:2751,pyramid:1060662,pyramid2:251055,sandstone:437096,sandstone2:3436,sand:442699,sand2:961045,cactus:720516,cactus2:23294,termite:8792,gate:470075,gate2:1964,templeGate:1050616,templeGate2:102247};
   await Promise.all(Object.entries(chosen).map(async([slot,id])=>{const r=bank.records.find(x=>x.id===id);if(!r?.png)return;const b=Uint8Array.from(atob(r.png),c=>c.charCodeAt(0)),v=new DataView(b.buffer);if(b.length<24)return;const width=v.getUint32(16),height=v.getUint32(20);if(width>128||height>128||width<1||height<1)return;await add('props',slot,{...r,width,height},r.png,'environment-bank-preview-decoration');}));
  }catch{}
  // Use a themed crate instead of flat geometric boxes in urban rooms.
  try{const bank=await json('contextual-variants/covers.json');const r=bank.records.find(x=>x.id==='cinematic-overhead-crate'&&x.view==='topdown');if(r)await add('props','urbanCrate',r,r.png,'topdown-preview-prop');}catch{}
+ // Neutral, perspective-compatible high resolution loot icons and chest.
+ // Source records remain candidates and never become production approvals.
+ if(castWorld){for(const [slot,k] of [['chest','loot_chest'],['chestOpen','loot_chest_open'],['gem','loot_gem'],['heart','loot_heart']]){
+  const r=castWorld.manifest.world.records[k];if(r)await add('props',slot,r,castWorld.assets[r.path],'library-neutral-object');
+ }}
+ try{
+  const bank=await json('contextual-variants/props.json');
+  const crystalRecord=bank.records.find(r=>r.view==='neutral'&&r.subject==='crystal'&&r.worlds?.includes(sci?'space':'lava'));
+  if(crystal&&art!=='retro'&&crystalRecord)await add('props','collectible',crystalRecord,crystalRecord.png,'library-neutral-object');
+  else if(crystal&&art!=='retro'&&result.props.gem)result.props.collectible=result.props.gem;
+ }catch{}
+ try{
+  const bank=await json('source-detail-library/'+(art==='retro'?'retro':'illustrated')+'.json');
+  for(const kind of ['water','lava']){
+    const r=bank.records.find(x=>x.view==='topdown'&&x.kind===kind&&x.tileable);
+    if(r)await add('props',kind+'Tile',r,r.png,'library-surface-material');
+  }
+ }catch{}
  ready.set(key,result);
  onProgress?.('[RPG LIBRARY] '+result.report.library.length+' library assets; '+result.report.fallback.length+' unresolved slots; 0 provider calls',95);
  return result;
 }
 export function installRpgLibrary(scene,library){
  if(!library)return {actors:{},grounds:{},props:{}};
- const out={actors:{},grounds:{},props:{}};
+ const out={art:library.art||'retro',actors:{},grounds:{},props:{}};
  for(const [group,slots] of Object.entries({actors:library.actors,grounds:library.grounds,props:library.props})){
   for(const [slot,a] of Object.entries(slots)){
    const key='pm-rpg-'+group+'-'+slot+'-'+a.rec.sha256.slice(0,12);
    const frames=a.rec.frames||(group==='actors'?a.rec:null);
    if(!scene.textures.exists(key)){if(frames)scene.textures.addSpriteSheet(key,a.image,{frameWidth:frames.frameWidth,frameHeight:frames.frameHeight});else scene.textures.addImage(key,a.image);}
    if(group==='props'&&a.qualification==='environment-bank-preview-decoration')scene.textures.get(key).setFilter(1);
+   if(group==='actors')scene.textures.get(key).setFilter(library.art==='retro'?1:0);
    out[group][slot]={key,frames,qualification:a.qualification};
   }
  }

@@ -1,3 +1,4 @@
+import { RPG_ARTS, rpgArt } from '../game/modes/rpgArt.js';
 import { findGameMode, modeLabel, playableModes } from '../game/modes/catalog.js';
 import { gameAudio } from '../game/audio';
 import { useState, useRef, useEffect } from 'react';
@@ -61,7 +62,9 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   const [modeChoice, setModeChoice] = useState(handoff?.mode?.key ?? (handoff ? null : undefined));
   const [needsMode, setNeedsMode] = useState(Boolean(handoff && !handoff.mode?.playable));
   const selectedMode = modeChoice === undefined ? initialMode : modeChoice;
-  const modeOptions = modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode };
+  const [rpgStyle,setRpgStyle] = useState(() => rpgArt(new URLSearchParams(window.location.search).get('art') || currentConfig?.rpg?.art).id);
+  const isRpg = findGameMode(selectedMode)?.gameType === 'rpg';
+  const modeOptions = { ...(modeChoice === undefined ? { suggestedMode: selectedMode } : { mode: selectedMode }), ...(isRpg ? {rpgArt:rpgStyle} : {}) };
   const [settingsByMode, setSettingsByMode] = useState({});
   const showCreationSettings = page === 'create' && !isOverlay && !currentConfig?.remixParentTitle;
   // Gameplay overrides are applied at boot, after cached or generated artwork
@@ -665,7 +668,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   // difficulty for Runner or Normal for combat, and a random layout seed stored in the config
   // so a saved or shared game keeps its arena.
   const buildQuickStartConfig = async (mode, world) => {
-    const result = await generateGameConfig(world.prompt, () => {}, { mode });
+    const result = await generateGameConfig(world.prompt, () => {}, { mode, rpgArt:rpgStyle });
     const config = applyDifficultyPreset(result.config,
       result.config.gameType === 'runner' ? getRandomDifficulty() : NORMAL_DIFFICULTY);
     // Built-in world for any fallback (never the custom-world choice dialog).
@@ -806,6 +809,15 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                     ))}
                   </div>
                 )}
+                {isRpg && <fieldset style={{border:'1px solid rgba(112,229,193,.35)',borderRadius:12,padding:10,margin:'12px 0',minWidth:0}}>
+                    <legend style={{fontWeight:700,fontSize:13,padding:'0 6px'}}>RPG Lite · Art direction</legend>
+                    <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:7}}>
+                      {RPG_ARTS.map(a=><button type="button" key={a.id} aria-pressed={rpgStyle===a.id} onClick={()=>setRpgStyle(a.id)} style={{textAlign:'left',minWidth:0,padding:'10px 9px',color:'#f5f3ed',borderRadius:8,border:rpgStyle===a.id?'2px solid #73e5b7':'1px solid #44445c',background:rpgStyle===a.id?'#21473e':'#171624',cursor:'pointer'}}>
+                        <strong style={{display:'block',fontSize:12}}>{a.label}</strong><small style={{display:'block',fontSize:10,opacity:.8,marginTop:4}}>{a.family}</small>
+                      </button>)}
+                    </div>
+                    <small style={{display:'block',marginTop:8,opacity:.85}}>{rpgArt(rpgStyle).description} · Library preview</small>
+                  </fieldset>}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>
               <section className="pm-beta-modes" aria-labelledby="pm-beta-modes">
