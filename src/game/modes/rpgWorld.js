@@ -104,6 +104,7 @@ function terrain(scene,plan,stage,width,height,library,layout){
   ctx.globalAlpha=1;
   if(stage===1&&!sci){for(let i=0;i<420;i++){const x=(250+rand()*(width-420))/scale,y=(height/2-90+rand()*185)/scale;ctx.globalAlpha=.15;ctx.fillStyle=i%3?css(deep):css(hi);ctx.fillRect(x,y,3+rand()*5,2+rand()*3);}ctx.globalAlpha=1;}
   if(sci){ctx.strokeStyle=art==='dark'?'#328d91':'#6aa9c3';ctx.globalAlpha=.55;ctx.lineWidth=1;for(const sign of [-1,1]){ctx.beginPath();for(let x=0;x<=w;x+=5){const y=pathY(x*scale,width,height,stage)/scale+sign*28/scale;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}ctx.globalAlpha=1;}
+  if(stage===3&&!sci){const cx=(width-350)/scale,cy=(height/2)/scale,R=175/scale;ctx.save();ctx.globalAlpha=.52;ctx.strokeStyle=css(hi);ctx.lineWidth=3/scale;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.27;ctx.beginPath();ctx.arc(cx,cy,R*.82,0,Math.PI*2);ctx.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4,x=cx+Math.cos(a)*R,y=cy+Math.sin(a)*R;ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.closePath();ctx.fillStyle=css(hi);ctx.fill();}ctx.restore();}
   // Local ambient light over the ground (separate from actor visibility).
   if(art!=='retro'){
    const lights=art==='dark'?[[430,height/2,135],[width-115,height/2,140],[width-330,height/2-210,160]]:[[width*.35,height*.30,330],[width*.75,height*.70,270]];
@@ -117,7 +118,7 @@ export function drawRpgTerrain(scene,plan,stage,width,height,library){
  const layout=roomComposition(plan,stage,width,height),art=rpgArt(plan.art).id;
  if(library.harmony?.authored){layout.objects=layout.objects.filter((o,i)=>o.kind!=='border'||i%3!==1).filter((o,i)=>o.kind!=='understory'||i%3!==2);}
  if(library.harmony?.palettes[layout.biome])layout.palette=library.harmony.palettes[layout.biome].map(c=>css(rgb(c)));
- const floor=terrain(scene,plan,stage,width,height,library,layout),scenery=[],blockers=[],lights=[];
+ const floor=terrain(scene,plan,stage,width,height,library,layout),scenery=[],blockers=[],lights=[];let chest=null;
  const scale=art==='retro'?1:art==='dark'?1.08:1.04;
  for(const a of layout.objects){
   const generated=library.harmony?rpgBiomeProp(library,layout.biome,a.slot):layout.biome==='forest'?aiForestProp(library,a.slot):null;
@@ -126,7 +127,7 @@ export function drawRpgTerrain(scene,plan,stage,width,height,library){
   const shadow=scene.add.ellipse(a.x+size*.09,a.y,size*.66,size*.23,0x0c201c,library.harmony?.authored?.12:art==='dark'?.50:.31).setDepth(.2);
   const img=scene.add.image(a.x,a.y,prop.key).setOrigin(.5,.83).setScale(sc).setDepth(library.harmony?.authored?2+a.y/height*3:1+a.y/height*2);
   if(!generated){if(art==='dark')img.setTint(0x9db5bd);else if(art==='cinematic')img.setTint(0xffddb5);}
-  scenery.push(shadow,img);
+  scenery.push(shadow,img);if(a.kind==='chest')chest=img;
   if(a.kind==='building'&&stage===1&&!['city','space'].includes(layout.biome)){
    // Footprint only, not the overhanging roof. Keep the main road clear.
    const body=scene.add.zone(a.x,a.y-8,Math.min(92,size*.52),Math.min(66,size*.28));scene.physics.add.existing(body,true);blockers.push(body);scenery.push(body);
@@ -139,5 +140,5 @@ export function drawRpgTerrain(scene,plan,stage,width,height,library){
   const key='pm-rpg-lantern-glow';if(!scene.textures.exists(key)){const t=scene.textures.createCanvas(key,96,96),c=t.getContext(),g=c.createRadialGradient(48,48,1,48,48,48);g.addColorStop(0,'rgba(255,210,115,.60)');g.addColorStop(.24,'rgba(255,168,62,.25)');g.addColorStop(1,'rgba(255,150,62,0)');c.fillStyle=g;c.fillRect(0,0,96,96);t.refresh();}
   for(const a of lights){const g=scene.add.image(a.x,a.y,key).setDisplaySize(art==='dark'?172:104,art==='dark'?172:104).setDepth(3.2).setAlpha(art==='dark'?.82:.4);const flame=scene.add.circle(a.x,a.y,3.8,0xffdca1,.95).setDepth(3.3);scenery.push(g,flame);}
  }
- return {floor,scenery,gate:layout.gate,blockers};
+ return {floor,scenery,gate:layout.gate,blockers,chest};
 }

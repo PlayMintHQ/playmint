@@ -174,7 +174,17 @@ const HudHeader = ({
       {liveParams.gameType === 'rpg' && runProgress?.rpg && (
         <div className="hud-rpg" role="status" aria-live="polite">
           <div className="hud-rpg__stats"><strong>{runProgress.rpg.hero} · Lv {runProgress.rpg.level}</strong><span>XP {runProgress.rpg.xp}/{runProgress.rpg.xpMax}</span><span>MP {runProgress.rpg.energy}</span><span>✚ {runProgress.rpg.potions}</span><span>◈ {runProgress.rpg.gold}</span></div>
+          {runProgress.rpg.chapter && <div className="hud-rpg__chapter">{runProgress.rpg.chapter}</div>}
           <div className="hud-rpg__objective">{runProgress.rpg.objective}</div>
+          {runProgress.rpg.notice && <div className="hud-rpg__notice">{runProgress.rpg.notice}</div>}
+        </div>
+      )}
+      {liveParams.gameType === 'rpg' && runProgress?.rpg?.dialogue && (
+        <div className="rpg-dialogue" role="dialog" aria-modal="false" aria-label={runProgress.rpg.dialogue.title} onPointerDown={e=>e.stopPropagation()}>
+          <div className="rpg-dialogue__kicker">{runProgress.rpg.storyTitle}</div>
+          <strong>{runProgress.rpg.dialogue.title}</strong>
+          <p>{runProgress.rpg.dialogue.text}</p>
+          <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('game-input',{detail:{action:'rpg-interact',state:'down'}}))}>{runProgress.rpg.dialogue.action}</button>
         </div>
       )}
       {runProgress?.loot?.length > 0 && (
