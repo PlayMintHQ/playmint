@@ -57,7 +57,7 @@ export function roomComposition(plan,stage,width,height){
 }
 function terrain(scene,plan,stage,width,height,library,layout){
  const art=rpgArt(plan.art).id,{biome,palette}=layout,sci=['city','space'].includes(biome),sand=biome==='desert',frost=biome==='ice',wet=['forest','water','ice','lava'].includes(biome);
- const key='pm-rpg-terrain-v7-'+(library.harmony?.directionId||'experimental')+'-'+art+'-'+width+'x'+height+'-'+String(plan.seed||'').split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)+'-'+stage;
+ const key='pm-rpg-terrain-v8-'+(library.harmony?.directionId||'experimental')+'-'+art+'-'+width+'x'+height+'-'+String(plan.seed||'').split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)+'-'+stage;
  if(!scene.textures.exists(key)){
   const scale=art==='retro'?3:2,tex=scene.textures.createCanvas(key,Math.ceil(width/scale),Math.ceil(height/scale)),ctx=tex.getContext(),w=tex.width,h=tex.height,rand=stageRandom(plan.seed+'|texture-v5',stage),seed=Math.floor(rand()*2147483647);
   const cols=palette.map(c=>c.match(/\d+/g).map(Number));const [mid,deep,light,hi,trail,water,foam]=cols;
@@ -83,7 +83,7 @@ function terrain(scene,plan,stage,width,height,library,layout){
    for(let dy=0;dy<cell&&y+dy<h;dy++)for(let dx=0;dx<cell&&x+dx<w;dx++){let i=((y+dy)*w+x+dx)*4;pixels[i]=c[0];pixels[i+1]=c[1];pixels[i+2]=c[2];pixels[i+3]=255;}
   }
   ctx.putImageData(colors,0,0);ctx.imageSmoothingEnabled=false;
-  if(library.harmony&&library.grounds[biome]?.key){const image=scene.textures.get(library.grounds[biome].key).getSourceImage(),pattern=ctx.createPattern(image,'repeat');if(pattern){if(pattern.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(1/3));ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);for(let x=0;x<w;x+=4){const y=pathY(x*scale,width,height,stage)/scale;ctx.rect(x,y-38/scale,4,76/scale);}ctx.clip('evenodd');ctx.globalAlpha=.18;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);ctx.restore();}}
+  if(library.harmony&&library.grounds[biome]?.key){const image=scene.textures.get(library.grounds[biome].key).getSourceImage(),pattern=ctx.createPattern(image,'repeat');if(pattern){if(pattern.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(library.harmony?.native&&['forest','water','ruins','ice'].includes(biome)?1:1/3));ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);for(let x=0;x<w;x+=4){const y=pathY(x*scale,width,height,stage)/scale;ctx.rect(x,y-38/scale,4,76/scale);}ctx.clip('evenodd');ctx.globalAlpha=library.harmony?.native&&['forest','water','ruins','ice'].includes(biome)?.72:.18;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);ctx.restore();}}
   // Reuse the library's top-down surface tile on the outside strip, not
   // as a repeating scene plate. Only visible outside the playable border.
   const surface=null;
@@ -109,7 +109,7 @@ function terrain(scene,plan,stage,width,height,library,layout){
    const lights=art==='dark'?[[430,height/2,135],[width-115,height/2,140],[width-330,height/2-210,160]]:[[width*.35,height*.30,330],[width*.75,height*.70,270]];
    for(const [X,Y,R] of lights){let g=ctx.createRadialGradient(X/scale,Y/scale,0,X/scale,Y/scale,R/scale);g.addColorStop(0,art==='dark'?'rgba(246,175,79,.32)':art==='cinematic'?'rgba(255,209,127,.23)':'rgba(255,242,173,.16)');g.addColorStop(1,'rgba(255,219,140,0)');ctx.fillStyle=g;ctx.fillRect((X-R)/scale,(Y-R)/scale,2*R/scale,2*R/scale);}
   }
-  const final=ctx.getImageData(0,0,w,h);for(let i=0;i<final.data.length;i+=4)for(let k=0;k<3;k++)final.data[i+k]=Math.round(Math.round(final.data[i+k]*31/255)*255/31);ctx.putImageData(final,0,0);tex.refresh();tex.setFilter(1);
+  tex.refresh();tex.setFilter(1);
  }
  return scene.add.image(0,0,key).setOrigin(0,0).setDisplaySize(width,height).setDepth(-.8);
 }

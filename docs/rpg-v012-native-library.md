@@ -1,0 +1,2 @@
+# Native PlayMint library preview
+Uses existing verified native environment-bank PNGs, retro crystal/fire assets, existing forest ground, winter/ruins tiles and directional mage. Original procedural assets are retained only for missing slots, including the dragon, other cast, chest and certain grounds/FX. This is a partial visual replacement, not a fully homogeneous SNES pack. No provider calls; equipment mechanics intact, native mage keeps same sprite when equipping. Native asset hashes are validated at runtime (standalone ground is hashed on read).

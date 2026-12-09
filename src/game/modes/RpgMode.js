@@ -103,7 +103,7 @@ export default class RpgMode extends BaseMode {
  }
 
  weaponName(id){return id==='legendary'?this.t('Relique légendaire','Legendary relic'):id==='rare'?this.build.weapon:this.t('Arme de départ','Starter weapon');}
- applyWeapon(){const p=this.scene.player,a=this.library.actors[this.equipment.equipped==='legendary'?'heroLegendary':this.equipment.equipped==='rare'?'heroRare':'hero'];if(a&&p?.active)setRpgActor(p,a,this.library.harmony?.authored?104:94,0xffffff);}
+ applyWeapon(){const p=this.scene.player,a=this.library.actors.hero?.qualification==='playmint-native-library'?this.library.actors.hero:this.library.actors[this.equipment.equipped==='legendary'?'heroLegendary':this.equipment.equipped==='rare'?'heroRare':'hero'];if(a&&p?.active)setRpgActor(p,a,this.library.harmony?.authored?104:94,0xffffff);}
  menu(title,text,kind,choices){this.openDialogue(title,text,'menu');this.dialogue.menu=kind;this.dialogue.choices=choices;this.publish();}
  closeMenu(){this.dialogue=null;this.menuQueued=null;this.msg=this.objective();this.publish();}
  closeOption(){return {id:'close',label:this.t('Fermer','Close'),description:''};}
