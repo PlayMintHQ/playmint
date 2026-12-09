@@ -4,7 +4,7 @@
 import {requestedAtmosphere,ATMOSPHERES} from './worldAtmosphere.js';
 import {isSemanticDesign,preserveSemanticSubject} from '../assetPipeline/openPromptPolicy.js';
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-export const WORLD_BRIEF_REV=1;
+export const WORLD_BRIEF_REV=2;
 function basePromptWorldBrief(prompt){
  const p=normalize(prompt);
  const modern=/\b(cyberpunk|futuristic|sci[- ]fi|neon|modern|futuriste|moderne|science[- ]fiction|skyscrapers?|gratte[- ]ciel)\b/.test(p);
@@ -12,6 +12,8 @@ function basePromptWorldBrief(prompt){
  const desert=/\b(desert|sahara|sand dunes?|dunes? de sable|arid|aride)\b/.test(p);
  const old=/\b(ancient|antique|ancienne?|medieval|medievale|historic|historique|old)\b/.test(p);
  if(modern)return null;
+ if(/\b(?:coastal path|beach|seaside|shoreline|coastline|oceanfront|bord de mer|plage|sentier cotier|littoral)\b/.test(p)&&!urban&&!/\b(?:rocky|cliff|paved|asphalt|boardwalk|rocailleux|falaise|bitume|pave)\b/.test(p))return {id:'coastal-path',scene:'Sunny coastal path beside turquoise sea, pale sandy beach and distant natural shoreline',material:'dry pale golden sand, compact sandy walking path',platform:'compact sandy ledge',obstacle:'solid driftwood log or low weathered coastal rock',palette:'sand gold, turquoise, pale blue and warm natural tones',accent:'contrasting saturated accents',lighting:'natural coastal daylight',era:'as requested',exclusions:'no asphalt, water as walkable ground, people or scene fragments in terrain'};
+ if(/\b(?:ancient egypt|egypt antique|egypte antique|pharaohs?|pharaons?)\b/.test(p))return {id:'ancient-egypt',scene:'Ancient Egyptian landscape with pyramids, golden sandstone temples, desert dunes and dry paths',material:'compact golden desert sand and weathered sandstone',platform:'sandstone ledge',obstacle:'solid fallen sandstone block or low stone barrier',palette:'sand gold, warm ochre, limestone and muted blue',accent:'lapis and turquoise accents',lighting:'warm natural desert sunlight',era:'ancient, preindustrial',exclusions:'no modern infrastructure or collectible gems as obstacles'};
  if(desert){
   const scene=urban?'An arid settlement of sun-baked sandstone buildings, sand-covered streets, weathered stone walls and arches, distant dunes':'An arid landscape of sandy dunes, exposed sandstone formations and dry paths';
   return {id:urban?'desert-settlement':'desert',scene,material:'warm ochre sandstone and compact dry sand',platform:'weathered sandstone ledge',obstacle:'compact fallen sandstone block or pile of desert rocks',palette:'sand gold, warm ochre, terracotta, muted umber and pale sky',accent:'deep indigo and turquoise accents',lighting:'warm natural desert sunlight',era:old?'ancient, preindustrial':'as requested',exclusions:'no unrelated neon skyline, asphalt, or modern infrastructure'};
@@ -41,7 +43,9 @@ export function applyPromptWorldBrief(design,prompt){
   const scope='; world as requested: '+String(prompt).slice(0,240)+'; '+brief.era+'; '+brief.exclusions;
   if(isSemanticDesign(design)){
    design.subjects.background_far=preserveSemanticSubject(design,'background_far',brief.scene,'Preserve the exact requested place and period');
-   for(const [slot,subject] of [['floor',brief.material],['platform',brief.platform],['obstacle',brief.obstacle]])design.subjects[slot]=preserveSemanticSubject(design,slot,subject);
+   design.subjects.floor=preserveSemanticSubject(design,'floor',brief.material,'Required terrain material: '+brief.material+'; isolated seamless material only, no characters, objects, horizon, or scene fragments');
+   design.subjects.platform=preserveSemanticSubject(design,'platform',brief.platform);
+   design.subjects.obstacle=preserveSemanticSubject(design,'obstacle',brief.obstacle);
   }else{
    Object.assign(design.subjects,{background_far:brief.scene+scope,floor:brief.material,platform:brief.platform,obstacle:(design.entities?.hazard?design.subjects.obstacle:brief.obstacle)});
    design.styleGuide={...design.styleGuide,colorPalette:brief.palette,accentPalette:brief.accent,styleSummary:'cohesive game artwork matching the requested era and setting'};
