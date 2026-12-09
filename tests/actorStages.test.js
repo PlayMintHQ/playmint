@@ -192,3 +192,11 @@ test('local rig generates all required distinct poses with opposing limbs and no
  }
  assert.equal(localRigPoses('shooter',fastActorPlan('shooter','player')),null);
 });
+
+test('original explicit player morphology survives a designer paraphrase, without selecting enemy rigs',()=>{
+ const input={mode:'runner',family:'retro',subject:'athlete in blue sportswear',worldPrompt:'An unarmed adult human athlete runs through a sunny park'};
+ assert.equal(localRigEligible({...input,role:'player'}),true);
+ assert.equal(localRigEligible({...input,role:'enemy'}),false);
+ assert.equal(localRigEligible({...input,role:'player',subject:'fox in blue sportswear'}),false);
+ assert.equal(localRigEligible({...input,role:'player',worldPrompt:'An adult human runs through a sunny park'}),false);
+});

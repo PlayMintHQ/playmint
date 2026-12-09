@@ -1,6 +1,6 @@
 // Selection is made BEFORE any motion provider request. Never switch to a rig
 // after a provider safety refusal. The original source identity must survive.
-export function localRigEligible({mode,family,subject,worldPrompt=''}) {
+export function localRigEligible({mode,family,role,subject,worldPrompt=''}) {
  if(!['runner','platformer'].includes(mode)||!['retro','illustrated','cinematic'].includes(family))return false;
  const s=String(subject||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const p=String(worldPrompt||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -11,7 +11,8 @@ export function localRigEligible({mode,family,subject,worldPrompt=''}) {
  const unsupported=/\b(?:sword|blade|dagger|spear|staff|bow|gun|rifle|pistol|shield|weapon|wand|axe|hammer|scythe|cape|cloak|wings?|tail|tentacles?|quadruped|animal|wolf|fox|dog|cat|horse|dragon|snake|spider|vehicle|tank|spaceship|four.legged|epee|lance|bouclier|pistolet|fusil|hache|ailes?|queue|cape|loup|renard|chien|chat|cheval|serpent|araignee)\b/;
  // "no weapons" is an allowed phrase, not permission to ignore named equipment.
  const removeNegation=t=>t.replace(/\b(?:no weapons|sans arme)\b/g,'');
- return humanoid.test(s)&&unarmed.test(s)&&!unsupported.test(removeNegation(s))&&!unsupported.test(removeNegation(p));
+ const explicitPlayer=role==='player'&&humanoid.test(p)&&unarmed.test(p);
+ return (humanoid.test(s)||explicitPlayer)&& (unarmed.test(s)||explicitPlayer)&&!unsupported.test(removeNegation(s))&&!unsupported.test(removeNegation(p));
 }
 
 const idle={nearThigh:3,nearFlex:5,farThigh:-3,farFlex:5,nearArm:4,nearElbow:16,farArm:-4,farElbow:16,lean:0,dy:0};
