@@ -41,7 +41,7 @@ export async function generateAutomaticWorld({mode,style,buildConfig,overrides,o
    if(result.gameType!==selected.gameType||result.artFamily!==family||!result.preloadedImages?.player||!result.preloadedImages?.background_far)throw Error('Incomplete automatic world.');
    try{globalThis.localStorage?.setItem(key,id(entry));}catch{}
    // New gameplay layout even when a cached or packaged artwork set is reused.
-   return {...result,sourcePrompt:entry.prompt,quickStartWorld:id(entry),layoutSeed:Math.floor(random()*0x100000000).toString(36)+'-'+Date.now().toString(36),autoSaveExempt:true,assetMeta:{...result.assetMeta,automaticCreation:{source:'library',world:id(entry),family,mode:selected.gameType}}};
+   return {...result,sourcePrompt:entry.prompt,quickStartWorld:id(entry),layoutSeed:Math.floor(random()*0x100000000).toString(36)+'-'+Date.now().toString(36),autoSaveExempt:true,assetMeta:{...result.assetMeta,automaticCreation:{source:'library',world:id(entry),family,mode:selected.gameType,reviewOnly:true}}};
   }catch(error){if(error?.cancelled||cancelToken?.cancelled)throw error;lastError=error;}
  }
  throw lastError||Error('Automatic world could not be loaded.');
@@ -85,11 +85,11 @@ export function pickAutomaticPrompt(mode,style,{random=Math.random}={}){
  try{globalThis.localStorage?.setItem(key,JSON.stringify([chosen.id,...recent.filter(id=>id!==chosen.id)].slice(0,5)));}catch{}
  return chosen;
 }
-export function resolveCreationInput(input,{mode,style,useNativeCatalog,aiEnabled,cacheOnly=false,pick=pickAutomaticPrompt}={}){
+export function resolveCreationInput(input,{mode,style,useNativeCatalog,aiEnabled,cacheOnly=false,preferLibrary=false,pick=pickAutomaticPrompt}={}){
  const text=String(input??'').trim();
  if(text)return {text,automatic:null,route:'prompt'};
  if(!useNativeCatalog)return {text:'',automatic:null,route:'legacy'};
- if(!aiEnabled||cacheOnly)return {text:'',automatic:null,route:'library'};
+ if(preferLibrary||!aiEnabled||cacheOnly)return {text:'',automatic:null,route:'library'};
  const world=pick(mode,style);
  return {text:world.prompt,automatic:world.id,route:'prompt'};
 }
