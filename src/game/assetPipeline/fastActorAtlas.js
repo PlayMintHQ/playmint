@@ -10,9 +10,15 @@ export function fastActorPlan(mode,role){
 // Reject wrong perspective, inverted, incomplete, unrecognizable or unclear
 // poses. For known left-facing side frames mirror EACH CELL, not the atlas.
 // For overhead frames rotate each cell to east, the runtime's zero heading.
-export function atlasOrientationPlan(review,plan){
+// A deliberately narrow gameplay-quality exception: only an explicit
+// cosmetic deviation, with all required actions still recognizable.
+// Never infer a pass from missing fields or a provider error.
+export function minorActionDeviationAllowed(review,allow=false){
+ return allow===true&&review?.correctActions===false&&review?.requiredActionsPresent===true&&review?.minorActionDeviation===true;
+}
+export function atlasOrientationPlan(review,plan,{allowMinorActionDeviation=false}={}){
  const count=plan.frames.cols*plan.frames.rows;
- if(review?.sameCharacter!==true||review?.correctActions!==true||!Array.isArray(review?.orientations)||review.orientations.length!==count)return null;
+ if(review?.sameCharacter!==true||(review?.correctActions!==true&&!minorActionDeviationAllowed(review,allowMinorActionDeviation))||!Array.isArray(review?.orientations)||review.orientations.length!==count)return null;
  const map=plan.overhead?{right:0,up:1,down:3,left:2}:{right:0,left:'mirror',neutral:0};
  if(review.orientations.some(s=>!Object.hasOwn(map,s)))return null;
  return review.orientations.map(s=>map[s]);
@@ -88,14 +94,14 @@ export function mergeActorMotionGroups(groups,parts,plan){
 
 // Distinguish invalid output from a provider error; the caller can repair ONE
 // successfully returned but unusable group. No retry on thrown provider errors.
-export function actorReviewIssue(review,plan,requestedActor=false){
+export function actorReviewIssue(review,plan,requestedActor=false,{allowMinorActionDeviation=false}={}){
  if(!review||typeof review!=='object')return 'missing-verdict';
  if(requestedActor&&review.matchesRequestedActor!==true)return 'requested-identity';
  if(review.sameCharacter!==true)return 'identity-or-isolation';
  if(!Array.isArray(review.orientations)||review.orientations.length!==plan.frames.cols*plan.frames.rows)return 'orientation-count';
  const allowed=plan.overhead?['right','up','down','left']:['right','left','neutral'];
  if(review.orientations.some(s=>!allowed.includes(s)))return 'invalid-orientation';
- if(review.correctActions!==true)return 'action-mismatch';
+ if(review.correctActions!==true&&!minorActionDeviationAllowed(review,allowMinorActionDeviation))return 'action-mismatch';
  return null;
 }
 export function motionRepairInstruction(issue){
@@ -125,7 +131,7 @@ export function fastActorCheckpointKey({revision,mode,family,role,route,subject,
 }
 export function verifiedFastActorCheckpoint(saved,image,{revision,mode,role,route}){
  const m=saved?.meta;
- return saved?.revision===revision&&typeof saved.dataUrl==='string'&&saved.dataUrl.startsWith('data:image/png;base64,')&&m?.motionRoute===route&&m?.visualQuality?.status==='pass'&&reusableVerifiedAtlas(m,mode,role,image);
+ return saved?.revision===revision&&typeof saved.dataUrl==='string'&&saved.dataUrl.startsWith('data:image/png;base64,')&&m?.motionRoute===route&&!m?.motionQualityWarnings?.length&&m?.visualQuality?.status==='pass'&&reusableVerifiedAtlas(m,mode,role,image);
 }
 
  export function overheadActorReviewIssue(review){
