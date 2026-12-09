@@ -37,3 +37,31 @@ test('Classic Runner never activates attacks even on an old config; other modes 
  assert.equal(projectileHud({...runner,projectilePowersEnabled:true},[{type:'power_fire',seconds:10}]),null);
  for(const gameType of ['platformer','shooter'])assert.equal(activeProjectilePower(withProjectilePowers({gameType}),state).id,'fire');
 });
+
+import {isolatedActorSubject,pixelActorDescription} from '../src/game/assetPipeline/actorPrompt.js';
+import {fullSceneSubject} from '../src/game/visualQuality/promptWorldBrief.js';
+test('coastal and Egyptian briefs preserve material and hazards across modes and styles',()=>{
+ const cases=[
+  ['An unarmed adult human in a green tracksuit jogs along a sunny coastal path collecting coins.','coastal-path',/sand/,/driftwood|rock/,'coin'],
+  ['A young explorer runs through ancient Egypt, past pyramids and golden temples, collecting precious gems.','ancient-egypt',/sandstone/,/stone|barrier/,'gem']
+ ];
+ for(const [sourcePrompt,id,material,hazard,pickup] of cases){
+  for(const gameType of ['runner','platformer','shooter'])for(const artFamily of ['retro','illustrated','cinematic']){
+   const design={source:'gemini',subjects:{background_far:'requested scenery',floor:'miniature landscape',obstacle:'shiny gem',collectible:pickup},entities:{collectible:pickup},styleGuide:{}};
+   applyPromptWorldBrief(design,sourcePrompt);
+   assert.match(design.subjects.floor,material);
+   assert.match(design.subjects.obstacle,hazard);
+   assert.equal(design.subjects.collectible,pickup);
+   const d=makeArtDirection({gameType,artFamily,themeKey:'city',sourcePrompt},design);
+   assert.equal(d.world,id);assert.match(d.material,material);assert.equal(d.family,artFamily);
+  }
+  assert.equal(currentPromptWorldPack({sourcePrompt,assetMeta:{visualQuality:{direction:{world:id,worldBriefRevision:1}}}}),false);
+ }
+});
+test('actor is isolated from scenery while retaining identity and background excludes cast',()=>{
+ const prompt='An unarmed adult human in a green tracksuit jogs along a sunny coastal path collecting coins.';
+ const subject=isolatedActorSubject(prompt);
+ assert.match(subject,/green tracksuit/);assert.doesNotMatch(subject,/coastal path/);
+ assert.match(pixelActorDescription(prompt,'side'),/no attached ground tile/);
+ assert.match(fullSceneSubject('coastal landscape',prompt),/never the character described/);
+});
