@@ -816,7 +816,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                         <strong style={{display:'block',fontSize:12}}>{a.label}</strong><small style={{display:'block',fontSize:10,opacity:.8,marginTop:4}}>{a.family}</small>
                       </button>)}
                     </div>
-                    <small style={{display:'block',marginTop:8,opacity:.85}}>{rpgArt(rpgStyle).description} · Library preview</small>
+                    <small style={{display:'block',marginTop:8,opacity:.85}}>{rpgArt(rpgStyle).description} · Visual preview</small>
                   </fieldset>}
                 <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode}><IconRemix /> Generate</button>
               </form>

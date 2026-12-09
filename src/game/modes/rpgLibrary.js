@@ -1,3 +1,4 @@
+import {buildAuthoredRpgSet} from './rpgAuthoredArt.js';
 import {loadRpgHarmony} from './rpgHarmony.js';
 import {loadRpgAiPack} from './rpgAiPack.js';
 // RPG adapter for PlayMint's pinned contextual source library.
@@ -37,6 +38,17 @@ export async function prepareRpgLibrary(config,onProgress){
   result.report.library=harmony.report;result.report.aiPack='complete-candidate';
   ready.set(key,result);onProgress?.('[RPG] Complete single-direction candidate pack loaded; 0 provider calls',95);
   return result;
+ }
+ if(['illustrated','cinematic'].includes(p.art)){
+  try{
+   const authored=await buildAuthoredRpgSet(p);
+   if(authored){
+    result.actors=authored.actors;result.props=authored.props;result.grounds=authored.grounds;
+    result.harmony={directionId:authored.directionId,palettes:authored.palettes,authored:true};
+    result.report.harmony=authored.status;result.report.library=authored.report;result.report.aiPack='not-used-authored-preview';
+    ready.set(key,result);onProgress?.('[RPG] Unified original art set loaded; 0 provider calls',95);return result;
+   }
+  }catch(e){result.report.fallback.push({slot:'authored',reason:e.message});}
  }
  if(harmony.status!=='not-requested')result.report.fallback.push({slot:'harmony',reason:harmony.reason||'Full harmonized pack not available; previous experimental assets only'});
  let advanced={records:[]},manifest=null,legacy={},world={};
@@ -125,9 +137,9 @@ export function installRpgLibrary(scene,library){
   for(const [slot,a] of Object.entries(slots)){
    const key='pm-rpg-'+group+'-'+slot+'-'+a.rec.sha256.slice(0,12);
    const frames=a.rec.frames||(group==='actors'?a.rec:null);
-   if(!scene.textures.exists(key)){if(frames)scene.textures.addSpriteSheet(key,a.image,{frameWidth:frames.frameWidth,frameHeight:frames.frameHeight});else if(group==='aiProps')scene.textures.addCanvas(key,a.image);else scene.textures.addImage(key,a.image);}
+   if(!scene.textures.exists(key)){if(frames)scene.textures.addSpriteSheet(key,a.image,{frameWidth:frames.frameWidth,frameHeight:frames.frameHeight});else if(group==='aiProps'||a.image instanceof HTMLCanvasElement)scene.textures.addCanvas(key,a.image);else scene.textures.addImage(key,a.image);}
    if(group==='props'&&a.qualification==='environment-bank-preview-decoration')scene.textures.get(key).setFilter(1);
-   if(group==='actors'||group==='aiProps')scene.textures.get(key).setFilter(library.art==='retro'?1:0);
+   if(group==='actors'||group==='aiProps'||library.harmony)scene.textures.get(key).setFilter(library.art==='retro'?1:0);
    out[group][slot]={key,frames,qualification:a.qualification};
   }
  }
