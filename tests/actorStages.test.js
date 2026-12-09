@@ -270,3 +270,18 @@ test('geometry rejects the real full-bust/full-leg dimensions previously accepte
  const good=Object.fromEntries(RIG_ORDER.map((k,i)=>[k,{width:[20,28,9,9,12,14][i],height:[22,35,20,20,26,25][i]}]));
  assert.equal(guidedRigGeometry(good),null);
 });
+
+import {nativeRunnerPilot,nativeRunnerAtlas} from '../src/game/assetPipeline/motionRoute.js';
+test('native Runner pilot requires configured Retro PixelLab and never selects other modes or styles',()=>{
+ const o={fastActors:true,pixelActors:true,mode:'runner',family:'retro'};
+ assert.equal(nativeRunnerPilot(o),true);
+ for(const p of [{pixelActors:false},{fastActors:false},{mode:'platformer'},{mode:'shooter'},{family:'illustrated'},{family:'cinematic'}])assert.equal(nativeRunnerPilot({...o,...p}),false);
+});
+test('native Runner atlas uses only delivered frames, preserving chronological order and required jump',()=>{
+ const run=Array.from({length:8},(_,i)=>({id:'run'+i})),jump=Array.from({length:4},(_,i)=>({id:'jump'+i})),idle={id:'idle'};
+ const cells=nativeRunnerAtlas(run,jump,idle);
+ assert.deepEqual(cells.map(x=>x.id),['run0','run1','run2','run4','run5','run6','idle','jump2']);
+ assert.equal(nativeRunnerAtlas(run.slice(1),jump,idle),null);
+ assert.equal(nativeRunnerAtlas(run,jump.slice(1),idle),null);
+ assert.equal(nativeRunnerAtlas(run,jump,null),null);
+});

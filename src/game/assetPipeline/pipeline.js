@@ -4,7 +4,7 @@ import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attac
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
 import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
-import {motionRoute,pixelAvailability,isPixelLabCreditRefusal} from './motionRoute.js';
+import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
@@ -764,6 +764,7 @@ async function generateAssetsInRun({
   const fastActors=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!boundedQuestUpgrade&&!motionTargets&&['runner','platformer','shooter'].includes(gameType));
   const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
   const pixelState=pixelAvailability(pixelActors);
+  const nativeRunner=nativeRunnerPilot({fastActors,pixelActors,mode:gameType,family:artFamily});
   const pixelRole=slot=>pixelState.active()&&['player','enemy','boss'].includes(slot);
   const animationRoute=()=>motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors:pixelState.active()});
   const switchOnCreditRefusal=error=>{
@@ -834,7 +835,7 @@ async function generateAssetsInRun({
   let doneCount = 0;
   const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>fastActors?!reusableVerifiedAtlas(initialMeta[role],gameType,role,initialPreloadedImages[role]):!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
   const rigOptions=slot=>({mode:gameType,family:artFamily,role:slot,subject:actorSubjects[slot]||(slot==='player'?playerSubject:''),worldPrompt:creationPrompt});
-  const directRigSlots=new Set(fastActors?requiredActorStages(gameType).map(s=>s.role).filter(slot=>directRigActor(rigOptions(slot),initialPreloadedImages[slot])):[]);
+  const directRigSlots=new Set(fastActors&&!nativeRunner?requiredActorStages(gameType).map(s=>s.role).filter(slot=>directRigActor(rigOptions(slot),initialPreloadedImages[slot])):[]);
   const scheduledSlots=fastActors?ensureActorReferences(gameType,slots,initialPreloadedImages):slots;
   const plannedWork=Math.max(1,scheduledSlots.length+pendingActionMotion.size);
   // A required slot that dies rejects the whole run — stop idle workers from
@@ -2313,17 +2314,32 @@ async function generateAssetsInRun({
     const frames=plan.frames;
     const spec={canvas:plan.canvas,frames,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
     const ref=source?prepareHeroFrame(source):null;
-    const useLocalRig=direct||localRigEligible(rigOptions(slot));
+    const native=nativeRunner&&slot==='player'&&pixelState.active();
+    const useLocalRig=!native&&(direct||localRigEligible(rigOptions(slot)));
     const prompt='Edit Image 1 into ONE complete animation atlas, exactly '+frames.cols+' columns and '+frames.rows+' rows, read left to right then top to bottom. '+plan.poses+' Same actor, face, species, colors, proportions, equipment and costume as Image 1 in every cell. '+qualityStyle(artFamily)+' '+(plan.overhead?'Directly overhead orthographic, front points RIGHT in each pose. Never depict a full-body side-view figure.':'Upright side-view, all poses face RIGHT, feet toward bottom, never upside down or facing away.')+' Stable scale, body anchor and generous empty gutters. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, text, frame lines, or duplicate characters.';
-    report('[FAST] '+slot+': '+(useLocalRig?'preparing articulated character artwork':'generating all movements in one atlas'));
+    report('[FAST] '+slot+': '+(native?'requesting native run and jump clips':useLocalRig?'preparing articulated character artwork':'generating all movements in one atlas'));
     const t0=performance.now();
     // Chosen from the original semantic description, not from an error handler.
     // A provider refusal always terminates this run; no alternate request follows.
     const request=useLocalRig?gridRigPrompt(chroma,{direct,guide:direct,subject:rigOptions(slot).subject,style:qualityStyle(artFamily)}):prompt;
-    const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},direct?drawRigConstructionGuide(chroma).toDataURL('image/png'):ref?ref.toDataURL('image/png'):null,{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
-    ensureActive();
-    let processed;
-    if(useLocalRig){
+    let raw,processed;
+    if(native){
+      // Provider-native frames use the real base sprite. No paid fallback
+      // following a failed animation or a provider moderation decision.
+      const [run,jump]=await runClipBatch([
+        {name:'run',run:()=>animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8,onProgress:()=>{}})},
+        {name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:()=>{}})}
+      ],{cancelled:pixelOptions.isCancelled,onBatch:names=>report('[MOTION] player: '+names.join(' + '))});
+      ensureActive();
+      const cells=nativeRunnerAtlas(run,jump,prepareHeroFrame(source),frames.runFrameCount);
+      if(!cells)throw fail('Incomplete native run or jump animation','motion-contract');
+      processed={cells};
+      raw={provider:'pixellab',upstreamProvider:'pixellab',model:'animate-with-text-v3',attempts:2};
+    }else{
+      raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},direct?drawRigConstructionGuide(chroma).toDataURL('image/png'):ref?ref.toDataURL('image/png'):null,{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
+      ensureActive();
+    }
+    if(!native&&useLocalRig){
       report('[FAST] '+slot+': validating six isolated character components');
       const {parts,issue}=await extractRigArtwork(raw.dataUrl,{chroma});
       if(!parts)throw fail('Articulated component rejected: '+issue,'rig-parts');
@@ -2335,11 +2351,11 @@ async function generateAssetsInRun({
       const cells=renderLocalRigPoses(parts,poses,{pixelated:artFamily==='retro'});
       if(cells.some(cell=>{const b=contentBoundsOf(cell,{alphaMin:16});return !b||b.minX<2||b.minY<2||b.maxX>=cell.width-2||b.maxY>=cell.height-2;}))throw fail('Articulated pose is clipped','rig-render');
       processed={cells,localRenderMs:Math.round(performance.now()-localStart)};
-    }else processed=await processSheet(raw.dataUrl,spec,{chroma});
+    }else if(!native)processed=await processSheet(raw.dataUrl,spec,{chroma});
     if(processed.cells.length!==frames.cols*frames.rows||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw fail('Incomplete actor atlas');
     report('[FAST] '+slot+': verifying identity and orientation');
-    const review=await reviewFastActorAtlas(processed.cells,source||processed.cells[frames.idleFrameIndex],plan,{admission,label:'qa:'+slot+'_motion',requestedActor:direct?rigOptions(slot).subject:null});
-    if(direct&&review?.matchesRequestedActor!==true)throw fail('Character appearance did not match the requested actor','vision-review');
+    const review=await reviewFastActorAtlas(processed.cells,source||processed.cells[frames.idleFrameIndex],plan,{admission,label:'qa:'+slot+'_motion',requestedActor:(direct||native)?rigOptions(slot).subject:null});
+    if((direct||native)&&review?.matchesRequestedActor!==true)throw fail('Character appearance did not match the requested actor','vision-review');
     const transforms=atlasOrientationPlan(review,plan);
     if(!transforms)throw fail('Actor pose identity, action or orientation could not be verified','vision-review');
     const cells=await Promise.all(processed.cells.map(async(cell,i)=>{
@@ -2350,7 +2366,7 @@ async function generateAssetsInRun({
     ensureActive();
     const sheet=await finalizeSheetFrames(cells,spec,{framesMeta:frames,anchor:plan.overhead?'center':'feet',pixelated:artFamily==='retro'});
     if(!sheet)throw fail('Missing actor atlas');
-    const checked=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:plan.overhead?'topdown':'side'},chroma});
+    const checked=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:plan.overhead?'topdown':'side'},chroma:native?null:chroma});
     const finalCells=sliceSheetFrames(checked.image,sheet.frames);
     const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
     const run=finalCells.slice(0,frames.runFrameCount);
@@ -2359,7 +2375,7 @@ async function generateAssetsInRun({
     if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
     ensureActive();
     preloadedImages[slot]=checked.image;
-    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:useLocalRig?'local-rig':'gemini',baseProvider:direct?raw.provider:old.provider,baseModel:direct?raw.model:old.model,promptUsed:old.promptUsed||finalPrompts[slot],...(direct?{directRig:true,attempts:raw.attempts}:{}),orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:direct?'direct-local-rig-v1':useLocalRig?'local-rig-v1':'combined-atlas-v1',...(useLocalRig?{localRenderMs:processed.localRenderMs,localPoseCount:frames.cols*frames.rows}:{}),motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':useLocalRig?'local-rig':'gemini',baseProvider:direct?raw.provider:old.provider,baseModel:direct?raw.model:old.model,promptUsed:old.promptUsed||finalPrompts[slot],...(direct?{directRig:true,attempts:raw.attempts}:{}),orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:native?'native-runner-v1':direct?'direct-local-rig-v1':useLocalRig?'local-rig-v1':'combined-atlas-v1',...(useLocalRig?{localRenderMs:processed.localRenderMs,localPoseCount:frames.cols*frames.rows}:{}),motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
     if(direct&&scheduledSlots.includes(slot))doneCount++;
     if(slot==='player'&&slots.includes('player_sheet'))doneCount++;

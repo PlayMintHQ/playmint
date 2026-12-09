@@ -16,3 +16,14 @@ export function pixelAvailability(enabled){
   onRefusal:error=>{if(!active||!isPixelLabCreditRefusal(error))return false;active=false;return true;}
  };
 }
+
+// Runner Retro uses the specialist animation provider when already configured.
+// This policy is evaluated before any motion request; it never handles errors.
+export function nativeRunnerPilot({fastActors=false,pixelActors=false,mode,family}={}){
+ return !!(fastActors&&pixelActors&&mode==='runner'&&family==='retro');
+}
+export function nativeRunnerAtlas(run,jump,idle,frameCount=6){
+ if(!Array.isArray(run)||run.length!==8||!Array.isArray(jump)||jump.length!==4||!idle||frameCount!==6||run.some(x=>!x)||jump.some(x=>!x))return null;
+ const cycle=Array.from({length:frameCount},(_,i)=>run[Math.floor(i*run.length/frameCount)]);
+ return [...cycle,idle,jump[2]];
+}
