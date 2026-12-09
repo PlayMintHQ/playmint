@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PlayMint local QA fixture</title><style>html,body,#game{width:100%;height:100%;margin:0;overflow:hidden;background:#151515}canvas{display:block}</style></head>
+<body><main id="game"></main><script type="module">
+import startGame from '../src/game/index.js';
+import {DEFAULT_CONFIG,GAME_PRESETS} from '../src/gameConfig.js';
+import {compileDirector,applyDirector,assertDirector} from '../src/game/gameDirector.js';
+import {generateProceduralLayout} from '../src/game/promptUtils.js';
+import {stageRandom} from '../src/game/progression.js';
+const mode=new URLSearchParams(location.search).get('mode')||'platformer';
+const allowed={platformer:'action_quest',runner:'standard',shooter:'shooter_arena'};
+if(!Object.hasOwn(allowed,mode))throw Error('Unknown fixture mode');
+const prompt={platformer:'Medieval enchanted forest, three levels, eight hearts, two enemies, healing pickups, shield pickups, power sword, score bonus. Final boss: a fire dragon.',runner:'Forest, finite runner, two levels',shooter:'Cyberpunk city, three levels, eight hearts. Final boss: a combat robot.'}[mode];
+const plan=compileDirector(prompt,mode);
+let cfg={...DEFAULT_CONFIG,...GAME_PRESETS[allowed[mode]],themeKey:mode==='shooter'?'city':'forest',sourcePrompt:prompt,gameName:'Local QA',dynamicAssetUrls:false,visualProfile:'standard',worldWidth:mode==='shooter'?2000:4000,worldHeight:1500,layoutSeed:'local-qa-2026',shooterWaveCount:3,shooterEnemiesPerWave:2};
+if(mode==='platformer')cfg.layoutArray=generateProceduralLayout(prompt,'action_quest',4000,5,{walkSpeed:420,jumpHeight:600,gravity:1500},stageRandom(cfg.layoutSeed,1));
+cfg=assertDirector(applyDirector(cfg,plan),plan);
+window.__GAME_LIVE_CONFIG=cfg;
+window.__GAME_IS_TRANSITIONING=false;
+window.__PM_SHOULD_PAUSE=false;
+window.qaErrors=[];
+window.addEventListener('playmint-error',e=>window.qaErrors.push(e.detail?.message||'playmint-error'));
+window.qaReady=0;
+window.addEventListener('scene-ready-for-capture',()=>window.qaReady++);
+window.qaScene=()=>window.__PHASER_GAME?.scene.getScene('GameManagerScene');
+startGame(document.getElementById('game'));
+</script></body></html>
