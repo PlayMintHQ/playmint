@@ -2156,10 +2156,15 @@ async function generateAssetsInRun({
           console.warn(`[AssetPipeline] boxed re-roll failed for "${slot}", keeping first:`, err.message);
         }
       }
-      if(result.outcome.sideOrientationIssue==='invalid-orientation'&&fastActors&&!nativeRunner){
+      // Repair a successfully delivered but visually defective source at most
+      // once, before spending on motion. Never retry provider refusals.
+      const sourceRepairIssue=result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue;
+      if(fastActors&&!nativeRunner&&['invalid-orientation','identity-or-isolation'].includes(sourceRepairIssue)){
         ensureActive();
-        report('[MOTION] '+slot+': source camera rejected; correcting source before animation');
-        result=await attemptOnce(seed+13,prompt+' The camera is fixed at the side of the actor. Draw its complete right-facing profile, not a front or rear view or three-quarter portrait.');
+        const camera=gameType==='shooter'?'Use the exact overhead camera, pointing right.':'Use the exact side profile facing right, head upright.';
+        const correction=sourceRepairIssue==='identity-or-isolation'?'Draw exactly one complete movable character. Its silhouette must be separated from the solid key-color background by generous empty margins on ALL sides. No ground, plinth, scene, backdrop card, shadow, other character or detached object. Preserve the requested appearance and attached equipment.':'Correct the camera; no front or rear view, no portrait, no tilted or ambiguous perspective.';
+        report('[MOTION] '+slot+': source repair '+sourceRepairIssue+' before animation');
+        result=await attemptOnce(seed+13,prompt+' '+camera+' '+correction);
       }
       if(result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue){
         const issue=result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue;
