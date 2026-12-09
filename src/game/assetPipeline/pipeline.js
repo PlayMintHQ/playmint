@@ -30,7 +30,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
  * (ScreenZero's toStaticThemeConfig; App surfaces it in the regen overlay).
  */
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
-import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigGrid } from './rig';
+import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigArtwork } from './rig';
 import { RIG_GRID,gridRigPrompt,actorLaneCount } from './rigGridPolicy.js';
 import {localRigEligible,localRigPoses,rigPoseContract,directRigActor} from './localRigPlan.js';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
@@ -2325,8 +2325,7 @@ async function generateAssetsInRun({
     let processed;
     if(useLocalRig){
       report('[FAST] '+slot+': validating six isolated character components');
-      const grid=await processSheet(raw.dataUrl,{canvas:RIG_GRID.canvas,frames:{cols:RIG_GRID.cols,rows:RIG_GRID.rows},post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}},{inset:1,chroma});
-      const {parts,issue}=extractRigGrid(grid.cells,{chroma});
+      const {parts,issue}=await extractRigArtwork(raw.dataUrl,{chroma});
       if(!parts)throw fail('Articulated component rejected: '+issue,'rig-parts');
       const poses=localRigPoses(gameType,plan);
       if(!rigPoseContract(poses,plan))throw fail('Invalid local motion contract','rig-poses');

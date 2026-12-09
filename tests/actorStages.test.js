@@ -238,3 +238,21 @@ test('rig failure diagnostics retain only known stage, slot and issue across err
  assert.deepEqual(motionFailureDiagnostic(Error('cache error',{cause})),{stage:'rig-parts',slot:'player_motion',issue:'shin:multiple-parts'});
  assert.equal(motionFailureDiagnostic(Object.assign(Error('secret'),{motionStage:'not-approved'})),null);
 });
+
+import {locateRigComponents} from '../src/game/assetPipeline/rigGridPolicy.js';
+test('whole-sheet extraction preserves complete limbs crossing virtual grid lines',()=>{
+ const w=300,h=200,data=new Uint8ClampedArray(w*h*4);
+ const rect=(x,y,a,b)=>{for(let j=y;j<y+b;j++)for(let i=x;i<x+a;i++)data[(j*w+i)*4+3]=255;};
+ // lower forearm crosses the nominal x=100 cell border, but is isolated.
+ rect(35,12,24,28);rect(130,10,40,43);rect(235,16,12,30);
+ rect(94,120,14,32);rect(150,115,16,35);rect(230,110,19,40);
+ const r=locateRigComponents(data,w,h);
+ assert.equal(r.issue,null);assert.equal(r.parts.length,6);assert.equal(r.parts[3].minX,94);assert.equal(r.parts[3].maxX,107);
+ rect(10,180,4,4);assert.equal(locateRigComponents(data,w,h).issue,'grid-count');
+});
+test('whole-sheet extraction rejects actual edge clipping or ambiguous rows',()=>{
+ const w=300,h=200;
+ const make=(x,y)=>{const a=new Uint8ClampedArray(w*h*4);for(const [l,t,b,d] of [[35,12,24,28],[130,10,40,43],[235,16,12,30],[x,y,14,32],[150,115,16,35],[230,110,19,40]])for(let j=t;j<t+d;j++)for(let i=l;i<l+b;i++)a[(j*w+i)*4+3]=255;return a;};
+ assert.equal(locateRigComponents(make(0,120),w,h).issue,'outer-edge-clipped');
+ assert.equal(locateRigComponents(make(94,40),w,h).issue,'ambiguous-layout');
+});

@@ -24,3 +24,41 @@ export function rigCellIssue({bounds,width,height,componentAreas=[],boxed=false,
  return null;
 }
 export function actorLaneCount(mode,fast){return fast&&mode!=='runner'?2:1;}
+
+// Segment on the entire matte before assigning the ordered 3x2 layout.
+// A valid part may cross an imaginary grid line. A part touching the actual
+// outer image edge, an overlapping part or an ambiguous order still fails.
+export function locateRigComponents(rgba,width,height){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<12||height<12||width*height>4194304||rgba?.length!==width*height*4)return {issue:'grid-count'};
+ const seen=new Uint8Array(width*height),queue=new Int32Array(width*height),parts=[];
+ for(let k=0;k<seen.length;k++){
+  if(seen[k]||rgba[k*4+3]<16)continue;
+  let read=0,end=1,minX=width,minY=height,maxX=-1,maxY=-1;queue[0]=k;seen[k]=1;
+  while(read<end){
+   const j=queue[read++],x=j%width,y=(j/width)|0;
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;
+    const n=ny*width+nx;if(!seen[n]&&rgba[n*4+3]>=16){seen[n]=1;queue[end++]=n;}
+   }
+  }
+  if(end>2)parts.push({minX,minY,maxX,maxY,area:end});
+  if(parts.length>6)return {issue:'grid-count'};
+ }
+ if(parts.length!==6)return {issue:'grid-count'};
+ if(parts.some(b=>b.minX<2||b.minY<2||b.maxX>=width-2||b.maxY>=height-2))return {issue:'outer-edge-clipped'};
+ const cx=b=>(b.minX+b.maxX)/2,cy=b=>(b.minY+b.maxY)/2;
+ parts.sort((a,b)=>cy(a)-cy(b));
+ const top=parts.slice(0,3),bottom=parts.slice(3);
+ // Both rows must have distinct vertical spans; do not guess the anatomy
+ // when the artwork has ignored the requested layout.
+ if(Math.max(...top.map(b=>b.maxY))>=Math.min(...bottom.map(b=>b.minY)))return {issue:'ambiguous-layout'};
+ for(const row of [top,bottom]){
+  row.sort((a,b)=>cx(a)-cx(b));
+  if(row.some((b,i)=>i>0&&row[i-1].maxX>=b.minX))return {issue:'ambiguous-layout'};
+ }
+ const ordered=[...top,...bottom];
+ const geometry=Object.fromEntries(RIG_ORDER.map((k,i)=>[k,{width:ordered[i].maxX-ordered[i].minX+1,height:ordered[i].maxY-ordered[i].minY+1}]));
+ const issue=rigPartGeometry(geometry);
+ return issue?{issue}:{parts:ordered,issue:null};
+}

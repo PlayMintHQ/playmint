@@ -16,8 +16,8 @@
  * Pure canvas, no network. Angles are in degrees; "forward" = toward the facing
  * direction (right).
  */
-import { removeStrayFragments, cropCanvasToContent, contentBoundsOf, chromaResidueFraction } from './postprocess';
-import { RIG_ORDER,rigPartGeometry,rigCellIssue } from './rigGridPolicy.js';
+import { removeStrayFragments, cropCanvasToContent, contentBoundsOf, chromaResidueFraction, keyCellWithQuality, loadImage } from './postprocess';
+import { RIG_ORDER,rigPartGeometry,rigCellIssue,locateRigComponents } from './rigGridPolicy.js';
 
 export const RIG_PART_NAMES = ['head', 'torso', 'upperArm', 'foreArm', 'thigh', 'shin'];
 const RUN_FRAMES = 8;
@@ -353,4 +353,27 @@ export function extractRigGrid(cells,{chroma}={}){
  }
  const issue=rigPartGeometry(parts);
  return issue?{parts:null,issue}:{parts,issue:null};
+}
+
+// Work at native proportions and retain every significant connected piece.
+// Unlike processSheet, this cannot sever a limb at a guessed cell boundary.
+export async function extractRigArtwork(src,{chroma}={}){
+ const image=await loadImage(src);
+ const w=image.naturalWidth,h=image.naturalHeight;
+ if(!w||!h||w*h>4194304)return {parts:null,issue:'grid-count'};
+ const raw=document.createElement('canvas');raw.width=w;raw.height=h;
+ raw.getContext('2d').drawImage(image,0,0);
+ const keyed=keyCellWithQuality(raw,{chroma});
+ if(chromaResidueFraction(keyed,chroma)>.035)return {parts:null,issue:'sheet-background'};
+ const ctx=keyed.getContext('2d');
+ const {parts:bounds,issue}=locateRigComponents(ctx.getImageData(0,0,w,h).data,w,h);
+ if(!bounds)return {parts:null,issue};
+ const parts={};
+ for(const [i,name] of RIG_ORDER.entries()){
+  const b=bounds[i],cell=document.createElement('canvas');
+  cell.width=b.maxX-b.minX+1;cell.height=b.maxY-b.minY+1;
+  cell.getContext('2d').drawImage(keyed,b.minX,b.minY,cell.width,cell.height,0,0,cell.width,cell.height);
+  parts[name]=cell;
+ }
+ return {parts,issue:null};
 }
