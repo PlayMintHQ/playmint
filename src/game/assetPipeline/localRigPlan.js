@@ -8,7 +8,7 @@ export function localRigEligible({mode,family,role,subject,worldPrompt=''}) {
  // accessories and held items the six-piece renderer cannot faithfully preserve.
  const humanoid=/\b(?:human|humanoid|person|man|woman|adult|runner|athlete|robot|adventurer|explorer|fighter|guard|martial artist|humain|humanoide|personne|homme|femme|adulte|coureur|athlete|aventurier|explorateur|combattant)\b/;
  const unarmed=/\b(?:unarmed|empty hands|bare handed|bare-handed|no weapons|sans arme|mains nues)\b/;
- const unsupported=/\b(?:sword|blade|dagger|spear|staff|bow|gun|rifle|pistol|shield|weapon|wand|axe|hammer|scythe|cape|cloak|wings?|tail|tentacles?|quadruped|animal|wolf|fox|dog|cat|horse|dragon|snake|spider|vehicle|tank|spaceship|four.legged|epee|lance|bouclier|pistolet|fusil|hache|ailes?|queue|cape|loup|renard|chien|chat|cheval|serpent|araignee)\b/;
+ const unsupported=/\b(?:sword|blade|dagger|spear|staff|bow|gun|rifle|pistol|shield|weapon|wand|axe|hammer|scythe|cape|cloak|wings?|tail|tentacles?|quadruped|animal|wolf|fox|dog|cat|horse|dragon|snake|spider|vehicle|tank|spaceship|wheels?|wheeled|rolling|tracks|drone|beetle|hovering|four.legged|epee|lance|bouclier|pistolet|fusil|hache|ailes?|queue|cape|loup|renard|chien|chat|cheval|serpent|araignee)\b/;
  // "no weapons" is an allowed phrase, not permission to ignore named equipment.
  const removeNegation=t=>t.replace(/\b(?:no weapons|sans arme)\b/g,'');
  const explicitPlayer=role==='player'&&humanoid.test(p)&&unarmed.test(p);
@@ -45,3 +45,10 @@ export function rigPoseContract(poses,plan){
 // A fresh eligible actor has no prior identity image to preserve. Select the
 // direct component authoring route before dispatching any provider request.
 export function directRigActor(options,existingImage){return !existingImage&&localRigEligible(options);}
+
+ // Choose once before any motion request. A rejected request never triggers
+ // a different route. The source rig is only for explicit unarmed humanoids.
+ export function fastActorMotionRoute(options,{native=false}={}){
+  if(native)return 'native-runner-v1';
+  return localRigEligible(options)?'source-rig-v1':'split-atlas-v2';
+ }
