@@ -522,6 +522,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     fromServer = !!entry;
   }
   if (!entry || entry.schemaVersion !== SCHEMA_VERSION) return null; // gone since listing
+  if (libraryPack?.entity && entry.assetMeta?.slots?.obstacle?.entity !== libraryPack.entity) return null;
   let baseImages;
   try {
     baseImages = await rehydrateEntry(entry, cancelToken);
@@ -572,6 +573,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
       onProgress?.(`[CACHE] Cache only is ON — reused as-is (skipped redrawing: ${verdict.replaceSlots.join(', ')})`, null);
     }
     const cost = mergeCosts(matcherCost);
+    if (libraryPack?.entity && !baseImages.obstacle) return null;
     const audited = await auditRestoredArt(baseImages, restoredMeta(entry));
     const assetMeta = {
       ...audited.assetMeta,
@@ -672,7 +674,7 @@ const buildLibraryBoot = ({ config, pack, onProgress, cancelToken }) => {
   onProgress?.('[LIBRARY] Compatible imported theme pack: ' + pack.themeKey + ' (no AI image spend)', 90);
   timeAnnotate({ tier: 'bundled-library', assetSource: pack.id, estUsd: 0 });
   bumpStats('bundledLibrary');
-  return buildStaticBoot(config, pack.themeKey);
+  return buildStaticBoot({ ...config, libraryEntity: pack.entity || null }, pack.themeKey);
 };
 
 // Gemini is unavailable (no key / quota / fatal slot) or Cache only missed.
@@ -753,9 +755,14 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
     }
     if (cancelToken?.cancelled) throw cancelledError();
     timeMark('cache-lookup');
+    // A cached generic forest must not hide a requested gameplay entity.
+    if (entry && libraryPack?.entity && entry.assetMeta?.slots?.obstacle?.entity !== libraryPack.entity) {
+      return buildLibraryBoot({ config, pack: libraryPack, onProgress, cancelToken });
+    }
     if (entry && entry.schemaVersion === SCHEMA_VERSION) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
+        if (libraryPack?.entity && !rehydrated.obstacle) return buildLibraryBoot({ config, pack: libraryPack, onProgress, cancelToken });
         timeMark('rehydrate');
         if (fromServer) backend.putGame(entry);
         else backend.touch(entry.id);
