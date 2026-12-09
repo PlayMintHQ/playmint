@@ -1,0 +1,87 @@
+// RPG adapter for PlayMint's pinned contextual source library.
+// Asset bytes and source manifests come from feat/contextual-world-details.
+// No provider calls; no remote Blob mutations.
+const bundles=new Map(), ready=new Map();
+async function json(path){if(!bundles.has(path))bundles.set(path,fetch('/assets/'+path).then(async r=>{if(!r.ok)throw Error('Library unavailable: '+path);return r.json();}).catch(e=>{bundles.delete(path);throw e;}));return bundles.get(path);}
+async function decode(rec,png){
+ if(!rec||typeof png!=='string'||!/^([a-f0-9]{64})$/.test(rec.sha256||'')||!globalThis.crypto?.subtle)throw Error('Missing integrity metadata');
+ const bytes=Uint8Array.from(atob(png),c=>c.charCodeAt(0));
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==rec.sha256)throw Error('Library checksum mismatch');
+ const image=new Image();image.src='data:image/png;base64,'+png;await image.decode();
+ if(image.naturalWidth!==rec.width||image.naturalHeight!==rec.height)throw Error('Library dimensions mismatch');
+ return {image,rec};
+}
+function actorOK(r){const f=r?.frames||r;return r?.view==='topdown'&&Number.isInteger(f.frameWidth)&&Number.isInteger(f.frameHeight)&&f.cols*f.frameWidth===r.width&&f.rows*f.frameHeight===r.height&&Array.isArray(f.clips?.run)&&Array.isArray(f.clips?.idle);}
+export function pickRpgActors(plan,records){
+ const sci=['city','space'].includes(plan.regions?.[0]);
+ const mage=records.find(r=>r.id==='mage-topdown-directional'&&actorOK(r));
+ const robot=records.find(r=>r.id==='ual-robot-topdown'&&actorOK(r));
+ return {hero:plan.role==='mage'&&!sci?mage:null,npc:!sci?mage:null,enemy:sci?robot:null,boss:sci&&plan.bossKind==='robot'?robot:null};
+}
+const keyFor=c=>JSON.stringify([c.sourcePrompt,c.rpg?.regions,c.rpg?.role,c.rpg?.bossKind]);
+export const getRpgLibrary=c=>ready.get(keyFor(c));
+export async function prepareRpgLibrary(config,onProgress){
+ const key=keyFor(config);if(ready.has(key))return ready.get(key);
+ const p=config.rpg||{role:'warrior',regions:[config.themeKey||'forest'],bossKind:'champion'};
+ const result={actors:{},grounds:{},props:{},report:{library:[],fallback:[],providerCalls:0}};
+ const add=async(group,slot,record,png,qualification='compatible-preview-candidate')=>{try{const a=await decode(record,png);result[group][slot]={...a,qualification};result.report.library.push({slot,id:record.id||record.key||record.path||record.sha256.slice(0,12),qualification});}catch(e){result.report.fallback.push({slot,reason:e.message});}};
+ onProgress?.('[RPG LIBRARY] Resolving compatible top-down assets',78);
+ let advanced={records:[]},manifest=null,legacy={},world={};
+ try{advanced=await json('contextual-variants/advanced-actors.json');}catch{}
+ try{[manifest,legacy,world]=await Promise.all([json('catalog-retro-ruins/manifest.json'),json('catalog-retro-ruins/arena-assets.json'),json('catalog-retro-ruins/world-assets.json')]);}catch{}
+ const selected=pickRpgActors(p,advanced.records||[]);
+ const legacyActor=manifest?.actors?.['arena-enemy'];
+ await Promise.all(Object.entries(selected).map(async([slot,r])=>{
+  if(r)await add('actors',slot,r,r.png,'subject-compatible-preview-candidate');
+  // Unarmed humanoid rather than gun-carrying Shooter hero.
+  if(!result.actors[slot]&&legacyActor&&actorOK(legacyActor))await add('actors',slot,legacyActor,legacy[legacyActor.path],'generic-humanoid-fallback');
+ }));
+ const biomeKeys=[...new Set(p.regions||['forest'])];
+ await Promise.all(biomeKeys.map(async biome=>{
+  let path=biome==='city'||biome==='space'?'cinematic-cybercity':biome==='ice'?'retro-winter':biome==='ruins'?'illustrated-dungeon':null;
+  if(path){try{const pack=await json('expanded-worlds/'+path+'.json');const r=pack.records?.arena_floor;if(r?.view==='topdown')await add('grounds',biome,r,r.png,biome==='space'?'compatible-metal-material':'theme-compatible-preview-candidate');}catch{}}
+  if(!result.grounds[biome]&&['forest','ruins'].includes(biome)){const r=manifest?.world?.records?.arena_floor;if(r)await add('grounds',biome,r,world[r.path],'compatible-ruins-material');}
+  if(!result.grounds[biome])result.report.fallback.push({slot:biome,reason:'built-in themed material'});
+ }));
+ const collect=manifest?.world?.records?.collectible;
+ if(collect)await add('props','collectible',collect,world[collect.path],'generic-reward');
+ const cover=manifest?.world?.records?.cover;
+ if(cover)await add('props','cover',cover,world[cover.path],'ruins-prop');
+ const crystal=/cristal|crystal|gem/i.test(p.item||config.sourcePrompt||'');
+ if(crystal){try{const detail=await json('source-detail-library/retro.json');const r=detail.records.find(r=>r.view==='topdown'&&r.kind==='collectible'&&/crystal|gem/.test(r.subject)&&r.worlds?.includes(p.regions?.[1]||p.regions?.[0]));if(r)await add('props','collectible',r,r.png,'subject-compatible-preview-candidate');}catch{}}
+ ready.set(key,result);
+ onProgress?.('[RPG LIBRARY] '+result.report.library.length+' library assets; '+result.report.fallback.length+' unresolved slots; 0 provider calls',95);
+ return result;
+}
+export function installRpgLibrary(scene,library){
+ if(!library)return {actors:{},grounds:{},props:{}};
+ const out={actors:{},grounds:{},props:{}};
+ for(const [group,slots] of Object.entries({actors:library.actors,grounds:library.grounds,props:library.props})){
+  for(const [slot,a] of Object.entries(slots)){
+   const key='pm-rpg-'+group+'-'+slot+'-'+a.rec.sha256.slice(0,12);
+   const frames=a.rec.frames||(group==='actors'?a.rec:null);
+   if(!scene.textures.exists(key)){if(frames)scene.textures.addSpriteSheet(key,a.image,{frameWidth:frames.frameWidth,frameHeight:frames.frameHeight});else scene.textures.addImage(key,a.image);}
+   out[group][slot]={key,frames,qualification:a.qualification};
+  }
+ }
+ return out;
+}
+export function setRpgActor(sprite,a,target,tint){
+ if(!a)return false;
+ const f=a.frames,b=f.idleBox;
+ sprite.setTexture(a.key,f.idleFrameIndex).setRotation(0).setScale(target/Math.max(b.right-b.left,b.bottom-b.top)).setTint(tint||0xffffff);
+ if(sprite.body){const r=Math.max(8,Math.min(17,Math.min(b.right-b.left,b.bottom-b.top)*.4));sprite.body.setCircle(r,(b.left+b.right)/2-r,(b.top+b.bottom)/2-r);}
+ sprite._rpgArt=a;sprite._rpgDir='down';return true;
+}
+export function poseRpg(sprite,vx,vy,time,state){
+ const a=sprite?._rpgArt;if(!a)return false;
+ const f=a.frames,dir=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):Math.abs(vy)>.01?(vy<0?'up':'down'):sprite._rpgDir||'down';
+ if(Math.hypot(vx,vy)>.01)sprite._rpgDir=dir;
+ const moving=Math.hypot(vx,vy)>.01;
+ const action=state||(sprite._rpgAttackUntil>time?'attack':moving?'walk':'idle');
+ const clip=(f.directions?.[dir]||f.clips)?.[action]||f.clips?.[action]||f.clips?.idle;
+ if(clip?.length){const frame=clip[Math.floor(time/115)%clip.length];if(sprite.frame?.name!==frame)sprite.setFrame(frame);}
+ if(f.directions)sprite.setRotation(0);else if(moving)sprite.setRotation(Math.atan2(vy,vx));
+ return true;
+}

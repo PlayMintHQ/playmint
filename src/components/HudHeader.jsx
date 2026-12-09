@@ -171,6 +171,12 @@ const HudHeader = ({
           )}
         </div>
       )}
+      {liveParams.gameType === 'rpg' && runProgress?.rpg && (
+        <div className="hud-rpg" role="status" aria-live="polite">
+          <div className="hud-rpg__stats"><strong>{runProgress.rpg.hero} · Lv {runProgress.rpg.level}</strong><span>XP {runProgress.rpg.xp}/{runProgress.rpg.xpMax}</span><span>MP {runProgress.rpg.energy}</span><span>✚ {runProgress.rpg.potions}</span><span>◈ {runProgress.rpg.gold}</span></div>
+          <div className="hud-rpg__objective">{runProgress.rpg.objective}</div>
+        </div>
+      )}
       {runProgress?.loot?.length > 0 && (
         <div className="hud-loot" aria-label="Active power-ups">
           {runProgress.loot.map(({ type, seconds }) => (

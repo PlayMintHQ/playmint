@@ -16,3 +16,5 @@
 .hud-progress__hearts { display: flex; gap: 3px; color: var(--pm-text-muted); font-size: 1.125rem; }
 .hud-progress__heart--full { color: #ff7eaa; }
 .hud-progress__boss progress { width: min(30vw, 160px); accent-color: #ff8f97; }
+
+.hud-rpg{align-self:flex-start;max-width:min(100%,520px);box-sizing:border-box;padding:5px 9px;border:1px solid var(--pm-border);border-radius:8px;background:var(--pm-bg-panel);color:var(--pm-text-primary);font-size:.75rem;line-height:1.35;overflow-wrap:anywhere;pointer-events:none}.hud-rpg__stats{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.hud-rpg__stats strong{color:var(--pm-accent-teal)}.hud-rpg__objective{margin-top:3px;max-width:100%;white-space:normal}@media(max-width:600px){.hud-rpg{max-width:calc(100vw - 24px);font-size:.68rem;line-height:1.25}.hud-rpg__stats{gap:3px 7px}}

@@ -13,6 +13,7 @@
 
 import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
+import { prepareRpgLibrary } from '../modes/rpgLibrary.js';
 import { withGameAdmission } from '../assetPipeline/gameAdmissionClient.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
 import { classifyGenerationError, generationFailureCause, generationFailureMessage, isSpendRestriction } from '../assetPipeline/generationErrors.js';
@@ -753,8 +754,7 @@ export function generateOrRestoreAssets(options) {
   if (options.config?.gameType === 'rpg') {
     // Preview: use existing curated top-down art and procedural arena material.
     // No admission/provider request, no remote asset write, no new slot generation.
-    options.onProgress?.('[RPG] Reusing built-in top-down resources (zero provider calls)', 95);
-    return Promise.resolve({ ...buildStaticBoot(options.config, options.config.themeKey || 'forest'), staticBoot: false, fromCache: false });
+    return prepareRpgLibrary(options.config, options.onProgress).then(library => ({ ...buildStaticBoot(options.config, options.config.themeKey || 'forest'), assetMeta: { rpgLibrary: library.report }, staticBoot: false, fromCache: false }));
   }
   return withGameAdmission(options.admission, (admission) => generateOrRestoreAssetsInRun({ ...options, admission }));
 }
