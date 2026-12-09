@@ -352,6 +352,7 @@ export async function generateImage({
         serverGenerateAvailable = false; // Plain Vite dev server without /api
       } else if (!serverRes.ok) {
         const errJson = await serverRes.json().catch(() => ({}));
+        if (['paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','billing'].includes(errJson.kind)) throw new ProviderError(errJson.error || 'AI budget unavailable', errJson.kind);
         if (serverRes.status === 429) {
           throw new ProviderError(errJson.error || 'Generation rate limit reached', 'quota');
         }
@@ -516,6 +517,7 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
         serverGenerateAvailable = false;
       } else if (!serverRes.ok) {
         const errJson = await serverRes.json().catch(() => ({}));
+        if (['paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','billing'].includes(errJson.kind)) throw new ProviderError(errJson.error || 'AI budget unavailable', errJson.kind);
         if (serverRes.status === 429) {
           throw new ProviderError(errJson.error || 'Generation rate limit reached', 'quota');
         }

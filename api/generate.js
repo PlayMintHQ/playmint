@@ -6,7 +6,9 @@
 // 3. Validates prompt lengths, model whitelists, and schemas.
 // 4. Proxies requests to Google Gemini via @google/genai and returns image data or structured JSON.
 
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ServiceTier } from '@google/genai';
+import { AiBudgetError, runBudgetedAttempt } from '../server/aiBudget.js';
+import { geminiBudgetProfile, geminiBudgetSettlement, PRICED_TEXT_MODEL } from '../server/geminiBudgetPricing.js';
 
 // Rate limiting in-memory store (sliding window, 24 hours)
 // Map<identifier, { count: number, resetAt: number }>
@@ -137,8 +139,14 @@ const isInvalidArgument = (err) =>
   (err?.status ?? err?.code) === 400 || /invalid[_ ]argument/i.test(err?.message || '');
 
 async function generateWithOptionalFallback(ai, params, stripPaths) {
+  const profile = geminiBudgetProfile(params.model);
+  if (!profile) throw new AiBudgetError('budget-unpriced');
+  const operation = params.config.responseModalities?.includes('IMAGE') ? 'image' : 'json';
+  const dispatch = (request, retry = false) => runBudgetedAttempt({ provider: 'gemini', operation, model: request.model, ceiling: profile.ceiling, retry,
+    settlement: result => geminiBudgetSettlement(result, request.model, operation === 'image'),
+    invoke: () => ai.models.generateContent({ ...request, config: { ...request.config, maxOutputTokens: profile.maxOutputTokens, serviceTier: ServiceTier.STANDARD, ...(operation === 'json' ? { candidateCount: 1 } : {}), httpOptions: { retryOptions: { attempts: 1 } } } }) });
   try {
-    return await ai.models.generateContent(params);
+    return await dispatch(params);
   } catch (err) {
     if (!isInvalidArgument(err)) throw err;
     const config = { ...params.config };
@@ -149,7 +157,7 @@ async function generateWithOptionalFallback(ai, params, stripPaths) {
         delete config.imageConfig.imageSize;
       }
     }
-    return ai.models.generateContent({ ...params, config });
+    return dispatch({ ...params, config }, true);
   }
 }
 
@@ -165,6 +173,9 @@ export default async function handler(req, res) {
     return res.status(503).json({ kind: 'paused', error: 'Gemini generation is temporarily paused.' });
   }
 
+  if (!(process.env.GEMINI_API_KEY || '').trim() || !(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()) {
+    return res.status(503).json({ kind: 'budget-unavailable', error: 'Preview Gemini and budget credentials must be configured.' });
+  }
   // 1. Resolve Identity for Rate Limiting
   const authHeader = req.headers['authorization'] || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
@@ -290,7 +301,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'json') {
-      const activeModel = model && ALLOWED_TEXT_MODELS.has(model) ? model : 'gemini-flash-latest';
+      const activeModel = PRICED_TEXT_MODEL;
 
       let contents = prompt;
       if (imageDataUrl) {
@@ -330,6 +341,7 @@ export default async function handler(req, res) {
       });
     }
   } catch (err) {
+    if (err instanceof AiBudgetError) return res.status(503).json({ error: err.message, kind: err.kind });
     const status = err?.status ?? err?.code ?? 500;
     const message = err?.message || String(err);
     const isQuota = status === 429 || status === 402 || /credits are depleted|resource_exhausted/i.test(message);

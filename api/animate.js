@@ -121,6 +121,8 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'PIXELLAB_API_KEY is not configured on the server.', kind: 'unconfigured' });
   }
   const { action } = req.body || {};
+  // Paid PixelLab trial remains disabled until its credit-unit ceiling is approved.
+  if (action === 'estimate' || action === 'start') return res.status(503).json({ kind: 'budget-unpriced', error: 'PixelLab paid animation is paused during the Advanced visual trial.' });
   // Allow polling existing jobs; pause only requests that can incur new charges.
   if ((action === 'estimate' || action === 'start') && (/^(1|true)$/i.test(process.env.PLAYMINT_PAID_AI_DISABLED || '') || /^(1|true)$/i.test(process.env.PLAYMINT_PIXELLAB_DISABLED || ''))) {
     res.setHeader('Cache-Control', 'no-store');

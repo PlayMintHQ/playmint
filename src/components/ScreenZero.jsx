@@ -351,6 +351,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     if (e) e.preventDefault();
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
+    if (visualProfile === 'advanced' && !prompt.trim()) { showToast('Enter a description to test Advanced.'); return; }
     processPrompt(prompt).catch(console.error);
   };
 
@@ -653,6 +654,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     // ("brASS automaton", "cASSette", "coCOCKpit") and swapped in a random ice game
     const isUnsafe = BANNED_WORDS.some(word => new RegExp(`\\b${word}\\b`, 'i').test(text));
     if (isUnsafe) {
+      if (visualProfile === 'advanced') { showToast('Try a different game description.'); return; }
       generateRandom();
       return;
     }
@@ -747,7 +749,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
       }, { mode: selectedMode });
-      generatedConfig = result.config;
+      const requestedProfile = remixBase ? null : visualProfile;
+      generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile } : result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
       metrics.mark('config');
@@ -757,9 +760,9 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       setProgress(75);
 
       const gen = await generateOrRestoreAssets({
-        config: result.config,
+        config: generatedConfig,
         userPrompt: text,
-        promptKey: makePromptKey(text, result.config.gameType),
+        promptKey: makePromptKey(text, generatedConfig.gameType, requestedProfile),
         onProgress: assetProgressHandler,
         cancelToken: beginRun() // defensive symmetry with the overlay paths
       });
@@ -776,6 +779,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     } catch (err) {
       metrics.mark('assets-failed');
       console.error('[Compilation Error] Game generation or preloading failed:', err);
+      if (generatedConfig?.visualProfile === 'advanced') {
+        metrics.cancelRun();
+        resetToPrompt();
+        showToast(err?.message || 'Advanced generation unavailable. No Standard world was substituted.');
+        return;
+      }
       if (generatedConfig) {
         // Asset generation died. Stay in 'compiling': a static boot fires
         // phaser-load-complete → 100% → fade; a custom world asks first.
@@ -1287,55 +1296,6 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "e.g. 'city runner lava' or 'forest quest'"}
                   />
-                  {!remixBase && !isOverlay && (
-                    <fieldset className="pm-visual-profiles">
-                      <legend>Visual quality</legend>
-                      <div className="pm-visual-profile-grid">
-                        {VISUAL_PROFILES.map(profile => (
-                          <button key={profile.id} type="button" className="pm-visual-profile"
-                            aria-pressed={visualProfile === profile.id}
-                            disabled={isGenerating || !profile.available}
-                            onClick={() => setVisualProfile(profile.id)}>
-                            <strong>{profile.title}</strong>
-                            <span>{profile.available ? 'Default' : 'Coming soon'}</span>
-                            <small>{profile.description}</small>
-                          </button>
-                        ))}
-                      </div>
-                      <p>Advanced and Premium will be enabled after separate Gemini and PixelLab budget checks.</p>
-                    </fieldset>
-                  )}
-                  <button
-                    type="submit"
-                    className="pm-btn pm-btn-primary"
-                    disabled={isGenerating}
-                  >
-                    Generate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleQuickStart}
-                    className="pm-btn pm-btn-outline"
-                    disabled={isGenerating}
-                  >
-                    Quick Start
-                  </button>
-                </form>
-                {!isOverlay && (
-                  <details className="pm-baseline-generation-options">
-                    <summary>Generation settings</summary>
-                    <label className="pm-baseline-cache-option"><input type="checkbox" checked={cacheOnly} disabled={isGenerating} onChange={toggleCacheOnly} /> Cache only — reuse artwork without new AI image generation</label>
-                    {(forceFresh || demoMode) && <button className="pm-btn pm-btn-muted" type="button" onClick={() => {
-                      try { localStorage.removeItem('PM_FORCE_FRESH'); localStorage.removeItem('PM_DEMO_MODE'); localStorage.removeItem('PM_QUALITY_MODE'); } catch { /* storage unavailable */ }
-                      setForceFresh(false); setDemoMode(false);
-                    }}>Reset legacy graphics test settings</button>}
-                  </details>
-                )}
-
-                {/* Fresh-art escape hatch lives in the Creator Panel now: ask it
-                    to "redraw everything" on a running game. The cache toggle
-                    moved to the top-right next to the API key controls. */}
-
                 {/* Game Mode Bubbles Selector */}
                 <div className="pm-screenzero-modes">
                   <div className="modes-header">
@@ -1392,6 +1352,56 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     ))}
                   </div>
                 </div>
+
+                  {!remixBase && !isOverlay && (
+                    <fieldset className="pm-visual-profiles">
+                      <legend>Visual quality</legend>
+                      <div className="pm-visual-profile-grid">
+                        {VISUAL_PROFILES.map(profile => (
+                          <button key={profile.id} type="button" className="pm-visual-profile"
+                            aria-pressed={visualProfile === profile.id}
+                            disabled={isGenerating || !profile.available}
+                            onClick={() => { setVisualProfile(profile.id); if (profile.id === 'advanced') showToast('Advanced test selected. Enter a game description and generate.'); }}>
+                            <strong>{profile.title}</strong>
+                            <span>{profile.id === 'standard' ? 'Default' : profile.available ? 'Test' : 'Coming soon'}</span>
+                            <small>{profile.description}</small>
+                          </button>
+                        ))}
+                      </div>
+                      <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>
+                    </fieldset>
+                  )}
+                  <button
+                    type="submit"
+                    className="pm-btn pm-btn-primary"
+                    disabled={isGenerating}
+                  >
+                    Generate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleQuickStart}
+                    className="pm-btn pm-btn-outline"
+                    disabled={isGenerating || visualProfile === 'advanced'}
+                    title={visualProfile === 'advanced' ? 'Quick Start uses Standard artwork' : undefined}
+                  >
+                    Quick Start
+                  </button>
+                </form>
+                {!isOverlay && (
+                  <details className="pm-baseline-generation-options">
+                    <summary>Generation settings</summary>
+                    <label className="pm-baseline-cache-option"><input type="checkbox" checked={cacheOnly} disabled={isGenerating} onChange={toggleCacheOnly} /> Cache only — reuse artwork without new AI image generation</label>
+                    {(forceFresh || demoMode) && <button className="pm-btn pm-btn-muted" type="button" onClick={() => {
+                      try { localStorage.removeItem('PM_FORCE_FRESH'); localStorage.removeItem('PM_DEMO_MODE'); localStorage.removeItem('PM_QUALITY_MODE'); } catch { /* storage unavailable */ }
+                      setForceFresh(false); setDemoMode(false);
+                    }}>Reset legacy graphics test settings</button>}
+                  </details>
+                )}
+
+                {/* Fresh-art escape hatch lives in the Creator Panel now: ask it
+                    to "redraw everything" on a running game. The cache toggle
+                    moved to the top-right next to the API key controls. */}
 
                 {/* Suggestion Chips */}
                 <div className="pm-prompt-chips">
@@ -2028,7 +2038,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           }
         }
 
-        .pm-visual-profiles {min-width:0;margin:0;padding:.75rem;border:1px solid #4b365f;border-radius:12px;}
+        .pm-visual-profiles {min-width:0;margin:1rem 0 0;padding:.75rem;border:1px solid #4b365f;border-radius:12px;}
         .pm-visual-profiles legend {padding:0 .4rem;color:#f6efff;font-weight:700;font-size:.95rem;}
         .pm-visual-profile-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;}
         .pm-visual-profile {display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;min-width:0;border:1px solid #4b365f;border-radius:10px;padding:.65rem .5rem;background:#171124;color:#f6efff;text-align:left;}

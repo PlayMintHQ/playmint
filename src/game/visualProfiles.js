@@ -1,7 +1,7 @@
 // Product visual profiles, distinct from subscription plans and legacy debug modes.
 export const VISUAL_PROFILES = Object.freeze([
   { id: 'standard', title: 'Standard', description: 'Original PlayMint pixel art. Cache-first generation.', available: true },
-  { id: 'advanced', title: 'Advanced', description: 'More detailed scenery and enemies, using targeted Gemini upgrades.', available: false },
+  { id: 'advanced', title: 'Advanced', description: 'More detailed scenery and enemies, using targeted Gemini upgrades.', available: true },
   { id: 'premium', title: 'Premium', description: 'Bespoke worlds, characters, enemies and animations.', available: false }
 ]);
 export const ADVANCED_CACHE_REV = 'adv1';
@@ -23,4 +23,10 @@ export function sameVisualCacheTier(entry, requestedTier) {
 export function advancedModelForSlot(profile, slot, currentModel, liteModel, upgradedModel) {
   return profile === 'advanced' && UPGRADED_SLOTS.has(slot) && currentModel === liteModel
     ? upgradedModel : currentModel;
+}
+
+export const ADVANCED_IMAGE_MODEL = 'gemini-3.1-flash-image';
+export const ADVANCED_UPGRADE_SLOTS = ['background_far', 'enemy'];
+export function hasAdvancedArt(slots) {
+  return ADVANCED_UPGRADE_SLOTS.every(slot => slots?.[slot]?.model === ADVANCED_IMAGE_MODEL && !slots[slot].dropped);
 }

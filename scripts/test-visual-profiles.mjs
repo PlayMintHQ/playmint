@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { VISUAL_PROFILES, visualCacheTier, entryCacheTier, sameVisualCacheTier, advancedModelForSlot } from '../src/game/visualProfiles.js';
-assert.deepEqual(VISUAL_PROFILES.filter(p=>p.available).map(p=>p.id),['standard']);
+assert.deepEqual(VISUAL_PROFILES.filter(p=>p.available).map(p=>p.id),['standard','advanced']);
 assert.equal(visualCacheTier('standard','q2'),'q0');
 assert.equal(visualCacheTier('advanced'),'adv1');
 assert.equal(entryCacheTier({promptKey:'v1|platformer|adv1|forest'}),'adv1');
@@ -14,3 +14,7 @@ assert.equal(advancedModelForSlot('advanced','enemy','lite','lite','flash'),'fla
 assert.equal(advancedModelForSlot('advanced','background_far','lite','lite','flash'),'flash');
 assert.equal(advancedModelForSlot('advanced','player','lite','lite','flash'),'lite');
 console.log('Visual profile unit checks passed');
+
+import { hasAdvancedArt } from '../src/game/visualProfiles.js';
+assert.equal(hasAdvancedArt({background_far:{model:'gemini-3.1-flash-image'},enemy:{model:'gemini-3.1-flash-image'}}),true);
+assert.equal(hasAdvancedArt({background_far:{model:'gemini-3.1-flash-image'},enemy:{model:'gemini-3.1-flash-lite-image'}}),false);

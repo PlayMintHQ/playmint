@@ -11,7 +11,7 @@
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, GEMINI_SLOT_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
-import { advancedModelForSlot } from '../visualProfiles.js';
+import { advancedModelForSlot, ADVANCED_UPGRADE_SLOTS } from '../visualProfiles.js';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite, reviewGround } from './qa';
@@ -147,7 +147,7 @@ async function generateSlotImage(slot, prompt, seed, onProgress, maxAttemptsPerP
       lastError = err;
       console.warn(`[AssetPipeline] Gemini failed for "${slot}" (attempt ${attempt}): ${err.message}`);
       // Bad key or safety block won't improve on retry
-      if (err.kind === 'auth' || err.kind === 'safety' || err.kind === 'no-key') {
+      if (['auth','safety','no-key','paused','budget-limit','budget-unavailable','budget-unpriced','provider-paused','billing'].includes(err.kind)) {
         if (err.kind !== 'safety') { runState.skipGemini = true; runState.skipReason = err.message; }
         break;
       }
@@ -733,12 +733,13 @@ export async function generateAssets({
   //   the props-grid batch call turns off so every prop gets its own full-quality
   //   call) and raises the default budget so THAT extra call volume, now on more
   //   expensive calls, doesn't re-trigger the same starvation the 12→22 bump fixed.
-  const demoMode = localStorage.getItem('PM_DEMO_MODE') === '1';
-  const explicitBudget = parseInt(localStorage.getItem('PM_MAX_GEMINI_CALLS'), 10) || (demoMode ? 32 : 22);
+  const productProfile = visualProfile === 'standard' || visualProfile === 'advanced';
+  const demoMode = !productProfile && localStorage.getItem('PM_DEMO_MODE') === '1';
+  const explicitBudget = visualProfile === 'advanced' ? 18 : (parseInt(localStorage.getItem('PM_MAX_GEMINI_CALLS'), 10) || (demoMode ? 32 : 22));
   const runState = {
     skipGemini: false,
     demoMode,
-    qualityMode: demoMode || localStorage.getItem('PM_QUALITY_MODE') === '1',
+    qualityMode: !productProfile && (demoMode || localStorage.getItem('PM_QUALITY_MODE') === '1'),
     imageCalls: 0,
     maxImageCalls: explicitBudget,
     // A caller-supplied cap lowers the budget but never raises it above the
@@ -749,8 +750,8 @@ export async function generateAssets({
     // them unset; a passed probe flips the slotSpecs default instead. Wins over
     // demoMode too — a probe should behave the same whether demo mode is on.
     modelOverrides: {
-      player: localStorage.getItem('PM_MODEL_PLAYER') || null,
-      player_sheet: localStorage.getItem('PM_MODEL_SHEET') || null
+      player: productProfile ? null : localStorage.getItem('PM_MODEL_PLAYER') || null,
+      player_sheet: productProfile ? null : localStorage.getItem('PM_MODEL_SHEET') || null
     },
     cancelToken,
     gameType,
@@ -1344,7 +1345,7 @@ export async function generateAssets({
           } catch (err) {
             if (err?.kind === 'cancelled') throw cancelledError();
             console.warn(`[AssetPipeline] PixelLab animation failed (${err?.kind || 'error'}): ${err?.message}`);
-            if (['unconfigured', 'quota', 'busy', 'timeout', 'paused', 'billing'].includes(err?.kind)) {
+            if (['unconfigured', 'quota', 'busy', 'timeout', 'paused', 'billing', 'provider-paused', 'budget-unpriced', 'budget-unavailable', 'budget-limit'].includes(err?.kind)) {
               if (err.kind !== 'quota') pixellabUnavailable = true;
               return null;
             }
@@ -2318,7 +2319,7 @@ export async function generateGameAssets({ config, userPrompt = '', onProgress =
   }
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
 
-  const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
+  const gridPlan = planPropsGrid(config.visualProfile === 'advanced' ? slots.filter(slot => !ADVANCED_UPGRADE_SLOTS.includes(slot)) : slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({ finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '', visualProfile: config.visualProfile });
   // Which surface the hazard texture shows — the scene only uses it for that kind.
   if (hazardSurface && meta.hazard) meta.hazard.kind = hazardSurface;
@@ -2491,7 +2492,7 @@ export async function regenerateAssetSlots({ config, instruction = '', slots, on
   if (config.gameType === 'shooter' && slots.includes('background_far') && !finalPrompts.floor) {
     finalPrompts.floor = buildFinalPrompt('floor', subjectsFor, design.styleGuide, { gameType: config.gameType });
   }
-  const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
+  const gridPlan = planPropsGrid(config.visualProfile === 'advanced' ? slots.filter(slot => !ADVANCED_UPGRADE_SLOTS.includes(slot)) : slots, design, namedBySlot, onProgress, config.gameType);
   const { preloadedImages, meta } = await generateAssets({
     finalPrompts,
     slots,
