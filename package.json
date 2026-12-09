@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:gameplay": "node scripts/test-game-director.mjs && node scripts/test-visual-profiles.mjs && node scripts/test-contextual-audio.mjs",
+    "prebuild": "npm run test:gameplay"
   },
   "dependencies": {
     "@google/genai": "^2.15.0",

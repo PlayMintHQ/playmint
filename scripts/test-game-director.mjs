@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compileDirector,applyDirector,validateDirector,assertDirector,initialHealth,receiveDamage,adjustHealth,rewardHealth,questAttackStep,rewardTypes} from '../src/game/gameDirector.js';
+import {compileDirector,applyDirector,validateDirector,assertDirector,initialHealth,receiveDamage,adjustHealth,rewardHealth,questAttackStep,rewardTypes,planQuestRewards} from '../src/game/gameDirector.js';
 const q=(p,mode='platformer',model=null)=>compileDirector(p,mode,model);
 let p=q('A samurai with five hearts and 0 enemies, collect hearts, shield pickups, power sword, score bonus');
 assert.equal(p.changes.playerHearts,5);assert.equal(p.changes.actionEnemyCount,0);assert.equal(p.changes.heartPickups,true);assert.equal(p.changes.shieldPickups,true);assert.equal(p.changes.weaponBoost,true);assert.equal(p.changes.scoreBonus,true);
@@ -17,3 +17,9 @@ d=receiveDamage({...h,shield:true},1000);assert(d.absorbed);assert.equal(d.state
 let a=questAttackStep({phase:'patrol',until:0},0,true);assert.equal(a.phase,'windup');assert(!questAttackStep(a,200,true).strike);a=questAttackStep(a,420,true);assert(a.strike);assert(!questAttackStep(a,500,true).strike);assert(!questAttackStep({phase:'windup',until:420},420,false).strike);assert.equal(questAttackStep(a,500,true,false).phase,'patrol');
 assert.deepEqual(rewardTypes({heartPickups:false,weaponBoost:false}),['shield','gem']);
 console.log('PASS gameplay director, validation, health, timed attack contracts');
+
+const route=[{x:300,y:700,scaleX:2,hasEnemy:false},{x:500,y:700,scaleX:2,hasEnemy:true},{x:700,y:700,scaleX:2,hasEnemy:false},{x:900,y:700,scaleX:2,hasEnemy:false},{x:1100,y:700,scaleX:2,hasEnemy:false}];
+let r=planQuestRewards(route,{});assert.deepEqual(r.map(x=>x.type),['heart','shield','melee','gem']);assert.equal(new Set(r.map(x=>x.index+':'+x.offset)).size,4);assert(r.every(x=>x.index<route.length-1));
+assert.deepEqual(planQuestRewards(route,{heartPickups:false,shieldPickups:false,weaponBoost:false,scoreBonus:false}),[]);
+let lootPlan=q('collect hearts and shield pickups');let lootConfig=applyDirector({gameType:'platformer',layoutArray:route},lootPlan);assert(validateDirector(lootConfig,lootPlan).ok);assert(!validateDirector({...lootConfig,layoutArray:[]},lootPlan).ok);assert(!validateDirector({...lootConfig,gameType:'runner'},lootPlan).ok);
+console.log('PASS reward coverage and selected-mode contract');

@@ -71,7 +71,7 @@ export function compileDirector(prompt,mode,response=null){
   recognized.push({kind:r.kind,value});
   if(r.kind==='enemyCount')changes.actionEnemyCount=value;else if(r.kind!=='levels')changes[r.kind]=value;
  }
- return {version:1,source:response?'gemini+rules':'rules',recognized,changes,unsupported:[...new Set(unsupported)]};
+ return {version:1,mode,source:response?'gemini+rules':'rules',recognized,changes,unsupported:[...new Set(unsupported)]};
 }
 export function applyDirector(config,plan){
  const fields=config.gameType==='platformer'?defaults:config.gameType==='shooter'?{playerHearts:3}:{};
@@ -79,6 +79,11 @@ export function applyDirector(config,plan){
 }
 export function validateDirector(config,plan){
  const missing=Object.entries(plan.changes).filter(([k,v])=>config[k]!==v).map(([k])=>k);
+ if(config.gameType!==plan.mode)missing.push('selected game mode');
+ if(config.gameType==='platformer' && Array.isArray(config.layoutArray)){
+  const placed=new Set(planQuestRewards(config.layoutArray,config,64).map(r=>r.type));
+  for(const [field,type] of [['heartPickups','heart'],['shieldPickups','shield'],['weaponBoost','melee'],['scoreBonus','gem']])if(plan.changes[field]===true&&!placed.has(type))missing.push(field+' placement');
+ }
  return {ok:!plan.unsupported.length&&!missing.length,missing,unsupported:plan.unsupported};
 }
 export function assertDirector(config,plan){
@@ -104,7 +109,7 @@ export function questAttackStep(state,now,inRange,enabled=true){
 export function rewardTypes(cfg){return [['heart',cfg.heartPickups],['shield',cfg.shieldPickups],['melee',cfg.weaponBoost],['gem',cfg.scoreBonus]].filter(([,on])=>on!==false).map(([type])=>type);}
 
 // Reserve at least one separate reachable-platform position per enabled reward.
-export function planQuestRewards(layout,cfg,tileWidth=128){
+export function planQuestRewards(layout,cfg,tileWidth=64){
  const types=rewardTypes(cfg), result=[];
  const candidates=layout.map((p,index)=>({p,index})).filter(({p,index})=>index<layout.length-1 && Number.isFinite(p.x) && Number.isFinite(p.y));
  const slots=[];

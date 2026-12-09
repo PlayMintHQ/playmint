@@ -1312,6 +1312,8 @@ function App() {
       if (Object.keys(plan.changes).length) {
         const liveKeys=['playerHearts','enemyHearts','actionEnemyCount','enemyAttacks'];
         if (Object.keys(plan.changes).some(k=>!liveKeys.includes(k))) return {applied:false,summary:'Reward layout changes require creating a new game. Your current game was kept.'};
+        // A mixed request must not report success for its numeric part only.
+        if (/\b(and|also|et|puis|ainsi que|aussi)\b/i.test(raw) && /\b(background|sky|music|sound|appearance|color|colour|floor|arriere.plan|decor|musique|couleur|apparence|sol|texture)\b/i.test(raw.normalize('NFD').replace(/[\u0300-\u036f]/g,''))) return {applied:false,summary:'Please split gameplay settings and artwork or audio edits into separate requests. Your game was kept.'};
         setLiveParams(prev=>({...prev,...plan.changes}));setPresetKey('custom');
         return {applied:true,summary:plan.recognized.map(r=>r.kind+': '+r.value).join(', ')};
       }
