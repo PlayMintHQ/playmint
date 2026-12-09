@@ -313,3 +313,20 @@ test('checkpoint requires the exact native route, verified requested character, 
  assert.equal(verifiedRunnerCheckpoint(value,{width:511,height:256},revision),false);
  for(const patch of [{requestedActorVerified:false},{orientationVerified:false},{provider:'gemini'},{motionRoute:'local-rig-v1'},{visualQuality:{status:'invalid'}}])assert.equal(verifiedRunnerCheckpoint({...value,meta:{...meta,...patch}},image,revision),false);
 });
+
+import {splitActorMotionPlan,mergeActorMotionGroups} from '../src/game/assetPipeline/fastActorAtlas.js';
+test('split motion groups retain the exact runtime action order for every existing mode',()=>{
+ for(const mode of ['runner','platformer','shooter'])for(const role of mode==='runner'?['player']:['player','enemy','boss']){
+  const plan=fastActorPlan(mode,role),f=plan.frames,groups=splitActorMotionPlan(plan);
+  assert.equal(groups.length,2);
+  assert.ok(groups.every(g=>g.poses.length===g.cols*g.rows&&g.poses.length<=6&&g.canvas.width/g.cols===g.canvas.height/g.rows));
+  const parts=groups.map(g=>g.poses.map((_,i)=>({id:g.start+i})));
+  assert.deepEqual(mergeActorMotionGroups(groups,parts,plan).map(x=>x.id),Array.from({length:f.cols*f.rows},(_,i)=>i));
+  const poses=groups.flatMap(g=>g.poses);
+  assert.match(poses[f.idleFrameIndex],/idle/);
+  if(f.jumpFrameIndex!==undefined)assert.match(poses[f.jumpFrameIndex],/jump/);
+  if(mode!=='runner'){assert.match(poses[f.attackFrameIndex],/contact/);assert.match(poses[f.hurtFrameIndex],/recoil/);}
+  assert.equal(mergeActorMotionGroups(groups,[parts[0],parts[1].slice(1)],plan),null);
+  assert.equal(mergeActorMotionGroups(groups,[parts[0],parts[1].map(()=>null)],plan),null);
+ }
+});
