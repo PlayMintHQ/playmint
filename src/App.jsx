@@ -937,6 +937,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // game's row (waiting for an in-flight auto-save, else saving now) and its
   // visibility; guests and unsaved static games get the plain #config= link.
   const prepareShare = async () => {
+    if(liveParamsRef.current?.assetMeta?.automaticCreation?.reviewOnly===true)throw Error('Private library review artwork cannot be shared.');
     const link = () => ({ kind: 'link', url: `${window.location.origin}/#config=${encodeShareConfig(liveParamsRef.current)}` });
     if (authStatus !== 'authed') return link();
     const runId = liveParamsRef.current?.saveRunId;
@@ -955,6 +956,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
     return { kind: 'row', rowId, visibility, owner: !!ownRow() };
   };
   const publishForShare = async (rowId) => {
+    if(liveParamsRef.current?.assetMeta?.automaticCreation?.reviewOnly===true)return {ok:false,error:'Private library review artwork is not approved for publication.'};
     const res = await setGameVisibility(rowId, true, { artId: liveParamsRef.current?.gameId || null });
     if (res.ok) {
       setLiveParams(prev => (prev.savedGameId === rowId || prev.rowId === rowId ? { ...prev, visibility: 'public' } : prev));
@@ -969,6 +971,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
   // auto-save below covers the gap, because signing in flips authStatus for the
   // game already on screen.
   const requestSave = () => {
+    if(liveParamsRef.current?.assetMeta?.automaticCreation?.reviewOnly===true){setSaveState('error');return;}
     if (requireAuth('save', runSave)) runSave();
   };
 
@@ -1425,7 +1428,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
               onMyGames={handleGoMyGames}
               onSave={requestSave}
               saveState={saveState}
-              canSave={authStatus !== 'disabled' && isViewerOwner}
+              canSave={authStatus !== 'disabled' && isViewerOwner && liveParams.assetMeta?.automaticCreation?.reviewOnly!==true}
             />
 
             {captureMode && (
@@ -1477,7 +1480,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
               onHomeClick={handleGoHome}
               onSave={requestSave}
               saveState={saveState}
-              canSave={authStatus !== 'disabled' && isViewerOwner}
+              canSave={authStatus !== 'disabled' && isViewerOwner && liveParams.assetMeta?.automaticCreation?.reviewOnly!==true}
               isOwner={isViewerOwner}
               onRemix={canRemix ? () => handleRemix(liveParams) : null}
               prepareShare={prepareShare}
