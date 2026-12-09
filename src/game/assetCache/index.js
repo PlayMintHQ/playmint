@@ -750,6 +750,12 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
 };
 
 export function generateOrRestoreAssets(options) {
+  if (options.config?.gameType === 'rpg') {
+    // Preview: use existing curated top-down art and procedural arena material.
+    // No admission/provider request, no remote asset write, no new slot generation.
+    options.onProgress?.('[RPG] Reusing built-in top-down resources (zero provider calls)', 95);
+    return Promise.resolve({ ...buildStaticBoot(options.config, options.config.themeKey || 'forest'), staticBoot: false, fromCache: false });
+  }
   return withGameAdmission(options.admission, (admission) => generateOrRestoreAssetsInRun({ ...options, admission }));
 }
 

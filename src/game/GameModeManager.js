@@ -1,9 +1,10 @@
 import RunnerMode from './modes/RunnerMode';
 import PlatformerMode from './modes/PlatformerMode';
 import ShooterMode from './modes/ShooterMode';
+import RpgMode from './modes/RpgMode';
 import { findGameMode, requirePlayableMode } from './modes/catalog.js';
 
-const implementations = new Map([['runner', RunnerMode], ['platformer', PlatformerMode], ['shooter', ShooterMode]]);
+const implementations = new Map([['runner', RunnerMode], ['platformer', PlatformerMode], ['shooter', ShooterMode], ['rpg', RpgMode]]);
 
 export default class GameModeManager {
   constructor(scene) {

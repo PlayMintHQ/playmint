@@ -1676,6 +1676,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
               </div>
             )}
 
+            {!isTouchDevice && liveParams.gameType === 'rpg' && <div className="pm-keyboard-hint" style={{position:'fixed',bottom:30,width:'100%',textAlign:'center',zIndex:10,pointerEvents:'none'}}>WASD / ZQSD / Arrows · E interact · F attack · G skill · H heal</div>}
             {!isTouchDevice && liveParams.gameType === 'shooter' && (
               <div className="pm-keyboard-hint" style={{ position: 'fixed', bottom: '30px', width: '100%', textAlign: 'center', zIndex: 10, pointerEvents: 'none' }}>
                 <p style={{ margin: 0, color: 'var(--pm-text-secondary)', fontSize: '14px', background: 'var(--pm-bg-panel)', padding: '8px 16px', display: 'inline-block', borderRadius: '20px', border: '1px solid var(--pm-border)', boxShadow: 'var(--pm-shadow-panel)' }}>

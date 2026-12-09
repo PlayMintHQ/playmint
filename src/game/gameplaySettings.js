@@ -81,6 +81,7 @@ export function buildActionQuestLayout(config, fitToPhysics = false, random) {
 }
 
 export function applyNewGameSettings(config, overrides) {
+  if (config.gameType === 'rpg') return { ...config, progression: { levels: 3 } };
   const progression = creationProgression(config.gameType, overrides);
   if (config.progression?.bossEnabled === false || overrides?.bossEnabled === false) progression.bossEnabled = false;
   const initial = config.gameType === 'runner' ? config : { ...config, difficulty: NORMAL_DIFFICULTY };

@@ -1,3 +1,4 @@
+import { planRpg } from './modes/rpgPlan.js';
 import { requirePlayableMode } from './modes/catalog.js';
 import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils';
 import { generateAssetDirections } from './assetPipeline/promptDesigner';
@@ -40,6 +41,14 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     // everything-defaults-to-ice).
     const theme = parsed.themeKey;
     const secondaryTheme = parsed.secondaryThemeKey || theme;
+
+    if (gameType === 'rpg') {
+      const rpg = planRpg(promptText, theme, secondaryTheme);
+      const builtin = ['forest','ice','city','space','lava'];
+      const themeKey = builtin.includes(rpg.regions[0]) ? rpg.regions[0] : 'forest';
+      onProgress('[RPG] Quest and room graph compiled locally.', 70);
+      return { success: true, config: { gameType: 'rpg', gameName: rpg.title || generateTitle(promptText, resolvedMode, themeKey), themeKey, secondaryThemeKey: themeKey, sourcePrompt: promptText, rpg, difficulty: rpg.difficulty, worldWidth: 1600, worldHeight: 1100, dynamicAssetUrls: null, progression: { levels: 3 } }, logs: ['RPG plan compiled locally; no provider calls.'] };
+    }
 
     // Generate game name
     const gameName = generateTitle(promptText, resolvedMode || 'standard', theme);

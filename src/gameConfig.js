@@ -196,6 +196,7 @@ export const GAME_PRESETS = {
     // it or the physics clamp strands the player short of the win zone.
     worldWidth: 4000
   },
+  rpg_lite: { name: 'RPG Lite', gameType: 'rpg', themeKey: 'forest', difficulty: 5, worldWidth: 1600, worldHeight: 1100, progression: { levels: 3 } },
   shooter_arena: {
     name: 'Shooter Arena',
     gameType: 'shooter',

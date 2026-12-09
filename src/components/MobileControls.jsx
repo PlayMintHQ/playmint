@@ -214,7 +214,7 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim }) =
             </svg>
           </button>
         </div>
-      ) : gameType === 'shooter' ? (
+      ) : (gameType === 'shooter' || gameType === 'rpg') ? (
         <div ref={dpadRef} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
           <Joystick action="move" accent={accent} ariaLabel="Move" />
         </div>
@@ -269,6 +269,10 @@ const MobileControls = ({ gameType, themeKey, projectilesEnabled, manualAim }) =
                 <path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/>
               </svg>
             </button>
+          </div>
+        ) : gameType === 'rpg' ? (
+          <div className="pm-shooter-actions" style={{display:'grid',gridTemplateColumns:'repeat(2,auto)',gap:6}}>
+            {[['rpg-interact','TALK'],['shoot','ATK'],['rpg-potion','HEAL'],['rpg-skill','SKILL']].map(([action,label])=><button key={action} type="button" className="pm-touch-btn pm-touch-btn--fire" style={{width:54,height:54,fontSize:10}} aria-label={label} onPointerDown={e=>{e.preventDefault();triggerInput(action,'down');}} onPointerUp={()=>triggerInput(action,'up')} onPointerCancel={()=>triggerInput(action,'up')}>{label}</button>)}
           </div>
         ) : gameType === 'shooter' ? (
           /* Shooter: move stick on the left, and a VISIBLE fire button — in

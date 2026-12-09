@@ -22,7 +22,6 @@ import { remixOverParent, remixPromptFallback } from '../game/remix';
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
 
 const COMING_SOON_MODES = [
-  { label: 'RPG Lite', art: '/assets/beta/soon-rpg.webp' },
   { label: 'Empire Builder', art: '/assets/beta/soon-empire.webp' },
   { label: 'Fighting Arena', art: '/assets/beta/soon-fighting.webp' },
   { label: 'Racing Rush', art: '/assets/beta/soon-racing.webp' },
@@ -831,6 +830,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                   <ul>
                     <li><strong>Runner.</strong> Keep moving, avoid obstacles, and collect coins.</li>
                     <li><strong>Action Quest.</strong> Explore a side-scrolling world with platforms, melee attacks, and projectile combat.</li>
+                    <li><strong>RPG Lite.</strong> Explore three rooms, accept a quest, gather items, and fight a boss or finish peacefully.</li>
                     <li><strong>Shooter Arena.</strong> Move in a top-down arena and survive waves of enemies. Aim assist targets the nearest enemy.</li>
                   </ul>
                 </details>

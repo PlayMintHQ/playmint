@@ -7,7 +7,7 @@ export const gameModes = [
     playable: true, desc: 'Explore platforms and fight enemies.', art: '/assets/beta/mode-art-action-quest.webp' },
   { id: 'shooter-arena', key: 'shooter_arena', gameType: 'shooter', label: 'Shooter Arena', view: 'topdown', quickStartView: 'topdown',
     playable: true, desc: 'Survive waves in a top-down arena.', art: '/assets/beta/mode-art-shooter-arena.webp' },
-  { id: 'rpg-lite', label: 'RPG Lite', view: 'topdown', playable: false },
+  { id: 'rpg-lite', key: 'rpg_lite', gameType: 'rpg', label: 'RPG Lite', view: 'topdown', quickStartView: 'topdown', playable: true, desc: 'Explore, accept quests, collect relics and defeat a boss.', art: '/assets/beta/soon-rpg.webp' },
   { id: 'football-lite', label: 'Football Lite', view: 'topdown', playable: false },
   { id: 'fighting-arena', label: 'Fighting Arena', view: 'side', playable: false },
   { id: 'racing-rush', label: 'Racing Rush', view: 'topdown', playable: false },

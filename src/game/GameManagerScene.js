@@ -224,7 +224,7 @@ export default class GameManagerScene extends Phaser.Scene {
         // The shooter's ground is dyn_bg_far; its `floor` slot is no longer generated
         // (Arena Kit: that call became the `surround`), and its cover prop is optional
         // for older sets — requiring either would falsely downgrade a good run.
-        ...(this.gameConfig.gameType === 'shooter' ? [] : ['dyn_floor', 'dyn_obstacle']),
+        ...(['shooter','rpg'].includes(this.gameConfig.gameType) ? [] : ['dyn_floor', 'dyn_obstacle']),
         ...(this.gameConfig.gameType === 'platformer' ? ['dyn_platform'] : [])];
       const missing = required.filter(key => !this.textures.exists(key));
       if (missing.length > 0) {
@@ -302,7 +302,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // Shooter is a fixed top-down arena with no ground plane — it skips floor
     // creation entirely and sets world bounds to the arena size instead (the
     // same worldWidth/worldHeight MultiCameraManager.configureFixedArena reads).
-    if (this.gameConfig.gameType === 'shooter') {
+    if (['shooter','rpg'].includes(this.gameConfig.gameType)) {
       const arenaWidth = this.gameConfig.worldWidth || 2000;
       const arenaHeight = this.gameConfig.worldHeight || 1500;
       this.physics.world.setBounds(0, 0, arenaWidth, arenaHeight);
@@ -510,7 +510,7 @@ export default class GameManagerScene extends Phaser.Scene {
         this.anims.create({ key: 'vq-quest-walk',
           frames: this.anims.generateFrameNumbers(playerTexture, { start: 0, end: 3 }), frameRate: 10, repeat: -1 });
       }
-    } else if (this.gameConfig.gameType === 'shooter' && this.textures.exists('topdown_player')) {
+    } else if (['shooter','rpg'].includes(this.gameConfig.gameType) && this.textures.exists('topdown_player')) {
       // Static/keyless shooter uses the top-down placeholder — the side-view
       // theme characters read as lying down when rotated toward travel.
       playerTexture = 'topdown_player';
@@ -537,7 +537,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }
     this.player.setScale(scale);
 
-    const isShooter = this.gameConfig.gameType === 'shooter';
+    const isShooter = ['shooter','rpg'].includes(this.gameConfig.gameType);
 
     if (isShooter) {
       // Top-down: no ground plane, and the sprite rotates at render time toward
@@ -924,7 +924,7 @@ export default class GameManagerScene extends Phaser.Scene {
       ].filter((layer) => this.textures.exists(layer.key))
         // The shooter has no parallax: its `dyn_bg_far` is the GROUND picture, drawn (or not) by
         // buildArenaGround. A pinned copy here would show a legacy scene plate behind the arena.
-        .filter(() => this.gameConfig.gameType !== 'shooter');
+        .filter(() => !['shooter','rpg'].includes(this.gameConfig.gameType));
     }
 
     layers.forEach((layer) => {
@@ -1308,7 +1308,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // Update sprite alignment if needed. Shooter rotates its sprite toward
     // movement/fire direction instead of flipping — this horizontal-only
     // facing heuristic doesn't apply.
-    if (this.alignmentManager && this.player && this.player.body && this.gameConfig.gameType !== 'shooter') {
+    if (this.alignmentManager && this.player && this.player.body && !['shooter','rpg'].includes(this.gameConfig.gameType)) {
       this.alignmentManager.updateFacing(this.player, this.player.body.velocity.x);
     }
 

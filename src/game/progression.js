@@ -10,6 +10,7 @@ export function healthPreset(difficulty) {
 }
 
 export function creationProgression(gameType, overrides = {}) {
+  if (gameType === 'rpg') return { levels: 3 };
   const finite = gameType === 'runner' && overrides.runnerFormat === 'finite';
   if (!finite && gameType !== 'platformer' && gameType !== 'shooter') return { levels: 0 };
   const levels = overrides.levelCount;
@@ -20,7 +21,7 @@ export function createRunProgress(config) {
   const campaign = config.progression?.levels;
   const hasCampaign = Number.isInteger(campaign) && campaign >= 1 && campaign <= MAX_LEVELS;
   const { gameType } = config;
-  const combat = gameType === 'platformer' || gameType === 'shooter';
+  const combat = gameType === 'platformer' || gameType === 'shooter' || gameType === 'rpg';
   const maxHearts = combat ? healthPreset(config.difficulty).hearts : 0;
   const waves = Math.max(1, config.shooterWaveCount || 5);
   return {
