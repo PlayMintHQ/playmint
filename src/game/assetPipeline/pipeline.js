@@ -981,14 +981,15 @@ async function generateAssetsInRun({
     }
     // Layers get their own review kind: their failure mode is rectangular vignette
     // "props" (mini paintings) rather than a wrong facing.
-    const kind = spec.qa.clean ? 'layer' : 'sprite';
+    const strictSideActor=fastActors&&!nativeRunner&&runState.gameType!=='shooter'&&['player','enemy','boss'].includes(slot);
+    const kind = strictSideActor?'side-actor':spec.qa.clean ? 'layer' : 'sprite';
     const failed = (r) => r && (!r.backgroundClean || r.cutoutShapes === false);
-    let review = await reviewSprite(img.src, { kind, label: `qa:${slot}`, nativeMatte:raw.provider==='pixellab' });
+    let review = await reviewSprite(img.src, { kind, label: `qa:${slot}`, admission,nativeMatte:raw.provider==='pixellab'||strictSideActor });
     if (failed(review)&&raw.provider==='pixellab')throw Object.assign(Error('Native transparent character failed artwork review.'),{kind:'asset-processing',slot});
     if (failed(review)) {
       report(`[ASSETS] QA: re-keying ${slot} background...`);
       img = await postProcessAsset(raw.dataUrl, spec, { keyOverrides: { seedTol: 60, stepTol: 20 }, chroma });
-      review = (await reviewSprite(img.src, { kind, label: `qa:${slot}` })) || review;
+      review = (await reviewSprite(img.src, { kind, label: `qa:${slot}`, admission,nativeMatte:strictSideActor })) || (strictSideActor?null:review);
       // The regeneration below is a PAID full ladder walk — quality mode only.
       // The cost defaults keep the free corrections (re-key above, mirror below).
       if (failed(review) && runState.qualityMode && raw.provider!=='pixellab') {
@@ -1005,13 +1006,18 @@ async function generateAssetsInRun({
     }
     // Shooter's player/enemy are top-down and rotated at render time — no
     // left/right facing exists for this heuristic to correct.
-    if (review && spec.qa.facing && !review.facingRight && runState.gameType !== 'shooter') {
+    if (review && spec.qa.facing && (strictSideActor?review.sideOrientation==='left':!review.facingRight) && runState.gameType !== 'shooter') {
       report(`[ASSETS] QA: mirroring ${slot} to face right...`);
       img = await mirrorImage(img);
       outcome.mirrored = true;
     }
     outcome.qa = review;
     outcome.facingVerified = !!review && !!spec.qa.facing;
+    if(strictSideActor){
+      outcome.sideOrientationVerified=review?.backgroundClean===true&&['right','left','neutral'].includes(review.sideOrientation);
+      outcome.sideOrientationIssue=!review?'missing-verdict':review.backgroundClean!==true?'identity-or-isolation':outcome.sideOrientationVerified?null:'invalid-orientation';
+      outcome.facingVerified=outcome.sideOrientationVerified;
+    }
     return { img, outcome };
   };
 
@@ -2060,16 +2066,17 @@ async function generateAssetsInRun({
         // refuses credit and the anchored fallback is needed, wait for the real world.
         if(!raw&&slot!=='background_far'&&pendingWorldReference)await pendingWorldReference;
         const materialOnly=anchorEnabled&&slot==='floor'&&gameType!=='shooter';
-        let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : materialOnly?null:worldReference) : null;
+        const isolatedMotionActor=anchorEnabled&&fastActors&&!nativeRunner&&['player','enemy','boss'].includes(slot);
+        let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : materialOnly||isolatedMotionActor?null:worldReference) : null;
         let sourceInstruction='';
         const source=libraryReferences[slot];
         if(anchorEnabled&&slot!=='background_far'){
           const refs=refImage?[refImage]:[];
           if(slot==='loot_chest_open'&&preloadedImages.loot_chest){const closed=compactReference(preloadedImages.loot_chest);if(closed){refs.push(closed);sourceInstruction+=' Image '+refs.length+' is the exact closed chest. Open its lid, preserve materials, shape, lock, palette and anchor.';}}
-          if(source?.dataUrl&&!materialOnly){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
+          if(source?.dataUrl&&!materialOnly&&!isolatedMotionActor){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
           if(refs.length)refImage=refs.length===1?refs[0]:refs;
         }
-        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + (materialOnly?'Render only the specified terrain material, using the text art direction. No scenery image reference, no figure, horizon, or repeated landscape.':referenceInstruction(slot,!!legacyImage,composition,artFamily)) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
+        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + (materialOnly?'Render only the specified terrain material, using the text art direction. No scenery image reference, no figure, horizon, or repeated landscape.':isolatedMotionActor?'Use the described art style and palette. Create a single isolated game actor without any scenery reference or attached environment. '+(gameType==='shooter'?'Use the exact overhead camera, pointing east.':'Use a fixed side camera facing right, not a front portrait or three-quarter camera.'):referenceInstruction(slot,!!legacyImage,composition,artFamily)) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         if(!raw)raw=await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if(runState.skipError)throw runState.skipError;
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
@@ -2105,7 +2112,7 @@ async function generateAssetsInRun({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&!materialOnly&&source?.dataUrl) };
+        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&!materialOnly&&!isolatedMotionActor&&source?.dataUrl) };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -2144,6 +2151,15 @@ async function generateAssetsInRun({
           if (err.cancelled || anchorEnabled) throw err;
           console.warn(`[AssetPipeline] boxed re-roll failed for "${slot}", keeping first:`, err.message);
         }
+      }
+      if(result.outcome.sideOrientationIssue==='invalid-orientation'&&fastActors&&!nativeRunner){
+        ensureActive();
+        report('[MOTION] '+slot+': source camera rejected; correcting source before animation');
+        result=await attemptOnce(seed+13,prompt+' The camera is fixed at the side of the actor. Draw its complete right-facing profile, not a front or rear view or three-quarter portrait.');
+      }
+      if(result.outcome.sideOrientationIssue){
+        const issue=result.outcome.sideOrientationIssue;
+        throw Object.assign(Error('Source actor failed orientation or isolation: '+issue),{kind:'animation-quality',slot:slot+'_motion',motionStage:'vision-review',motionIssue:issue});
       }
       let qualityIssue = layerIssue(result);
       if (qualityIssue && spec.optional) {
@@ -2354,6 +2370,12 @@ async function generateAssetsInRun({
     if(plan.overhead&&old.topdownIssue)throw fail('Actor reference does not match overhead camera');
     const source=old.frames&&base?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
     if(!direct&&!source)throw fail('Missing actor idle reference');
+    if(!nativeRunner&&!plan.overhead&&old.sideOrientationVerified!==true){
+      // Cached/static source images must satisfy the same perspective contract.
+      const image=drawToCanvas(source,{width:source.naturalWidth||source.width,height:source.naturalHeight||source.height,fit:'stretch'});
+      const baseReview=await reviewSprite(image.toDataURL('image/png'),{kind:'side-actor',label:'qa:'+slot+'_source',admission,nativeMatte:true});
+      if(!baseReview||baseReview.backgroundClean!==true||!['right','left','neutral'].includes(baseReview.sideOrientation))throw fail('Source actor camera or isolation unverified','vision-review',!baseReview?'missing-verdict':baseReview.backgroundClean!==true?'identity-or-isolation':'invalid-orientation');
+    }
     const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
     const frames=plan.frames;
     const spec={canvas:plan.canvas,frames,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
