@@ -17,7 +17,7 @@ test('generic supported worlds use a compatible bundled pack', () => {
 });
 
 test('custom worlds, subjects, styles, mixed themes and quality modes are not downgraded', () => {
-  for (const prompt of ['Japan forest runner', 'forest with spiders', 'pixel art forest',
+  for (const prompt of ['Japan forest runner', 'forest with dragons', 'pixel art forest',
     'purple forest', 'forest and lava', 'forest at night', 'forest 3D', '', 'space runner']) {
     assert.equal(select(prompt), null, prompt);
   }
@@ -41,4 +41,12 @@ test('shared exact cards require prompt key, schema, mode, non-derived art and s
   assert.deepEqual(sharedExactCards(cards, criteria).map(c => c.id), ['new', 'old']);
   assert.deepEqual(sharedExactCards([], criteria), []);
   assert.deepEqual(sharedExactCards(cards, { ...criteria, promptKey: '' }), []);
+});
+
+ test('Runner library combines the forest pack and explicit spider obstacle', () => {
+  assert.equal(select('Forest with Spiders')?.entity, 'spider');
+  assert.equal(select('Forêt avec araignées')?.entity, 'spider');
+  assert.equal(select('Forest with Spiders', 'forest', 'platformer'), null);
+  assert.equal(select('Forest with Spiders', 'forest', 'runner', true), null);
+  assert.equal(select('Dark forest with spiders'), null);
 });
