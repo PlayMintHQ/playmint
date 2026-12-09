@@ -312,7 +312,7 @@ export default class GameManagerScene extends Phaser.Scene {
       // (arenaGround.js): a picture is drawn only when the pipeline's ground gate approved it
       // (role 'ground'); every older set and every failed gate gets a baked floor tile or a
       // procedural ground, so the art can never contradict the walkable region.
-      buildArenaGround(this, arenaWidth, arenaHeight);
+      if (this.gameConfig.gameType === 'shooter') buildArenaGround(this, arenaWidth, arenaHeight);
     } else {
       // The platformer's floor spans the LEVEL, not a fixed 4000: a
       // "mega level" prompt (worldWidth 8000) otherwise ran out of floor
@@ -906,6 +906,7 @@ export default class GameManagerScene extends Phaser.Scene {
       this.bgLayers.forEach((layer) => layer.destroy());
     }
     this.bgLayers = [];
+    if (this.gameConfig.gameType === 'rpg') return; // the RPG room owns its terrain
 
     const theme = this.activeTheme || getTheme(this.gameConfig.themeKey);
     const width = this.scale.width;
