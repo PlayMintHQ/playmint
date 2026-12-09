@@ -259,7 +259,7 @@ export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, labe
     if (kind !== 'layer' && typeof result?.facingRight !== 'boolean') return null;
     return result;
   } catch (err) {
-    if(stopsSharedQuota(err)||err?.cancelled||(kind==='side-actor'&&(generationFailureCause(err)?.kind==='safety'||stopsImageRun(generationFailureCause(err)))))throw err;
+    if(stopsSharedQuota(err)||err?.cancelled||generationFailureCause(err)?.kind==='safety'||stopsImageRun(generationFailureCause(err)))throw err;
     console.warn('[AssetQA] Vision review failed, proceeding unverified:', err.message);
     return null;
   }
