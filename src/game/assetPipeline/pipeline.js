@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
@@ -2349,7 +2349,7 @@ async function generateAssetsInRun({
     if(!direct&&!preloadedImages[slot])await runSlot(slot);
     ensureActive();
     const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot]||{};
-    const fail=(message,stage='motion-contract')=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion',motionStage:stage});
+    const fail=(message,stage='motion-contract',issue=null)=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion',motionStage:stage,motionIssue:issue});
     if(!plan||(!direct&&!base))throw fail('Missing actor reference');
     if(plan.overhead&&old.topdownIssue)throw fail('Actor reference does not match overhead camera');
     const source=old.frames&&base?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
@@ -2367,9 +2367,10 @@ async function generateAssetsInRun({
     const reviewGroup=async(cells,groupPlan,label,requestedActor=null)=>{
       ensureActive();
       const verdict=await reviewFastActorAtlas(cells,source,groupPlan,{admission,label,requestedActor});
-      if(requestedActor&&verdict?.matchesRequestedActor!==true)throw fail('Character appearance did not match the requested actor','vision-review');
+      const issue=actorReviewIssue(verdict,groupPlan,!!requestedActor);
+      if(issue)throw fail('Actor vision review: '+issue,'vision-review',issue);
       const orientation=atlasOrientationPlan(verdict,groupPlan);
-      if(!orientation)throw fail('Actor pose identity, action or orientation could not be verified','vision-review');
+      if(!orientation)throw fail('Actor orientation could not be verified','vision-review','invalid-orientation');
       return {orientation,verdict};
     };
     if(native){
@@ -2407,13 +2408,23 @@ async function generateAssetsInRun({
           attempts+=result.attempts;raw=result;ensureActive();
           return processSheet(result.dataUrl,groupSpec,{chroma,inset:1});
         };
-        let group=await generate();
         const usable=x=>x?.cells?.length===g.cols*g.rows&&x.cells.every(c=>c&&!c.pmBoxed&&contentBoundsOf(c,{alphaMin:16}));
-        // At most one extra image per actor, ONLY after a successful provider
-        // response whose geometry is unusable. Never retry safety or billing.
-        if(!usable(group)&&!repaired){repaired=true;report('[MOTION] '+slot+': repairing incomplete group '+(i+1));group=await generate(' CORRECTION: exactly '+g.poses.length+' separate complete figures, one in each cell. No missing or overlapping cells. All cell margins must be clear.');}
-        if(!usable(group))throw fail('Incomplete '+slot+' motion group '+(i+1),'motion-contract');
-        const verified=await reviewGroup(group.cells,groupPlan,'qa:'+slot+'_motion',null);
+        const inspect=async(group)=>{
+          if(!usable(group))throw fail('Incomplete '+slot+' motion group '+(i+1),'motion-contract','incomplete-group');
+          return reviewGroup(group.cells,groupPlan,'qa:'+slot+'_motion',null);
+        };
+        let group=await generate(),verified;
+        try{verified=await inspect(group);}
+        catch(error){
+          // A paid request that was refused never enters the repair path.
+          // An explicit successful but defective image can be redrawn once.
+          const instruction=error?.kind==='animation-quality'&&motionRepairInstruction(error.motionIssue);
+          if(repaired||!instruction)throw error;
+          ensureActive();repaired=true;
+          report('[MOTION] '+slot+': repairing group '+(i+1)+' ('+error.motionIssue+')');
+          group=await generate(' CORRECTION: '+instruction);
+          verified=await inspect(group);
+        }
         parts.push(group.cells);orientations.push(...verified.orientation);
       }
       const merged=mergeActorMotionGroups(groups,parts,plan);
