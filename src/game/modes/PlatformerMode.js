@@ -438,6 +438,7 @@ export default class PlatformerMode extends BaseMode {
       const next=questAttackStep(prior,this.scene.time.now,close,cfg.enemyAttacks!==false);
       enemy.attackState=next;
       if(next.phase==='windup') {
+        this.scene.playActorMotion(enemy,'idle');
         enemy.setVelocityX(0);enemy.setFlipX(center.x<ec.x);
         if(prior.phase!=='windup'){enemy.setTint(0xffcb78);this.scene.fx?.pulse(enemy,1.08,.88,170);}
         return;
@@ -445,6 +446,7 @@ export default class PlatformerMode extends BaseMode {
       if(next.phase==='recover') {
         enemy.setVelocityX(0);
         if(prior.phase==='windup'){
+          this.scene.triggerActorMotion(enemy,'attack');
           enemy.clearTint();this.scene.fx?.pulse(enemy,1.22,.92,100);
           this.scene.audio?.play('melee');
           const x=ec.x+(enemy.flipX?-28:28);
@@ -455,6 +457,7 @@ export default class PlatformerMode extends BaseMode {
           this.scene.fx?.burst(x,ec.y,{color:0xffae66,count:5,speed:90,lifespan:150});
           if(next.strike)this.scene.hitObstacle(player,enemy,'hit');
         }
+        this.scene.playActorMotion(enemy,'idle');
         return;
       }
       if(prior.phase!=='patrol'){enemy.clearTint();enemy.setVelocityX(enemy.flipX?-50:50);}
@@ -462,7 +465,8 @@ export default class PlatformerMode extends BaseMode {
       if (enemy.body.velocity.x > 0) enemy.setFlipX(false);
       else if (enemy.body.velocity.x < 0) enemy.setFlipX(true);
       
-      if(!enemy.anims?.isPlaying && Math.abs(enemy.body.velocity.x)>5 && time>=(enemy.nextStepAt||0)){enemy.nextStepAt=time+360;this.scene.fx?.pulse(enemy,1.04,.96,100);}
+      const authored=this.scene.playActorMotion(enemy,Math.abs(enemy.body.velocity.x)>5?'walk':'idle')||this.scene.playActorMotion(enemy,Math.abs(enemy.body.velocity.x)>5?'run':'idle');
+      if(!authored && !enemy.anims?.isPlaying && Math.abs(enemy.body.velocity.x)>5 && time>=(enemy.nextStepAt||0)){enemy.nextStepAt=time+360;this.scene.fx?.pulse(enemy,1.04,.96,100);}
       // Edge detection
       if (enemy.patrolPlatform) {
         const p = enemy.patrolPlatform;
@@ -518,6 +522,7 @@ export default class PlatformerMode extends BaseMode {
     if (this.meleeCooldown > 0) return;   // Respect cooldown
 
     this.meleeCooldown = this.MELEE_COOLDOWN_MS;
+    this.scene.triggerActorMotion(this.scene.player,'attack');
     this.scene.audio?.play('melee');
 
     // Flash the player white to show an attack was registered
@@ -593,6 +598,7 @@ export default class PlatformerMode extends BaseMode {
       // Damage flash. The tween this replaces listed no tweened property at all
       // (targets/duration/yoyo only), so it animated nothing and merely served
       // as a 60ms timer — the hit had no visible response whatsoever.
+      this.scene.triggerActorMotion(enemy,'hurt');
       this.scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => {

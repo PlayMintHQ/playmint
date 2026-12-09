@@ -330,6 +330,8 @@ export default class RunnerMode extends BaseMode {
       if (player.anims && player.anims.isPlaying) {
         player.anims.timeScale = Phaser.Math.Clamp(this.runSpeed / RUN_CADENCE_REF, 0.4, 2.6);
       }
+    } else {
+      this.scene.playPlayerAnim('jump');
     }
     this.wasGrounded = grounded;
     this.lastVy = player.body.velocity.y;

@@ -1,0 +1,5 @@
+# Action animation runtime pilot
+
+Adds a shared frame-timed animation player for genuine multi-frame action atlases with explicit metadata. It supports idle, walk, run, jump, attack and hurt clips; attack/hurt are temporary, with hurt able to interrupt attack. Hooks are connected to the player and ordinary generated enemies; existing single-pose or built-in art remains on its original path. Runner updates its jump animation while airborne. A new game resets victory state. Cache cleanup does not crop multi-frame enemy art, and legacy run strip repair does not reorder an action atlas.
+
+The first six real-browser fixture cases passed on commit 02fb594. New cases attach a synthetic local atlas to the live Phaser player and exercise keyboard attacks, jumps and damage. Synthetic frames demonstrate playback only, not artistic quality. Actual Gemini and PixelLab action-sheet generation, clip pixel QA and identity validation, custom boss animation and death clips are still unvalidated/not connected to production. No provider calls are made. Do not mark the Animation Engine or Advanced/Premium as complete based on these checks.

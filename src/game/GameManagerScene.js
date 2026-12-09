@@ -2,6 +2,7 @@ import { createRunProgress, stageRandom } from './progression.js';
 import { generateProceduralLayout } from './promptUtils.js';
 import { planBoss } from './bosses/profile.js';
 import { bossLoaderPath } from './bosses/loaderPath.js';
+import { applyActorMotion, triggerActorMotion } from './actorMotion.js';
 import Phaser from 'phaser';
 
 let sceneBootCount = 0;
@@ -235,6 +236,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.isGameOver = false;
+    this.hasWon = false;
     this.combatHealth = ['platformer','shooter'].includes(this.gameConfig.gameType) ? (this.campaignContinuation?.health ? {...this.campaignContinuation.health,invulnerableUntil:0} : initialHealth({...this.gameConfig,playerHearts:this.progress.maxHearts})) : null;
     this.publishHealth();
     this.deathCause = null;
@@ -1026,7 +1028,17 @@ export default class GameManagerScene extends Phaser.Scene {
     }, 150);
   }
 
+  playActorMotion(actor,requested) {
+    const slot={dyn_player:'player',dyn_enemy:'enemy',dyn_boss:'boss'}[actor?.texture?.key];
+    const frames=slot&&this.gameConfig.assetMeta?.slots?.[slot]?.frames;
+    return applyActorMotion(actor,frames,requested,this.time.now);
+  }
+  triggerActorMotion(actor,action) { triggerActorMotion(actor,action,this.time.now); }
+
   playPlayerAnim(animName) {
+    const requested=animName==='run'&&this.gameConfig.gameType==='platformer'&&Math.abs(this.player?.body?.velocity?.x||0)<(this.gameModeManager?.activeMode?.moveSpeed||420)*.65?'walk':animName;
+    if(this.playActorMotion(this.player,requested))return;
+    if(requested==='walk'&&this.playActorMotion(this.player,'run'))return;
     if (this.useDynPlayer) {
       if (!this.player || !this.player.anims) return;
       // Generated run cycle when the pipeline delivered a sprite sheet; dedicated jump
@@ -1149,6 +1161,7 @@ export default class GameManagerScene extends Phaser.Scene {
       this.combatHealth=result.state; this.publishHealth();
       if(!result.hit)return;
       if(!result.dead){
+        if(!result.absorbed)this.triggerActorMotion(this.player,'hurt');
         this.audio?.play(result.absorbed?'projectileImpact':'playerDamage');
         this.fx?.playerHit(this.player);
         if(result.absorbed)this.fx?.popText(this.player.x,this.player.y-40,'Shield absorbed hit','#7ceeff');

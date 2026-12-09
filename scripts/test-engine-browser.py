@@ -81,6 +81,24 @@ def quest(page):
     page.evaluate("""() => {const m=qaScene().gameModeManager.activeMode;m.damageEnemy(m.boss,m.boss.health);}""")
     wait(page, f"{S}.isGameOver && {S}.hasWon")
 
+def action_motion(page):
+    boot(page, 'platformer')
+    grounded(page)
+    page.evaluate('qaAttachMotion()')
+    wait(page, "qaScene().player._pmMotionState?.action==='idle'")
+    page.keyboard.press('e')
+    wait(page, "qaScene().player._pmMotionState?.action==='attack'")
+    wait(page, "qaScene().player.frame.name===13 || qaScene().player.frame.name===14")
+    wait(page, "qaScene().player._pmMotionState?.action==='idle'")
+    page.keyboard.press('Space')
+    wait(page, "qaScene().player._pmMotionState?.action==='jump'")
+    wait(page, "qaScene().player.frame.name===10 || qaScene().player.frame.name===11")
+    grounded(page)
+    page.evaluate('qaScene().damagePlayer()')
+    wait(page, "qaScene().player._pmMotionState?.action==='hurt'")
+    wait(page, "qaScene().player.frame.name===15")
+
+
 def runner(page):
     boot(page, "runner")
     grounded(page)
@@ -158,7 +176,7 @@ def main():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(args=["--no-sandbox","--disable-webgl","--autoplay-policy=user-gesture-required"])
         for mobile in (False,True):
-            for mode,test in (("platformer",quest),("runner",runner),("shooter",shooter)):
+            for mode,test in (("platformer",quest),("runner",runner),("shooter",shooter),("action-motion",action_motion)):
                 results.append(run_case(browser,mode,test,mobile))
         browser.close()
     (OUT/"report.json").write_text(json.dumps(results,indent=2))

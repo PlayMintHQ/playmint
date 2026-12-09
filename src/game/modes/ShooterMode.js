@@ -625,6 +625,7 @@ export default class ShooterMode extends BaseMode {
       const enemySpeed = this.enemySpeed * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
       enemy.rotation = heading;
+      scene.playActorMotion(enemy,'run');
     }
 
     // Hazards (the player). One-hit death is unchanged; a fall is instant, a burn
@@ -679,6 +680,8 @@ export default class ShooterMode extends BaseMode {
     }
     if (scene.keyStates) scene.keyStates._shootTrigger = false;
     this.fireTrigger = false;
+
+    scene.playActorMotion(player,Math.hypot(player.body.velocity.x,player.body.velocity.y)>8?'run':'idle');
 
     // Wave clear / win condition.
     if (this.enemies.countActive(true) === 0) {
@@ -776,6 +779,7 @@ export default class ShooterMode extends BaseMode {
     projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
 
     projectile.fireAt(player.x, player.y, targetX, targetY, this.projectileSpeed);
+    scene.triggerActorMotion(player,'attack');
     this.scene.audio?.play('arenaShot');
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
@@ -808,6 +812,7 @@ export default class ShooterMode extends BaseMode {
       this.awardScore(100);
       if(isBoss)scene.winGame();
     } else {
+      scene.triggerActorMotion(enemy,'hurt');
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {

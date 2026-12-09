@@ -299,7 +299,7 @@ export async function auditRestoredArt(preloadedImages, assetMeta) {
   // Props first (every view): grid-divider debris beside an enemy / obstacle /
   // coin is removed for free (2026-11-07 — the client's Runner obstacle).
   try {
-    const props = await cleanStoredProps(preloadedImages);
+    const props = await cleanStoredProps(preloadedImages,['enemy','obstacle','collectible'].filter(slot=>!assetMeta?.slots?.[slot]?.frames));
     if (props.notes.length) {
       out.preloadedImages = { ...preloadedImages, ...props.images };
       preloadedImages = out.preloadedImages;
@@ -321,6 +321,9 @@ export async function auditRestoredArt(preloadedImages, assetMeta) {
       audit.notes.push('static player');
       return out;
     }
+    // Legacy strip repair can reorder frames and invalidate multi-action indices.
+    // Keep an action atlas intact; its own validation contract must check it.
+    if(pMeta.frames.clips){audit.notes.push('action atlas preserved without legacy frame culling');return out;}
     const res = await auditPlayerSheet(player, pMeta.frames, { promptUsed: pMeta.promptUsed || '' });
     // A PAID redraw only for sheets made before today's gates: a current-revision
     // sheet already went through them (or is the best a full ladder produced), and

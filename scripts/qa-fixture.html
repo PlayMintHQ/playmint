@@ -23,4 +23,7 @@ window.qaReady=0;
 window.addEventListener('scene-ready-for-capture',()=>window.qaReady++);
 window.qaScene=()=>window.__PHASER_GAME?.scene.getScene('GameManagerScene');
 startGame(document.getElementById('game'));
+// Synthetic, intentionally simple silhouettes for runtime verification only.
+// This is not a generated asset or artistic acceptance fixture.
+window.qaAttachMotion=()=>{const s=qaScene(),p=s.player;const frames={cols:4,rows:4,frameWidth:32,frameHeight:48,clips:{idle:[0,1],run:[2,3,4,5],walk:[6,7,8],jump:[9,10,11],attack:[12,13,14],hurt:[14,15]}};const c=document.createElement('canvas');c.width=128;c.height=192;const ctx=c.getContext('2d');for(let i=0;i<16;i++){const x=i%4*32,y=Math.floor(i/4)*48;ctx.fillStyle='#ffdc8a';ctx.fillRect(x+12,y+4,8,8);ctx.fillStyle='#459fbd';ctx.fillRect(x+11,y+12,10,19);ctx.fillStyle='#4b374f';ctx.fillRect(x+11-(i%3)*3,y+31,5,12);ctx.fillRect(x+18+(i%3)*3,y+31,5,12);ctx.fillStyle='#e3b584';ctx.fillRect(x+6+i%4*2,y+14+i%3*3,5,12);}s.textures.addSpriteSheet('dyn_player',c,{frameWidth:32,frameHeight:48});s.gameConfig.assetMeta={...s.gameConfig.assetMeta,slots:{...s.gameConfig.assetMeta?.slots,player:{frames}}};s.useDynPlayer=true;p.setTexture('dyn_player',0);return true;};
 </script></body></html>
