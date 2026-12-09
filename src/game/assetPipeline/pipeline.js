@@ -2064,9 +2064,10 @@ async function generateAssetsInRun({
         }
         // Native actors are independent of the scenery image. If the provider
         // refuses credit and the anchored fallback is needed, wait for the real world.
-        if(!raw&&slot!=='background_far'&&pendingWorldReference)await pendingWorldReference;
         const materialOnly=anchorEnabled&&slot==='floor'&&gameType!=='shooter';
         const isolatedMotionActor=anchorEnabled&&fastActors&&!nativeRunner&&['player','enemy','boss'].includes(slot);
+        if(!raw&&slot!=='background_far'&&!isolatedMotionActor&&pendingWorldReference)await pendingWorldReference;
+        if(runState.skipError)throw runState.skipError;
         let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : materialOnly||isolatedMotionActor?null:worldReference) : null;
         let sourceInstruction='';
         const source=libraryReferences[slot];
@@ -2609,7 +2610,9 @@ async function generateAssetsInRun({
       await runSlot('background_far');
       worldReference=compactReference(preloadedImages.background_far);
       if(!worldReference)throw new Error('Premium world reference unavailable.');
-    })();
+    })().catch(error=>{fatal=true;if(!runState.skipError)runState.skipError=error;throw error;});
+    // Observe rejection immediately even when independent actor lanes start first.
+    pendingWorldReference.catch(()=>{});
     if(nativeRunner&&queue.includes('player')&&!preloadedImages.player&&pixelState.active()){
       for(const slot of ['player','player_sheet']){const i=queue.indexOf(slot);if(i>=0)queue.splice(i,1);}
       // The PixelLab sprite does not consume worldReference. Start its paid
@@ -2619,9 +2622,14 @@ async function generateAssetsInRun({
         if(!await recoverRunnerAtlas('player')){await runSlot('player');await runFastActorAtlas('player');}
       })().catch(error=>{earlyNativeActorError=error;fatal=true;if(!runState.skipError)runState.skipError=error;});
     }
-    try{await pendingWorldReference;}
-    catch(error){fatal=true;if(!runState.skipError)runState.skipError=error;await earlyNativeActorTask;throw earlyNativeActorError&&!earlyNativeActorError.cancelled?earlyNativeActorError:error;}
-    if(earlyNativeActorError)throw earlyNativeActorError;
+    // Non-native fast actors consume no scenery reference. Run their existing
+    // two actor lanes alongside the single backdrop request; scenery lanes
+    // below wait before dispatching, keeping the total at three active calls.
+    if(!fastActors||nativeRunner){
+      try{await pendingWorldReference;}
+      catch(error){fatal=true;if(!runState.skipError)runState.skipError=error;await earlyNativeActorTask;throw earlyNativeActorError&&!earlyNativeActorError.cancelled?earlyNativeActorError:error;}
+      if(earlyNativeActorError)throw earlyNativeActorError;
+    }
     const priorities=['floor','platform','enemy','boss','obstacle','collectible','projectile','player','player_sheet'];
     const rank=s=>priorities.includes(s)?priorities.indexOf(s):priorities.length;
     queue.sort((a,b)=>rank(a)-rank(b));
@@ -2668,7 +2676,7 @@ async function generateAssetsInRun({
     await runWorldWorkers({
       queue,actorSlots:requiredActorStages(runState.gameType).flatMap(stage=>stage.slots),
       runActors:(actorQueue,stopped,fail)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:2,onFailure:fail}),
-      runScene:executeSlot,
+      runScene:async item=>{if(pendingWorldReference)await pendingWorldReference;return executeSlot(item);},
       dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
       shouldStop:()=>!!cancelToken?.cancelled||!!runState.skipError,
       onFailure:error=>{fatal=true;if(!runState.skipError||(runState.skipError.cancelled&&!error?.cancelled))runState.skipError=error;},
@@ -2681,6 +2689,7 @@ async function generateAssetsInRun({
     });
     await Promise.all(workers);
   }
+  if(pendingWorldReference)await pendingWorldReference;
   if (cancelToken?.cancelled) throw cancelledError();
   if(anchorEnabled&&runState.gameType==='runner'&&(!motionTargets||motionTargets.includes('player'))&&!meta.player?.motionVerified)throw Object.assign(new Error('Runner animation did not pass the movement check.'),{kind:'animation-quality',slot:'player_sheet'});
   if(anchorEnabled&&['platformer','shooter'].includes(runState.gameType)){
