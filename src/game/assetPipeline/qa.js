@@ -21,6 +21,16 @@ const SPRITE_SCHEMA = {
   required: ['facingRight', 'backgroundClean']
 };
 
+const SIDE_ACTOR_SCHEMA = {
+ type:'OBJECT',
+ properties:{
+  facingRight:{type:'BOOLEAN'},
+  backgroundClean:{type:'BOOLEAN'},
+  sideOrientation:{type:'STRING',enum:['right','left','neutral','invalid']},
+ },
+ required:['facingRight','backgroundClean','sideOrientation']
+};
+
 // Parallax layers fail differently than sprites: the model paints "props" as framed
 // rectangular vignettes (mini landscape paintings), which keep enough transparency
 // between them to pass the deterministic gates but read as ugly floating rectangles
@@ -106,6 +116,7 @@ const SHEET_SCHEMA = {
 };
 
 function buildPrompt(kind, grid) {
+  if(kind==='side-actor')return 'Review one isolated side-scrolling game actor. It must have a fixed side camera and upright natural body orientation. Judge the face, snout or equipment, not its tail or cape. sideOrientation: right or left for a clear side profile; neutral only for a genuinely symmetric actor without a directional front; invalid for a frontal portrait, rear view, overhead view, rotated body, unclear or incomplete actor. facingRight is true for right or neutral only. backgroundClean is true only if there is exactly one complete isolated actor, no attached terrain, ground, base, scenery, second figure or backdrop. Do not guess its orientation.';
   if (kind === 'strip') {
     const count = grid?.frameCount || 0;
     const runCount = grid?.runFrameCount || count;
@@ -226,6 +237,7 @@ export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, labe
     const schema = kind === 'sheet' ? SHEET_SCHEMA
       : kind === 'strip' ? STRIP_SCHEMA
       : kind === 'layer' ? LAYER_SCHEMA
+      : kind === 'side-actor' ? SIDE_ACTOR_SCHEMA
       : kind === 'topdown' ? TOPDOWN_SCHEMA
       : kind === 'ground' ? GROUND_SCHEMA
       : SPRITE_SCHEMA;
@@ -243,6 +255,7 @@ export async function reviewSprite(dataUrl, { kind = 'sprite', grid = null, labe
     if (kind === 'ground') return typeof result?.pureGround === 'boolean' && Array.isArray(result?.defects) ? result : null;
     if (typeof result?.backgroundClean !== 'boolean') return null;
     if (kind === 'topdown') return typeof result?.overhead === 'boolean' ? result : null;
+    if(kind==='side-actor')return ['right','left','neutral','invalid'].includes(result?.sideOrientation)&&typeof result?.facingRight==='boolean'?result:null;
     if (kind !== 'layer' && typeof result?.facingRight !== 'boolean') return null;
     return result;
   } catch (err) {
