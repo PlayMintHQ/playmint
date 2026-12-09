@@ -54,8 +54,18 @@ export function tokenizePrompt(text) {
     .filter((w) => w && w.length > 2 && !STOP_WORDS.has(w));
 }
 
-export function validateSemanticMatch({ userPrompt = '', candidate, replaceSlots = [] }) {
+export function validateSemanticMatch({ userPrompt = '', candidate, replaceSlots = [], gameType = null }) {
   if (!candidate) return { valid: false, reason: 'candidate-not-found' };
+
+  // Named gameplay entities must be present in their actual slot, or redrawn.
+  const required = extractEntities(userPrompt, gameType);
+  const stored = entityMap(candidate);
+  for (const [slot, noun] of [['enemy', required.enemy], ['obstacle', required.hazard], ['collectible', required.collectible]]) {
+    if (slot === 'enemy' && gameType === 'runner' && required.enemy === required.hazard) continue;
+    if (noun && norm(stored[slot]) !== norm(noun) && !replaceSlots.includes(slot)) {
+      return { valid: false, reason: 'missing-requested-' + slot };
+    }
+  }
 
   // 1. Strict Theme Conflict Barrier:
   // Both have known themes and they differ -> strict rejection.
@@ -72,7 +82,7 @@ export function validateSemanticMatch({ userPrompt = '', candidate, replaceSlots
     // Entities the user NAMED in a slot that is being redrawn don't need to
     // match the cached set (they are redrawn anyway) — exempt them.
     const exempt = new Set();
-    const wanted = extractEntities(userPrompt);
+    const wanted = extractEntities(userPrompt, gameType);
     const slotEntity = { enemy: wanted.enemy, obstacle: wanted.hazard, collectible: wanted.collectible };
     for (const [slot, noun] of Object.entries(slotEntity)) {
       if (noun && replaceSlots.includes(slot)) tokenizePrompt(noun).forEach((t) => exempt.add(t));
@@ -195,13 +205,13 @@ export async function matchCachedGame({ userPrompt, candidates, view = 'side' })
 // already be what the candidate depicts. Whole-set only (never proposes redraws —
 // redrawing costs money and this path exists to stay free). Candidates arrive
 // most-recently-used first, so the first hit is the freshest.
-export function localMatch({ userPrompt, candidates, view = 'side' }) {
+export function localMatch({ userPrompt, candidates, view = 'side', gameType = null }) {
   candidates = candidates.filter((c) => sameView(c, view));
   const themeKey = parsePromptKeywords(userPrompt).themeKey;
   if (!themeKey) return null;
-  const wanted = extractEntities(userPrompt);
+  const wanted = extractEntities(userPrompt, gameType);
   const wantedPairs = [
-    ['enemy', wanted.enemy],
+    ['enemy', gameType === 'runner' && wanted.enemy === wanted.hazard ? null : wanted.enemy],
     ['obstacle', wanted.hazard],
     ['collectible', wanted.collectible]
   ].filter(([, noun]) => noun);
