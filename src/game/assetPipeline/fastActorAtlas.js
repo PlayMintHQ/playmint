@@ -63,9 +63,9 @@ export function splitActorMotionPlan(plan,{subject=''}={}){
  const f=plan?.frames;if(!f||![8,12].includes(f.cols*f.rows))return null;
  const n=f.runFrameCount;
  const text=String(subject).toLowerCase();
- const winged=/\\b(?:winged|bird|bat|flying|wings|ailes)\\b/.test(text);
- const wheeled=/\\b(?:wheel(?:ed|s)?|rolling|tracks|roues)\\b/.test(text);
- const biped=/\\b(?:human|humanoid|person|man|woman|adult|explorer|athlete|bipedal|two-legged|humain|humanoide)\\b/.test(text)&&!winged&&!wheeled&&!/\\b(?:quadruped|animal|wolf|fox|dog|cat|centaur|horse)\\b/.test(text);
+ const winged=/\b(?:winged|bird|bat|flying|wings|ailes)\b/.test(text);
+ const wheeled=/\b(?:wheel(?:ed|s)?|rolling|tracks|roues)\b/.test(text);
+ const biped=/\b(?:human|humanoid|person|man|woman|adult|explorer|athlete|bipedal|two-legged|humain|humanoide)\b/.test(text)&&!winged&&!wheeled&&!/\b(?:quadruped|animal|wolf|fox|dog|cat|centaur|horse)\b/.test(text);
  const gait=biped?['near leg forward and far arm forward','near leg bearing weight, rear leg passing','far leg forward and near arm forward','far leg bearing weight, near leg passing','near leg swinging forward, far arm swinging','near leg approaching contact, far leg extending']:winged?['wings raised','wings sweeping down','wings fully lowered','wings starting recovery','wings rising','wings approaching upper stroke']:wheeled?['wheel markings at start','wheel markings rotated forward','wheel markings continuing rotation','wheel markings at the next rotation phase','wheel markings rotated further','wheel markings completing the cycle']:['initial contact or propulsion','weight transfer or propulsion continuation','mid-cycle passing pose','opposite contact or propulsion','recovery toward initial pose','completion of the movement cycle'];
  const phases=n===5?[0,1,2,3,4]:[0,1,2,3,4,5];
  const poses=phases.map((k,i)=>'locomotion phase '+(i+1)+' of '+n+'; '+gait[k]+'; animate according to source anatomy, preserve all parts and camera');
