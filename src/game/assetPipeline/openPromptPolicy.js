@@ -64,3 +64,14 @@ export function includeCreationDesignCost(game,interpretation){
  cost.calls=[...(before.calls||[]),...(after.calls||[])];
  return {...game,assetMeta:{...a,cost,creationDesign:{source:'semantic-ai',provider:interpretation.provider,model:interpretation.model},...(a.run?{run:{...a.run,estUsd:cost.estUsd}}:{})}};
 }
+
+// Only active runtime subjects are mandatory for the strict creator. A Runner
+// does not spawn enemy characters or fire projectiles; requiring them can reject
+// a perfectly usable semantic design. Never fill missing active subjects with
+// generic artwork or turn an incomplete response into a successful AI verdict.
+export function requiredDesignerSubjects(mode){
+ return mode==='runner'?['background_far','floor','platform','player','obstacle']:mode==='shooter'?['background_far','floor','player','enemy','obstacle','projectile']:['background_far','floor','platform','player','enemy','obstacle','projectile'];
+}
+export function missingDesignerSubjects(result,mode){
+ return requiredDesignerSubjects(mode).filter(k=>typeof result?.[k]!=='string'||!result[k].trim());
+}

@@ -1,3 +1,4 @@
+import {requiredDesignerSubjects,missingDesignerSubjects} from './openPromptPolicy.js';
 import { promptWorldBrief,explicitPickup } from '../visualQuality/promptWorldBrief.js';
 import { neutralLootStyle } from '../visualQuality/worldQuality.js';
 import { paintedDirection } from '../visualQuality/families.js';
@@ -458,12 +459,17 @@ export function localDesign({ gameType, themeKey, userPrompt = '', assetDesignDi
  * the player asked for, it is prepended as the new head (keeps the LLM's
  * palette/flavor words, restores the binding identity).
  */
-function subjectsFromDesignerResult(result, entities = {}) {
+function subjectsFromDesignerResult(result, entities = {}, strictMode=null) {
   if (!result || typeof result !== 'object') return null;
   const subjects = {};
+  const required=new Set(strictMode?requiredDesignerSubjects(strictMode):[...BASELINE_SLOTS,'projectile']);
   for (const slot of [...BASELINE_SLOTS, 'projectile']) {
-    if (!result[slot] || typeof result[slot] !== 'string') return null;
-    subjects[slot] = result[slot];
+    const value=result[slot];
+    if(typeof value==='string'&&value.trim())subjects[slot]=value;
+    else if(required.has(slot))return null;
+    // Inactive slots may still be visited by the prompt composer, but the
+    // selected runtime mode filters them before any art request is made.
+    else subjects[slot]=DEFAULT_SUBJECTS[slot];
   }
   // Collectible is newer than the required set — tolerate designer omissions.
   for (const slot of ['background_mid', 'background_near', 'collectible']) {
@@ -552,12 +558,13 @@ function styleGuideFromDesignerResult(result) {
 // Shooter designs MUST answer the arena question (edge, hazard and the Arena Kit subjects):
 // as optional fields the model skipped surround/rim (and sometimes the whole object)
 // even when the request implied a rooftop or an island. Other modes keep the schema as is.
-function designerSchemaFor(gameType) {
-  if (gameType !== 'shooter') return DESIGNER_RESPONSE_SCHEMA;
+function designerSchemaFor(gameType,strict=false) {
+  const base=strict?{...DESIGNER_RESPONSE_SCHEMA,required:['styleSummary','colorPalette','accentPalette',...requiredDesignerSubjects(gameType),'collectible','entityNouns','tags']}:DESIGNER_RESPONSE_SCHEMA;
+  if (gameType !== 'shooter') return base;
   const arena = DESIGNER_RESPONSE_SCHEMA.properties.arena;
   return {
-    ...DESIGNER_RESPONSE_SCHEMA,
-    required: [...DESIGNER_RESPONSE_SCHEMA.required, 'arena'],
+    ...base,
+    required: [...base.required, 'arena'],
     properties: { ...DESIGNER_RESPONSE_SCHEMA.properties, arena: { ...arena, required: ['edge', 'hazard', 'surround', 'rim'] } }
   };
 }
@@ -574,15 +581,15 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, artFa
   try {
     const result = await generateJson({
       prompt: buildDesignerPrompt(userPrompt, gameType, entities, themeKey,artFamily),
-      responseSchema: designerSchemaFor(gameType),
+      responseSchema: designerSchemaFor(gameType,strict),
       timeoutMs,
       admission,
       recover:!strict,
       label: 'design' // cost-report attribution
     });
-    const subjects = subjectsFromDesignerResult(result, entities);
+    const subjects = subjectsFromDesignerResult(result, entities,strict?gameType:null);
     if (!subjects) {
-      if(strict)throw Object.assign(Error('AI interpretation returned incomplete subjects.'),{kind:'bad-output'});
+      if(strict){const missing=missingDesignerSubjects(result,gameType);throw Object.assign(Error('AI interpretation returned incomplete subjects: '+missing.join(', ')+'. Your description has been kept.'),{kind:'bad-output',missingSubjects:missing});}
       return fallback();
     }
     return {

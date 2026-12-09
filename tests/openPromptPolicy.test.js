@@ -156,3 +156,13 @@ test('V12.3 design refuses local substitution, preserves safety error and cancel
  assert.equal(input.admission.creationDesign,undefined);
  assert.equal(readCreationDesign(null,{userPrompt:'A fox',gameType:'runner',artFamily:'retro'}),null);
 });
+
+import {requiredDesignerSubjects,missingDesignerSubjects} from '../src/game/assetPipeline/openPromptPolicy.js';
+test('strict semantic design requires only assets actually used by the selected mode',()=>{
+ const runner={background_far:'coastal trail',floor:'sand',platform:'wooden bridge',player:'unarmed runner',obstacle:'driftwood'};
+ assert.deepEqual(missingDesignerSubjects(runner,'runner'),[]);
+ assert.deepEqual(missingDesignerSubjects({...runner,player:' '},'runner'),['player']);
+ assert.deepEqual(missingDesignerSubjects(runner,'platformer'),['enemy','projectile']);
+ assert.deepEqual(missingDesignerSubjects({...runner,enemy:'guardian',projectile:'light'},'shooter'),[]);
+ for(const mode of ['runner','platformer','shooter'])assert.ok(requiredDesignerSubjects(mode).includes('background_far')&&requiredDesignerSubjects(mode).includes('player'));
+});
