@@ -2,9 +2,9 @@
 // Layout selected before requesting artwork; no retry or provider switching on refusal.
 export const RIG_GRID=Object.freeze({cols:3,rows:2,canvas:{width:960,height:640},aspectRatio:'3:2'});
 export const RIG_ORDER=Object.freeze(['head','torso','upperArm','foreArm','thigh','shin']);
-export function gridRigPrompt(chroma,{subject='',style='',direct=false}={}){
+export function gridRigPrompt(chroma,{subject='',style='',direct=false,guide=false}={}){
  const background=chroma==='green'?'solid pure green #00FF00':'solid pure magenta #FF00FF';
- return (direct?'Create original 2D game character artwork matching this description: '+JSON.stringify(subject)+'. Visual style: '+style+'. Keep the specified face, outfit, colors and proportions consistent across all parts. ':'Create a 2D game character construction kit from Image 1. Preserve exact identity, face, outfit, colors, lighting and pixel scale. ')+'Exactly SIX isolated components in a regular grid, three columns by two rows, read left to right. Top row: head and neck in upright right-facing side profile; torso including hips with no limbs; one upper arm hanging vertically shoulder at top. Bottom row: one forearm and hand hanging vertically elbow at top; one thigh vertically hip at top; one lower leg with foot pointing right and knee at top. One complete component per cell, same relative character scale, centered, wide empty gutters on all sides. '+background+' background not present in the components. No cell borders, lettering, props, scenery, numbers or extra pieces.';
+ return (direct?'Create original 2D game character artwork matching this description: '+JSON.stringify(subject)+'. Visual style: '+style+'. Keep the specified face, outfit, colors and proportions consistent across all parts. '+(guide?'Image 1 is only a geometry template, NOT the requested character. Follow its six disconnected single-piece silhouettes and positions exactly; replace the gray guide with the requested appearance. ':''):'Create a 2D game character construction kit from Image 1. Preserve exact identity, face, outfit, colors, lighting and pixel scale. ')+'Exactly SIX isolated components in a regular grid, three columns by two rows, read left to right. Top row: head and neck in upright right-facing side profile; torso including hips with no limbs; one upper arm hanging vertically shoulder at top. Bottom row: one forearm and hand hanging vertically elbow at top; one thigh vertically hip at top; one lower leg with foot pointing right and knee at top. One complete component per cell, same relative character scale, centered, wide empty gutters on all sides. This is a modular construction kit, not a row of character poses: head without torso; torso without head, arms or legs; upper arm stops at elbow; forearm stops at elbow and includes hand; thigh stops at knee; shin starts at knee and includes shoe. Never draw busts, paired limbs or whole legs. '+background+' background not present in the components. No cell borders, lettering, props, scenery, numbers or extra pieces.';
 }
 export function rigPartGeometry(parts){
  if(!parts||RIG_ORDER.some(k=>!parts[k]||!Number.isFinite(parts[k].width)||!Number.isFinite(parts[k].height)||parts[k].width<4||parts[k].height<4))return 'missing-or-empty-part';
@@ -61,4 +61,16 @@ export function locateRigComponents(rgba,width,height){
  const geometry=Object.fromEntries(RIG_ORDER.map((k,i)=>[k,{width:ordered[i].maxX-ordered[i].minX+1,height:ordered[i].maxY-ordered[i].minY+1}]));
  const issue=rigPartGeometry(geometry);
  return issue?{issue}:{parts:ordered,issue:null};
+}
+
+// Narrow geometric guard for the guide-driven, adult-proportioned rig.
+// It deliberately rejects oversized full busts/whole limbs, including the
+// observed six-part image which was not actually an anatomical kit.
+export function guidedRigGeometry(parts){
+ const issue=rigPartGeometry(parts);if(issue)return issue;
+ const {head,torso,upperArm,foreArm,thigh,shin}=parts;
+ if(head.height>torso.height*.9||head.width>torso.width*.85)return 'guide-proportions';
+ if([upperArm,foreArm].some(p=>p.height>torso.height*.85||p.width>torso.width*.55))return 'guide-proportions';
+ if([thigh,shin].some(p=>p.height>torso.height*1.12||p.width>torso.width*.75))return 'guide-proportions';
+ return null;
 }

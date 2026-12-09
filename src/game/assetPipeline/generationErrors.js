@@ -79,7 +79,7 @@ export function motionFailureDiagnostic(error){
   const stage=current.motionStage;
   if(!['rig-parts','rig-poses','rig-render','vision-review','pixel-motion','motion-contract'].includes(stage))continue;
   const slot=typeof current.slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(current.slot)?current.slot:null;
-  const issue=stage==='rig-parts'?String(current.message||'').match(/(?:head|torso|upperArm|foreArm|thigh|shin):(?:empty|clipped|background|multiple-parts)|grid-count|missing-or-empty-part|head-torso-proportions|limb-proportions|outer-edge-clipped|ambiguous-layout|sheet-background/)?.[0]||null:null;
+  const issue=stage==='rig-parts'?String(current.message||'').match(/(?:head|torso|upperArm|foreArm|thigh|shin):(?:empty|clipped|background|multiple-parts)|grid-count|missing-or-empty-part|head-torso-proportions|limb-proportions|outer-edge-clipped|ambiguous-layout|sheet-background|guide-proportions/)?.[0]||null:null;
   return {stage,slot,issue};
  }
  return null;

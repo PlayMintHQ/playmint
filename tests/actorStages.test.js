@@ -256,3 +256,17 @@ test('whole-sheet extraction rejects actual edge clipping or ambiguous rows',()=
  assert.equal(locateRigComponents(make(0,120),w,h).issue,'outer-edge-clipped');
  assert.equal(locateRigComponents(make(94,40),w,h).issue,'ambiguous-layout');
 });
+
+import {guidedRigGeometry} from '../src/game/assetPipeline/rigGridPolicy.js';
+test('guide-driven actor request follows single-segment silhouettes, not whole character poses',()=>{
+ const s=gridRigPrompt('magenta',{direct:true,guide:true,subject:'adult human in green tracksuit',style:'pixel art'});
+ assert.match(s,/Image 1 is only a geometry template/);
+ assert.match(s,/head without torso/);assert.match(s,/upper arm stops at elbow/);
+ assert.match(s,/Never draw busts/);assert.match(s,/green tracksuit/);
+});
+test('geometry rejects the real full-bust/full-leg dimensions previously accepted by the basic rig gate',()=>{
+ const wrong=Object.fromEntries(RIG_ORDER.map((k,i)=>[k,{width:[153,246,182,135,115,108][i],height:[269,274,274,313,317,314][i]}]));
+ assert.equal(rigPartGeometry(wrong),null);assert.equal(guidedRigGeometry(wrong),'guide-proportions');
+ const good=Object.fromEntries(RIG_ORDER.map((k,i)=>[k,{width:[20,28,9,9,12,14][i],height:[22,35,20,20,26,25][i]}]));
+ assert.equal(guidedRigGeometry(good),null);
+});

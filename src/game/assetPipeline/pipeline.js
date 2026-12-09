@@ -30,8 +30,8 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
  * (ScreenZero's toStaticThemeConfig; App surfaces it in the regen overlay).
  */
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
-import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigArtwork } from './rig';
-import { RIG_GRID,gridRigPrompt,actorLaneCount } from './rigGridPolicy.js';
+import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigArtwork, drawRigConstructionGuide } from './rig';
+import { RIG_GRID,gridRigPrompt,actorLaneCount,guidedRigGeometry } from './rigGridPolicy.js';
 import {localRigEligible,localRigPoses,rigPoseContract,directRigActor} from './localRigPlan.js';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
@@ -2319,14 +2319,16 @@ async function generateAssetsInRun({
     const t0=performance.now();
     // Chosen from the original semantic description, not from an error handler.
     // A provider refusal always terminates this run; no alternate request follows.
-    const request=useLocalRig?gridRigPrompt(chroma,{direct,subject:rigOptions(slot).subject,style:qualityStyle(artFamily)}):prompt;
-    const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref?ref.toDataURL('image/png'):null,{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
+    const request=useLocalRig?gridRigPrompt(chroma,{direct,guide:direct,subject:rigOptions(slot).subject,style:qualityStyle(artFamily)}):prompt;
+    const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},direct?drawRigConstructionGuide(chroma).toDataURL('image/png'):ref?ref.toDataURL('image/png'):null,{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
     ensureActive();
     let processed;
     if(useLocalRig){
       report('[FAST] '+slot+': validating six isolated character components');
       const {parts,issue}=await extractRigArtwork(raw.dataUrl,{chroma});
       if(!parts)throw fail('Articulated component rejected: '+issue,'rig-parts');
+      const shapeIssue=direct?guidedRigGeometry(parts):null;
+      if(shapeIssue)throw fail('Articulated component rejected: '+shapeIssue,'rig-parts');
       const poses=localRigPoses(gameType,plan);
       if(!rigPoseContract(poses,plan))throw fail('Invalid local motion contract','rig-poses');
       const localStart=performance.now();

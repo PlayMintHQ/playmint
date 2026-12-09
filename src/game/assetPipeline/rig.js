@@ -377,3 +377,25 @@ export async function extractRigArtwork(src,{chroma}={}){
  }
  return {parts,issue:null};
 }
+
+// Geometry-only reference, never a cached or shipped character. Each shape
+// depicts one named joint segment, on the same chroma used by the request.
+export function drawRigConstructionGuide(chroma){
+ const c=document.createElement('canvas');c.width=960;c.height=640;
+ const x=c.getContext('2d');x.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';x.fillRect(0,0,c.width,c.height);
+ x.fillStyle='#84909c';x.strokeStyle='#46515e';x.lineWidth=5;x.lineJoin='round';
+ const poly=(cx,cy,points)=>{x.save();x.translate(cx,cy);x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();x.stroke();x.restore();};
+ // head profile incl. nose and short neck (no shoulders)
+ poly(160,160,[[-44,-58],[24,-58],[42,-43],[43,-13],[57,-4],[42,8],[39,34],[15,43],[15,62],[-15,62],[-15,37],[-44,18]]);
+ // torso from shoulder to hips, no limbs and no head
+ poly(480,160,[[-70,-82],[-25,-94],[25,-94],[70,-82],[54,-38],[44,28],[59,86],[-59,86],[-44,28],[-54,-38]]);
+ // upper arm, shoulder joint to elbow
+ poly(800,160,[[-25,-60],[20,-60],[28,-43],[20,59],[-21,59],[-28,-43]]);
+ // forearm, elbow to single hand
+ poly(160,480,[[-22,-58],[22,-58],[18,10],[25,32],[17,61],[-18,61],[-25,32],[-17,10]]);
+ // thigh, hip to knee
+ poly(480,480,[[-38,-74],[38,-74],[30,71],[-25,71]]);
+ // shin, knee to right-pointing shoe
+ poly(800,480,[[-30,-73],[30,-73],[21,38],[45,48],[58,58],[58,71],[-30,71],[-30,38]]);
+ return c;
+}
