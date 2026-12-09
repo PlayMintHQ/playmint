@@ -1704,6 +1704,7 @@ function App({ storedReview = null, reviewInstructions = null }) {
           themeKey={gameOverData.themeKey}
           gameType={gameOverData.gameType}
           cause={gameOverData.cause}
+          rpgEnding={gameOverData.rpgEnding}
           onRestart={handleRestartGame}
           onTweakSettings={handleTweakSettings}
           onMainMenu={handleGoHome}

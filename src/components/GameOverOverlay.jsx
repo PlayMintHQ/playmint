@@ -52,7 +52,7 @@ const CAUSE_LINES = {
   drown: 'You drowned'
 };
 
-const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, onRestart, onTweakSettings, onRemix, onMainMenu }) => {
+const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, rpgEnding, onRestart, onTweakSettings, onRemix, onMainMenu }) => {
   const [isBtnHovered, setIsBtnHovered] = useState(false);
   const [isTweakHovered, setIsTweakHovered] = useState(false);
   const [isRemixHovered, setIsRemixHovered] = useState(false);
@@ -188,6 +188,10 @@ const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, onRestart, o
           color: rgba(255, 255, 255, 0.72);
         }
 
+        .go-rpg-ending { margin-top: 8px; color: #e9d8b8; font-size: 13px; line-height: 1.4; max-height: 100px; overflow-y: auto; overflow-wrap: anywhere; }
+        .go-rpg-ending strong { color: #ffe0a6; }
+        .go-rpg-ending p { margin: 4px 0 0; }
+        @media (max-height: 520px) { .go-rpg-ending { max-height: 64px; font-size: 11px; } }
         .go-separator {
           width: 60px;
           height: 3px;
@@ -324,6 +328,7 @@ const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, onRestart, o
           <h1 className="go-title">
             {isWin ? 'YOU WIN!' : 'GAME OVER'}
           </h1>
+          {isWin && gameType === 'rpg' && rpgEnding && <div className="go-rpg-ending"><strong>{rpgEnding.title}</strong><p>{rpgEnding.text}</p></div>}
           {!isWin && CAUSE_LINES[cause] && <p className="go-cause">{CAUSE_LINES[cause]}</p>}
           <div className="go-separator" />
         </div>

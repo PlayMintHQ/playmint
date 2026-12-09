@@ -239,6 +239,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.damageImmune = false;
     this.stageComplete = false;
     this.bossVitals = null;
+    this.rpgEnding = null;
     this.enemyContacts = new EnemyContacts();
     if (this.gameConfig.gameType !== 'runner') {
       const world = this.physics.world;
@@ -1178,7 +1179,8 @@ export default class GameManagerScene extends Phaser.Scene {
         gameType: this.gameConfig.gameType || 'runner',
         // Why the run ended (shooter hazards: 'fall' | 'burn' | 'drown'; 'hit' for
         // an enemy). null for modes that don't say — the overlay then shows nothing.
-        cause: isWin ? null : (this.deathCause || null)
+        cause: isWin ? null : (this.deathCause || null),
+        ...(isWin && this.gameConfig.gameType === 'rpg' && this.rpgEnding ? { rpgEnding: this.rpgEnding } : {})
       }
     }));
   }
