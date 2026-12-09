@@ -33,7 +33,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigArtwork, drawRigConstructionGuide } from './rig';
 import { RIG_GRID,gridRigPrompt,actorLaneCount,guidedRigGeometry } from './rigGridPolicy.js';
-import {localRigEligible,localRigPoses,rigPoseContract,directRigActor,fastActorMotionRoute} from './localRigPlan.js';
+import {localRigEligible,localRigPoses,rigPoseContract,directRigActor,fastActorMotionRoute,rigReviewPoses} from './localRigPlan.js';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
@@ -2428,6 +2428,7 @@ async function generateAssetsInRun({
     const reviewGroup=async(cells,groupPlan,label,requestedActor=null)=>{
       ensureActive();
       const verdict=await reviewFastActorAtlas(cells,source,groupPlan,{admission,label,requestedActor});
+      ensureActive();
       const issue=actorReviewIssue(verdict,groupPlan,!!requestedActor);
       if(issue)throw fail('Actor vision review: '+issue,'vision-review',issue);
       const orientation=atlasOrientationPlan(verdict,groupPlan);
@@ -2460,7 +2461,9 @@ async function generateAssetsInRun({
       const cells=renderLocalRigPoses(extracted.parts,poses,{pixelated:artFamily==='retro'});
       if(cells.length!==frames.cols*frames.rows||cells.some(c=>!contentBoundsOf(c,{alphaMin:16})))throw fail('Incomplete rendered rig','rig-render');
       transforms=[];
-      for(const g of groups){const groupPlan={...plan,frames:{cols:g.cols,rows:g.rows},poses:g.poses.map((pose,j)=>'Cell '+(j+1)+': '+pose).join('. ')};const verified=await reviewGroup(cells.slice(g.start,g.start+g.cols*g.rows),groupPlan,'qa:'+slot+'_motion',null);transforms.push(...verified.orientation);}
+      const reviewPoses=rigReviewPoses(plan);
+      if(!reviewPoses)throw fail('Invalid rig review pose table','rig-poses');
+      for(const g of groups){const groupPlan={...plan,frames:{cols:g.cols,rows:g.rows},poses:reviewPoses.slice(g.start,g.start+g.cols*g.rows).map((pose,j)=>'Cell '+(j+1)+': '+pose).join('. ')};const verified=await reviewGroup(cells.slice(g.start,g.start+g.cols*g.rows),groupPlan,'qa:'+slot+'_motion',null);transforms.push(...verified.orientation);}
       processed={cells};
     }else{
       if(!groups||!source)throw fail('Missing motion group plan or actor reference');
