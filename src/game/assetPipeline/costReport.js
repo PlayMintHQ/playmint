@@ -42,6 +42,7 @@ export function buildCostReport(liveParams) {
   lines.push('====================================');
   lines.push(`Game:       ${liveParams?.gameName || 'Untitled'}`);
   lines.push(`Mode:       ${liveParams?.gameType || 'unknown'}`);
+  lines.push(`Visual profile: ${meta.visualProfile || liveParams?.visualProfile || 'standard / legacy'}`);
   lines.push(`Design via: ${meta.designSource || 'n/a'}`);
   if (meta.propsGrid) lines.push(`Props call: ${meta.propsGrid}`);
   lines.push(`Downloaded: ${new Date().toISOString()}`);

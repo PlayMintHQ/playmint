@@ -9,6 +9,7 @@ import * as metrics from '../game/metrics';
 import AccountButton from '../auth/AccountButton';
 import { useAuth } from '../auth/authContext';
 import { IconRemix } from './Icons';
+import { VISUAL_PROFILES } from '../game/visualProfiles.js';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const UX_MODE_ART = {
@@ -146,6 +147,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [visualProfile, setVisualProfile] = useState("standard");
   const [transitionPhase, setTransitionPhase] = useState('idle'); // idle | compiling | fading | done
   const [selectedMode, setSelectedMode] = useState(() => {
     if (currentConfig?.gameType && modeKeyMap[currentConfig.gameType]) {
@@ -1285,6 +1287,24 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "e.g. 'city runner lava' or 'forest quest'"}
                   />
+                  {!remixBase && !isOverlay && (
+                    <fieldset className="pm-visual-profiles">
+                      <legend>Visual quality</legend>
+                      <div className="pm-visual-profile-grid">
+                        {VISUAL_PROFILES.map(profile => (
+                          <button key={profile.id} type="button" className="pm-visual-profile"
+                            aria-pressed={visualProfile === profile.id}
+                            disabled={isGenerating || !profile.available}
+                            onClick={() => setVisualProfile(profile.id)}>
+                            <strong>{profile.title}</strong>
+                            <span>{profile.available ? 'Default' : 'Coming soon'}</span>
+                            <small>{profile.description}</small>
+                          </button>
+                        ))}
+                      </div>
+                      <p>Advanced and Premium will be enabled after separate Gemini and PixelLab budget checks.</p>
+                    </fieldset>
+                  )}
                   <button
                     type="submit"
                     className="pm-btn pm-btn-primary"
@@ -1998,6 +2018,18 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           }
         }
 
+        .pm-visual-profiles {min-width:0;margin:0;padding:.75rem;border:1px solid #4b365f;border-radius:12px;}
+        .pm-visual-profiles legend {padding:0 .4rem;color:#f6efff;font-weight:700;font-size:.95rem;}
+        .pm-visual-profile-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;}
+        .pm-visual-profile {display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;min-width:0;border:1px solid #4b365f;border-radius:10px;padding:.65rem .5rem;background:#171124;color:#f6efff;text-align:left;}
+        .pm-visual-profile[aria-pressed="true"] {border-color:#43e9ca;background:#112523;box-shadow:inset 0 0 0 1px #43e9ca;}
+        .pm-visual-profile strong {font-size:clamp(.77rem,3vw,1rem);}
+        .pm-visual-profile span {font-size:.68rem;color:#80efd5;}
+        .pm-visual-profile:disabled {opacity:.68;cursor:not-allowed;}
+        .pm-visual-profile:disabled span {color:#ffd373;}
+        .pm-visual-profile small {font-size:.72rem;line-height:1.35;color:#c7b7d6;overflow-wrap:anywhere;}
+        .pm-visual-profiles p {margin:.6rem 0 0;color:#c7b7d6;font-size:.75rem;line-height:1.4;}
+        @media(max-width:380px){.pm-visual-profile-grid {grid-template-columns:1fr;}.pm-visual-profile {display:grid;grid-template-columns:1fr auto;}.pm-visual-profile small {grid-column:1/-1;}}
         /* Port of the beta visual shell, scoped to the historical composer.
            The world assets and generation handlers are intentionally untouched. */
         .pm-screenzero-container.pm-baseline-home {padding: 0 0 1.5rem; background: #0c0a16;}

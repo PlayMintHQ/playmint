@@ -8,9 +8,10 @@
  * every caller handles it by downgrading to the built-in static theme asset set
  * (ScreenZero's toStaticThemeConfig; App surfaces it in the regen overlay).
  */
-import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
+import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, GEMINI_SLOT_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
+import { advancedModelForSlot } from '../visualProfiles.js';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite, reviewGround } from './qa';
@@ -90,7 +91,10 @@ registerLayerReplayDeps({
 function resolveGenSpec(spec, slot, runState) {
   const override = runState.modelOverrides?.[slot];
   if (override) return { ...spec, gen: { ...spec.gen, model: override } };
-  if (!runState.demoMode) return spec;
+  if (!runState.demoMode) {
+    const model = advancedModelForSlot(runState.visualProfile, slot, spec.gen.model, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL);
+    return model === spec.gen.model ? spec : { ...spec, gen: { ...spec.gen, model } };
+  }
   return {
     ...spec,
     gen: {
@@ -706,7 +710,8 @@ export async function generateAssets({
   initialPreloadedImages = {},
   // Designer's description of the hero ("a hooded runner in red boots") — PixelLab needs a
   // noun phrase of what the character LOOKS like next to the reference frame.
-  playerSubject = ''
+  playerSubject = '',
+  visualProfile = null
 }) {
   const preloadedImages = { ...initialPreloadedImages };
   const meta = {};
@@ -749,7 +754,8 @@ export async function generateAssets({
     },
     cancelToken,
     gameType,
-    playerSubject
+    playerSubject,
+    visualProfile
   };
   let doneCount = 0;
   // A required slot that dies rejects the whole run — stop idle workers from
@@ -1338,7 +1344,7 @@ export async function generateAssets({
           } catch (err) {
             if (err?.kind === 'cancelled') throw cancelledError();
             console.warn(`[AssetPipeline] PixelLab animation failed (${err?.kind || 'error'}): ${err?.message}`);
-            if (['unconfigured', 'quota', 'busy', 'timeout'].includes(err?.kind)) {
+            if (['unconfigured', 'quota', 'busy', 'timeout', 'paused', 'billing'].includes(err?.kind)) {
               if (err.kind !== 'quota') pixellabUnavailable = true;
               return null;
             }
@@ -2313,7 +2319,7 @@ export async function generateGameAssets({ config, userPrompt = '', onProgress =
   slots = slots.filter(s => !effectiveSkipSlots.includes(s));
 
   const gridPlan = planPropsGrid(slots, design, namedBySlot, onProgress, config.gameType);
-  const { preloadedImages, meta } = await generateAssets({ finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '' });
+  const { preloadedImages, meta } = await generateAssets({ finalPrompts, slots, onProgress, cancelToken, gridPlan, gameType: config.gameType, playerSubject: design.subjects?.player || '', visualProfile: config.visualProfile });
   // Which surface the hazard texture shows — the scene only uses it for that kind.
   if (hazardSurface && meta.hazard) meta.hazard.kind = hazardSurface;
   // Which edge kind the kit art was drawn for: the scene only uses it while the rules still match.
@@ -2336,6 +2342,7 @@ export async function generateGameAssets({ config, userPrompt = '', onProgress =
   }
   const assetMeta = {
     artRev: ART_REV,
+    ...(config.visualProfile === 'advanced' ? { visualProfile: 'advanced' } : {}),
     designSource: design.source,
     design: compactDesign(design),
     // The art director's verdict on this prompt's arena rules (shooter only; the
@@ -2495,7 +2502,8 @@ export async function regenerateAssetSlots({ config, instruction = '', slots, on
     maxImageCalls,
     reuseStaticBase,
     initialPreloadedImages: reuseStaticBase ? (config.preloadedImages || {}) : {},
-    playerSubject: design.subjects?.player || ''
+    playerSubject: design.subjects?.player || '',
+    visualProfile: config.visualProfile
   });
   if (redrawSurface && meta.hazard) meta.hazard.kind = redrawSurface;
   if (kit) for (const slot of kit.slots) if (meta[slot]) meta[slot].kind = kit.kinds[slot];

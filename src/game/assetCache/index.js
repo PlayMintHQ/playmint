@@ -19,6 +19,7 @@ import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 import { QUICK_START_WORLDS, makeQuickStartKey } from '../quickStart.js';
+import { visualCacheTier, sameVisualCacheTier, entryCacheTier } from '../visualProfiles.js';
 
 const SCHEMA_VERSION = 2;
 // Versions a SAVED game may restore from by id (2026-11-07). The stored layout
@@ -92,8 +93,8 @@ export const readCacheOnlyFlag = readCacheOnly;
 // Exact-match identity of a generatable game. The quality tier is part of the
 // key on purpose: a quality-mode or demo-mode run must never silently reuse
 // cheap-mode art (or the reverse — a cheap run reusing $1 demo art unasked).
-export const makePromptKey = (prompt, gameType) =>
-  `v1|${gameType || 'standard'}|${qualityTier()}|` +
+export const makePromptKey = (prompt, gameType, visualProfile) =>
+  `v1|${gameType || 'standard'}|${visualCacheTier(visualProfile, qualityTier())}|` +
   String(prompt || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 // Presets key on the mode only — difficulty is re-randomized on every hit
@@ -440,7 +441,8 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     const localIds = new Set(local.map((e) => e.id));
     const remote = (await server.listGames())
       .filter((c) => c.schemaVersion === SCHEMA_VERSION && !localIds.has(c.id) && !c.derivedFrom && !c.assetMeta?.derivedFrom);
-    candidates = [...local, ...remote];
+    const requestedTier = entryCacheTier({ promptKey }) || visualCacheTier(config?.visualProfile, qualityTier());
+    candidates = [...local, ...remote].filter(entry => sameVisualCacheTier(entry, requestedTier));
   } catch {
     return null;
   }
@@ -450,7 +452,8 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   let verdict = null;
   let matcherCost = null;
   let llmFailed = false;
-  if (isGeminiConfigured()) {
+  const mayUseMatcherAi = !cacheOnly && isGeminiConfigured();
+  if (mayUseMatcherAi) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -469,11 +472,11 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // (A null LLM verdict is usually an honest "no match", not a failure — the two
   // were conflated until 2026-08-23 and every fresh run read as a matcher error.)
   const matcherMode = verdict ? 'llm'
-    : !isGeminiConfigured() ? 'local'
+    : !mayUseMatcherAi ? 'local'
     : llmFailed ? 'llm-failed-local' : 'llm-no-match-local';
   // The offline matcher only stands in when the LLM could not run. An honest LLM
   // "nothing fits" must not be overridden by a theme-only guess.
-  if (!verdict && (!isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
+  if (!verdict && (!mayUseMatcherAi || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
   timeMark('matcher');
   timeAnnotate({ matcherMode });
   if (cancelToken?.cancelled) throw cancelledError();
@@ -517,7 +520,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     entry = await server.getGame(verdict.matchId);
     fromServer = !!entry;
   }
-  if (!entry || entry.schemaVersion !== SCHEMA_VERSION) return null; // gone since listing
+  if (!entry || entry.schemaVersion !== SCHEMA_VERSION || !sameVisualCacheTier(entry, entryCacheTier({ promptKey }) || visualCacheTier(config?.visualProfile, qualityTier()))) return null; // gone or incompatible since listing
   let baseImages;
   try {
     baseImages = await rehydrateEntry(entry, cancelToken);
@@ -706,6 +709,9 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
 export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
+  // Product Advanced is deliberately not yet exposed for paid generation.
+  // Callers must never persist an advanced profile under a legacy Standard key.
+  if (config?.visualProfile === 'advanced') promptKey = makePromptKey(userPrompt, config.gameType, 'advanced');
 
   // Force fresh (or demo mode, which forces it too — showcase art must never be a
   // silent cache reuse): straight to generation, no lookup, no matcher. Persists

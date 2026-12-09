@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { VISUAL_PROFILES, visualCacheTier, entryCacheTier, sameVisualCacheTier, advancedModelForSlot } from '../src/game/visualProfiles.js';
+assert.deepEqual(VISUAL_PROFILES.filter(p=>p.available).map(p=>p.id),['standard']);
+assert.equal(visualCacheTier('standard','q2'),'q0');
+assert.equal(visualCacheTier('advanced'),'adv1');
+assert.equal(entryCacheTier({promptKey:'v1|platformer|adv1|forest'}),'adv1');
+assert.equal(sameVisualCacheTier({promptKey:'v1|runner|q0|forest'},'adv1'),false);
+assert.equal(sameVisualCacheTier({promptKey:'v1|runner|adv1|forest'},'q0'),false);
+assert.equal(sameVisualCacheTier({promptKey:'v1|runner|q0|forest'},'q0'),true);
+assert.equal(sameVisualCacheTier({},'adv1'),false);
+assert.equal(sameVisualCacheTier({},'q0'),true);
+assert.equal(advancedModelForSlot('standard','enemy','lite','lite','flash'),'lite');
+assert.equal(advancedModelForSlot('advanced','enemy','lite','lite','flash'),'flash');
+assert.equal(advancedModelForSlot('advanced','background_far','lite','lite','flash'),'flash');
+assert.equal(advancedModelForSlot('advanced','player','lite','lite','flash'),'lite');
+console.log('Visual profile unit checks passed');
