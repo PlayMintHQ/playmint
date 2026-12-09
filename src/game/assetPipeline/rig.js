@@ -177,7 +177,7 @@ export function drawRigPose(rig, pose,{pixelated=false,cellSize=CELL}={}) {
 
   const legLen = hangLen(near.thigh) + hangLen(near.shin);
   const hipX = cellSize / 2;
-  const hipY = cellSize - Math.round(cellSize*.12) - legLen + (pose.dy || 0);
+  const hipY = cellSize - (cellSize===CELL?10:Math.round(cellSize*.12)) - legLen + (pose.dy || 0);
   const torsoH = near.torso.height * 0.95;
   const shoulder = { x: 0, y: -torsoH * 0.82 };
 
