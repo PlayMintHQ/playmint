@@ -276,7 +276,11 @@ test('actor requests isolate the movable character without discarding its appear
  assert.match(isolatedActorSubject('A knight standing on a rooftop, wearing crimson armor'),/wearing crimson armor/);
  assert.equal(isolatedActorSubject('A monster made of buildings'),'A monster made of buildings');
  const hero='Samurai in traditional patterned robes with modern tactical gear';
- assert.equal(pixelActorDescription(hero,'side'),hero+'; original full-body 16-bit pixel art game sprite, isolated, upright side view facing right, head above feet, face or snout points to the right, no back view or rotated body.');
+ const description=pixelActorDescription(hero,'side');
+ assert.ok(description.startsWith(hero+'; original full-body 16-bit pixel art game sprite'));
+ assert.match(description,/isolated on transparent background/);
+ assert.match(description,/no attached ground tile/);
+ assert.match(description,/upright side view facing right, head above feet, face or snout points to the right, no back view or rotated body/);
  assert.match(pixelActorDescription('A knight standing on a bridge','topdown'),/direct overhead camera facing east/);
 });
 
