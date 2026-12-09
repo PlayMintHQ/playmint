@@ -4,15 +4,17 @@
 import { REQUIRED_BIOME_PROPS } from './rpgHarmony.js';
 
 const STYLES={
+ retro:{ink:'#25353c',line:3.1,leaf:'#44834e',light:'#a1c66c',dark:'#285d4b',wood:'#805044',bark:'#c79562',wall:'#c89562',roof:'#965142',roofLight:'#e1bc78',gold:'#f4d080',gem:'#72d9c9',robe:'#317f84',cloth:'#f0ddb0',skin:'#a36949',hair:'#49373b',shadow:'#294536',stone:'#839a8c',sand:'#c6a575',magic:'#b6efcf',sky:'#e8e4ba'},
  illustrated:{ink:'#353e34',line:1.55,leaf:'#477b53',light:'#a8bd69',dark:'#294f45',wood:'#805b42',bark:'#c39863',wall:'#c89562',roof:'#8a4c38',roofLight:'#d4ab71',gold:'#e9c777',gem:'#72d8d1',robe:'#317b72',cloth:'#e5d6a5',skin:'#976245',hair:'#332e32',shadow:'#294536',stone:'#87968a',sand:'#c6a575',magic:'#a7e7d0',sky:'#e8e4ba'},
  cinematic:{ink:'#242f3a',line:2.4,leaf:'#217f79',light:'#85bba1',dark:'#24505c',wood:'#74464a',bark:'#c88455',wall:'#de9867',roof:'#9c4353',roofLight:'#efba72',gold:'#ffd478',gem:'#64f5df',robe:'#165e77',cloth:'#ffd39b',skin:'#ac6950',hair:'#2d3041',shadow:'#233a4a',stone:'#6b7b87',sand:'#d99863',magic:'#85fff2',sky:'#f6d79e'}
 };
 const PAL={
+ retro:{forest:['#56834e','#345b42','#79a85b','#a7c77b','#d3b480','#397d82','#a9dfca'],desert:['#c99964','#986b50','#e1b779','#f1d29a','#e9c48b','#397d82','#a9dfca'],ruins:['#7c927a','#435f5b','#9eb19a','#c8cfab','#bca984','#397d82','#a9dfca'],ice:['#9abccc','#567c94','#c1d9df','#eaf1dd','#b2c8ce','#397d82','#a9dfca'],water:['#73a16b','#426b58','#9ec587','#d1dba0','#d3b480','#397d82','#a9dfca'],lava:['#9c6655','#573d48','#bc8665','#e7b279','#c4966e','#ad4d3e','#ffc36e'],city:['#6d858e','#3c5365','#95adb0','#c3cebc','#a3ac9d','#397d82','#a9dfca'],space:['#607d92','#394d67','#8da4b6','#c1d5d9','#a4b9ba','#397d82','#a9dfca']},
  illustrated:{forest:['#45664c','#28463c','#65875a','#a3b87c','#c7ad7b','#375c59','#94c4ab'],desert:['#bd9868','#805c49','#d3b07b','#e6ce9a','#dbbf8b','#42736e','#a6cbbc'],ruins:['#687d68','#3d534c','#97a68a','#bec5a2','#bcad89','#456d65','#a6d6c3']},
  cinematic:{forest:['#376b62','#204753','#4e9080','#95bd9d','#c5a274','#28596a','#91e1ce'],desert:['#c47a54','#864953','#e0a26e','#ffd19a','#ebba7b','#2d6973','#8ed8ca'],ruins:['#586d74','#334b5d','#8eaaa5','#c1cbb0','#d3a77b','#366d78','#94e8da']}
 };
-export const AUTHORED_BIOMES=['forest','desert','ruins'];
-const PROPS={...REQUIRED_BIOME_PROPS,ruins:['slate','rock','sandstone','sandstone2','baobab','grass','grass2','hut2','cottage2','templeGate2','templeGate','chest','collectible']};
+export const AUTHORED_BIOMES=['forest','desert','ruins','ice','water','lava','city','space'];
+const PROPS={...REQUIRED_BIOME_PROPS,ice:['slate','rock','cabin','cabin2','cottage','gate2','chest','collectible'],water:['palm','palm2','rock','acacia','grass','grass2','sand','hut','hut2','cottage','cabin','gate','chest','collectible'],lava:['slate','sandstone','sandstone2','rock','hut2','templeGate2','templeGate','chest','collectible'],city:['urbanCrate','chest','collectible','gate'],space:['urbanCrate','chest','collectible','gate'],ruins:['slate','rock','sandstone','sandstone2','baobab','grass','grass2','hut2','cottage2','templeGate2','templeGate','chest','collectible']};
 const escape=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const path=(d,f,s='none',w=1,extra='')=>'<path d="'+d+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round" '+extra+'/>';
 const ellipse=(x,y,rx,ry,f,s='none',w=1,extra='')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'" '+extra+'/>';
@@ -144,7 +146,7 @@ function reward(s,film,slot){
  return out;
 }
 export function propMarkup(art,biome,slot){
- const s=STYLES[art],film=art==='cinematic',desert=biome==='desert',seed=art+biome+slot;
+ const base=STYLES[art],s=art==='retro'&&biome==='ice'?{...base,leaf:'#759eaa',light:'#e5eadb',dark:'#486d83',roof:'#69879b',roofLight:'#e5eadb',stone:'#a5c4ce'}:art==='retro'&&biome==='lava'?{...base,stone:'#977567',cloth:'#e0bd88',leaf:'#a78056',light:'#e0bc79',dark:'#674a43'}:base,film=art==='cinematic'||art==='retro',desert=biome==='desert',seed=art+biome+slot;
  let body;
  if(/^(baobab|acacia)/.test(slot))body=tree(s,film,slot,seed);
  else if(/^palm/.test(slot))body=palm(s,film,seed);
@@ -153,6 +155,7 @@ export function propMarkup(art,biome,slot){
  else if(/^(hut|cottage|cabin)/.test(slot))body=house(s,film,slot,desert,seed);
  else if(/gate/i.test(slot))body=temple(s,film,true,desert);
  else if(slot==='pyramid')body=temple(s,film,false,true);
+ else if(slot==='urbanCrate')body=house(s,film,'cottage',true,seed);
  else if(['chest','collectible'].includes(slot))body=reward(s,film,slot);
  else body=rock(s,film,desert,seed);
  return svg(192,192,s,film,body);
@@ -228,7 +231,7 @@ function dragon(s,film,dir,frame){
  return out+body;
 }
 export function actorMarkup(art,slot,role,bossKind,tier=0){
- const s=STYLES[art],film=art==='cinematic',dirs=['down','left','right','up'],size=144;let body='';
+ const s=STYLES[art],film=art==='cinematic'||art==='retro',dirs=['down','left','right','up'],size=144;let body='';
  for(let y=0;y<4;y++)for(let f=0;f<6;f++){
   const d=dirs[y],content=slot==='boss'&&bossKind==='dragon'?dragon(s,film,d,f):humanoid(s,film,slot==='boss'?'enemy':slot,role,d,f,tier);
   body+=group('translate('+(f*size)+' '+(y*size)+')',slot==='boss'&&bossKind!=='dragon'?group('translate(72 72) scale(1.09) translate(-72 -72)',content):content);
@@ -236,13 +239,13 @@ export function actorMarkup(art,slot,role,bossKind,tier=0){
  return svg(size*6,size*4,s,film,body);
 }
 export function groundMarkup(art,biome){
- const s=STYLES[art],film=art==='cinematic',p=PAL[art][biome],r=random(art+'-'+biome+'-tile');let body=rect(0,0,192,192,p[0]);
+ const s=STYLES[art],film=art==='cinematic'||art==='retro',p=PAL[art][biome],r=random(art+'-'+biome+'-tile');let body=rect(0,0,192,192,p[0]);
  for(let i=0;i<(film?30:82);i++){const x=Math.floor(r()*192),y=Math.floor(r()*192),w=8+r()*40,h=4+r()*21;body+=film?poly(x+','+y+' '+(x+w)+','+(y-h*.3)+' '+(x+w*.7)+','+(y+h)+' '+(x-w*.25)+','+(y+h*.6),p[i%4]):ellipse(x,y,w*.55,h*.55,p[i%4],'none',1,'opacity=".19"');}
  for(let i=0;i<(film?32:115);i++){let x=r()*192,y=r()*192;if(biome==='desert')body+=path('M'+x+' '+y+' q6 -3 13 0','none',i%2?p[2]:p[1],film?1.5:.7,'opacity=".25"');else body+=path('M'+x+' '+y+' l-2 -4 m2 4 l3 -7','none',p[i%3===0?3:1],film?1.5:.8,'opacity=".40"');}
  return svg(192,192,s,film,body);
 }
 export function fxMarkup(art,slot){
- const s=STYLES[art],film=art==='cinematic';let body=ellipse(96,96,77,77,fill('glow'));
+ const s=STYLES[art],film=art==='cinematic'||art==='retro';let body=ellipse(96,96,77,77,fill('glow'));
  if(slot==='fire'){body+=path('M96 15 Q126 46 118 69 Q155 48 159 99 Q163 150 96 175 Q31 150 32 102 Q33 68 64 58 Q56 101 81 102 Q70 56 96 15Z','#ff9345',s.ink,film?3:1.6)+path('M96 80 Q128 110 112 149 Q96 166 81 149 Q67 119 96 80Z','#fff2ab','#ffc45c',2);}
  else if(slot==='frost'){for(let i=0;i<6;i++)body+=group('translate(96 96) rotate('+(i*60)+')',poly('0,-83 10,-36 0,-12 -10,-36','#a7f4ff','#e1ffff',film?3:1.6)+path('M0 -43 L19 -58 M0 -43 L-19 -58','none','#b8efff',3));body+=poly('96,65 125,96 96,127 67,96','#d7ffff','#78bfdc',2);}
  else if(slot==='attack'){body+=path('M27 130 Q28 49 155 26 Q94 58 71 134 Q55 155 27 130Z',s.gold,s.cloth,film?3:1.6)+path('M37 130 Q49 66 137 38','none',s.magic,4);}
@@ -251,10 +254,12 @@ export function fxMarkup(art,slot){
  for(let i=0;i<8;i++){const a=i*Math.PI/4,x=96+Math.cos(a)*64,y=96+Math.sin(a)*64;body+=poly(x+','+(y-8)+' '+(x+3)+','+y+' '+x+','+(y+8)+' '+(x-3)+','+y,s.cloth);}
  return svg(192,192,s,film,body);
 }
-async function raster(markup,w,h){
+async function raster(markup,w,h,pixel=false){
  const image=new Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(markup);await image.decode();
- const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0,w,h);
- return canvas;
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const c=canvas.getContext('2d',{willReadFrequently:true});
+ if(!pixel){c.drawImage(image,0,0,w,h);return canvas;}
+ const low=document.createElement('canvas');low.width=w/3;low.height=h/3;const l=low.getContext('2d',{willReadFrequently:true});l.drawImage(image,0,0,low.width,low.height);const d=l.getImageData(0,0,low.width,low.height);
+ for(let i=0;i<d.data.length;i+=4){if(d.data[i+3]<112){d.data[i]=d.data[i+1]=d.data[i+2]=d.data[i+3]=0;continue;}for(let k=0;k<3;k++)d.data[i+k]=Math.round(Math.round(d.data[i+k]*31/255)*255/31);d.data[i+3]=255;}l.putImageData(d,0,0);c.imageSmoothingEnabled=false;c.drawImage(low,0,0,w,h);return canvas;
 }
 async function digest(canvas){
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed')),'image/png'));
@@ -269,17 +274,17 @@ function bounds(canvas,x=0,y=0,w=canvas.width,h=canvas.height){
 const cache=new Map();
 export async function buildAuthoredRpgSet(plan){
  const art=plan.art,biomes=[...new Set(plan.regions||[])];
- if(!STYLES[art]||!biomes.length||biomes.some(b=>!AUTHORED_BIOMES.includes(b))||!['mage','archer','rogue','guardian','warrior'].includes(plan.role)||!['dragon','champion','sorcerer'].includes(plan.bossKind))return null;
+ if(!STYLES[art]||!biomes.length||biomes.some(b=>!AUTHORED_BIOMES.includes(b))||!['mage','archer','rogue','guardian','warrior'].includes(plan.role)||art!=='retro'&&!['dragon','champion','sorcerer'].includes(plan.bossKind))return null;
  // Only humanoid opponents can use the authored guardian set. Do not silently
  // replace a requested alien, wolf or robot with a fantasy humanoid.
- if(!['Sentinel','Guardian','Bandit','Revenant'].includes(plan.enemy))return null;
- const directionId='authored-'+art+'-v2';
+ if(art!=='retro'&&!['Sentinel','Guardian','Bandit','Revenant'].includes(plan.enemy))return null;
+ const directionId='authored-'+art+'-v3';
  const key=JSON.stringify([art,biomes,plan.role,plan.bossKind,plan.enemy]);
  if(cache.has(key))return cache.get(key);
  const promise=(async()=>{
   const actors={},props={},grounds={},palettes={},report=[];
   const add=async(group,slot,markup,w,h,frames=false)=>{
-   const image=await raster(markup,w,h);const id=directionId+'-'+slot,sha256=await digest(image);
+   const image=await raster(markup,w,h,art==='retro');const id=directionId+'-'+slot,sha256=await digest(image);
    let rec={id,sha256,width:w,height:h,art,directionId,view:frames?'topdown':'three-quarter'};
    if(frames){const dirs=['down','left','right','up'],directions={};dirs.forEach((d,i)=>{const a=i*6;directions[d]={idle:[a],walk:[a+1,a+2,a+3,a+4],run:[a+1,a+2,a+3,a+4],attack:[a+5]};});rec.frames={frameWidth:144,frameHeight:144,cols:6,rows:4,idleFrameIndex:0,idleBox:bounds(image,0,0,144,144),directions,clips:directions.down};}
    else bounds(image);

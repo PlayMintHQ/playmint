@@ -13,7 +13,7 @@ const TINT={mage:0xbda2ff,archer:0x93df9c,rogue:0xf5c17a,guardian:0x9fcbff,warri
 export default class RpgMode extends BaseMode {
  init(){
   const s=this.scene,c=s.gameConfig;
-  this.plan=c.rpg?.version===1?c.rpg:planRpg(c.sourcePrompt,c.themeKey,c.secondaryThemeKey);
+  this.plan={...(c.rpg?.version===1?c.rpg:planRpg(c.sourcePrompt,c.themeKey,c.secondaryThemeKey)),art:'retro'};
   this.stage=1;this.xp=0;this.level=1;this.gold=0;this.potions=2;this.items=0;this.kills=0;this.boon=null;this.energy=5;this.lastAttack=0;this.lastInteract=0;this.lastMana=0;this.move={x:0,y:0};this.inputFlags={};this.labels=[];this.objects=[];this.enemies=[];this.pickups=[];this.width=c.worldWidth||1600;this.height=c.worldHeight||1100;this.fr=this.plan.language==='fr';
   this.story=compileRpgStory(this.plan,c.sourcePrompt||this.plan.seed);this.build=buildRpgProgression(this.plan,c.sourcePrompt||this.plan.seed);this.equipment=equipmentState(this.build);this.seals=[];this.choiceQueued=null;this.menuQueued=null;this.inventoryQueued=false;this.allyLast=0;this.dialogue=null;this.finished=false;this.chestsOpened=0;this.notice='';this.msg=this.story.chapters[0].goal;
  }

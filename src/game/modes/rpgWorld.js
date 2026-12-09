@@ -1,5 +1,4 @@
 import {rpgBiomeProp} from './rpgHarmony.js';
-import {aiForestProp} from './rpgAiPack.js';
 import {stageRandom} from '../progression.js';
 import {rpgArt} from './rpgArt.js';
 const BASE={
@@ -58,23 +57,23 @@ export function roomComposition(plan,stage,width,height){
 }
 function terrain(scene,plan,stage,width,height,library,layout){
  const art=rpgArt(plan.art).id,{biome,palette}=layout,sci=['city','space'].includes(biome),sand=biome==='desert',frost=biome==='ice',wet=['forest','water','ice','lava'].includes(biome);
- const key='pm-rpg-terrain-v6-'+(library.harmony?.directionId||'experimental')+'-'+art+'-'+width+'x'+height+'-'+String(plan.seed||'').split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)+'-'+stage;
+ const key='pm-rpg-terrain-v7-'+(library.harmony?.directionId||'experimental')+'-'+art+'-'+width+'x'+height+'-'+String(plan.seed||'').split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)+'-'+stage;
  if(!scene.textures.exists(key)){
   const scale=art==='retro'?3:2,tex=scene.textures.createCanvas(key,Math.ceil(width/scale),Math.ceil(height/scale)),ctx=tex.getContext(),w=tex.width,h=tex.height,rand=stageRandom(plan.seed+'|texture-v5',stage),seed=Math.floor(rand()*2147483647);
   const cols=palette.map(c=>c.match(/\d+/g).map(Number));const [mid,deep,light,hi,trail,water,foam]=cols;
-  const cell=art==='retro'?2:1,colors=ctx.createImageData(w,h),pixels=colors.data;
+  const cell=1,colors=ctx.createImageData(w,h),pixels=colors.data;
   for(let y=0;y<h;y+=cell)for(let x=0;x<w;x+=cell){
    const X=x*scale,Y=y*scale,n=noise(X/180,Y/180,seed)*.72+noise(X/48,Y/48,seed+17)*.28,grain=hash(x,y,seed+11),dist=Math.abs(Y-pathY(X,width,height,stage)),edge=Math.min(X,Y,width-X,height-Y);
-   const material=library.harmony?.authored&&art==='cinematic'?Math.round(n*5)/5:n;
+   const material=Math.round(n*5)/5;
    let c=mix(deep,light,clamp(material*.97+.03,0,1));
    if(n>.7)c=mix(c,hi,(n-.7)*.8);
-   c=mix(c,grain>.55?hi:deep,.035+Math.abs(grain-.5)*.08);
+   c=mix(c,grain>.76?hi:deep,grain>.76?.10:0);
    if(sci){
     const seam=(x%48<1||y%48<1);c=mix(mid,seam?deep:light,seam?.42:n*.18);
     if((x%48<2||y%48<2)&&!seam)c=mix(c,hi,.18);
    }
    if(sand){const wave=.5+.5*Math.sin(X*.026+Math.sin(Y*.018)*2+n*2);c=mix(c,wave>.8?hi:deep,Math.abs(wave-.5)*.17);}
-   const roadWidth=stage===1?70:53,road=clamp((roadWidth+8*n-dist)/15,0,1);
+   const roadWidth=stage===1?70:53,road=Math.round(clamp((roadWidth+8*n-dist)/15,0,1)*3)/3;
    c=mix(c,trail,road*.85);if(road>.1&&road<.8)c=mix(c,deep,.15);
    // Broad color bands are terrain, not impassable painted geometry.
    // Shoreline only outside the movement rectangle. No invisible hazards.
@@ -83,11 +82,11 @@ function terrain(scene,plan,stage,width,height,library,layout){
    if(art==='dark')c=mix(c,deep,.18+Math.max(0,dist-80)/height*.15);
    for(let dy=0;dy<cell&&y+dy<h;dy++)for(let dx=0;dx<cell&&x+dx<w;dx++){let i=((y+dy)*w+x+dx)*4;pixels[i]=c[0];pixels[i+1]=c[1];pixels[i+2]=c[2];pixels[i+3]=255;}
   }
-  ctx.putImageData(colors,0,0);
-  if(library.harmony&&library.grounds[biome]?.key){const image=scene.textures.get(library.grounds[biome].key).getSourceImage(),pattern=ctx.createPattern(image,'repeat');if(pattern){ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);for(let x=0;x<w;x+=4){const y=pathY(x*scale,width,height,stage)/scale;ctx.rect(x,y-38/scale,4,76/scale);}ctx.clip('evenodd');ctx.globalAlpha=library.harmony.authored?(art==='cinematic'?.28:.22):.45;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);ctx.restore();}}
+  ctx.putImageData(colors,0,0);ctx.imageSmoothingEnabled=false;
+  if(library.harmony&&library.grounds[biome]?.key){const image=scene.textures.get(library.grounds[biome].key).getSourceImage(),pattern=ctx.createPattern(image,'repeat');if(pattern){if(pattern.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(1/3));ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);for(let x=0;x<w;x+=4){const y=pathY(x*scale,width,height,stage)/scale;ctx.rect(x,y-38/scale,4,76/scale);}ctx.clip('evenodd');ctx.globalAlpha=.18;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);ctx.restore();}}
   // Reuse the library's top-down surface tile on the outside strip, not
   // as a repeating scene plate. Only visible outside the playable border.
-  const surface=library.harmony?null:library.props[biome==='lava'?'lavaTile':'waterTile'];
+  const surface=null;
   if(wet&&surface&&scene.textures.exists(surface.key)){
     const im=scene.textures.get(surface.key).getSourceImage(),pat=ctx.createPattern(im,'repeat');
     if(pat){ctx.globalAlpha=.18;ctx.fillStyle=pat;const b=12;ctx.fillRect(0,0,w,b);ctx.fillRect(0,h-b,w,b);ctx.fillRect(0,0,b,h);ctx.fillRect(w-b,0,b,h);ctx.globalAlpha=1;}
@@ -110,7 +109,7 @@ function terrain(scene,plan,stage,width,height,library,layout){
    const lights=art==='dark'?[[430,height/2,135],[width-115,height/2,140],[width-330,height/2-210,160]]:[[width*.35,height*.30,330],[width*.75,height*.70,270]];
    for(const [X,Y,R] of lights){let g=ctx.createRadialGradient(X/scale,Y/scale,0,X/scale,Y/scale,R/scale);g.addColorStop(0,art==='dark'?'rgba(246,175,79,.32)':art==='cinematic'?'rgba(255,209,127,.23)':'rgba(255,242,173,.16)');g.addColorStop(1,'rgba(255,219,140,0)');ctx.fillStyle=g;ctx.fillRect((X-R)/scale,(Y-R)/scale,2*R/scale,2*R/scale);}
   }
-  tex.refresh();tex.setFilter(art==='retro'?1:0);
+  const final=ctx.getImageData(0,0,w,h);for(let i=0;i<final.data.length;i+=4)for(let k=0;k<3;k++)final.data[i+k]=Math.round(Math.round(final.data[i+k]*31/255)*255/31);ctx.putImageData(final,0,0);tex.refresh();tex.setFilter(1);
  }
  return scene.add.image(0,0,key).setOrigin(0,0).setDisplaySize(width,height).setDepth(-.8);
 }
@@ -119,11 +118,11 @@ export function drawRpgTerrain(scene,plan,stage,width,height,library){
  if(library.harmony?.authored){layout.objects=layout.objects.filter((o,i)=>o.kind!=='border'||i%3!==1).filter((o,i)=>o.kind!=='understory'||i%3!==2);}
  if(library.harmony?.palettes[layout.biome])layout.palette=library.harmony.palettes[layout.biome].map(c=>css(rgb(c)));
  const floor=terrain(scene,plan,stage,width,height,library,layout),scenery=[],blockers=[],lights=[];let chest=null;
- const scale=art==='retro'?1:art==='dark'?1.08:1.04;
+ const scale=1;
  for(const a of layout.objects){
-  const generated=library.harmony?rpgBiomeProp(library,layout.biome,a.slot):layout.biome==='forest'?aiForestProp(library,a.slot):null;
-  const prop=generated||(!library.harmony?rpgBiomeProp(library,layout.biome,a.slot):null);if(!prop)continue;
-  const size=a.size*scale,f=scene.textures.getFrame(prop.key),sc=size/Math.max(f.width,f.height);
+  const generated=rpgBiomeProp(library,layout.biome,a.slot);
+  const prop=generated;if(!prop)continue;
+  const size=Math.round(a.size*scale/12)*12,f=scene.textures.getFrame(prop.key),sc=size/Math.max(f.width,f.height);
   const shadow=scene.add.ellipse(a.x+size*.09,a.y,size*.66,size*.23,0x0c201c,library.harmony?.authored?.12:art==='dark'?.50:.31).setDepth(.2);
   const img=scene.add.image(a.x,a.y,prop.key).setOrigin(.5,.83).setScale(sc).setDepth(library.harmony?.authored?2+a.y/height*3:1+a.y/height*2);
   if(!generated){if(art==='dark')img.setTint(0x9db5bd);else if(art==='cinematic')img.setTint(0xffddb5);}
