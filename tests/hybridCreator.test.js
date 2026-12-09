@@ -134,10 +134,12 @@ test('native retro rewards retain their original pixels with integer scaling for
  const scaleIcon=async(im,factor)=>({width:im.width*factor,height:im.height*factor});
  const prompt='samurai in african modern city with monsters';
  const r=await resolveUnifiedSourceSlots({config:{gameType:'platformer',themeKey:'city'},direction:{family:'retro',view:'side',theme:'city'},prompt,requested:['loot_heart','loot_shield','loot_melee','loot_chest','loot_chest_open','player','floor'],fetcher,decoder,scaleIcon,variantRecords:[]});
- assert.deepEqual(r.reused.sort(),['loot_heart','loot_melee','loot_shield']);
+ assert.deepEqual(r.reused.sort(),['loot_chest','loot_chest_open','loot_heart','loot_melee','loot_shield']);
  for(const slot of r.reused){
-  assert.equal(r.meta[slot].sourceGeometry.width,9);assert.equal(r.meta[slot].sourceGeometry.height,9);
-  assert.equal(r.meta[slot].sourceGeometry.scale,8);assert.equal(r.images[slot].width,72);
+  const chest=slot.startsWith('loot_chest');
+  assert.equal(r.meta[slot].sourceGeometry.width,chest?24:9);assert.equal(r.meta[slot].sourceGeometry.height,chest?24:9);
+  assert.equal(r.meta[slot].sourceGeometry.scale,chest?3:8);assert.equal(r.images[slot].width,72);
+  if(chest){assert.equal(r.meta[slot].librarySource.pairId,'original-chest-v2-future');assert.equal(r.meta[slot].librarySource.origin,'original-pixel-art');}
   assert.equal(r.meta[slot].sourceGeometry.method,'nearest-neighbor');
   assert.equal(r.meta[slot].previewSourceOnly,true);
  }

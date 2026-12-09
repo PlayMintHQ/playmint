@@ -3,6 +3,7 @@ import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
 import {withProjectilePowers} from '../game/combat/weaponProfiles.js';
 import { generateHybridCreator, getPreparedCandidates } from '../game/assetPipeline/hybridCreator.js';
+import {creationProgressStep} from '../game/assetPipeline/creationProgress.js';
 import {assertOpenCreationResult,prepareCreationDesign,includeCreationDesignCost} from '../game/assetPipeline/openPromptPolicy.js';
 import {designAssetPrompts} from '../game/assetPipeline/promptDesigner.js';
 import {resetUsageTally,getUsageTally} from '../game/assetPipeline/providers/geminiImage.js';
@@ -175,9 +176,11 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   // cancels whatever is still running — this is what makes the Generate button
   // work again after abandoning a run instead of requiring a page refresh.
   const runTokenRef = useRef(null);
+  const creationProgressRef = useRef(null);
   const beginRun = () => {
     runTokenRef.current?.cancel();
     runTokenRef.current = createCancelToken();
+    creationProgressRef.current = null;
     return runTokenRef.current;
   };
   useEffect(() => () => { runTokenRef.current?.cancel(); }, []);
@@ -289,7 +292,11 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   // (the pipeline's design-step report of 73 lands after the UI already showed 75).
   const assetProgressHandler = (logText, progressVal) => {
     if (logText) setTerminalLogs(prev => [...prev, logText]);
-    if (progressVal != null) setProgress(p => logText?.startsWith('[ARTWORK] ') ? progressVal : Math.max(p, progressVal));
+    if (creationProgressRef.current) {
+      const next=creationProgressStep(creationProgressRef.current,logText,progressVal);
+      creationProgressRef.current=next;
+      setProgress(next.percent);
+    } else if (progressVal != null) setProgress(p => logText?.startsWith('[ARTWORK] ') ? progressVal : Math.max(p, progressVal));
   };
 
   // Preset cache hits reuse ART only: the freshly rolled preset config (new
@@ -563,6 +570,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       // A catalog miss is a routing decision, never a request to change the prompt.
       if(BANNED_WORDS.some(word=>new RegExp('\\b'+word+'\\b','i').test(text))){setCatalogError('Describe a playable world without prohibited words.');return;}
       const token=beginRun();
+      creationProgressRef.current={phase:'planning',percent:5};
       setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
       setTerminalLogs([creation.automatic?'[SYSTEM] Inventing a game automatically — checking compatible library resources and AI completion.':'[SYSTEM] Reading your game description before checking reusable artwork.']);
       await nextPaint();
@@ -581,6 +589,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         });
         if(token.cancelled)return;
         if(freeCreator)assertOpenCreationResult(config,{gameType:findGameMode(selectedMode).gameType,family:resolveFamily(artFamilyChoice,text),prompt:text});
+        creationProgressRef.current={phase:'ready',percent:95};setProgress(95);
         if(creation.automatic)config={...config,layoutSeed:Math.floor(Math.random()*0x100000000).toString(36)+'-'+Date.now().toString(36),assetMeta:{...config.assetMeta,automaticCreation:{source:'hybrid',world:creation.automatic,mode:config.gameType,family:config.artFamily}}};
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
