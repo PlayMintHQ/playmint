@@ -226,10 +226,10 @@ export const SLOT_SPECS = {
         ? `Create a seamless tileable ground texture, viewed from directly above ` +
           `(top-down bird's-eye view): ${subject}. All four edges match perfectly for ` +
           `tiling in every direction, and the texture fills the whole frame edge to ` +
-          `edge — no border, no vignette, no shadow. ${style}`
+          `edge — no border, no vignette, no shadow. Material only, no actors, items, props, or scenery fragments. ${style}`
         : `Create a seamless horizontally tileable ground texture: ${subject}, seen from ` +
           `the side as a game terrain block. The left and right edges match perfectly, and ` +
-          `the texture fills the whole frame edge to edge — no border, no vignette. ${style}`,
+          `the texture fills the whole frame edge to edge — no border, no vignette. Only the ground material itself in a continuous cutaway terrain block; absolutely no character, people, silhouette, collectible, obstacle, sky, horizon, or miniature landscape repeated in the texture. ${style}`,
     fallbackSubject: (d) => d?.levelElements
   },
   platform: {
@@ -523,11 +523,11 @@ export const SLOT_SPECS = {
         `top face and a square footprint filling most of the frame, centered. ` +
         `${BG_CLAUSE(chroma)}. No shadow, no text. ${style}`
       : `Draw a single hazard object for a 2d video game: ${subject}. It has roughly ` +
-        `square proportions, shown from the side, centered in the frame. ` +
+        `square proportions, shown from the side, centered in the frame. It must read as a solid danger, never as the player, a coin, gem, collectible, power-up or reward. No scenery, ground strip or duplicate character. ` +
         `${BG_CLAUSE(chroma)}. No shadow, no text. ${style}`,
     cellEssence: (subject, style) =>
       `a single hazard object: ${subject}, roughly square proportions, side view, ` +
-      `centered in its cell, no shadow, ${style}`,
+      `centered in its cell, no shadow, unmistakable solid hazard, never a pickup, reward or the hero, ${style}`,
     fallbackSubject: (d) => d?.hazards
   }
 };
