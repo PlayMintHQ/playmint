@@ -399,3 +399,14 @@ test('exact verified actor checkpoint is bound to source, identity, route, famil
  assert.equal(verifiedFastActorCheckpoint(saved,im,{...options,route:'source-rig-v1'}),false);
  assert.equal(verifiedFastActorCheckpoint(saved,{...im,width:3},options),false);
 });
+
+import {overheadActorReviewIssue} from '../src/game/assetPipeline/fastActorAtlas.js';
+test('overhead actors reject missing camera verdicts, non-overhead poses, lying bodies and contaminated sprites',()=>{
+ const v={backgroundClean:true,overhead:true,lyingDown:false,facing:'right'};
+ for(const facing of ['right','left','up','down'])assert.equal(overheadActorReviewIssue({...v,facing}),null);
+ assert.equal(overheadActorReviewIssue(null),'missing-verdict');
+ assert.equal(overheadActorReviewIssue({...v,overhead:false}),'invalid-orientation');
+ assert.equal(overheadActorReviewIssue({...v,lyingDown:true}),'invalid-orientation');
+ assert.equal(overheadActorReviewIssue({...v,facing:'unclear'}),'invalid-orientation');
+ assert.equal(overheadActorReviewIssue({...v,backgroundClean:false}),'identity-or-isolation');
+});
