@@ -27,7 +27,8 @@ export function localRigPoses(mode,plan){
  const n=plan.frames.runFrameCount,run=Array.from({length:n},(_,i)=>localRigGait(i,n,mode==='platformer'));
  if(mode==='runner')return [...run,idle,jump];
  // Distinct anticipation, forward contact, recovery; no invented equipment.
- return [...run,idle,jump,
+ const ready={...idle,nearThigh:12,farThigh:-11,nearFlex:17,farFlex:14,nearArm:23,farArm:-18,nearElbow:55,farElbow:42,lean:3};
+ return [...run,idle,plan.frames.jumpFrameIndex===n+1?jump:ready,
   {...idle,nearArm:-52,nearElbow:100,farArm:15,farElbow:65,nearThigh:-13,farThigh:15,lean:-8},
   {...idle,nearArm:88,nearElbow:3,farArm:-34,farElbow:65,nearThigh:25,nearFlex:18,farThigh:-25,lean:14},
   {...idle,nearArm:27,nearElbow:70,farArm:12,farElbow:45,nearThigh:12,farThigh:-10,lean:4},
@@ -52,3 +53,16 @@ export function directRigActor(options,existingImage){return !existingImage&&loc
   if(native)return 'native-runner-v1';
   return localRigEligible(options)?'source-rig-v1':'split-atlas-v2';
  }
+
+// The articulated renderer already computes exact gait angles. Its visual
+// review should check the actual action order and identity, not ask the
+// reviewer to match a separate, approximate text-generated pose sequence.
+export function rigReviewPoses(plan){
+ const f=plan?.frames;if(!f)return null;
+ const n=f.runFrameCount;
+ const poses=Array.from({length:n},(_,i)=>'locomotion phase '+(i+1)+' of '+n+', natural alternating leg and arm movement');
+ poses.push('relaxed idle stance');
+ poses.push(f.jumpFrameIndex===n+1?'airborne jump with feet lifted':'ready stance with feet planted');
+ if(f.clips?.attack)poses.push('attack anticipation / wind-up','attack contact','attack recovery','recoil from impact','recovery from recoil');
+ return poses.length===f.cols*f.rows?poses:null;
+}
