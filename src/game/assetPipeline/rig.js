@@ -16,7 +16,8 @@
  * Pure canvas, no network. Angles are in degrees; "forward" = toward the facing
  * direction (right).
  */
-import { removeStrayFragments, cropCanvasToContent } from './postprocess';
+import { removeStrayFragments, cropCanvasToContent, contentBoundsOf, chromaResidueFraction } from './postprocess';
+import { RIG_ORDER,rigPartGeometry,rigCellIssue } from './rigGridPolicy.js';
 
 export const RIG_PART_NAMES = ['head', 'torso', 'upperArm', 'foreArm', 'thigh', 'shin'];
 const RUN_FRAMES = 8;
@@ -323,4 +324,33 @@ export function renderPoseGuide() {
 export function renderLocalRigPoses(parts,poses,{pixelated=false}={}){
  const rig=buildRig(parts,{pixelated,height:112});
  return poses.map(p=>drawRigPose(rig,p,{pixelated,cellSize:192}));
+}
+
+// Read six individually keyed cells without resizing the component art.
+// A connected-component count detects extra hands or duplicate limb artwork.
+function opaqueComponents(cell){
+ const w=cell.width,h=cell.height,d=cell.getContext('2d').getImageData(0,0,w,h).data;
+ const seen=new Uint8Array(w*h),stack=[],areas=[];
+ for(let k=0;k<w*h;k++){
+  if(seen[k]||d[k*4+3]<16)continue;
+  seen[k]=1;stack.push(k);let count=0;
+  while(stack.length){const j=stack.pop(),x=j%w,y=(j/w)|0;count++;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const nx=x+dx,ny=y+dy;if(nx<0||nx>=w||ny<0||ny>=h)continue;
+    const n=ny*w+nx;if(!seen[n]&&d[n*4+3]>=16){seen[n]=1;stack.push(n);}
+   }
+  }areas.push(count);
+ }return areas;
+}
+export function extractRigGrid(cells,{chroma}={}){
+ if(!Array.isArray(cells)||cells.length!==6)return {parts:null,issue:'grid-count'};
+ const parts={};
+ for(const [i,name] of RIG_ORDER.entries()){
+  const cell=cells[i];if(!cell)return {parts:null,issue:name+':empty'};
+  const issue=rigCellIssue({bounds:contentBoundsOf(cell,{alphaMin:16}),width:cell.width,height:cell.height,componentAreas:opaqueComponents(cell),boxed:cell.pmBoxed,residue:chromaResidueFraction(cell,chroma)});
+  if(issue)return {parts:null,issue:name+':'+issue};
+  parts[name]=cropCanvasToContent(cell);
+ }
+ const issue=rigPartGeometry(parts);
+ return issue?{parts:null,issue}:{parts,issue:null};
 }

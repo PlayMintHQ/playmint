@@ -200,3 +200,26 @@ test('original explicit player morphology survives a designer paraphrase, withou
  assert.equal(localRigEligible({...input,role:'player',subject:'fox in blue sportswear'}),false);
  assert.equal(localRigEligible({...input,role:'player',worldPrompt:'An adult human runs through a sunny park'}),false);
 });
+
+import {RIG_GRID,RIG_ORDER,gridRigPrompt,rigPartGeometry,rigCellIssue,actorLaneCount} from '../src/game/assetPipeline/rigGridPolicy.js';
+test('articulated grid has six explicitly ordered pieces and preserves proportions',()=>{
+ assert.equal(RIG_GRID.cols*RIG_GRID.rows,RIG_ORDER.length);
+ assert.match(gridRigPrompt('green'),/#00FF00/);
+ assert.match(gridRigPrompt('magenta'),/three columns by two rows/);
+ const sizes=[[20,22],[28,35],[9,20],[9,20],[12,26],[14,25]];
+ const parts=Object.fromEntries(RIG_ORDER.map((k,i)=>[k,{width:sizes[i][0],height:sizes[i][1]}]));
+ assert.equal(rigPartGeometry(parts),null);
+ assert.equal(rigPartGeometry({...parts,shin:{width:90,height:10}}),'limb-proportions');
+ assert.equal(rigPartGeometry({...parts,head:null}),'missing-or-empty-part');
+});
+test('rig cells reject significant duplicate limbs, clipping and background residue',()=>{
+ const good={bounds:{minX:10,minY:10,maxX:30,maxY:50},width:64,height:64,componentAreas:[450,2]};
+ assert.equal(rigCellIssue(good),null);
+ assert.equal(rigCellIssue({...good,componentAreas:[450,120]}),'multiple-parts');
+ assert.equal(rigCellIssue({...good,bounds:{...good.bounds,minX:0}}),'clipped');
+ assert.equal(rigCellIssue({...good,residue:.2}),'background');
+ assert.equal(rigCellIssue({...good,bounds:null}),'empty');
+});
+test('runner uses one actor lane so two of three workers can process independent world artwork',()=>{
+ assert.equal(actorLaneCount('runner',true),1);assert.equal(actorLaneCount('platformer',true),2);assert.equal(actorLaneCount('shooter',true),2);assert.equal(actorLaneCount('platformer',false),1);
+});

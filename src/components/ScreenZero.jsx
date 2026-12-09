@@ -600,6 +600,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
           const review=prepared?.ready?.length?prepared:null;
           const failure=generationFailureCause(err);
           const slot=typeof (err.slot||failure?.slot)==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(err.slot||failure?.slot)?(err.slot||failure.slot):null;
+          const motionStage=typeof failure?.motionStage==='string'&&/^[a-z-]{1,32}$/.test(failure.motionStage)?failure.motionStage:null;
+          if(motionStage)console.warn('[Creation motion gate]',{stage:motionStage,slot,message:String(failure.message||'').slice(0,180)});
           const reason=(kind==='safety'?'An AI provider declined '+(slot?'the '+slot.replaceAll('_',' ').replaceAll('-',' ')+' artwork':'an artwork request')+'. Your game description has been kept. You can revise it and start a new creation; this rejected artwork will not be retried automatically.':err.worldPlan?'The requested world has missing compatible artwork. Your prompt was kept.':err.message||describeFailure(err))+details;
           setPartialReport(err.partialReport||null);setCatalogError(reason);
           // Offer the same explicit playable fallback as the release, never

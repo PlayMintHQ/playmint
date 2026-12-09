@@ -30,7 +30,8 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
  * (ScreenZero's toStaticThemeConfig; App surfaces it in the regen overlay).
  */
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
-import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses } from './rig';
+import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigGrid } from './rig';
+import { RIG_GRID,gridRigPrompt,actorLaneCount } from './rigGridPolicy.js';
 import {localRigEligible,localRigPoses,rigPoseContract} from './localRigPlan.js';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
@@ -2300,7 +2301,7 @@ async function generateAssetsInRun({
     if(!preloadedImages[slot])await runSlot(slot);
     ensureActive();
     const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot];
-    const fail=message=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion'});
+    const fail=(message,stage='motion-contract')=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion',motionStage:stage});
     if(!plan||!base||!old)throw fail('Missing actor reference');
     if(plan.overhead&&old.topdownIssue)throw fail('Actor reference does not match overhead camera');
     const source=old.frames?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
@@ -2315,26 +2316,26 @@ async function generateAssetsInRun({
     const t0=performance.now();
     // Chosen from the original semantic description, not from an error handler.
     // A provider refusal always terminates this run; no alternate request follows.
-    const raw=await generateSlotImage(slot+'_motion',useLocalRig?RIG_PARTS_PROMPT(chroma):prompt,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:useLocalRig?'16:9':plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
+    const raw=await generateSlotImage(slot+'_motion',useLocalRig?gridRigPrompt(chroma):prompt,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
     ensureActive();
     let processed;
     if(useLocalRig){
-      const image=await loadImage(raw.dataUrl);
-      const canvas=drawToCanvas(image,{width:image.naturalWidth,height:image.naturalHeight,fit:'stretch'});
-      const {parts,issue}=extractRigParts(keyCellWithQuality(canvas,{chroma}),{strict:true});
-      if(!parts)throw fail('Articulated character is incompatible: '+issue);
+      report('[FAST] '+slot+': validating six isolated character components');
+      const grid=await processSheet(raw.dataUrl,{canvas:RIG_GRID.canvas,frames:{cols:RIG_GRID.cols,rows:RIG_GRID.rows},post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}},{inset:1,chroma});
+      const {parts,issue}=extractRigGrid(grid.cells,{chroma});
+      if(!parts)throw fail('Articulated component rejected: '+issue,'rig-parts');
       const poses=localRigPoses(gameType,plan);
-      if(!rigPoseContract(poses,plan))throw fail('Invalid local motion contract');
+      if(!rigPoseContract(poses,plan))throw fail('Invalid local motion contract','rig-poses');
       const localStart=performance.now();
       const cells=renderLocalRigPoses(parts,poses,{pixelated:artFamily==='retro'});
-      if(cells.some(cell=>{const b=contentBoundsOf(cell,{alphaMin:16});return !b||b.minX<2||b.minY<2||b.maxX>=cell.width-2||b.maxY>=cell.height-2;}))throw fail('Articulated pose is clipped');
+      if(cells.some(cell=>{const b=contentBoundsOf(cell,{alphaMin:16});return !b||b.minX<2||b.minY<2||b.maxX>=cell.width-2||b.maxY>=cell.height-2;}))throw fail('Articulated pose is clipped','rig-render');
       processed={cells,localRenderMs:Math.round(performance.now()-localStart)};
     }else processed=await processSheet(raw.dataUrl,spec,{chroma});
     if(processed.cells.length!==frames.cols*frames.rows||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw fail('Incomplete actor atlas');
     report('[FAST] '+slot+': verifying identity and orientation');
     const review=await reviewFastActorAtlas(processed.cells,source,plan,{admission,label:'qa:'+slot+'_motion'});
     const transforms=atlasOrientationPlan(review,plan);
-    if(!transforms)throw fail('Actor pose identity, action or orientation could not be verified');
+    if(!transforms)throw fail('Actor pose identity, action or orientation could not be verified','vision-review');
     const cells=await Promise.all(processed.cells.map(async(cell,i)=>{
       const transform=transforms[i];if(!transform)return cell;
       const image=transform==='mirror'?await mirrorImage(cell):await rotateImageQuarter(cell,transform);
@@ -2348,7 +2349,7 @@ async function generateAssetsInRun({
     const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
     const run=finalCells.slice(0,frames.runFrameCount);
     const f=sheet.frames;
-    if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!moving(run))throw fail('Movement atlas failed pixel-level motion check');
+    if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!moving(run))throw fail('Movement atlas failed pixel-level motion check','pixel-motion');
     if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
     ensureActive();
     preloadedImages[slot]=checked.image;
@@ -2496,7 +2497,7 @@ async function generateAssetsInRun({
       dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
       shouldStop:()=>!!cancelToken?.cancelled,
       onFailure:error=>{fatal=true;if(!runState.skipError||(runState.skipError.cancelled&&!error?.cancelled))runState.skipError=error;},
-      concurrency,actorConcurrency:fastActors?2:1
+      concurrency,actorConcurrency:actorLaneCount(runState.gameType,fastActors)
     });
   }else{
     if(earlyActorGate)await runRequiredActorStages({mode:runState.gameType,queue,runSlot:executeSlot,validate:validateActor,cancelled:()=>!!cancelToken?.cancelled});
