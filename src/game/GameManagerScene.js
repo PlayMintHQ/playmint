@@ -1,6 +1,7 @@
 import { createRunProgress, stageRandom } from './progression.js';
 import { generateProceduralLayout } from './promptUtils.js';
 import { planBoss } from './bosses/profile.js';
+import { bossLoaderPath } from './bosses/loaderPath.js';
 import Phaser from 'phaser';
 
 let sceneBootCount = 0;
@@ -33,7 +34,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // relative '#config=' replaceState.
     this.load.setPath('/');
     const bossAsset=this.contextualBoss?.asset;
-    if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossAsset.url);
+    if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossLoaderPath(bossAsset.url));
 
     // Configure Phaser loader to handle cross-origin image requests
     this.load.crossOrigin = 'anonymous';
@@ -44,7 +45,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
-      if (!String(fileObj.key).startsWith('dyn_')) {
+      if (!String(fileObj.key).startsWith('dyn_') && !String(fileObj.key).startsWith('context-boss-')) {
         window.dispatchEvent(new CustomEvent('playmint-error', { detail: { message: errorMsg } }));
       }
     });

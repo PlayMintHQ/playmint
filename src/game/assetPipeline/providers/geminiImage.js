@@ -39,6 +39,9 @@ export function getGeminiKey() {
 }
 
 let serverGenerateAvailable = null;
+let billingBlockedUntil = 0;
+function billingGuard(){if(Date.now()<billingBlockedUntil)throw new ProviderError('AI generation unavailable due to provider billing.','billing');}
+function noteBilling(error){if(error?.kind==='billing')billingBlockedUntil=Date.now()+60000;return error;}
 
 async function getAuthHeader() {
   try {
@@ -85,7 +88,8 @@ function toProviderError(err) {
   if (err instanceof ProviderError) return err;
   const status = err?.status ?? err?.code;
   const message = err?.message || String(err);
-  if (status === 429 || status === 402 || /credits are depleted|resource_exhausted/i.test(message)) {
+  if (status === 402 || /credits are depleted|billing credits depleted/i.test(message)) return noteBilling(new ProviderError('AI generation unavailable due to provider billing.','billing'));
+  if (status === 429 || /resource_exhausted/i.test(message)) {
     const delayMatch = message.match(/retry.{0,10}?(\d+(?:\.\d+)?)\s*s/i);
     const retryDelayMs = delayMatch ? Math.ceil(parseFloat(delayMatch[1]) * 1000) : null;
     return new ProviderError(`Gemini quota/billing exhausted: ${message}`, 'quota', retryDelayMs);
@@ -308,6 +312,7 @@ export async function generateImage({
   imageSize = null,
   label = null
 }) {
+  billingGuard();
   const t0 = performance.now(); // wall time per call (incl. retries + decode probe)
 
   const refs = referenceImageDataUrls || (referenceImageDataUrl ? [referenceImageDataUrl] : []);
@@ -352,12 +357,12 @@ export async function generateImage({
         serverGenerateAvailable = false; // Plain Vite dev server without /api
       } else if (!serverRes.ok) {
         const errJson = await serverRes.json().catch(() => ({}));
-        if (['paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','billing'].includes(errJson.kind)) throw new ProviderError(errJson.error || 'AI budget unavailable', errJson.kind);
+        if (['paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','billing'].includes(errJson.kind)) throw noteBilling(new ProviderError(errJson.error || 'AI budget unavailable', errJson.kind));
         if (serverRes.status === 429) {
           throw new ProviderError(errJson.error || 'Generation rate limit reached', 'quota');
         }
         if (serverRes.status === 402) {
-          throw new ProviderError(errJson.error || 'Gemini billing credits depleted', 'quota');
+          throw noteBilling(new ProviderError(errJson.error || 'Gemini billing credits depleted', 'billing'));
         }
         const serverErr = new Error(errJson.error || `Server error ${serverRes.status}`);
         serverErr.status = serverRes.status;
@@ -491,6 +496,7 @@ export async function generateImage({
  * inlineData part. Any failure surfaces as a ProviderError so callers can fall back.
  */
 export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null }) {
+  billingGuard();
   const t0 = performance.now();
 
   // 1. Server-Side Protected Gateway
@@ -517,12 +523,12 @@ export async function generateJson({ prompt, responseSchema, imageDataUrl = null
         serverGenerateAvailable = false;
       } else if (!serverRes.ok) {
         const errJson = await serverRes.json().catch(() => ({}));
-        if (['paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','billing'].includes(errJson.kind)) throw new ProviderError(errJson.error || 'AI budget unavailable', errJson.kind);
+        if (['paused','provider-paused','budget-limit','budget-unavailable','budget-unpriced','billing'].includes(errJson.kind)) throw noteBilling(new ProviderError(errJson.error || 'AI budget unavailable', errJson.kind));
         if (serverRes.status === 429) {
           throw new ProviderError(errJson.error || 'Generation rate limit reached', 'quota');
         }
         if (serverRes.status === 402) {
-          throw new ProviderError(errJson.error || 'Gemini billing credits depleted', 'quota');
+          throw noteBilling(new ProviderError(errJson.error || 'Gemini billing credits depleted', 'billing'));
         }
         const serverErr = new Error(errJson.error || `Server error ${serverRes.status}`);
         serverErr.status = serverRes.status;

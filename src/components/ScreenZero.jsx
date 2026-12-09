@@ -392,14 +392,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // the player's own title ("Japan" shown as space) was the reported bug.
   const failToStatic = (err, config, retry, boot) => {
     const reason = err?.fallbackReason || describeFailure(err);
-    if (THEME_KEYS.includes(config?.themeKey)) {
+    if (THEME_KEYS.includes(config?.themeKey) && !/billing issue/i.test(reason)) {
       const notice = `${reason} Playing the built-in ${THEME_LABELS[config.themeKey]} world instead.`;
       setTerminalLogs(prev => [...prev, `[ASSETS] ${notice}`]);
       boot(buildStaticBoot(config, config.themeKey, notice).config);
       return;
     }
     setTerminalLogs(prev => [...prev, `[ASSETS] ${reason}`]);
-    setFallbackChoice({ reason, config, retry, boot, themeKey: pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
+    setFallbackChoice({ reason, config, retry, boot, themeKey: THEME_KEYS.includes(config?.themeKey)?config.themeKey:pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
   };
   const resetToPrompt = () => {
     setFallbackChoice(null);

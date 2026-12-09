@@ -649,6 +649,7 @@ export const describeFailure = (err) => {
   const msg = String(err?.message || err || '');
   const limit = msg.match(/Guest generation limit reached\.(?: Sign in to create more games\.)?|Daily generation quota exceeded\.(?: Please return tomorrow\.)?/i);
   if (limit) return isGuestLimit(limit[0]) ? 'Your free guest session is over — you have used all of your free AI generations. Sign in (it\'s free) to keep creating games.' : limit[0];
+  if(err?.kind==='billing'||/billing|credits (?:are )?depleted/i.test(msg))return 'AI generation is unavailable due to a provider billing issue.';
   if (err?.kind === 'quota' || /quota|rate limit|exhausted|credits/i.test(msg)) {
     return 'The AI art service is at its usage limit right now.';
   }
@@ -683,7 +684,7 @@ export const buildStaticBoot = (config, themeKey, notice = null) => ({
 const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false }) => {
   const why = reason || describeFailure(null);
   bumpStats('staticMiss');
-  if (THEME_KEYS.includes(config?.themeKey)) {
+  if (THEME_KEYS.includes(config?.themeKey) && !/billing issue/i.test(why)) {
     const themeKey = config.themeKey;
     timeAnnotate({ staticWorld: themeKey, staticWorldMatched: true });
     const notice = `${why} Playing the built-in ${THEME_LABELS[themeKey]} world instead.`;
