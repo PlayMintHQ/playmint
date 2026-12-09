@@ -105,7 +105,7 @@ const COLLECTIBLE_NOUNS = /\b(coin|gem|gemstone|diamond|crystal|jewel|ring|orb|a
 // rather than a literal "game enemy".
 const PHRASE_STOPWORDS = /\b(the|a|an|some|many|more|lots|few|several|plenty|tons|other|game|games|with|and|of|as|has|have|are|evil|scary|dangerous|deadly|patrolling|attacking)\b/g;
 
-export function extractEntities(promptText) {
+export function extractEntities(promptText, gameType = null) {
   const text = (promptText || '').toLowerCase();
   const entities = { enemy: null, hazard: null, collectible: null };
   // Noun-phrase form first: "(flying) skeleton enemies" — up to two words before
@@ -123,6 +123,9 @@ export function extractEntities(promptText) {
   if (h) entities.hazard = h[1];
   const c = text.match(COLLECTIBLE_NOUNS);
   if (c) entities.collectible = c[1];
+  // RunnerMode spawns obstacles, not the patrolling enemy slot. When a creature
+  // is requested with no separate hazard, use it for the visible obstacle.
+  if (gameType === 'runner' && entities.enemy && !entities.hazard) entities.hazard = entities.enemy;
   return entities;
 }
 
@@ -164,7 +167,7 @@ function customDirectionsFromPrompt(promptText, gameType) {
   // weight the head noun, so "a menacing skeleton enemy, styled to match …" wins
   // where the old phrasing (head noun "enemy creature", the player's word buried
   // in a quoted scene clause) kept shipping generic guards.
-  const entities = extractEntities(promptText);
+  const entities = extractEntities(promptText, gameType);
   return {
     backgrounds: `distant scenery landscape of "${subject}"`,
     characters: player,
@@ -403,7 +406,7 @@ export function localDesign({ gameType, themeKey, userPrompt = '', assetDesignDi
   for (const slot of [...BASELINE_SLOTS, 'projectile', 'collectible']) {
     subjects[slot] = SLOT_SPECS[slot].fallbackSubject(directions) || DEFAULT_SUBJECTS[slot];
   }
-  const entities = extractEntities(userPrompt);
+  const entities = extractEntities(userPrompt, gameType);
   return {
     source: 'local',
     styleGuide: {
@@ -535,7 +538,7 @@ export async function designAssetPrompts({ userPrompt, gameType, themeKey, asset
     return fallback();
   }
 
-  const entities = extractEntities(userPrompt);
+  const entities = extractEntities(userPrompt, gameType);
   try {
     const result = await generateJson({
       prompt: buildDesignerPrompt(userPrompt, gameType, entities, themeKey),
