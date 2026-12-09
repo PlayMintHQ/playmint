@@ -80,7 +80,8 @@ export function motionFailureDiagnostic(error){
   if(!['rig-parts','rig-poses','rig-render','vision-review','pixel-motion','motion-contract'].includes(stage))continue;
   const slot=typeof current.slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(current.slot)?current.slot:null;
   const issue=stage==='rig-parts'?String(current.message||'').match(/(?:head|torso|upperArm|foreArm|thigh|shin):(?:empty|clipped|background|multiple-parts)|grid-count|missing-or-empty-part|head-torso-proportions|limb-proportions|outer-edge-clipped|ambiguous-layout|sheet-background|guide-proportions/)?.[0]||null:null;
-  return {stage,slot,issue};
+  const motionIssues=['missing-verdict','requested-identity','identity-or-isolation','orientation-count','invalid-orientation','action-mismatch','incomplete-group','pixel-motion'];
+  return {stage,slot,issue:issue||(['vision-review','motion-contract','pixel-motion'].includes(stage)&&motionIssues.includes(current.motionIssue)?current.motionIssue:null)};
  }
  return null;
 }
