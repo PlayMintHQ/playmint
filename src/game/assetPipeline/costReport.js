@@ -22,6 +22,7 @@ const TIER_WORDS = {
   reuse: 'MATCHED REUSE — whole cached set reused (matcher call only)',
   'reuse-partial': 'PARTIAL REUSE — cached base + selected slots redrawn',
   fresh: 'FRESH GENERATION — full pipeline run',
+  'bundled-library': 'BUNDLED LIBRARY — compatible imported theme, no Gemini image generation',
   restored: 'RESTORED — share link / reload, no generation',
   restyle: 'RESTYLE — selected slots redrawn on a running game'
 };
@@ -175,19 +176,22 @@ export function buildCostReport(liveParams) {
   const stats = getCacheStats();
   if (stats) {
     const hits = (stats.exact || 0) + (stats.reuse || 0) + (stats.reusePartial || 0);
-    const total = hits + (stats.fresh || 0);
+    const libraryHits = stats.bundledLibrary || 0;
+    const total = hits + libraryHits + (stats.fresh || 0);
     const hitRate = total ? hits / total : 0;
+    const reuseRate = total ? (hits + libraryHits) / total : 0;
     const avgFresh = stats.fresh ? stats.freshUsd / stats.fresh : null;
     const avgPartial = stats.reusePartial ? stats.partialUsd / stats.reusePartial : null;
     const spendAll = (stats.freshUsd || 0) + (stats.partialUsd || 0) + (stats.matcherUsd || 0);
     lines.push('CACHE PERFORMANCE (this browser, since ' + String(stats.since).slice(0, 10) + ')');
     lines.push(`  Generations: ${total} — ${stats.exact || 0} exact hit(s), ${stats.reuse || 0} matched reuse, ` +
-      `${stats.reusePartial || 0} partial, ${stats.fresh || 0} fresh` +
+      `${stats.reusePartial || 0} partial, ${libraryHits} bundled library, ${stats.fresh || 0} fresh` +
       `${stats.staticMiss ? `, ${stats.staticMiss} cache-only static fallback(s)` : ''}`);
     lines.push(`  Measured cache hit rate: ${(hitRate * 100).toFixed(0)}%`);
+    lines.push(`  Measured cache + bundled library reuse rate: ${(reuseRate * 100).toFixed(0)}%`);
     if (avgFresh != null) lines.push(`  Measured avg fresh generation: ${usd(avgFresh)}`);
     if (avgPartial != null) lines.push(`  Measured avg partial reuse:    ${usd(avgPartial)}`);
-    if (total) lines.push(`  Measured blended avg per generation: ${usd(spendAll / total)}`);
+    if (total) lines.push(`  Conservative blended estimate per generation: ${usd(spendAll / total)} (matcher may already be included in fresh/partial totals; billing is authoritative).`);
     lines.push('');
     const fullAvg = avgFresh ?? 0.33;
     lines.push('PRICING PROJECTION — average cost per user generation vs cache hit rate');
