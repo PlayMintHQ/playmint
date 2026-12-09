@@ -1,3 +1,4 @@
+import {genericRewardAllowed} from './unifiedSourceLibrary.js';
 // Prepared sources are preview candidates, not approved commercial assets.
 // Keep the original decoded images; never reuse an unrelated actor as a hero.
 const neutral=new Set(['loot_heart','loot_shield','loot_melee','loot_gem','loot_magnet','loot_double','loot_chest','loot_chest_open']);
@@ -21,6 +22,7 @@ export function preparedSourcePlan(prepared,config,prompt,requested,{requireFull
   // Atlas icons assembled into a preview cannot serve as a full landscape.
   // Keep the material/prop candidates, but require a qualified scene.
   if(requireFullScene&&s==='background_far')continue;
+  if(neutral.has(s)&&!genericRewardAllowed(s,prompt))continue;
   const defaultProp=mayReuseDefaultProp(s,prompt);
   const explicitPickup=s==='collectible'&&prepared.meta?.[s]?.preparedExplicitPickup===true;
   if(!scenery.has(s)&&!neutral.has(s)&&!defaultProp&&!explicitPickup)continue;

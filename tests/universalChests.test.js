@@ -51,3 +51,23 @@ test('local elemental rewards use independent slot, replace each other, expire a
  const rewards=planQuestRouteLoot(opts);assert.ok(rewards.some(x=>x.type==='power_fire'));assert.ok(rewards.some(x=>x.type==='power_ice'));
  assert.ok(rewards.every(x=>x.y===479));assert.equal(planQuestRouteLoot({...opts,powers:false}).filter(x=>x.type.startsWith('power_')).length,0);
 });
+
+import {authoredChestPair,genericRewardAllowed,sourceRewardWorld,resolveUnifiedSourceSlots,nativeChestWorlds} from '../src/game/assetPipeline/unifiedSourceLibrary.js';
+test('authored chest material pairs are selected together only in matching Retro worlds',async()=>{
+ const slots=['loot_chest','loot_chest_open'],world='ocean';
+ const records=Object.fromEntries(slots.map((slot,i)=>[slot,{path:slot+'.png',sha256:String(i+1).repeat(64),origin:'original-pixel-art',artReview:'pending',family:'retro',world,role:slot,view:'neutral',medium:'native-pixel-2d',width:24,height:24,pairId:'original-chest-v2-'+world}]));
+ const pack={records,specs:{},assets:Object.fromEntries(slots.map(s=>[s+'.png','test'])),chestVariants:{[world]:Object.fromEntries(slots.map(s=>[s,s]))},key:'native'};
+ assert.equal(Object.keys(authoredChestPair(pack,world)).length,2);
+ assert.equal(authoredChestPair(pack,'future'),null);
+ assert.equal(authoredChestPair({...pack,records:{...records,loot_chest_open:{...records.loot_chest_open,pairId:'different'}}},world),null);
+ assert.equal(genericRewardAllowed('loot_chest','A diver collects coins'),true);
+ for(const p of ['golden treasure chest','coffre en or','a treasure box','a sarcophagus','custom rewards'])assert.equal(genericRewardAllowed('loot_chest',p),false,p);
+ assert.ok(nativeChestWorlds.every(w=>sourceRewardWorld('retro',w)));
+ assert.equal(sourceRewardWorld('cinematic','ocean'),false);
+ const opts={config:{gameType:'runner',themeKey:'default'},direction:{family:'retro',view:'side'},prompt:'Underwater adventure',requested:slots,loadNeutral:async()=>pack,decoder:async()=>({width:24,height:24}),scaleIcon:async(i,f)=>({width:i.width*f,height:i.height*f}),variantRecords:[]};
+ const result=await resolveUnifiedSourceSlots(opts);
+ assert.deepEqual(result.reused,slots);assert.equal(result.meta.loot_chest.librarySource.pairId,'original-chest-v2-ocean');
+ assert.equal(result.meta.loot_chest.previewSourceOnly,true);
+ assert.deepEqual((await resolveUnifiedSourceSlots({...opts,prompt:'Underwater adventure with a golden chest'})).reused,[]);
+ assert.deepEqual((await resolveUnifiedSourceSlots({...opts,occupied:['loot_chest']})).reused,[]);
+});

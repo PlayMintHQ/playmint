@@ -34,6 +34,7 @@ if (fixture && ['engine/universal-assets-v2-current','feat/contextual-world-deta
   run('/tmp/pm-native-venv/bin/python',['-m','pip','install','--disable-pip-version-check','Pillow==11.3.0']);
   run('/tmp/pm-native-venv/bin/python',['scripts/build_native_pixel_world.py','/tmp/pm-native-sources','public/assets/catalog-native-forest']);
   if(process.env.VERCEL_GIT_COMMIT_REF==='feat/contextual-world-details'){
+    run('python3',['scripts/test_source_audio_import.py']);
     run('python3',['scripts/import_source_audio.py','public/assets/audio-library']);
     run('python3',['scripts/build_full_pixel_atlas.py','public/assets/full-pixel-atlas']);
     run('/tmp/pm-native-venv/bin/python',['scripts/import_native_source_library.py','/tmp/pm-native-sources','public/assets/native-source-library']);

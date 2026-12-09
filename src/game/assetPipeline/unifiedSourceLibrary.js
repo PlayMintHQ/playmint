@@ -45,7 +45,7 @@ export function genericRewardAllowed(slot,prompt){
  const p=norm(prompt);
  if(!slot.startsWith('loot_'))return false;
  if(/\b(?:custom|specific|personalised|personalized|personnalis\w*|specifi\w*|unique)\s+(?:loot|butin|rewards?|recompens\w*|treasure|tresor\w*|bonus|power\s*ups?|upgrade\w*|amelioration\w*)\b/.test(p))return false;
- if(slot.startsWith('loot_chest')&&/\b(?:chest\w*|coffre\w*)\b/.test(p))return false;
+ if(slot.startsWith('loot_chest')&&/\b(?:chest\w*|coffre\w*|coffer\w*|treasure box\w*|treasure case\w*|malle\w*|sarcophag\w*)\b/.test(p))return false;
  const role={
   loot_heart:/\b(?:heart\w*|coeur\w*|heal\w*|soin\w*)\b/,
   loot_shield:/\b(?:shield\w*|bouclier\w*)\b/,
@@ -59,8 +59,9 @@ export function genericRewardAllowed(slot,prompt){
  }[slot];
  return !role?.test(p);
 }
+export const nativeChestWorlds=Object.freeze(['forest','default','future','ice','lava','desert','egypt','ocean','japan','sahel']);
 export function sourceRewardWorld(family,world){
- return family==='retro'&&world==='forest'||family==='illustrated'&&['forest','fantasy'].includes(world)||family==='cinematic'&&['future','space'].includes(world);
+ return family==='retro'&&nativeChestWorlds.includes(world)||family==='illustrated'&&['forest','fantasy'].includes(world)||family==='cinematic'&&['future','space'].includes(world);
 }
 export function exactVariantPhrase(need){
  const p=norm(need.subjectPhrase);
@@ -72,12 +73,19 @@ async function neutralPack(family,mode,fetcher){
  if(family==='retro'){
   const root='/assets/catalog-native-forest/';
   const [manifest,assets]=await Promise.all([read(root+'manifest.json',fetcher),read(root+'world-assets.json',fetcher)]);
-  return {specs:catalogSlotSpecs(manifest,mode),assets,key:NATIVE_WORLD_KEY};
+  return {specs:catalogSlotSpecs(manifest,mode),assets,key:NATIVE_WORLD_KEY,chestVariants:manifest.chestVariants,records:manifest.world?.records};
  }
  const key=OFFLINE_WORLD_KEYS[family];if(!key)return null;
  const bundle=await read('/assets/catalog-offline/'+family+'/world.json',fetcher);
  if(bundle.manifest?.worldKey!==key)return null;
  return {specs:catalogSlotSpecs(bundle.manifest,mode),assets:bundle.assets,key};
+}
+export function authoredChestPair(pack,world){
+ const slots=['loot_chest','loot_chest_open'];
+ const variant=pack?.chestVariants?.[world];
+ const records=slots.map(slot=>pack?.records?.[variant?.[slot]]);
+ if(!records.every((r,i)=>r?.origin==='original-pixel-art'&&r.artReview==='pending'&&r.family==='retro'&&r.world===world&&r.role===slots[i]&&r.view==='neutral'&&r.medium==='native-pixel-2d'&&r.width===24&&r.height===24&&r.pairId==='original-chest-v2-'+world&&hashOk(r.sha256)&&typeof pack.assets?.[r.path]==='string')||records[0].sha256===records[1].sha256)return null;
+ return Object.fromEntries(slots.map((slot,i)=>[slot,records[i]]));
 }
 export async function resolveUnifiedSourceSlots({config,direction,prompt,requested,occupied=[],cancelToken,fetcher=globalThis.fetch,decoder=decode,scaleIcon=scalePixelIcon,loadNeutral=neutralPack,variantRecords,atlasPickup=resolveAtlasPickupSource}){
  const images={},meta={},selected=[];
@@ -108,9 +116,14 @@ export async function resolveUnifiedSourceSlots({config,direction,prompt,request
   const rewards=[...modeLootSlots(config.gameType),...(sourceRewardWorld(family,world)?['loot_chest','loot_chest_open']:[])].filter(s=>missing.has(s)&&genericRewardAllowed(s,prompt));
   if(rewards.length)await safe(async()=>{
    const pack=await loadNeutral(family,config.gameType,fetcher);if(!pack)return;
+   const chestPair=family==='retro'?authoredChestPair(pack,world):null;
    for(const slot of rewards){
-    const r=pack.specs[slot];if(!r)continue;
-    await safe(()=>add(slot,r,pack.assets[r.path],{index:pack.key,view:'neutral'}));
+    const chest=slot==='loot_chest'||slot==='loot_chest_open';
+    // Never combine a new pair with only one previously occupied state.
+    if(chest&&(!rewards.includes('loot_chest')||!rewards.includes('loot_chest_open')))continue;
+    const r=chest&&family==='retro'?(chestPair?.[slot]||(world==='forest'?pack.specs[slot]:null)):pack.specs[slot];
+    if(!r)continue;
+    await safe(()=>add(slot,r,pack.assets[r.path],{index:pack.key,view:'neutral',...(chestPair&&chest?{pairId:r.pairId,materialWorld:world,origin:r.origin}:{})}));
    }
    if(!!images.loot_chest!==!!images.loot_chest_open){
     for(const slot of ['loot_chest','loot_chest_open']){delete images[slot];delete meta[slot];const i=selected.findIndex(r=>r.slot===slot);if(i>=0)selected.splice(i,1);}

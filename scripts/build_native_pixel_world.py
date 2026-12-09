@@ -94,7 +94,7 @@ for name,rows in patterns.items():
             if p!='.':d.point((xx+1,yy+1),fill=palette[p])
     put(name,im)
 # Original hand-authored pixel chest pair, not imported artwork.
-for opened in (False,True):
+def chest_image(opened):
     im=Image.new('RGBA',(24,24));d=ImageDraw.Draw(im)
     d.rectangle((3,12,20,20),fill='#372b2c')
     d.rectangle((4,13,19,19),fill='#795337')
@@ -118,7 +118,38 @@ for opened in (False,True):
         d.line((4,12,19,12),fill='#e1b45c')
         d.rectangle((11,11,13,15),fill='#f4cf67')
         d.point((12,13),fill='#372b2c')
-    put('loot_chest_open' if opened else 'loot_chest',im,meta={'origin':'original-pixel-art','artReview':'pending'})
+    return im
+
+# Original artwork with shared geometry for both states. Palette changes
+# reflect materials, not unrelated scene graphics. Never claim art approval.
+CHEST_PALETTES={
+ 'forest':None,
+ 'default':('#302e3a','#626576','#9396a4','#454856','#b88e56','#ffe6b1','#a6a9b5','#e7c67d','#ffda76','#fff4d6'),
+ 'future':('#202b40','#3e607b','#729ab6','#30435b','#4ec8cf','#c2faff','#a0d4e5','#52b2c2','#f1c96e','#fff4c2'),
+ 'ice':('#263d56','#527e9d','#8fc7df','#385c79','#add9ef','#e4faff','#c0e8fa','#77b6da','#d5edff','#ffffff'),
+ 'lava':('#352230','#69404c','#a55b4b','#452a3d','#d67d46','#ffd6a2','#df895c','#ee9d5a','#ffce63','#fff0b0'),
+ 'desert':('#463631','#896747','#ba9565','#634d3d','#cda855','#ffebbb','#d8b27f','#e3c184','#f0d182','#fff2c6'),
+ 'egypt':('#38323b','#60716d','#91a08e','#424e50','#cba34e','#fff0c1','#b7bda0','#e4c371','#f4d276','#fff4ce'),
+ 'ocean':('#243b48','#3c6672','#63969c','#2c4f5c','#b2a46e','#e8f6dd','#90bcab','#c2cba0','#f0d88d','#fff3d4'),
+ 'japan':('#382a32','#75404a','#ac6558','#542f3a','#c9a071','#ffedc8','#cc8b6a','#e1b186','#f4d078','#fff3c8'),
+ 'sahel':('#49342f','#98623f','#bc8752','#69452f','#c6a15f','#ffebbe','#d5a573','#dfba7c','#f0ce72','#fff2c9')
+}
+base_colors=['#372b2c','#795337','#a36f44','#4e3931','#c89548','#ffe1a0','#c18b53','#e1b45c','#f4cf67','#fff0c0']
+# Map the dark interior too, to maintain the same authored contrast.
+from PIL import ImageColor
+chest_variants={}
+for world,palette in CHEST_PALETTES.items():
+    pair={}
+    for opened in (False,True):
+        im=chest_image(opened)
+        if palette:
+            colors={ImageColor.getrgb(k):ImageColor.getrgb(v) for k,v in zip(base_colors,palette)}
+            colors[ImageColor.getrgb('#342a2b')]=ImageColor.getrgb(palette[0])
+            im.putdata([(*colors.get(px[:3],px[:3]),px[3]) for px in im.getdata()])
+        slot='loot_chest_open' if opened else 'loot_chest'
+        key=slot if world=='forest' else slot+'_'+world
+        pair[slot]=put(key,im,meta={'origin':'original-pixel-art','artReview':'pending','role':slot,'family':'retro','world':world,'view':'neutral','pairId':'original-chest-v2-'+world})
+    chest_variants[world]=pair
 put('loot_gem',gem)
 put('arena_projectile',Image.open(io.BytesIO(base64.b64decode(bundles['world']['projectile.png']))))
 def strip(im,w):
@@ -198,6 +229,7 @@ shooter={'background_far':'arena_background','floor':'arena_floor','cover':'cove
 for pack in (quest,runner,shooter):
     pack.update({'loot_chest':'loot_chest','loot_chest_open':'loot_chest_open'})
 manifest={'version':1,'worldKey':'native-mist-forest-v1','family':'retro','status':'candidate-not-approved','medium':'native-pixel-2d','modes':{'platformer':quest,'runner':runner,'shooter':shooter},'world':{'records':records},'actors':actors,'sources':SOURCES,'notes':'Native sprites; missing action/death/hurt source clips remain unqualified. Existing combat mechanics remain active. No 3D conversion.'}
+manifest['chestVariants']=chest_variants
 manifest['variants']={'forest-road':{
  'platformer':{'background_far':'side_road_background','obstacle':'road_obstacle','enemy':'side-snake','enemy_chaser':'side-lizard','enemy_ranged':'side-snake'},
  'runner':{'background_far':'side_road_background','obstacle':'road_obstacle'},
