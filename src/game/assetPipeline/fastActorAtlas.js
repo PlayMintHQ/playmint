@@ -54,3 +54,26 @@ export function verifiedRunnerCheckpoint(value,image,revision){
  const m=value?.meta;
  return value?.revision===revision&&typeof value.dataUrl==='string'&&value.dataUrl.startsWith('data:image/png;base64,')&&m?.motionRoute==='native-runner-v1'&&m.provider==='pixellab'&&m.motionView==='side'&&m.visualQuality?.status==='pass'&&m.requestedActorVerified===true&&reusableVerifiedAtlas(m,'runner','player',image);
 }
+
+// Small source-anchored groups: the provider need not arrange 8 or 12
+// distinct poses in one image. Preserve the existing runtime frame indices.
+export function splitActorMotionPlan(plan){
+ const f=plan?.frames;if(!f||![8,12].includes(f.cols*f.rows))return null;
+ const n=f.runFrameCount,run=i=>'locomotion phase '+(i+1)+' of '+n+' (distinct stride, natural alternating limbs)';
+ const poses=Array.from({length:n},(_,i)=>run(i));
+ poses.push('relaxed idle stance');
+ if(n===6)poses.push('airborne jump with feet lifted');
+ else poses.push(f.jumpFrameIndex===n+1?'airborne jump with feet lifted':'ready stance','attack anticipation / wind-up','attack contact / fire','attack recovery','recoil from impact','recovery from recoil');
+ if(poses.length!==f.cols*f.rows)return null;
+ const cols=n===6?2:3,rows=2,groupSize=cols*rows;
+ return [0,groupSize].map(start=>({start,cols,rows,canvas:{width:cols*256,height:rows*256},aspectRatio:cols+':'+rows,poses:poses.slice(start,start+groupSize)}));
+}
+export function mergeActorMotionGroups(groups,parts,plan){
+ if(!groups||!Array.isArray(parts)||parts.length!==groups.length)return null;
+ const out=[];
+ for(let i=0;i<groups.length;i++){
+  const g=groups[i],p=parts[i];if(g.start!==out.length||!Array.isArray(p)||p.length!==g.cols*g.rows||p.some(x=>!x))return null;
+  out.push(...p);
+ }
+ return out.length===plan.frames.cols*plan.frames.rows?out:null;
+}
