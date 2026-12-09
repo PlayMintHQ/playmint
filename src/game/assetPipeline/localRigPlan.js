@@ -41,3 +41,7 @@ export function rigPoseContract(poses,plan){
  new Set(poses.map(p=>JSON.stringify(p))).size===poses.length&&
  run.some(p=>p.nearArm>5)&&run.some(p=>p.nearArm< -5)&&run.every(p=>Math.abs(p.nearArm+p.farArm)<.01&&Math.abs(p.nearThigh+p.farThigh-12)<.01);
 }
+
+// A fresh eligible actor has no prior identity image to preserve. Select the
+// direct component authoring route before dispatching any provider request.
+export function directRigActor(options,existingImage){return !existingImage&&localRigEligible(options);}

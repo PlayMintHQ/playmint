@@ -223,3 +223,18 @@ test('rig cells reject significant duplicate limbs, clipping and background resi
 test('runner uses one actor lane so two of three workers can process independent world artwork',()=>{
  assert.equal(actorLaneCount('runner',true),1);assert.equal(actorLaneCount('platformer',true),2);assert.equal(actorLaneCount('shooter',true),2);assert.equal(actorLaneCount('platformer',false),1);
 });
+
+import {directRigActor} from '../src/game/assetPipeline/localRigPlan.js';
+import {motionFailureDiagnostic} from '../src/game/assetPipeline/generationErrors.js';
+test('direct rig route is chosen before the first image, only for a fresh compatible actor',()=>{
+ const o={mode:'runner',family:'retro',role:'player',subject:'unarmed adult human in green tracksuit'};
+ assert.equal(directRigActor(o,null),true);assert.equal(directRigActor(o,{}),false);assert.equal(directRigActor({...o,mode:'shooter'},null),false);
+ assert.equal(directRigActor({...o,subject:'unarmed humanoid with wings'},null),false);
+ const direct=gridRigPrompt('magenta',{direct:true,subject:o.subject,style:'16-bit pixel art'});
+ assert.ok(direct.includes(o.subject));assert.ok(direct.includes('16-bit pixel art'));assert.ok(!direct.includes('Image 1'));assert.ok(gridRigPrompt('green').includes('Image 1'));
+});
+test('rig failure diagnostics retain only known stage, slot and issue across error wrappers',()=>{
+ const cause=Object.assign(Error('Articulated component rejected: shin:multiple-parts'),{motionStage:'rig-parts',slot:'player_motion'});
+ assert.deepEqual(motionFailureDiagnostic(Error('cache error',{cause})),{stage:'rig-parts',slot:'player_motion',issue:'shin:multiple-parts'});
+ assert.equal(motionFailureDiagnostic(Object.assign(Error('secret'),{motionStage:'not-approved'})),null);
+});

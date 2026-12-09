@@ -32,7 +32,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigGrid } from './rig';
 import { RIG_GRID,gridRigPrompt,actorLaneCount } from './rigGridPolicy.js';
-import {localRigEligible,localRigPoses,rigPoseContract} from './localRigPlan.js';
+import {localRigEligible,localRigPoses,rigPoseContract,directRigActor} from './localRigPlan.js';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
@@ -833,6 +833,8 @@ async function generateAssetsInRun({
   };
   let doneCount = 0;
   const pendingActionMotion=new Set(anchorEnabled&&['platformer','shooter'].includes(gameType)?(motionTargets||['player','enemy','boss']).filter(role=>fastActors?!reusableVerifiedAtlas(initialMeta[role],gameType,role,initialPreloadedImages[role]):!(initialMeta[role]?.motionVerified&&initialMeta[role]?.actionMotionVerified)):[]);
+  const rigOptions=slot=>({mode:gameType,family:artFamily,role:slot,subject:actorSubjects[slot]||(slot==='player'?playerSubject:''),worldPrompt:creationPrompt});
+  const directRigSlots=new Set(fastActors?requiredActorStages(gameType).map(s=>s.role).filter(slot=>directRigActor(rigOptions(slot),initialPreloadedImages[slot])):[]);
   const scheduledSlots=fastActors?ensureActorReferences(gameType,slots,initialPreloadedImages):slots;
   const plannedWork=Math.max(1,scheduledSlots.length+pendingActionMotion.size);
   // A required slot that dies rejects the whole run — stop idle workers from
@@ -2298,25 +2300,27 @@ async function generateAssetsInRun({
     if(reusableVerifiedAtlas(meta[slot],gameType,slot,preloadedImages[slot]))return;
     ensureActive();
     // Defensive guard for callers with a sheet-only queue.
-    if(!preloadedImages[slot])await runSlot(slot);
+    const direct=directRigSlots.has(slot);
+    if(!direct&&!preloadedImages[slot])await runSlot(slot);
     ensureActive();
-    const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot];
+    const plan=fastActorPlan(gameType,slot),base=preloadedImages[slot],old=meta[slot]||{};
     const fail=(message,stage='motion-contract')=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion',motionStage:stage});
-    if(!plan||!base||!old)throw fail('Missing actor reference');
+    if(!plan||(!direct&&!base))throw fail('Missing actor reference');
     if(plan.overhead&&old.topdownIssue)throw fail('Actor reference does not match overhead camera');
-    const source=old.frames?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
-    if(!source)throw fail('Missing actor idle reference');
+    const source=old.frames&&base?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
+    if(!direct&&!source)throw fail('Missing actor idle reference');
     const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
     const frames=plan.frames;
     const spec={canvas:plan.canvas,frames,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
-    const ref=prepareHeroFrame(source);
-    const useLocalRig=localRigEligible({mode:gameType,family:artFamily,role:slot,subject:actorSubjects[slot]||(slot==='player'?playerSubject:''),worldPrompt:creationPrompt});
+    const ref=source?prepareHeroFrame(source):null;
+    const useLocalRig=direct||localRigEligible(rigOptions(slot));
     const prompt='Edit Image 1 into ONE complete animation atlas, exactly '+frames.cols+' columns and '+frames.rows+' rows, read left to right then top to bottom. '+plan.poses+' Same actor, face, species, colors, proportions, equipment and costume as Image 1 in every cell. '+qualityStyle(artFamily)+' '+(plan.overhead?'Directly overhead orthographic, front points RIGHT in each pose. Never depict a full-body side-view figure.':'Upright side-view, all poses face RIGHT, feet toward bottom, never upside down or facing away.')+' Stable scale, body anchor and generous empty gutters. '+BG_CLAUSE(chroma)+'. '+GAPS_CLAUSE+'. No scenery, text, frame lines, or duplicate characters.';
     report('[FAST] '+slot+': '+(useLocalRig?'preparing articulated character artwork':'generating all movements in one atlas'));
     const t0=performance.now();
     // Chosen from the original semantic description, not from an error handler.
     // A provider refusal always terminates this run; no alternate request follows.
-    const raw=await generateSlotImage(slot+'_motion',useLocalRig?gridRigPrompt(chroma):prompt,seed,report,1,runState,()=>{},ref.toDataURL('image/png'),{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
+    const request=useLocalRig?gridRigPrompt(chroma,{direct,subject:rigOptions(slot).subject,style:qualityStyle(artFamily)}):prompt;
+    const raw=await generateSlotImage(slot+'_motion',request,seed,report,1,runState,()=>{},ref?ref.toDataURL('image/png'):null,{gen:{aspectRatio:useLocalRig?RIG_GRID.aspectRatio:plan.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:useLocalRig?'1K':'2K'}});
     ensureActive();
     let processed;
     if(useLocalRig){
@@ -2333,7 +2337,8 @@ async function generateAssetsInRun({
     }else processed=await processSheet(raw.dataUrl,spec,{chroma});
     if(processed.cells.length!==frames.cols*frames.rows||processed.cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw fail('Incomplete actor atlas');
     report('[FAST] '+slot+': verifying identity and orientation');
-    const review=await reviewFastActorAtlas(processed.cells,source,plan,{admission,label:'qa:'+slot+'_motion'});
+    const review=await reviewFastActorAtlas(processed.cells,source||processed.cells[frames.idleFrameIndex],plan,{admission,label:'qa:'+slot+'_motion',requestedActor:direct?rigOptions(slot).subject:null});
+    if(direct&&review?.matchesRequestedActor!==true)throw fail('Character appearance did not match the requested actor','vision-review');
     const transforms=atlasOrientationPlan(review,plan);
     if(!transforms)throw fail('Actor pose identity, action or orientation could not be verified','vision-review');
     const cells=await Promise.all(processed.cells.map(async(cell,i)=>{
@@ -2353,8 +2358,9 @@ async function generateAssetsInRun({
     if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
     ensureActive();
     preloadedImages[slot]=checked.image;
-    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:'gemini',baseProvider:old.provider,baseModel:old.model,orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:useLocalRig?'local-rig-v1':'combined-atlas-v1',...(useLocalRig?{localRenderMs:processed.localRenderMs,localPoseCount:frames.cols*frames.rows}:{}),motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:useLocalRig?'local-rig':'gemini',baseProvider:direct?raw.provider:old.provider,baseModel:direct?raw.model:old.model,promptUsed:old.promptUsed||finalPrompts[slot],...(direct?{directRig:true,attempts:raw.attempts}:{}),orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:direct?'direct-local-rig-v1':useLocalRig?'local-rig-v1':'combined-atlas-v1',...(useLocalRig?{localRenderMs:processed.localRenderMs,localPoseCount:frames.cols*frames.rows}:{}),motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
+    if(direct&&scheduledSlots.includes(slot))doneCount++;
     if(slot==='player'&&slots.includes('player_sheet'))doneCount++;
     if(pendingActionMotion.delete(slot))doneCount++;
     report('[FAST] '+slot+': verified animation atlas ready');
@@ -2482,7 +2488,7 @@ async function generateAssetsInRun({
   const executeSlot=async item=>{
     ensureActive();
     if(runState.skipError)throw runState.skipError;
-    if(fastActors&&item==='player_sheet')return; // handled once in the combined actor atlas
+    if(fastActors&&(item==='player_sheet'||directRigSlots.has(item)))return; // handled once in the actor authoring stage
     if(item==='__props_grid__')await runPropsGrid(activeGrid);
     else await runSlot(item);
     if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;

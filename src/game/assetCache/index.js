@@ -22,7 +22,7 @@ import { generateGameAssets, upgradeQuestPack, regenerateAssetSlots, isGeminiCon
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
 import { withGameAdmission } from '../assetPipeline/gameAdmissionClient.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
-import { classifyGenerationError, generationFailureCause, generationFailureMessage, isSpendRestriction } from '../assetPipeline/generationErrors.js';
+import { classifyGenerationError, generationFailureCause, generationFailureMessage, isSpendRestriction,motionFailureDiagnostic } from '../assetPipeline/generationErrors.js';
 import * as backend from './idbBackend.js';
 import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
@@ -693,7 +693,8 @@ export const describeFailure = (err) => {
   const msg = String(cause?.message || cause || '');
   if(cause?.kind==='animation-quality'||err?.kind==='animation-quality'){
     const slot=cause?.slot||err?.slot;
-    return generationFailureMessage('animation-quality')+(typeof slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(slot)?' Artwork: '+slot.replaceAll('_',' ')+'.':'');
+    const diagnostic=motionFailureDiagnostic(err);
+    return generationFailureMessage('animation-quality')+(diagnostic?' Check: '+diagnostic.stage+(diagnostic.issue?' ('+diagnostic.issue+')':'')+'.':'')+(typeof slot==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(slot)?' Artwork: '+slot.replaceAll('_',' ')+'.':'');
   }
   const limit = msg.match(/Guest generation limit reached\.(?: Sign in to create more games\.)?|Daily generation quota exceeded\.(?: Please return tomorrow\.)?/i);
   if (limit) return isGuestLimit(limit[0]) ? 'Your free guest session is over — you have used all of your free AI generations. Sign in (it\'s free) to keep creating games.' : limit[0];
@@ -742,7 +743,7 @@ export function buildPromptFallback(config, themeKey, reason) {
 //    a RANDOM world under the player's title silently showed "Japan" as a space level,
 //    so this rejects with a choice to retry or play with built-in artwork.
 //    Cancellations always propagate before this is reached.
-const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false, failureKind = null }) => {
+const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = false, failureKind = null, failureCause = null }) => {
   const why = reason || describeFailure(null);
   bumpStats('staticMiss');
   if (!isCoherentFamily(config.artFamily) && THEME_KEYS.includes(config?.themeKey)) {
@@ -758,6 +759,8 @@ const buildFallbackBoot = ({ config, onProgress, reason = null, cacheOnlyMiss = 
     : isCoherentFamily(config.artFamily) ? `${why} Coherent artwork is not ready. Retry or explicitly choose built-in art.` : `${why} This prompt has no built-in world to fall back to.`);
   err.needsFallbackChoice = true;
   if(failureKind)err.kind=failureKind;
+  const diagnostic=motionFailureDiagnostic(failureCause);
+  if(diagnostic){err.motionStage=diagnostic.stage;err.slot=diagnostic.slot;err.motionIssue=diagnostic.issue;}
   err.fallbackReason = cacheOnlyMiss
     ? 'Cache only is ON and nothing cached matches this prompt.'
     : isCoherentFamily(config.artFamily) ? `${why} Coherent artwork is not ready.` : why;
@@ -778,7 +781,7 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
     if (err?.cancelled || classifyGenerationError(generationFailureCause(err))==='safety') throw err;
     console.warn('[AssetCache] Fresh generation failed — using built-in theme art:', err?.message || err);
     return buildFallbackBoot({
-      config, onProgress, reason: describeFailure(err), failureKind: classifyGenerationError(generationFailureCause(err))
+      config, onProgress, reason: describeFailure(err), failureKind: classifyGenerationError(generationFailureCause(err)),failureCause:err
     });
   }
 };
