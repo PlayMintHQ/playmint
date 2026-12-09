@@ -62,3 +62,11 @@ test('new automatic combat-mode concepts define original characters, preserve mo
   assert.deepEqual(resolveCreationInput('My original custom adventure',opts),{text:'My original custom adventure',automatic:null,route:'prompt'});
  }
 });
+
+test('library-first preview does not invoke an AI prompt picker; explicit input remains authoritative',()=>{
+ for(const mode of Object.keys(modes))for(const style of ['retro','illustrated','cinematic']){
+  const opts={mode,style,useNativeCatalog:true,aiEnabled:true,preferLibrary:true,pick:()=>{throw Error('unexpected automatic AI prompt');}};
+  assert.deepEqual(resolveCreationInput('   ',opts),{text:'',automatic:null,route:'library'});
+  assert.deepEqual(resolveCreationInput('Custom original game',opts),{text:'Custom original game',automatic:null,route:'prompt'});
+ }
+});
