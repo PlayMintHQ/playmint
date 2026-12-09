@@ -99,3 +99,11 @@ export function motionRepairInstruction(issue){
   'pixel-motion':'Make the active motion phases visibly different in silhouette and limb or body articulation, preserving the source identity.'
  })[issue]||null;
 }
+
+ // Source qualification is independent of movement review; never infer a valid
+ // camera from a bare facingRight flag (the old static sprite contract).
+ export function sideActorReviewIssue(review){
+  if(!review||typeof review.backgroundClean!=='boolean'||!['right','left','neutral','invalid'].includes(review.sideOrientation))return 'missing-verdict';
+  if(!review.backgroundClean)return 'identity-or-isolation';
+  return review.sideOrientation==='invalid'?'invalid-orientation':null;
+ }
