@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { VISUAL_PROFILES, visualCacheTier, entryCacheTier, sameVisualCacheTier, advancedModelForSlot } from '../src/game/visualProfiles.js';
 assert.deepEqual(VISUAL_PROFILES.filter(p=>p.available).map(p=>p.id),['standard','advanced']);
 assert.equal(visualCacheTier('standard','q2'),'q0');
-assert.equal(visualCacheTier('advanced'),'adv2');
+assert.equal(visualCacheTier('advanced'),'adv3');
 assert.equal(entryCacheTier({promptKey:'v1|platformer|adv1|forest'}),'adv1');
 assert.equal(sameVisualCacheTier({promptKey:'v1|runner|q0|forest'},'adv1'),false);
 assert.equal(sameVisualCacheTier({promptKey:'v1|runner|adv1|forest'},'q0'),false);
@@ -13,13 +13,15 @@ assert.equal(advancedModelForSlot('standard','enemy','lite','lite','flash'),'lit
 assert.equal(advancedModelForSlot('advanced','enemy','lite','lite','flash'),'flash');
 assert.equal(advancedModelForSlot('advanced','background_far','lite','lite','flash'),'flash');
 assert.equal(advancedModelForSlot('advanced','player','lite','lite','flash'),'lite');
-console.log('Visual profile unit checks passed');
 
-import { hasAdvancedArt } from '../src/game/visualProfiles.js';
-assert.equal(hasAdvancedArt({background_far:{model:'gemini-3.1-flash-image'},enemy:{model:'gemini-3.1-flash-image'}}),true);
-assert.equal(hasAdvancedArt({background_far:{model:'gemini-3.1-flash-image'},enemy:{model:'gemini-3.1-flash-lite-image'}}),false);
-
-import { advancedArtPrompt } from '../src/game/visualProfiles.js';
-assert.equal(advancedArtPrompt('standard','enemy','base'),'base');
-assert.notEqual(advancedArtPrompt('advanced','background_mid','base'),'base');
-assert.equal(sameVisualCacheTier({promptKey:'v1|platformer|adv1|forest'},'adv2'),false);
+import { hasAdvancedArt, advancedArtPrompt, advancedSlotSpec, advancedRequiredSlots, advancedRedrawSlots } from '../src/game/visualProfiles.js';
+const model='gemini-3.1-flash-image'; const mode='platformer'; const good=Object.fromEntries(advancedRequiredSlots(mode).map(s=>[s,{model,visualRevision:'adv3'}]));
+assert.equal(hasAdvancedArt(good,mode),true); assert.equal(hasAdvancedArt({...good,platform:{model,visualRevision:'adv2'}},mode),false); assert.equal(hasAdvancedArt({...good,background_mid:{model,visualRevision:'adv3',dropped:true}},mode),false);
+assert.equal(hasAdvancedArt(good,mode,{background_far:{}}),false); assert.equal(advancedRedrawSlots(mode,{}).length,5);
+assert.equal(sameVisualCacheTier({promptKey:'v1|platformer|adv2|forest'},'adv3'),false);
+const spec={canvas:{width:128,height:64},gen:{model:'lite'},post:{fit:'stretch'}};
+assert.equal(advancedSlotSpec('standard','platform',spec,mode),spec); assert.equal(advancedSlotSpec('advanced','platform',spec,mode).canvas.width,256);
+assert.equal(advancedSlotSpec('advanced','player',spec,mode),spec);
+const prompt='samurai, rendered as a SNES-era 16-bit video game sprite: limited color palette, hard pixel edges, no anti-aliasing, flat shading, bold readable shapes. EXACT hex #00FF00';
+assert.equal(advancedArtPrompt('standard','enemy',prompt,mode),prompt); assert(!advancedArtPrompt('advanced','enemy',prompt,mode).includes('flat shading')); assert(advancedArtPrompt('advanced','enemy',prompt,mode).includes('EXACT hex #00FF00'));
+console.log('Advanced v3 contract checks passed');

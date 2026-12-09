@@ -126,7 +126,7 @@ const HudHeader = ({
       </div>
 
       <div style={{display:'flex', alignItems:'center', justifyContent:'flex-end', gap:8, padding:'2px 8px', pointerEvents:'auto'}}>
-        {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>Advanced</span>}
+        {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>{liveParams.assetMeta?.visualRevision === 'adv3' ? 'Advanced · HD' : 'Advanced · legacy'}</span>}
         {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline" style={{fontSize:12,padding:'4px 10px',minHeight:32}} onClick={onEditPrompt}><IconEdit /> Quick Edit</button>}
       </div>
       {/* Mobile title row: shown below the icon bar on small screens */}

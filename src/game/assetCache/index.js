@@ -19,7 +19,7 @@ import * as server from './serverBackend.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 import { QUICK_START_WORLDS, makeQuickStartKey } from '../quickStart.js';
-import { visualCacheTier, sameVisualCacheTier, entryCacheTier, hasAdvancedArt, ADVANCED_UPGRADE_SLOTS } from '../visualProfiles.js';
+import { visualCacheTier, sameVisualCacheTier, entryCacheTier, hasAdvancedArt, advancedRequiredSlots, advancedRedrawSlots, ADVANCED_CACHE_REV } from '../visualProfiles.js';
 
 const SCHEMA_VERSION = 2;
 // Versions a SAVED game may restore from by id (2026-11-07). The stored layout
@@ -352,7 +352,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
       config: { ...config, sourcePrompt: config?.sourcePrompt || entry.sourcePrompt || userPrompt || '', assetMeta: entry.assetMeta },
       instruction: userPrompt,
       slots: regenSlots,
-      ...(requireAdvanced ? { maxImageCalls: 8 } : {}),
+      ...(requireAdvanced ? { maxImageCalls: 12 } : {}),
       onProgress,
       cancelToken
     });
@@ -395,10 +395,10 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
   // card's artRev reads this).
   const artRev = staleCharacterSlots({ ...baseMeta, slots: mergedSlots }, mergedImages, config?.gameType).length
     ? (baseMeta.artRev || 0) : ART_REV;
-  if (requireAdvanced && (!hasAdvancedArt(mergedSlots) || !ADVANCED_UPGRADE_SLOTS.every(slot => generatedSlots.includes(slot)))) throw new Error('Advanced artwork incomplete. No Standard artwork was saved as Advanced.');
+  if (requireAdvanced && (!hasAdvancedArt(mergedSlots, config.gameType, mergedImages) || !advancedRequiredSlots(config.gameType).every(slot => generatedSlots.includes(slot)))) throw new Error('Advanced artwork incomplete. No Standard artwork was saved as Advanced.');
   const assetMeta = {
     ...baseMeta,
-    ...(requireAdvanced ? { visualProfile: 'advanced' } : {}),
+    ...(requireAdvanced ? { visualProfile: 'advanced', visualRevision: ADVANCED_CACHE_REV } : {}),
     slots: mergedSlots,
     artRev,
     cost,
@@ -718,9 +718,10 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   if (config?.visualProfile === 'advanced') {
     promptKey = makePromptKey(userPrompt, config.gameType, 'advanced');
     const exact = await backend.findByPromptKey(promptKey);
-    if (exact?.schemaVersion === SCHEMA_VERSION && hasAdvancedArt(exact.assetMeta?.slots)) {
+    if (exact?.schemaVersion === SCHEMA_VERSION && hasAdvancedArt(exact.assetMeta?.slots, config.gameType)) {
       const images = await rehydrateEntry(exact, cancelToken);
       const audited = await auditRestoredArt(images, restoredMeta(exact));
+      if (!hasAdvancedArt(audited.assetMeta?.slots, config.gameType, audited.preloadedImages)) throw new Error('Cached Advanced textures incomplete.');
       backend.touch(exact.id);
       bumpStats('exact');
       onProgress?.('[CACHE] Advanced exact match — reused artwork.', 90);
@@ -733,7 +734,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
       const images = await rehydrateEntry(standard, cancelToken);
       if (images.background_far && images.enemy && images.player) {
         onProgress?.('[ADVANCED] Reusing Standard world; upgrading visible scenery layers and enemies.', 78);
-        const upgraded = await redrawOverEntry({ entry: standard, baseImages: images, slots: [...ADVANCED_UPGRADE_SLOTS, ...['background_mid','background_near'].filter(slot => images[slot])], config, userPrompt, promptKey, onProgress, cancelToken, t0, label: standard.config?.gameName || userPrompt, reason: 'Advanced visual upgrade', requireAdvanced: true });
+        const upgraded = await redrawOverEntry({ entry: standard, baseImages: images, slots: advancedRedrawSlots(config.gameType, images), config, userPrompt, promptKey, onProgress, cancelToken, t0, label: standard.config?.gameName || userPrompt, reason: 'Advanced visual upgrade', requireAdvanced: true });
         return { config: { ...config, gameId: upgraded.gameId, sourcePrompt: userPrompt, dynamicAssetUrls: true }, preloadedImages: upgraded.preloadedImages, assetMeta: upgraded.assetMeta, fromCache: true };
       }
     }
@@ -1006,7 +1007,7 @@ export async function warmQuickStartPool({ view = 'side', budgetUsd = 4, redo = 
 export async function generateAndCache({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, skipSlots = [], awaitPersist = false, t0 = null, extraCost = null, trackStats = true }) {
   const started = t0 ?? performance.now();
   const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots });
-  if (config?.visualProfile === 'advanced' && !hasAdvancedArt(assetMeta?.slots)) throw new Error('Advanced artwork incomplete. No Standard artwork was saved as Advanced.');
+  if (config?.visualProfile === 'advanced' && !hasAdvancedArt(assetMeta?.slots, config.gameType, preloadedImages)) throw new Error('Advanced artwork incomplete. No Standard artwork was saved as Advanced.');
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.

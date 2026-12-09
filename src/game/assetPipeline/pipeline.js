@@ -11,7 +11,7 @@
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, GEMINI_SLOT_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
-import { advancedModelForSlot, ADVANCED_UPGRADE_SLOTS, advancedArtPrompt } from '../visualProfiles.js';
+import { advancedModelForSlot, ADVANCED_UPGRADE_SLOTS, advancedArtPrompt, advancedSlotSpec, ADVANCED_CACHE_REV, ADVANCED_IMAGE_MODEL } from '../visualProfiles.js';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite, reviewGround } from './qa';
@@ -92,6 +92,7 @@ function resolveGenSpec(spec, slot, runState) {
   const override = runState.modelOverrides?.[slot];
   if (override) return { ...spec, gen: { ...spec.gen, model: override } };
   if (!runState.demoMode) {
+    if (runState.visualProfile === 'advanced') return advancedSlotSpec('advanced', slot, spec, runState.gameType);
     const model = advancedModelForSlot(runState.visualProfile, slot, spec.gen.model, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL);
     return model === spec.gen.model ? spec : { ...spec, gen: { ...spec.gen, model } };
   }
@@ -735,7 +736,7 @@ export async function generateAssets({
   //   expensive calls, doesn't re-trigger the same starvation the 12→22 bump fixed.
   const productProfile = visualProfile === 'standard' || visualProfile === 'advanced';
   const demoMode = !productProfile && localStorage.getItem('PM_DEMO_MODE') === '1';
-  const explicitBudget = visualProfile === 'advanced' ? 18 : (parseInt(localStorage.getItem('PM_MAX_GEMINI_CALLS'), 10) || (demoMode ? 32 : 22));
+  const explicitBudget = visualProfile === 'advanced' ? 22 : (parseInt(localStorage.getItem('PM_MAX_GEMINI_CALLS'), 10) || (demoMode ? 32 : 22));
   const runState = {
     skipGemini: false,
     demoMode,
@@ -1829,10 +1830,12 @@ export async function generateAssets({
 
   const runSlot = async (slot) => {
     if (cancelToken?.cancelled) throw cancelledError();
-    const prompt = finalPrompts[slot] ? advancedArtPrompt(runState.visualProfile, slot, finalPrompts[slot]) : finalPrompts[slot];
+    const prompt = finalPrompts[slot] ? advancedArtPrompt(runState.visualProfile, slot, finalPrompts[slot], runState.gameType) : finalPrompts[slot];
     if (!prompt) throw new Error(`No prompt provided for asset slot "${slot}".`);
     // specForGame: the shooter's ground plate is 4:3 (a per-game override of the base spec).
-    const spec = specForGame(slot, runState.gameType);
+    const baseSpec = specForGame(slot, runState.gameType);
+    const spec = advancedSlotSpec(runState.visualProfile, slot, baseSpec, runState.gameType);
+    const advancedSlot = spec !== baseSpec;
     if (spec.frames) return runSheetSlot(slot, spec, prompt);
     // Probe override (PM_MODEL_PLAYER) / demo mode (pro tier on every slot): swap
     // the generation model+size for this slot only — post-processing/QA read the
@@ -1892,7 +1895,7 @@ export async function generateAssets({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome };
+        return { raw, finalImg, outcome, chroma };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -1945,6 +1948,14 @@ export async function generateAssets({
         qualityIssue = layerIssue(result);
       }
       if (qualityIssue) throw new Error(qualityIssue);
+      if (advancedSlot) {
+        if (result.raw.model !== ADVANCED_IMAGE_MODEL) throw new Error('Advanced image model unavailable');
+        if (isBoxed(result)) throw new Error('Advanced sprite retained a backdrop');
+        if (spec.post.keying && result.chroma) {
+          const checked = drawToCanvas(result.finalImg,{width:result.finalImg.naturalWidth,height:result.finalImg.naturalHeight,fit:'stretch'});
+          if (chromaResidueFraction(checked,result.chroma)>0.08) throw new Error('Advanced texture retained chroma-key residue');
+        }
+      }
 
       preloadedImages[slot] = result.finalImg;
       meta[slot] = {
@@ -1952,6 +1963,7 @@ export async function generateAssets({
         attempts: result.raw.attempts,
         promptUsed: prompt,
         ...(result.raw.model ? { model: result.raw.model } : {}),
+        ...(advancedSlot ? { visualRevision: ADVANCED_CACHE_REV, finalWidth: result.finalImg.naturalWidth, finalHeight: result.finalImg.naturalHeight } : {}),
         ...result.outcome
       };
       delete slotFraction[slot];
@@ -2343,7 +2355,7 @@ export async function generateGameAssets({ config, userPrompt = '', onProgress =
   }
   const assetMeta = {
     artRev: ART_REV,
-    ...(config.visualProfile === 'advanced' ? { visualProfile: 'advanced' } : {}),
+    ...(config.visualProfile === 'advanced' ? { visualProfile: 'advanced', visualRevision: ADVANCED_CACHE_REV } : {}),
     designSource: design.source,
     design: compactDesign(design),
     // The art director's verdict on this prompt's arena rules (shooter only; the

@@ -148,6 +148,10 @@ export default class GameManagerScene extends Phaser.Scene {
         rim: 'dyn_rim'
       };
 
+      // Remove missing optional generated textures left over from a previous game.
+      if (this.gameConfig.visualProfile === 'advanced') for (const [slot,key] of Object.entries(textureMap)) {
+        if (!preloaded[slot] && this.textures.exists(key)) this.textures.remove(key);
+      }
       Object.entries(preloaded).forEach(([key, img]) => {
         const textureKey = textureMap[key] || key;
         if (this.textures.exists(textureKey)) {
@@ -844,8 +848,8 @@ export default class GameManagerScene extends Phaser.Scene {
       // have been dropped by the pipeline.
       layers = [
         { key: 'dyn_bg_far', speed: 0.02, scale: 1 },
-        { key: 'dyn_bg_mid', speed: 0.08, tile: true, heightFrac: 0.55 },
-        { key: 'dyn_bg_near', speed: 0.18, tile: true, heightFrac: 0.35 }
+        { key: 'dyn_bg_mid', speed: this.gameConfig.visualProfile === 'advanced' ? 0.13 : 0.08, tile: true, heightFrac: this.gameConfig.visualProfile === 'advanced' ? 0.72 : 0.55 },
+        { key: 'dyn_bg_near', speed: this.gameConfig.visualProfile === 'advanced' ? 0.27 : 0.18, tile: true, heightFrac: this.gameConfig.visualProfile === 'advanced' ? 0.45 : 0.35 }
       ].filter((layer) => this.textures.exists(layer.key))
         // The shooter has no parallax: its `dyn_bg_far` is the GROUND picture, drawn (or not) by
         // buildArenaGround. A pinned copy here would show a legacy scene plate behind the arena.
