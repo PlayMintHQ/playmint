@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { normalizeRunnerPacing, generateProceduralLayout } from '../game/promptUtils';
 import { generateGameConfig } from '../game/geminiService';
+import { assertDirector } from '../game/gameDirector.js';
 import { isGeminiConfigured, createCancelToken } from '../game/assetPipeline';
 import { generateOrRestoreAssets, makePromptKey, THEME_KEYS, THEME_LABELS, pickRandomTheme, describeFailure, isGuestLimit, buildStaticBoot, listQuickStartEntries, restoreQuickStartWorld, readCacheOnlyFlag } from '../game/assetCache';
 import { QUICK_START_WORLDS, viewForMode, makeQuickStartKey, pickQuickStartWorld, recordQuickStartPick, readRecent, quickStartTitle } from '../game/quickStart';
@@ -698,6 +699,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           metrics.cancelRun();
           return; // stale run — the user moved on
         }
+        assertDirector(gen.config,result.directorPlan);
         metrics.mark('assets-ready');
         setTransitionPhase('done');
         onGenerate('custom', { ...gen.config, preloadedImages: gen.preloadedImages, assetMeta: gen.assetMeta });
@@ -707,6 +709,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
+        if (err.directorBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         if (overlayConfig) {
           failToStatic(
@@ -770,6 +773,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         cancelToken: beginRun() // defensive symmetry with the overlay paths
       });
 
+      assertDirector(gen.config,result.directorPlan);
       metrics.mark('assets-ready');
       setTerminalLogs(prev => [...prev, '[ENGINE] Booting game scene and registering WebGL textures...']);
       onStartTransition({
@@ -781,6 +785,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       });
     } catch (err) {
       metrics.mark('assets-failed');
+      if (err.directorBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
       console.error('[Compilation Error] Game generation or preloading failed:', err);
       if (generatedConfig?.visualProfile === 'advanced') {
         metrics.cancelRun();
@@ -818,7 +823,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // physics, and a random layout seed (shooter cover/hazards) stored in the config
   // so a saved or shared game keeps its arena.
   const buildQuickStartConfig = async (mode, world) => {
-    const { config } = await generateGameConfig(world.prompt, () => {}, { mode });
+    const { config } = await generateGameConfig(world.prompt, () => {}, { mode, director:false });
     config.difficulty = getRandomDifficulty();
     applyDifficulty(config, mode);
     if (config.gameType === 'platformer') {

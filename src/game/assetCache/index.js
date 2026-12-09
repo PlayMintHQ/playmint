@@ -775,7 +775,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
             reason: 'exact hit with characters drawn before today\'s checks'
           });
           return {
-            config: { ...artOnlyConfig(entry.config), gameId: redrawn.gameId, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+            config: { ...artOnlyConfig(entry.config), ...config, gameId: redrawn.gameId, sourcePrompt: userPrompt || config.sourcePrompt || entry.sourcePrompt || '', dynamicAssetUrls: true },
             preloadedImages: redrawn.preloadedImages,
             assetMeta: redrawn.assetMeta,
             fromCache: true
@@ -797,7 +797,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         };
         bumpStats('exact');
         return {
-          config: { ...artOnlyConfig(entry.config), gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+          config: { ...artOnlyConfig(entry.config), ...config, gameId: entry.id, sourcePrompt: userPrompt || config.sourcePrompt || entry.sourcePrompt || '', dynamicAssetUrls: true },
           preloadedImages,
           assetMeta,
           fromCache: true

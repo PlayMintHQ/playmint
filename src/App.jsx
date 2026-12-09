@@ -8,6 +8,7 @@ import BetaShell from './components/BetaShell';
 import { ProfilePage, PricingPage, AboutPage } from './components/BaselinePages';
 import { GAME_PRESETS } from './gameConfig';
 import { generateGameConfig } from './game/geminiService';
+import { compileDirector, assertDirector } from './game/gameDirector.js';
 import { regenerateAssetSlots, createCancelToken, isGeminiConfigured } from './game/assetPipeline';
 import { generateOrRestoreAssets, forkGameArt, makePromptKey, getGameById, THEME_KEYS, isGuestLimit } from './game/assetCache';
 import { frameImageFromSheet } from './game/assetPipeline/postprocess';
@@ -1306,6 +1307,14 @@ function App() {
     // (no asset generation, no reboot) via the existing update-game-config channel;
     // restyles redraw ONLY the targeted slots and keep everything else.
     if (hasStarted) {
+      const plan = compileDirector(raw,liveParams.gameType);
+      if (plan.unsupported.length) return {applied:false,summary:'Not supported yet: '+plan.unsupported.join(', ')+'. Your game was kept.'};
+      if (Object.keys(plan.changes).length) {
+        const liveKeys=['playerHearts','enemyHearts','actionEnemyCount','enemyAttacks'];
+        if (Object.keys(plan.changes).some(k=>!liveKeys.includes(k))) return {applied:false,summary:'Reward layout changes require creating a new game. Your current game was kept.'};
+        setLiveParams(prev=>({...prev,...plan.changes}));setPresetKey('custom');
+        return {applied:true,summary:plan.recognized.map(r=>r.kind+': '+r.value).join(', ')};
+      }
       const edit = await interpretEditPrompt(liveParams, raw);
       console.log('[App.jsx] Edit interpretation:', edit);
       if (edit.intent === 'tweak') {
@@ -1426,14 +1435,14 @@ function App() {
         // Config is the fast local phase — cap it so asset progress (73+) takes over
         pushProgress(logText, Math.min(progressVal ?? 0, 70));
       }, { mode: hasStarted ? (MODE_FOR_TYPE[liveParams.gameType] || null) : null });
-      const updatedConfig = result.config;
+      const updatedConfig = {...result.config, ...(hasStarted && liveParams.visualProfile ? {visualProfile:liveParams.visualProfile}: {})};
       metrics.mark('config');
       metrics.annotate({ gameType: updatedConfig.gameType });
 
       const gen = await generateOrRestoreAssets({
         config: updatedConfig,
         userPrompt: raw,
-        promptKey: makePromptKey(raw, updatedConfig.gameType),
+        promptKey: makePromptKey(raw, updatedConfig.gameType, updatedConfig.visualProfile),
         cancelToken: token,
         onProgress: (logText, progressVal) => {
           console.log(`[App.jsx Asset Progress] ${progressVal}% - ${logText}`);
@@ -1452,6 +1461,7 @@ function App() {
         throw new Error(`${why} Your current game was kept.`);
       }
 
+      assertDirector(gen.config,result.directorPlan);
       pushProgress('[ENGINE] World gate synchronized! Starting game...', 100);
 
       // Apply — force fresh Phaser instance

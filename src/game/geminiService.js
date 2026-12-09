@@ -1,6 +1,7 @@
 import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils';
 import { generateAssetDirections } from './assetPipeline/promptDesigner';
-import { isGeminiConfigured } from './assetPipeline/providers/geminiImage';
+import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage';
+import { compileDirector, directorPrompt, DIRECTOR_SCHEMA, applyDirector, assertDirector } from './gameDirector.js';
 import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig';
 
 /**
@@ -31,13 +32,19 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     // Determine game mode. A prompt that NAMES its mode wins over a sticky UI
     // selection (the overlay initialises that selection from the running game);
     // otherwise the explicit UI choice overrides the prompt's generic verbs.
-    const resolvedMode = (parsed.modeExplicit && parsed.mode)
-      ? parsed.mode
-      : (options.mode || parsed.mode);
+    const resolvedMode = options.mode || parsed.mode;
     const gameType = resolvedMode === 'action_quest' ? 'platformer'
       : resolvedMode === 'shooter_arena' ? 'shooter'
       : 'runner';
 
+    // One structured text call, never in Cache only / Quick Start.
+    let interpretation = null;
+    let cacheOnly = false; try { cacheOnly = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch {}
+    if (options.director !== false && !cacheOnly && isGeminiConfigured() && promptText?.trim()) {
+      onProgress('[DIRECTOR] Understanding requested gameplay...', 25);
+      try { interpretation = await generateJson({prompt:directorPrompt(promptText,gameType),responseSchema:DIRECTOR_SCHEMA,label:'gameplay-director'}); } catch (e) { console.warn('[Director] Local rules used:',e?.kind || 'provider unavailable'); }
+    }
+    const plan = compileDirector(options.director === false ? '' : promptText,gameType,interpretation);
     // Theme may be null: prompts matching none of the predefined themes get their
     // art direction and title derived from the prompt text itself (no more
     // everything-defaults-to-ice).
@@ -90,7 +97,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     if (parsed.tuningParams.actionWalkSpeed) actionWalkSpeed = parsed.tuningParams.actionWalkSpeed;
     if (parsed.tuningParams.actionJumpHeight) actionJumpHeight = parsed.tuningParams.actionJumpHeight;
     if (parsed.tuningParams.actionGravity) actionGravity = parsed.tuningParams.actionGravity;
-    if (parsed.tuningParams.actionEnemyCount) actionEnemyCount = parsed.tuningParams.actionEnemyCount;
+    if (parsed.tuningParams.actionEnemyCount != null) actionEnemyCount = parsed.tuningParams.actionEnemyCount;
     if (parsed.tuningParams.actionProjectileEnabled) actionProjectileEnabled = parsed.tuningParams.actionProjectileEnabled;
     if (parsed.tuningParams.worldWidth) worldWidth = parsed.tuningParams.worldWidth;
 
@@ -125,6 +132,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     // shortens the interval, it never buys an impossible one.
     obstacleDelay = normalizeRunnerPacing({ obstacleDelay, jumpForce, gravity }).obstacleDelay;
 
+    if (plan.changes.actionEnemyCount != null) actionEnemyCount = plan.changes.actionEnemyCount;
     // Wave/enemy-count scaling for Shooter Arena — analogous to the procedural
     // layout generators below, but shooter waves are computed at runtime by
     // ShooterMode, so this just seeds the starting counts.
@@ -169,7 +177,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     onProgress('[SYSTEM] Compiling asset generation prompts...', 70);
 
     // Compile the final configuration
-    const config = {
+    let config = {
       gameType,
       gameName,
       difficulty,
@@ -218,13 +226,15 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     // failure paths also null it via toStaticThemeConfig.
     config.dynamicAssetUrls = isGeminiConfigured() ? true : null;
 
-    onProgress('[SYSTEM] Local generation complete!', 90);
+    config = assertDirector(applyDirector(config,plan),plan);
+    onProgress('[DIRECTOR] Requested settings validated.', 90);
 
     console.log('[Local Generation] Final config:', config);
 
     return {
       success: true,
       config,
+      directorPlan: plan,
       logs: [`Generated locally: ${gameName} (${theme || 'custom'} theme, difficulty ${difficulty})`]
     };
 
