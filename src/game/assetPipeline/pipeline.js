@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction,sideActorReviewIssue} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
@@ -1014,8 +1014,8 @@ async function generateAssetsInRun({
     outcome.qa = review;
     outcome.facingVerified = !!review && !!spec.qa.facing;
     if(strictSideActor){
-      outcome.sideOrientationVerified=review?.backgroundClean===true&&['right','left','neutral'].includes(review.sideOrientation);
-      outcome.sideOrientationIssue=!review?'missing-verdict':review.backgroundClean!==true?'identity-or-isolation':outcome.sideOrientationVerified?null:'invalid-orientation';
+      outcome.sideOrientationIssue=sideActorReviewIssue(review);
+      outcome.sideOrientationVerified=outcome.sideOrientationIssue===null;
       outcome.facingVerified=outcome.sideOrientationVerified;
     }
     return { img, outcome };
@@ -2073,7 +2073,7 @@ async function generateAssetsInRun({
         if(anchorEnabled&&slot!=='background_far'){
           const refs=refImage?[refImage]:[];
           if(slot==='loot_chest_open'&&preloadedImages.loot_chest){const closed=compactReference(preloadedImages.loot_chest);if(closed){refs.push(closed);sourceInstruction+=' Image '+refs.length+' is the exact closed chest. Open its lid, preserve materials, shape, lock, palette and anchor.';}}
-          if(source?.dataUrl&&!materialOnly&&!isolatedMotionActor){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
+          if(source?.dataUrl&&!materialOnly){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
           if(refs.length)refImage=refs.length===1?refs[0]:refs;
         }
         const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + (materialOnly?'Render only the specified terrain material, using the text art direction. No scenery image reference, no figure, horizon, or repeated landscape.':isolatedMotionActor?'Use the described art style and palette. Create a single isolated game actor without any scenery reference or attached environment. '+(gameType==='shooter'?'Use the exact overhead camera, pointing east.':'Use a fixed side camera facing right, not a front portrait or three-quarter camera.'):referenceInstruction(slot,!!legacyImage,composition,artFamily)) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
@@ -2112,7 +2112,7 @@ async function generateAssetsInRun({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&!materialOnly&&!isolatedMotionActor&&source?.dataUrl) };
+        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&!materialOnly&&source?.dataUrl) };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -2374,7 +2374,8 @@ async function generateAssetsInRun({
       // Cached/static source images must satisfy the same perspective contract.
       const image=drawToCanvas(source,{width:source.naturalWidth||source.width,height:source.naturalHeight||source.height,fit:'stretch'});
       const baseReview=await reviewSprite(image.toDataURL('image/png'),{kind:'side-actor',label:'qa:'+slot+'_source',admission,nativeMatte:true});
-      if(!baseReview||baseReview.backgroundClean!==true||!['right','left','neutral'].includes(baseReview.sideOrientation))throw fail('Source actor camera or isolation unverified','vision-review',!baseReview?'missing-verdict':baseReview.backgroundClean!==true?'identity-or-isolation':'invalid-orientation');
+      const sourceIssue=sideActorReviewIssue(baseReview);
+      if(sourceIssue)throw fail('Source actor camera or isolation unverified','vision-review',sourceIssue);
     }
     const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
     const frames=plan.frames;
