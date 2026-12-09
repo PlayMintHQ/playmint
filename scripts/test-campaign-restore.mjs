@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createRunProgress,stageWaveLimit,campaignLayout,runnerFinishDistance} from '../src/game/progression.js';
+import {compileDirector,applyDirector,validateDirector} from '../src/game/gameDirector.js';
+import {planBoss,bossTuning} from '../src/game/bosses/profile.js';
+import {markerTheme} from '../src/game/modes/levelMarker.js';
+import {readFile} from 'node:fs/promises';
+const q=compileDirector('trois niveaux, cinq cœurs et un boss final','platformer');const c=applyDirector({gameType:'platformer'},q);assert(validateDirector(c,q).ok);assert.equal(createRunProgress(c).levels,3);assert.equal(createRunProgress(c).hearts,5);assert(createRunProgress(c).bossEnabled);assert(!createRunProgress(applyDirector({gameType:'platformer'},compileDirector('sans boss','platformer'))).bossEnabled);
+assert.equal(createRunProgress(applyDirector({gameType:'runner'},compileDirector('runner infini','runner'))).levels,0);assert.equal(createRunProgress(applyDirector({gameType:'runner'},compileDirector('two levels','runner'))).levels,2);assert(runnerFinishDistance(3)>runnerFinishDistance(1));assert.deepEqual([1,2,3].map(s=>stageWaveLimit(s,3,5)),[2,4,5]);
+for(const [id,prompt,gameType] of [['dragon','Medieval kingdom, final boss: a fire dragon','platformer'],['sorcerer','Medieval forest, final boss: a sorcerer','platformer'],['champion','Medieval castle, final boss: an armored champion','platformer'],['robot','Cyberpunk city, final boss: a combat robot','shooter']]){const p=planBoss({gameType,sourcePrompt:prompt,progression:{levels:3}});assert.equal(p.verified?.id,id);assert(bossTuning(p,8).health>bossTuning(p,2).health);const png=await readFile(new URL('../public'+p.asset.url,import.meta.url));assert.equal(png.readUInt32BE(16),p.asset.width);assert.equal(png.readUInt32BE(20),p.asset.height);}
+assert.equal(markerTheme({sourcePrompt:'Samurai in Kyoto'},true),'japan');assert.equal(markerTheme({assetMeta:{tags:['jungle']}},true),'forest');
+const l=[{x:500,y:900,scaleX:2},{x:800,y:920,scaleX:3}];assert.deepEqual(campaignLayout(l,c,2),campaignLayout(l,c,2));assert.equal(campaignLayout(l,c,2)[1].x,800);console.log('Campaign progression, contextual boss catalog, marker themes and asset contracts passed');

@@ -3,7 +3,7 @@ export const normalize=s=>String(s||'').toLowerCase().normalize('NFD').replace(/
 const names={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,sept:7,huit:8,neuf:9,dix:10};
 const num='(\\d+|'+Object.keys(names).join('|')+')';
 const count=s=>/^\d+$/.test(s)?Number(s):names[s];
-const quest=['platformer'],combat=['platformer','shooter'];
+const quest=['platformer'],combat=['platformer','shooter'],campaignModes=['platformer','shooter','runner'];
 const specs={
  playerHearts:{min:1,max:10,modes:combat,label:'player hearts'},
  enemyHearts:{min:1,max:10,modes:quest,label:'enemy hearts'},
@@ -13,8 +13,9 @@ const specs={
  shieldPickups:{bool:true,modes:quest,label:'shield pickups'},
  weaponBoost:{bool:true,modes:quest,label:'temporary power sword'},
  scoreBonus:{bool:true,modes:quest,label:'score bonus gems'},
- levels:{min:1,max:1,modes:quest,label:'multiple levels'},
- boss:{unsupported:true,label:'boss battles'},
+ levels:{min:1,max:3,modes:campaignModes,label:'levels'},
+ boss:{bool:true,modes:combat,label:'boss battles'},
+ finiteRunner:{bool:true,modes:['runner'],label:'finite runner'},
  appearanceChange:{unsupported:true,label:'appearance transformations'},
  weaponSwap:{unsupported:true,label:'custom weapon changes'},
  customAttack:{unsupported:true,label:'custom enemy attack patterns'},
@@ -44,6 +45,9 @@ export function localRequests(prompt){
  ['scoreBonus',/\b(?:no score bonus|sans bonus de score)\b/,/\b(?:score bonus|bonus de score|collect gems|gem pickups?|gemmes? a (?:ramasser|recuperer)|bonus de points)\b/]
  ];
  for(const [kind,no,yes] of flags){const neg=p.match(no),pos=p.match(yes);if(neg)set(kind,false,neg[0]);else if(pos)set(kind,true,pos[0]);}
+ if(/\b(?:no boss|without (?:a )?boss|sans boss|pas de boss)\b/.test(p))set('boss',false,'no boss');
+ if(/\b(?:endless|infinite runner|runner infini|sans fin)\b/.test(p))set('finiteRunner',false,'endless');
+ else if(/\b(?:finite runner|runner terminable|runner fini|runner finite)\b/.test(p))set('finiteRunner',true,'finite runner');
  const lv=new RegExp('\\b'+num+'\\s*(?:levels?|niveaux?|stages?)\\b').exec(p);if(lv)set('levels',count(lv[1]),lv[0]);
  for(const [kind,re] of [
  ['boss',/\b(?:boss(?: final)?|final boss|boss battle|combat de boss)\b/],
@@ -69,17 +73,22 @@ export function compileDirector(prompt,mode,response=null){
   if(s.bool){if(!['true','false'].includes(r.value)){unsupported.push(s.label+' (unclear value)');continue;}value=r.value==='true';}
   else {value=Number(r.value);if(!/^\d+$/.test(r.value)||!Number.isInteger(value)||value<s.min||value>s.max){unsupported.push(s.label+' ('+s.min+'–'+s.max+' supported)');continue;}}
   recognized.push({kind:r.kind,value});
-  if(r.kind==='enemyCount')changes.actionEnemyCount=value;else if(r.kind!=='levels')changes[r.kind]=value;
+  if(r.kind==='enemyCount')changes.actionEnemyCount=value;else if(r.kind==='levels')changes.levelCount=value;else if(r.kind==='boss')changes.bossEnabled=value;else if(r.kind==='finiteRunner')changes.runnerFormat=value?'finite':'endless';else changes[r.kind]=value;
  }
+ if(mode==='runner'&&changes.levelCount!=null){if(changes.runnerFormat==='endless')unsupported.push('endless runner with a finite level count');else changes.runnerFormat='finite';}
  return {version:1,mode,source:response?'gemini+rules':'rules',recognized,changes,unsupported:[...new Set(unsupported)]};
 }
 export function applyDirector(config,plan){
  const fields=config.gameType==='platformer'?defaults:config.gameType==='shooter'?{playerHearts:3}:{};
- return {...config,...fields,...plan.changes,directorVersion:1};
+ const next={...config,...fields,...plan.changes,directorVersion:2};
+ const finite=next.gameType==='runner'&&next.runnerFormat==='finite';
+ const campaign=finite||combat.includes(next.gameType);
+ return {...next,progression:{levels:campaign?(next.levelCount??3):0}};
 }
 export function validateDirector(config,plan){
  const missing=Object.entries(plan.changes).filter(([k,v])=>config[k]!==v).map(([k])=>k);
  if(config.gameType!==plan.mode)missing.push('selected game mode');
+ if(plan.changes.levelCount!=null&&config.progression?.levels!==plan.changes.levelCount)missing.push('campaign level count');
  if(config.gameType==='platformer' && Array.isArray(config.layoutArray)){
   const placed=new Set(planQuestRewards(config.layoutArray,config,64).map(r=>r.type));
   for(const [field,type] of [['heartPickups','heart'],['shieldPickups','shield'],['weaponBoost','melee'],['scoreBonus','gem']])if(plan.changes[field]===true&&!placed.has(type))missing.push(field+' placement');

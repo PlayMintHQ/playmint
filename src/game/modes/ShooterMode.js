@@ -1,3 +1,5 @@
+import ArenaBoss from './ArenaBoss.js';
+import { stageWaveLimit } from '../progression.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -59,6 +61,7 @@ export default class ShooterMode extends BaseMode {
     this.worldHeight = cfg.worldHeight || 1500;
 
     this.currentWave = 0;
+    this.boss=null;
     this.fireCooldown = 0;
     // One-shot trigger flags (a press, or the scene's click flag) plus the
     // HELD state of the on-screen fire button — holding repeats at fireRate,
@@ -450,6 +453,7 @@ export default class ShooterMode extends BaseMode {
     }
   }
 
+  createEnemy(x,y){const scene=this.scene;const key=scene.gameConfig.dynamicAssetUrls&&scene.textures.exists('dyn_enemy')?'dyn_enemy':scene.textures.exists('topdown_enemy')?'topdown_enemy':'dude';const e=this.enemies.create(x,y,key);e.setScale(50/Math.max(1,e.height));e.body.setAllowGravity(false).setSize(e.width,e.height);e.health=3;return e;}
   // Places enemies at randomized points on the arena perimeter, clear of the
   // camera's current framing, clamped inside the world bounds.
   spawnWave() {
@@ -576,6 +580,7 @@ export default class ShooterMode extends BaseMode {
     this.refreshNav(player, time);
     const enemies = this.enemies.getChildren().filter((e) => e && e.active && !e._dying);
     for (const enemy of enemies) {
+      if(enemy===this.boss?.fighter){this.boss.update(time,delta);continue;}
       const b = enemy.body;
       if (!b) continue;
       let tx = player.x, ty = player.y;
@@ -677,11 +682,12 @@ export default class ShooterMode extends BaseMode {
 
     // Wave clear / win condition.
     if (this.enemies.countActive(true) === 0) {
-      if (this.currentWave < this.waveCount) {
-        this.spawnWave();
-      } else if (scene.winGame) {
-        scene.winGame();
-      }
+      if(this.boss){scene.winGame();return;}
+      const p=scene.progress;
+      if(p.levels&&p.stage<p.levels&&this.currentWave>=stageWaveLimit(p.stage,p.levels,this.waveCount)){scene.completeStage(()=>this.spawnWave());}
+      else if(this.currentWave<this.waveCount)this.spawnWave();
+      else if(p.bossEnabled)this.boss=new ArenaBoss(this);
+      else scene.winGame();
     }
   }
 
@@ -787,6 +793,7 @@ export default class ShooterMode extends BaseMode {
     const { scene } = this;
 
     enemy.health -= 1;
+    const isBoss=enemy===this.boss?.fighter;if(isBoss)this.boss.publish();
     this.awardScore(10);
 
     if (enemy.health <= 0) {
@@ -795,9 +802,11 @@ export default class ShooterMode extends BaseMode {
 
       scene.fx?.enemyKilled(enemy, 100);
       scene.fx?.hitstop(60);
+      if(isBoss)this.boss.finish();
       if (enemy.scene) enemy.destroy();
 
       this.awardScore(100);
+      if(isBoss)scene.winGame();
     } else {
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);

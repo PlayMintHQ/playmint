@@ -23,6 +23,8 @@ const HudHeader = ({
   onAudioSettingsChange,
 }) => {
   const [health,setHealth]=useState(()=>window.__PM_COMBAT_HEALTH||null);
+  const [campaign,setCampaign]=useState(()=>window.__PM_CAMPAIGN||null);
+  useEffect(()=>{const update=e=>setCampaign(e.detail);window.addEventListener('pm-campaign',update);setCampaign(window.__PM_CAMPAIGN||null);return()=>window.removeEventListener('pm-campaign',update);},[]);
   useEffect(()=>{const update=e=>setHealth(e.detail);window.addEventListener('pm-combat-health',update);setHealth(window.__PM_COMBAT_HEALTH||null);return()=>window.removeEventListener('pm-combat-health',update);},[]);
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
@@ -132,6 +134,8 @@ const HudHeader = ({
         {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>{liveParams.assetMeta?.visualRevision === 'adv3' ? 'Advanced · HD' : 'Advanced · legacy'}</span>}
         {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline" style={{fontSize:12,padding:'4px 10px',minHeight:32}} onClick={onEditPrompt}><IconEdit /> Quick Edit</button>}
       </div>
+      {campaign?.levels>0&&<div role="status" style={{fontSize:12,padding:'2px 8px',color:'#b8e4d8'}}>{liveParams.gameType==='shooter'?'Stage':'Level'} {campaign.stage}/{campaign.levels}{campaign.completed?' · Complete':''}</div>}
+      {campaign?.boss&&<div role="status" style={{padding:'2px 8px',fontSize:12,color:'#ffd5ab'}}>{campaign.boss.name} · {Math.max(0,campaign.boss.hearts)}/{campaign.boss.max} <progress value={Math.max(0,campaign.boss.hearts)} max={campaign.boss.max}/>{campaign.boss.notice&&<small> · {campaign.boss.notice}</small>}</div>}
       {/* Mobile title row: shown below the icon bar on small screens */}
       {liveParams.gameName && (
         <div className="hud-header__title hud-header__title--mobile">

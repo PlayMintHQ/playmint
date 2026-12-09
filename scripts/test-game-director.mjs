@@ -6,12 +6,12 @@ assert.equal(p.changes.playerHearts,5);assert.equal(p.changes.actionEnemyCount,0
 let c=applyDirector({gameType:'platformer'},p);assert(validateDirector(c,p).ok);assert(!validateDirector({...c,playerHearts:3},p).ok);
 p=q('Un samouraï avec cinq cœurs, ennemis avec deux cœurs et ennemis qui attaquent, cœurs à récupérer');assert.equal(p.changes.playerHearts,5);assert.equal(p.changes.enemyHearts,2);assert.equal(p.changes.enemyAttacks,true);
 assert.equal(q('no enemies').changes.actionEnemyCount,0);assert.equal(q('sans bouclier').changes.shieldPickups,false);
-assert(q('three levels and a final boss').unsupported.length===2);assert(q('change appearance').unsupported.length===1);assert(q('five hearts','runner').unsupported.length===1);
+assert.equal(q('three levels and a final boss').unsupported.length,0);assert.equal(q('four levels').unsupported.length,1);assert(q('change appearance').unsupported.length===1);assert(q('five hearts','runner').unsupported.length===1);
 assert(q('11 hearts').unsupported.length===1);assert(q('Enemies shoot lasers').unsupported.length===1);
 assert.equal(q('Tokyo city','platformer',{requests:[{kind:'playerHearts',value:'9',evidence:'not in prompt'}]}).changes.playerHearts,undefined);
 assert.equal(q('five hearts','platformer',{requests:[{kind:'playerHearts',value:'8',evidence:'five hearts'}]}).changes.playerHearts,5);
 assert.equal(q('start with a full life meter of seven units','platformer',{requests:[{kind:'playerHearts',value:'7',evidence:'full life meter of seven units'}]}).changes.playerHearts,7);
-assert.throws(()=>assertDirector({},q('three levels')));
+assert.throws(()=>assertDirector({},q('four levels')));
 let h=initialHealth({playerHearts:5});let d=receiveDamage(h,0);assert.equal(d.state.hearts,4);assert(!receiveDamage(d.state,300).hit);h=rewardHealth(d.state);assert.equal(h.hearts,5);assert.equal(adjustHealth(h,2).hearts,2);
 d=receiveDamage({...h,shield:true},1000);assert(d.absorbed);assert.equal(d.state.hearts,5);assert(receiveDamage({...h,hearts:1},1000).dead);
 let a=questAttackStep({phase:'patrol',until:0},0,true);assert.equal(a.phase,'windup');assert(!questAttackStep(a,200,true).strike);a=questAttackStep(a,420,true);assert(a.strike);assert(!questAttackStep(a,500,true).strike);assert(!questAttackStep({phase:'windup',until:420},420,false).strike);assert.equal(questAttackStep(a,500,true,false).phase,'patrol');

@@ -1,3 +1,5 @@
+import { createLevelMarker } from './levelMarker.js';
+import { runnerFinishDistance } from '../progression.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import { normalizeRunnerPacing } from '../../game/promptUtils';
@@ -46,6 +48,7 @@ export default class RunnerMode extends BaseMode {
     // scene.restart(), so a retry gets to report its own config.
     this.timingWarned = false;
     this._spawnedAny = false;
+    this.distance=0;this.finishMarker=null;this.finishDistance=this.scene.progress?.levels?runnerFinishDistance(this.scene.progress.stage):0;
   }
 
   create() {
@@ -366,6 +369,7 @@ export default class RunnerMode extends BaseMode {
 
     // Progressive speed
     this.runSpeed += this.scene.gameConfig.speedIncrement || 0.05;
+    if(this.finishDistance&&this._collisionsEnabled){this.distance+=this.runSpeed*delta/1000;const remaining=this.finishDistance-this.distance;const x=player.x+Math.max(0,remaining);if(!this.finishMarker&&x<=this.nextSpawnX()){this.obstacleTimer?.remove();this.obstacleTimer=null;this.finishMarker=createLevelMarker(this.scene,x,this.scene.floor.body.top,'finish');}if(this.finishMarker)this.finishMarker.x=x;if(remaining<=0)this.scene.completeStage();}
   }
 
   jump() {

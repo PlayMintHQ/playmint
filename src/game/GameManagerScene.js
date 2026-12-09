@@ -1,3 +1,5 @@
+import { createRunProgress, campaignLayout } from './progression.js';
+import { planBoss } from './bosses/profile.js';
 import Phaser from 'phaser';
 
 let sceneBootCount = 0;
@@ -29,6 +31,8 @@ export default class GameManagerScene extends Phaser.Scene {
     // unaffected. Do NOT use <base href> instead: it would retarget App's
     // relative '#config=' replaceState.
     this.load.setPath('/');
+    const bossAsset=this.contextualBoss?.asset;
+    if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossAsset.url);
 
     // Configure Phaser loader to handle cross-origin image requests
     this.load.crossOrigin = 'anonymous';
@@ -126,6 +130,12 @@ export default class GameManagerScene extends Phaser.Scene {
       ...data
     };
 
+    const continuation=this.pendingCampaign;this.pendingCampaign=null;
+    this.progress=continuation?.progress||createRunProgress(this.gameConfig);
+    this.campaignContinuation=continuation;
+    this.stageComplete=false;this.bossVitals=null;
+    this.contextualBoss=planBoss(this.gameConfig);
+    if(this.gameConfig.gameType==='platformer'&&this.progress.stage>1)this.gameConfig={...this.gameConfig,layoutArray:campaignLayout(this.gameConfig.layoutArray,this.gameConfig,this.progress.stage)};
     // Register preloaded HTML images into Phaser's Texture Manager
     const preloaded = this.gameConfig?.preloadedImages;
     if (preloaded) {
@@ -223,11 +233,13 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.isGameOver = false;
-    this.combatHealth = ['platformer','shooter'].includes(this.gameConfig.gameType) ? initialHealth(this.gameConfig) : null;
+    this.combatHealth = ['platformer','shooter'].includes(this.gameConfig.gameType) ? (this.campaignContinuation?.health ? {...this.campaignContinuation.health,invulnerableUntil:0} : initialHealth({...this.gameConfig,playerHearts:this.progress.maxHearts})) : null;
     this.publishHealth();
     this.deathCause = null;
     window.dispatchEvent(new CustomEvent('game-reset'));
-    this.score = 0;
+    this.score = this.campaignContinuation?.score??0;
+    this.campaignContinuation=null;
+    this.publishCampaign();
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
     this.activeTheme = getTheme(this.gameConfig.themeKey);
     this.secondaryTheme = this.gameConfig.secondaryThemeKey ? getTheme(this.gameConfig.secondaryThemeKey) : null;
@@ -682,7 +694,7 @@ export default class GameManagerScene extends Phaser.Scene {
         // walking on resume. Pausing drops all held keys.
         this.keyStates = {};
       } else {
-        if (!this.isGameOver) {
+        if (!this.isGameOver && !this.stageComplete) {
           this.physics.resume();
           if (this.scoreTimer) this.scoreTimer.paused = false;
           this.anims.resumeAll();
@@ -1110,6 +1122,15 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
+  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
+  setBossHealth(name,hearts,max,notice=null){this.bossVitals={name,hearts,max,notice};this.publishCampaign();}
+  damagePlayer(cause='hit'){this.hitObstacle(this.player,null,cause);}
+  completeStage(continueInScene=null){
+    if(this.isGameOver||this.stageComplete)return;
+    if(!this.progress.levels||this.progress.stage>=this.progress.levels){this.winGame();return;}
+    this.stageComplete=true;this.physics.pause();if(this.scoreTimer)this.scoreTimer.paused=true;this.audio?.play('waveComplete');this.publishCampaign();
+    this.time.delayedCall(1000,()=>{this.progress.stage++;this.bossVitals=null;if(continueInScene){this.stageComplete=false;this.keyStates={};if(!this.isGamePaused)this.physics.resume();continueInScene();this.publishCampaign();}else{this.pendingCampaign={progress:{...this.progress},score:this.score,health:this.combatHealth};this.scene.restart();}});
+  }
   publishHealth() {
     const detail=this.combatHealth?{hearts:this.combatHealth.hearts,max:this.combatHealth.max,shield:this.combatHealth.shield}:null;
     window.__PM_COMBAT_HEALTH=detail;
@@ -1119,7 +1140,7 @@ export default class GameManagerScene extends Phaser.Scene {
   shieldPlayer() { if(this.combatHealth){this.combatHealth={...this.combatHealth,shield:true};this.publishHealth();} }
   // `cause` is optional: only the shooter's environment deaths pass one.
   hitObstacle(_player, _other, cause = null) {
-    if (this.isGameOver) return;
+    if (this.isGameOver||this.stageComplete) return;
     if (this.combatHealth && !['fall','burn','drown'].includes(cause)) {
       if(this.isGamePaused)return;
       const result=receiveDamage(this.combatHealth,this.time.now);
@@ -1176,7 +1197,7 @@ export default class GameManagerScene extends Phaser.Scene {
     if (window.__PM_SHOULD_PAUSE && !this.isGamePaused && !this.isGameOver) {
       this.togglePauseListener({ detail: { isPaused: true } });
     }
-    if (this.isGameOver || this.isGamePaused) return;
+    if (this.isGameOver || this.isGamePaused || this.stageComplete) return;
 
     // Update parallax backgrounds if enabled
     if (this.parallaxSystem) {
