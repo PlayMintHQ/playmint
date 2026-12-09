@@ -538,6 +538,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   });
 
   const launchAutomaticWorld=async()=>{
+    if(isGenerating||!findGameMode(selectedMode)?.playable)return;
     const token=beginRun();
     setCatalogError('');setPartialReport(null);setFallbackChoice(null);
     setIsGenerating(true);setTransitionPhase('compiling');setPhaserLoaded(false);setProgress(5);
@@ -960,7 +961,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                 <div className="pm-beta-mode-grid">
                   {playableModes.map(({ key, label, desc, art }) => (
                     <button key={key} type="button" className="pm-beta-mode-card" disabled={isGenerating} aria-pressed={selectedMode === key}
-                      onClick={() => { setNeedsMode(false); setModeChoice(key); setCatalogError('');setPartialReport(null); }}>
+                      onClick={() => { setNeedsMode(false); setModeChoice(key); setAutomaticNewArt(false); setCatalogError('');setPartialReport(null); }}>
                       <img src={art} alt="" width="704" height="440" />
                       {selectedMode === key && <span className="pm-beta-mode-check"><IconCheck /></span>}
                       <span className="pm-beta-mode-copy"><strong>{label}</strong><span>{desc}</span></span>
@@ -978,7 +979,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
               </section>
               <form className="pm-beta-prompt" onSubmit={handleGenerate}>
                 {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
-                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
+                {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setAutomaticNewArt(false);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
+                {freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&<section aria-label="Private library test" style={{margin:'12px 0',padding:12,border:'1px solid #786188',borderRadius:12}}><button type="button" className="pm-btn pm-btn-primary" disabled={isGenerating||needsMode||!selectedMode} onClick={e=>{gameAudio.prepare(e.nativeEvent);setAutomaticNewArt(false);launchAutomaticWorld();}}>Play instant library preview — no AI credits</button><small style={{display:'block',marginTop:8}}>Uses the selected mode and style, independently of the description below. Existing candidate artwork only; private test, not publishable.</small></section>}
                 <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
                 <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
                   disabled={isGenerating} placeholder={remixBase ? 'What should change?' : 'Optional: describe your world, or leave blank for an automatic game…'} />
@@ -995,7 +997,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
                 {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
                 {freeCreator&&hybridEnabled&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&!prompt.trim()&&<label className="pm-route__actions"><input type="checkbox" checked={automaticNewArt} disabled={isGenerating} onChange={e=>setAutomaticNewArt(e.target.checked)}/> Invent new artwork with AI (experimental, uses credits)</label>}
-                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&!selectedMode)}><IconRemix /> Generate</button>
+                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&!selectedMode)}><IconRemix /> {freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW?(prompt.trim()||automaticNewArt?'Generate new artwork with AI (experimental)':'Generate'):'Generate'}</button>
               </form>
               {isHome ? (
                 <>
