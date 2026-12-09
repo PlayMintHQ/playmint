@@ -446,3 +446,17 @@ test('articulated Quest cast uses a ready stance for enemy/boss, but keeps playe
  }
  assert.equal(rigReviewPoses(fastActorPlan('runner','player')).length,8);
 });
+
+test('cosmetic action deviations may pass only with all required actions and valid identity and orientation',()=>{
+ const plan=fastActorPlan('runner','player'),opts={allowMinorActionDeviation:true};
+ const minor={sameCharacter:true,correctActions:false,requiredActionsPresent:true,minorActionDeviation:true,orientations:Array(8).fill('right')};
+ assert.equal(actorReviewIssue(minor,plan,false,opts),null);
+ assert.deepEqual(atlasOrientationPlan(minor,plan,opts),Array(8).fill(0));
+ assert.equal(actorReviewIssue(minor,plan),'action-mismatch');
+ assert.equal(atlasOrientationPlan(minor,plan),null);
+ for(const change of [{requiredActionsPresent:false},{requiredActionsPresent:undefined},{minorActionDeviation:false},{minorActionDeviation:undefined},{sameCharacter:false},{orientations:Array(8).fill('invalid')},{orientations:['right']}]){
+  const v={...minor,...change};assert.notEqual(actorReviewIssue(v,plan,false,opts),null);assert.equal(atlasOrientationPlan(v,plan,opts),null);
+ }
+ assert.equal(actorReviewIssue(minor,plan,true,opts),'requested-identity');
+ assert.equal(actorReviewIssue(null,plan,false,opts),'missing-verdict');
+});
