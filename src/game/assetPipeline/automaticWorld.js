@@ -51,9 +51,24 @@ export async function generateAutomaticWorld({mode,style,buildConfig,overrides,o
 // The original Quick Start pool supplies ideas, not mandatory artwork.
 // Route the chosen description into the same free-prompt hybrid engine:
 // reuse exact/compatible art if present, purchase missing art if allowed.
+// Curated, original game concepts for NEW automatic creations. The user
+// delegates character selection only when the field is empty. Do not edit
+// explicit user prompts, or retry a refused generation using these concepts.
+const originalWorlds=[
+ ['garden-courier','a sunny botanical garden with stone bridges','a teal adult explorer in a yellow jacket','small clockwork beetles','a large brass garden automaton','gold leaf tokens'],
+ ['orbital-maintenance','a bright orbital research station','a blue maintenance robot with a round helmet','orange inspection drones','a large violet maintenance automaton','energy cells'],
+ ['sandstone-observatory','an ancient sandstone observatory in a golden desert','an adult cartographer in a blue travel outfit','animated stone sentinels','a large turquoise stone guardian','star-shaped gems'],
+ ['cloud-workshop','a floating workshop among white clouds','an adult inventor in a red flight suit','small copper wind-up robots','a large clockwork airship guardian','brass gear tokens'],
+ ['crystal-library','a luminous crystal library with blue arches','a silver service robot with a green visor','violet clockwork spheres','a large amber crystal automaton','glowing crystal tokens'],
+ ['forest-clockworks','a green forest with watermills and wooden bridges','an adult engineer in a purple jacket','small wooden clockwork creatures','a large wooden guardian automaton','silver cog tokens']
+];
 export function automaticPromptOptions(mode){
  const selected=requirePlayableMode(mode);
- return (QUICK_START_WORLDS[viewForMode(selected.key)]||[]).filter(w=>typeof w.prompt==='string'&&w.prompt.trim());
+ if(selected.gameType==='runner')return (QUICK_START_WORLDS[viewForMode(selected.key)]||[]).filter(w=>typeof w.prompt==='string'&&w.prompt.trim());
+ return originalWorlds.map(([id,world,hero,enemies,boss,pickups])=>({
+  id:'original-'+selected.gameType+'-'+id,label:id,
+  prompt:'An original fictional arcade game set in '+world+'. Player: '+hero+'. Opponents: '+enemies+'. Final guardian: '+boss+'. Collect '+pickups+'. '+(selected.gameType==='shooter'?'Use stylized energy projectiles in an overhead arena.':'Explore platforms and use stylized arcade actions.')+' Colorful family-friendly game artwork; no graphic injury or real-world people.'
+ }));
 }
 export function chooseAutomaticPrompt(mode,style,{recent=[],random=Math.random}={}){
  const pool=automaticPromptOptions(mode);
