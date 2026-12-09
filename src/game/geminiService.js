@@ -1,7 +1,7 @@
 import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils';
 import { generateAssetDirections } from './assetPipeline/promptDesigner';
 import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage';
-import { compileDirector, directorPrompt, DIRECTOR_SCHEMA, applyDirector, assertDirector } from './gameDirector.js';
+import { compileDirector, directorPrompt, DIRECTOR_SCHEMA, applyDirector, assertDirector, applyCampaignOptions } from './gameDirector.js';
 import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig';
 
 /**
@@ -44,7 +44,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
       onProgress('[DIRECTOR] Understanding requested gameplay...', 25);
       try { interpretation = await generateJson({prompt:directorPrompt(promptText,gameType),responseSchema:DIRECTOR_SCHEMA,label:'gameplay-director'}); } catch (e) { console.warn('[Director] Local rules used:',e?.kind || 'provider unavailable'); }
     }
-    const plan = compileDirector(options.director === false ? '' : promptText,gameType,interpretation);
+    const plan = applyCampaignOptions(compileDirector(options.director === false ? '' : promptText,gameType,interpretation),options);
     // Theme may be null: prompts matching none of the predefined themes get their
     // art direction and title derived from the prompt text itself (no more
     // everything-defaults-to-ice).

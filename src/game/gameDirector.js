@@ -127,3 +127,14 @@ export function planQuestRewards(layout,cfg,tileWidth=64){
  for(let i=0;i<types.length&&i<slots.length;i++)result.push({...slots[i],type:types[i]});
  return result;
 }
+
+export function applyCampaignOptions(plan,options={}){
+ const changes={...plan.changes},unsupported=[...plan.unsupported];
+ const set=(key,value)=>{if(changes[key]!==undefined&&changes[key]!==value)unsupported.push('conflicting '+key+' in prompt and settings');else changes[key]=value;};
+ if(Number.isInteger(options.levelCount)&&options.levelCount>=1&&options.levelCount<=3)set('levelCount',options.levelCount);
+ if(plan.mode==='runner'){
+  if(['finite','endless'].includes(options.runnerFormat))set('runnerFormat',options.runnerFormat);
+  if(changes.levelCount!==undefined){if(changes.runnerFormat==='endless')unsupported.push('endless runner with a finite level count');else changes.runnerFormat='finite';}
+ }else if(typeof options.bossEnabled==='boolean')set('bossEnabled',options.bossEnabled);
+ return {...plan,changes,unsupported:[...new Set(unsupported)]};
+}

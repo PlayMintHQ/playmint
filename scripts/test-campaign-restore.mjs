@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRunProgress,stageWaveLimit,campaignLayout,runnerFinishDistance} from '../src/game/progression.js';
-import {compileDirector,applyDirector,validateDirector} from '../src/game/gameDirector.js';
+import {compileDirector,applyDirector,validateDirector,applyCampaignOptions} from '../src/game/gameDirector.js';
 import {planBoss,bossTuning} from '../src/game/bosses/profile.js';
 import {markerTheme} from '../src/game/modes/levelMarker.js';
 import {readFile} from 'node:fs/promises';
@@ -9,3 +9,8 @@ assert.equal(createRunProgress(applyDirector({gameType:'runner'},compileDirector
 for(const [id,prompt,gameType] of [['dragon','Medieval kingdom, final boss: a fire dragon','platformer'],['sorcerer','Medieval forest, final boss: a sorcerer','platformer'],['champion','Medieval castle, final boss: an armored champion','platformer'],['robot','Cyberpunk city, final boss: a combat robot','shooter']]){const p=planBoss({gameType,sourcePrompt:prompt,progression:{levels:3}});assert.equal(p.verified?.id,id);assert(bossTuning(p,8).health>bossTuning(p,2).health);const png=await readFile(new URL('../public'+p.asset.url,import.meta.url));assert.equal(png.readUInt32BE(16),p.asset.width);assert.equal(png.readUInt32BE(20),p.asset.height);}
 assert.equal(markerTheme({sourcePrompt:'Samurai in Kyoto'},true),'japan');assert.equal(markerTheme({assetMeta:{tags:['jungle']}},true),'forest');
 const l=[{x:500,y:900,scaleX:2},{x:800,y:920,scaleX:3}];assert.deepEqual(campaignLayout(l,c,2),campaignLayout(l,c,2));assert.equal(campaignLayout(l,c,2)[1].x,800);console.log('Campaign progression, contextual boss catalog, marker themes and asset contracts passed');
+
+import {generateProceduralLayout} from '../src/game/promptUtils.js';
+import {stageRandom} from '../src/game/progression.js';
+const layoutFor=s=>generateProceduralLayout('forest','action_quest',4000,5,{walkSpeed:420,jumpHeight:600,gravity:1500},stageRandom('test',s));
+assert.deepEqual(layoutFor(2),layoutFor(2));assert.notDeepEqual(layoutFor(2),layoutFor(3));assert.equal(applyCampaignOptions(compileDirector('forest','runner'),{levelCount:2}).changes.runnerFormat,'finite');assert(applyCampaignOptions(compileDirector('three levels','platformer'),{levelCount:2}).unsupported.length);assert.equal(applyCampaignOptions(compileDirector('forest','platformer'),{bossEnabled:false}).changes.bossEnabled,false);console.log('Campaign settings and reproducible stage layouts passed');

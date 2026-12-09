@@ -150,6 +150,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [visualProfile, setVisualProfile] = useState("standard");
+  const [campaignLevels,setCampaignLevels]=useState("");
+  const [runnerFormat,setRunnerFormat]=useState("");
+  const [bossChoice,setBossChoice]=useState("");
+  const campaignOptions={levelCount:campaignLevels?Number(campaignLevels):undefined,runnerFormat:runnerFormat||undefined,bossEnabled:bossChoice?bossChoice==="yes":undefined};
   const [transitionPhase, setTransitionPhase] = useState('idle'); // idle | compiling | fading | done
   const [selectedMode, setSelectedMode] = useState(() => {
     if (currentConfig?.gameType && modeKeyMap[currentConfig.gameType]) {
@@ -683,7 +687,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         const result = await generateGameConfig(text, (logText, progressVal) => {
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
-        }, { mode: selectedMode });
+        }, { mode: selectedMode, ...campaignOptions });
         overlayConfig = result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
@@ -754,7 +758,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         console.log(`[ScreenZero Progress Callback] Log: "${logText}", Progress: ${progressVal}%`);
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
-      }, { mode: selectedMode });
+      }, { mode: selectedMode, ...campaignOptions });
       const requestedProfile = remixBase ? null : visualProfile;
       generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile } : result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
@@ -823,7 +827,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // physics, and a random layout seed (shooter cover/hazards) stored in the config
   // so a saved or shared game keeps its arena.
   const buildQuickStartConfig = async (mode, world) => {
-    const { config } = await generateGameConfig(world.prompt, () => {}, { mode, director:false });
+    const { config } = await generateGameConfig(world.prompt, () => {}, { mode, director:false, ...campaignOptions });
     config.difficulty = getRandomDifficulty();
     applyDifficulty(config, mode);
     if (config.gameType === 'platformer') {
@@ -1401,6 +1405,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 {!isOverlay && (
                   <details className="pm-baseline-generation-options">
                     <summary>Generation settings</summary>
+                    <div style={{display:'grid',gap:10,padding:'12px 0'}}>
+                      <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>Levels <select value={campaignLevels} disabled={isGenerating} onChange={e=>setCampaignLevels(e.target.value)}><option value="">Auto / prompt</option><option value="1">1 level</option><option value="2">2 levels</option><option value="3">3 levels</option></select></label>
+                      {(!selectedMode||selectedMode==='standard')&&<label style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>Runner format <select value={runnerFormat} disabled={isGenerating} onChange={e=>setRunnerFormat(e.target.value)}><option value="">Auto / prompt</option><option value="endless">Endless</option><option value="finite">Finite campaign</option></select></label>}
+                      {selectedMode!=='standard'&&<label style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>Final boss <select value={bossChoice} disabled={isGenerating} onChange={e=>setBossChoice(e.target.value)}><option value="">Auto / prompt</option><option value="yes">Enabled</option><option value="no">Disabled</option></select></label>}
+                      <small>Combat defaults to 3 levels with a final boss. Runner is endless unless a finite campaign is requested. Explicit settings must agree with the prompt.</small>
+                    </div>
                     <label className="pm-baseline-cache-option"><input type="checkbox" checked={cacheOnly} disabled={isGenerating} onChange={toggleCacheOnly} /> Cache only — reuse artwork without new AI image generation</label>
                     {(forceFresh || demoMode) && <button className="pm-btn pm-btn-muted" type="button" onClick={() => {
                       try { localStorage.removeItem('PM_FORCE_FRESH'); localStorage.removeItem('PM_DEMO_MODE'); localStorage.removeItem('PM_QUALITY_MODE'); } catch { /* storage unavailable */ }

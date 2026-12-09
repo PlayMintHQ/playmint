@@ -235,6 +235,7 @@ export default class RunnerMode extends BaseMode {
   /** (Re)arms the single pending obstacle-spawn timer. */
   armObstacleTimer(customDelay = null) {
     // Re-arming (a live slider tweak) must not un-pause a timer the pause path froze.
+    if(this.finishMarker||this.scene.stageComplete)return;
     const wasPaused = !!this.obstacleTimer?.paused;
     if (this.obstacleTimer) this.obstacleTimer.remove();
     this.obstacleTimer = this.scene.time.addEvent({
@@ -251,7 +252,7 @@ export default class RunnerMode extends BaseMode {
   }
 
   spawnObstacle() {
-    if (this.scene.isGameOver) return;
+    if (this.scene.isGameOver||this.scene.stageComplete||this.finishMarker) return;
 
     const scale = Phaser.Math.FloatBetween(this.scene.gameConfig.obstacleScaleMin || 0.8, this.scene.gameConfig.obstacleScaleMax || 1.2);
     const spawnX = this.nextSpawnX();

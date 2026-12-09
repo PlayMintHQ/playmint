@@ -1,4 +1,5 @@
-import { createRunProgress, campaignLayout } from './progression.js';
+import { createRunProgress, stageRandom } from './progression.js';
+import { generateProceduralLayout } from './promptUtils.js';
 import { planBoss } from './bosses/profile.js';
 import Phaser from 'phaser';
 
@@ -135,7 +136,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.campaignContinuation=continuation;
     this.stageComplete=false;this.bossVitals=null;
     this.contextualBoss=planBoss(this.gameConfig);
-    if(this.gameConfig.gameType==='platformer'&&this.progress.stage>1)this.gameConfig={...this.gameConfig,layoutArray:campaignLayout(this.gameConfig.layoutArray,this.gameConfig,this.progress.stage)};
+    if(this.gameConfig.gameType==='platformer'&&this.progress.stage>1){const cfg=this.gameConfig;this.gameConfig={...cfg,layoutArray:generateProceduralLayout(cfg.sourcePrompt||'', 'action_quest',cfg.worldWidth||4000,cfg.difficulty||5,{walkSpeed:cfg.actionWalkSpeed,jumpHeight:cfg.actionJumpHeight,gravity:cfg.actionGravity},stageRandom(cfg.layoutSeed||cfg.sourcePrompt||'quest',this.progress.stage))};}
     // Register preloaded HTML images into Phaser's Texture Manager
     const preloaded = this.gameConfig?.preloadedImages;
     if (preloaded) {
