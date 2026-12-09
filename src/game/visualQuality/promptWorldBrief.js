@@ -43,9 +43,9 @@ export function applyPromptWorldBrief(design,prompt){
   const scope='; world as requested: '+String(prompt).slice(0,240)+'; '+brief.era+'; '+brief.exclusions;
   if(isSemanticDesign(design)){
    design.subjects.background_far=preserveSemanticSubject(design,'background_far',brief.scene,'Preserve the exact requested place and period');
-   design.subjects.floor=preserveSemanticSubject(design,'floor',brief.material,'Required terrain material: '+brief.material+'; isolated seamless material only, no characters, objects, horizon, or scene fragments');
+   design.subjects.floor=['coastal-path','ancient-egypt'].includes(brief.id)?brief.material:preserveSemanticSubject(design,'floor',brief.material);
    design.subjects.platform=preserveSemanticSubject(design,'platform',brief.platform);
-   design.subjects.obstacle=preserveSemanticSubject(design,'obstacle',brief.obstacle);
+   design.subjects.obstacle=design.entities?.hazard?preserveSemanticSubject(design,'obstacle',brief.obstacle):['coastal-path','ancient-egypt'].includes(brief.id)?brief.obstacle:preserveSemanticSubject(design,'obstacle',brief.obstacle);
   }else{
    Object.assign(design.subjects,{background_far:brief.scene+scope,floor:brief.material,platform:brief.platform,obstacle:(design.entities?.hazard?design.subjects.obstacle:brief.obstacle)});
    design.styleGuide={...design.styleGuide,colorPalette:brief.palette,accentPalette:brief.accent,styleSummary:'cohesive game artwork matching the requested era and setting'};
@@ -57,12 +57,12 @@ export function applyPromptWorldBrief(design,prompt){
 export function currentPromptWorldPack(entry){
  const brief=promptWorldBrief(entry?.sourcePrompt||entry?.config?.sourcePrompt);
  const direction=entry?.assetMeta?.visualQuality?.direction,time=requestedAtmosphere(entry?.sourcePrompt||entry?.config?.sourcePrompt);
- return (!time||direction?.lighting===ATMOSPHERES[time].lighting)&&(!brief||(direction?.worldBriefRevision===WORLD_BRIEF_REV&&direction.world===brief.id));
+ return (!time||direction?.lighting===ATMOSPHERES[time].lighting)&&(!brief||((direction?.worldBriefRevision===WORLD_BRIEF_REV||direction?.worldBriefRevision===1&&!['coastal-path','ancient-egypt'].includes(brief.id))&&direction.world===brief.id));
 }
 
 // A world name is art direction, not a request for a tiny icon. Preserve the
 // exact user request and semantic scene; don't invent a replacement setting.
 export function fullSceneSubject(subject,prompt){
  const request=String(prompt||'').trim();
- return [String(subject||'').trim(),request?'Exact requested world: '+request.slice(0,600):'', 'Show the requested location and distinctive landmarks as a continuous, grounded environment at architectural or landscape scale; no floating icons, isolated objects, or sprite collage.'].filter(Boolean).join('; ');
+ return [String(subject||'').trim(),request?'Exact requested world: '+request.slice(0,600):'', 'Show the requested location and distinctive landmarks as a continuous, grounded environment at architectural or landscape scale; no floating icons, isolated objects, sprite collage, players, enemies, people, animals, or foreground actors. Depict only the landscape and architecture, never the character described in the request.'].filter(Boolean).join('; ');
 }
