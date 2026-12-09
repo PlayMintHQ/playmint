@@ -11,6 +11,13 @@ import { useAuth } from '../auth/authContext';
 import { IconRemix } from './Icons';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
+const UX_MODE_ART = {
+  standard: ['mode-art-runner.webp', 'Dodge obstacles and keep moving.'],
+  action_quest: ['mode-art-action-quest.webp', 'Explore platforms and fight enemies.'],
+  shooter_arena: ['mode-art-shooter-arena.webp', 'Survive waves in a top-down arena.'],
+};
+const UX_SOON_ART = {rpg:'soon-rpg.webp',empire:'soon-empire.webp',fighting:'soon-fighting.webp',racing:'soon-racing.webp',survival:'soon-survival.webp',simulator:'soon-simulator.webp'};
+
 const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'ass', 'dick', 'pussy', 'cock', 'nigger', 'faggot'];
 
 const AVAILABLE_MODES = [
@@ -886,7 +893,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
 
   return (
-    <div className="pm-screenzero-container" style={{
+    <div className={`pm-screenzero-container ${isOverlay ? "pm-baseline-overlay" : "pm-baseline-home"}`} style={{
       position: 'absolute', inset: 0,
       zIndex: 9999,
       opacity: transitionPhase === 'fading' ? 0 : 1,
@@ -1271,12 +1278,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </div>
                 )}
                 <form onSubmit={handleGenerate}>
-                  <input
-                    type="text"
+                  <textarea
+                    aria-label="Describe your game"
+                    rows={3}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "e.g. 'city runner lava' or 'forest quest'"}
-                    autoFocus
                   />
                   <button
                     type="submit"
@@ -1303,6 +1310,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 <div className="pm-screenzero-modes">
                   <div className="modes-header">
                     <p>Select game mode</p>
+                    <button type="button" className="pm-baseline-auto" aria-pressed={selectedMode === null} disabled={isGenerating} onClick={() => setSelectedMode(null)}>Auto</button>
                     <button
                       type="button"
                       onClick={() => setShowInfoModal(true)}
@@ -1326,9 +1334,11 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                           disabled={isGenerating}
                           onClick={() => setSelectedMode(isActive ? null : mode.key)}
                           className={`mode-bubble playable ${isActive ? 'active' : ''}`}
+                          aria-pressed={isActive}
                         >
-                          <span className="dot" />
-                          {mode.label}
+                          <img src={`/assets/beta/${UX_MODE_ART[mode.key][0]}`} alt="" />
+                          {isActive && <span className="pm-baseline-check" aria-hidden="true">✓</span>}
+                          <span className="pm-baseline-mode-copy"><strong>{mode.label}</strong><span>{UX_MODE_ART[mode.key][1]}</span></span>
                         </button>
                       );
                     })}
@@ -1346,7 +1356,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                         onClick={() => showToast(`${mode.label} is coming soon!`)}
                         className="mode-bubble locked"
                       >
-                        {mode.label}
+                        <span className="pm-baseline-lock-art"><img src={`/assets/beta/${UX_SOON_ART[mode.key]}`} alt="" loading="lazy" /><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+                        <span>{mode.label}</span>
                       </button>
                     ))}
                   </div>
@@ -1358,7 +1369,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     <button
                       key={i}
                       type="button"
-                      onClick={() => handleExampleClick(example)}
+                      onClick={() => setPrompt(example)}
                     >
                       {example}
                     </button>
@@ -1986,6 +1997,50 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
             font-size: 11px;
           }
         }
+
+        /* Port of the beta visual shell, scoped to the historical composer.
+           The world assets and generation handlers are intentionally untouched. */
+        .pm-screenzero-container.pm-baseline-home {padding: 0 0 1.5rem; background: #0c0a16;}
+        .pm-baseline-home > div[style*="position: fixed"], .pm-baseline-home > svg {pointer-events: none;}
+        .pm-baseline-home > div[style*="z-index: 0"], .pm-baseline-home > div[style*="z-index: 1"], .pm-baseline-home > div[style*="z-index: 2"], .pm-baseline-home > svg {visibility:hidden;}
+        .pm-baseline-home .pm-screenzero-main {margin: 0 auto; justify-content: flex-start; padding-top: 70px;}
+        .pm-baseline-home .pm-screenzero-hero {min-height: clamp(210px, 30vw, 350px); margin:0; background:linear-gradient(180deg,#120d2740,#1a092526 50%,#0c0a16 100%),url('/assets/beta/hero-world.webp') center / cover no-repeat;}
+        .pm-baseline-home .pm-screenzero-logo {height:auto !important; width:clamp(228px,40vw,415px); filter:drop-shadow(0 5px 16px #220c3a);}
+        .pm-baseline-home .pm-screenzero-slogan {color:#f6efff !important; opacity:1 !important; text-transform:none !important; font-style:italic; letter-spacing:0 !important;}
+        .pm-baseline-home .pm-screenzero-dock {padding:0 12px 24px; margin-top:-1.1rem;}
+        .pm-screenzero-container .pm-screenzero-content {width:min(100%, 720px);}
+        .pm-screenzero-container .pm-prompt-card {padding:clamp(.65rem,2vw,1.1rem); border:1px solid #7a4d9f; border-radius:18px; background:#100c1beb; box-shadow:0 10px 38px #150b23b0,0 0 22px #a954f327;}
+        .pm-screenzero-container .pm-prompt-card form {grid-template-columns:1fr; gap:.75rem; background:none;border:0;padding:0;}
+        .pm-screenzero-container .pm-prompt-card textarea {display:block;width:100%;box-sizing:border-box;min-height:104px;padding:1rem;resize:vertical;color:#f6efff;line-height:1.5;font:inherit;font-size:1rem;background:#0e0b18;border:1px solid #3a294e;border-radius:11px;}
+        .pm-screenzero-container .pm-prompt-card textarea::placeholder {color:#a89ab9;}
+        .pm-screenzero-container .pm-prompt-card textarea:focus {outline:1px solid #75e6c4;}
+        .pm-screenzero-container .pm-prompt-card button.pm-btn-primary {min-height:52px;border-radius:999px;font-size:1rem;background:linear-gradient(100deg,#59e5c4,#ffdf71);color:#102324;border:0;}
+        .pm-screenzero-container .pm-prompt-card button.pm-btn-outline {display:block;min-height:44px;font-size:.9rem;}
+        .pm-screenzero-container .pm-screenzero-modes {margin-top:1.5rem;text-align:left;}
+        .pm-screenzero-container .modes-header {display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+        .pm-screenzero-container .modes-header p {font-size:1.1rem;text-transform:none;letter-spacing:0;margin:0;color:#f6efff;}
+        .pm-baseline-auto {border:1px solid #413253;border-radius:100px;background:transparent;color:#c7b7d6;padding:.42rem .75rem;min-height:36px;cursor:pointer;margin-left:auto;}
+        .pm-baseline-auto[aria-pressed="true"] {color:#80efd5;border-color:#65bbac;}
+        .pm-screenzero-container .mode-bubbles-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.4rem,2vw,1rem);}
+        .pm-screenzero-container .mode-bubble {position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0;padding:0;text-align:left;border:1px solid #4b365f;border-radius:14px;background:#171124;color:#f6efff;}
+        .pm-screenzero-container .mode-bubble.playable img {width:100%;aspect-ratio:1.6;object-fit:cover;border-radius:13px 13px 0 0;display:block;}
+        .pm-screenzero-container .mode-bubble.playable.active {border-color:#43e9ca;box-shadow:inset 0 0 0 1px #43e9ca,0 0 22px #36d7b12a;background:#111c25;}
+        .pm-baseline-check {position:absolute;right:-.2rem;top:-.3rem;background:#56ebce;color:#111f25;border-radius:100%;display:grid;place-items:center;width:1.5rem;height:1.5rem;font-size:1rem;}
+        .pm-baseline-mode-copy {display:grid;gap:.35rem;padding:.65rem .5rem .85rem;}
+        .pm-baseline-mode-copy strong {font-family:var(--font-heading);font-size:clamp(.85rem,3.3vw,1.16rem);line-height:1.14;}
+        .pm-baseline-mode-copy span {font-size:.8125rem;line-height:1.35;color:#c7b7d6;font-weight:400;}
+        .pm-screenzero-container .section-divider {margin:1.2rem 0 .65rem !important;justify-content:flex-start;}
+        .pm-screenzero-container .section-divider::before,.pm-screenzero-container .section-divider::after {display:none;}
+        .pm-screenzero-container .section-divider span {font-size:1.05rem;text-transform:none;color:#f6efff;padding:0;letter-spacing:0;}
+        .pm-screenzero-container .mode-bubble.locked {border:1px solid #392d4d;background:#161120;opacity:1;overflow:hidden;text-align:center;}
+        .pm-baseline-lock-art {position:relative;}
+        .pm-baseline-lock-art img {display:block;width:100%;aspect-ratio:1.65;object-fit:cover;filter:brightness(.57);}
+        .pm-baseline-lock-art svg {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22px;height:22px;color:#f1e5ff;}
+        .pm-screenzero-container .mode-bubble.locked > span:last-child {padding:.6rem .2rem;font-size:.75rem;color:#ccc1d7;}
+        .pm-screenzero-container .pm-prompt-chips {display:flex;flex-wrap:wrap;gap:.36rem;margin-top:.85rem;justify-content:flex-start;}
+        .pm-screenzero-container .pm-prompt-chips button {min-height:40px;padding:.35rem .7rem;border:1px solid #413253;border-radius:100px;background:transparent;color:#c7b7d6;font-size:.8125rem;cursor:pointer;}
+        @media(min-width:641px){.pm-screenzero-container .soon-row {grid-template-columns:repeat(6,minmax(0,1fr));}}
+        @media(max-width:640px){.pm-baseline-home > div[style*="z-index: 100"] {flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px);gap:5px !important;}.pm-baseline-home .pm-screenzero-main{padding-top:100px;}}
       `}</style>
 
       {/* Info Modal Dialog */}
