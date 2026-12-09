@@ -46,3 +46,19 @@ for(const mode of Object.keys(modes))for(const style of ['retro','illustrated','
   assert.equal(resolveCreationInput(userPrompt,{...base,cacheOnly:true}).text,userPrompt);
  });
 }
+
+test('new automatic combat-mode concepts define original characters, preserve mode and never rewrite explicit input',()=>{
+ for(const mode of ['action_quest','shooter_arena']){
+  const pool=automaticPromptOptions(mode);
+  assert.ok(pool.length>=6);
+  assert.equal(new Set(pool.map(w=>w.id)).size,pool.length);
+  for(const w of pool){
+   assert.match(w.prompt,/original fictional arcade game/);
+   assert.match(w.prompt,/Player: .+\. Opponents: .+\. Final guardian: /);
+   assert.match(w.prompt,/family-friendly game artwork/);
+  }
+  const opts={mode,style:'illustrated',useNativeCatalog:true,aiEnabled:true,pick:()=>pool[0]};
+  assert.equal(resolveCreationInput('',opts).text,pool[0].prompt);
+  assert.deepEqual(resolveCreationInput('My original custom adventure',opts),{text:'My original custom adventure',automatic:null,route:'prompt'});
+ }
+});
