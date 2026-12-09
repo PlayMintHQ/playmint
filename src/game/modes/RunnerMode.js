@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
+import { getLibraryObstacleTexture } from '../assetCache/librarySprites.js';
 import { normalizeRunnerPacing } from '../../game/promptUtils';
 import {
   RUNNER_GRAVITY,
@@ -255,7 +256,8 @@ export default class RunnerMode extends BaseMode {
     this._spawnedAny = true;
 
     const useDynObstacle = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_obstacle');
-    const obstacleTexture = useDynObstacle ? 'dyn_obstacle' : (this.scene.activeTheme?.obstacleTexture || 'crate');
+    const libraryTexture = getLibraryObstacleTexture(this.scene, this.scene.gameConfig.libraryEntity);
+    const obstacleTexture = libraryTexture || (useDynObstacle ? 'dyn_obstacle' : (this.scene.activeTheme?.obstacleTexture || 'crate'));
 
     // Obtain frame dimensions for proper obstacle scaling normalization
     const textureObj = this.scene.textures.get(obstacleTexture);
