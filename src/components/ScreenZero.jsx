@@ -10,6 +10,7 @@ import AccountButton from '../auth/AccountButton';
 import { useAuth } from '../auth/authContext';
 import { IconRemix } from './Icons';
 import { VISUAL_PROFILES } from '../game/visualProfiles.js';
+import { gameAudio } from '../game/audio/index';
 import { remixOverParent, remixPromptFallback } from '../game/remix';
 
 const UX_MODE_ART = {
@@ -348,6 +349,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
 
   const handleGenerate = (e) => {
+    gameAudio.prepare(e?.nativeEvent);
     if (e) e.preventDefault();
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
@@ -355,7 +357,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     processPrompt(prompt).catch(console.error);
   };
 
-  const handleQuickStart = () => {
+  const handleQuickStart = (event) => {
+    gameAudio.prepare(event?.nativeEvent);
     generateRandom("Quick start! Generated a default preset.");
   };
 

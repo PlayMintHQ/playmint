@@ -1,6 +1,7 @@
 import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import AccountButton from '../auth/AccountButton';
+import AudioSettings from './AudioSettings';
 
 const HudHeader = ({
   liveParams,
@@ -18,6 +19,8 @@ const HudHeader = ({
   playerAnimState,
   onRemix,
   onEditPrompt,
+  audioSettingsOpen,
+  onAudioSettingsChange,
 }) => {
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
@@ -115,12 +118,17 @@ const HudHeader = ({
             </button>
           )}
 
-          <button className="pm-btn pm-btn-primary hud-header__icon-btn" onClick={onMenuOpen}>
+          <AudioSettings open={audioSettingsOpen} onOpenChange={onAudioSettingsChange} />
+          <button className="pm-btn pm-btn-primary hud-header__icon-btn" onClick={onMenuOpen} aria-label="Game settings">
             <IconMenu />
           </button>
         </div>
       </div>
 
+      <div style={{display:'flex', alignItems:'center', justifyContent:'flex-end', gap:8, padding:'2px 8px', pointerEvents:'auto'}}>
+        {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>Advanced</span>}
+        {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline" style={{fontSize:12,padding:'4px 10px',minHeight:32}} onClick={onEditPrompt}><IconEdit /> Quick Edit</button>}
+      </div>
       {/* Mobile title row: shown below the icon bar on small screens */}
       {liveParams.gameName && (
         <div className="hud-header__title hud-header__title--mobile">

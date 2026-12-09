@@ -186,6 +186,7 @@ function App() {
   const [fullscreenHint, setFullscreenHint] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
+  const [isAudioSettingsOpen, setIsAudioSettingsOpen] = useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [score, setScore] = useState(0);
   const [isPromptOpen, setIsPromptOpen] = useState(false);
@@ -483,7 +484,7 @@ function App() {
   // progress screen is visible — the game must STAY paused until the edit is
   // applied or cancelled (client report 2026-11-04: typed edits let the run end
   // in Game Over behind the progress screen).
-  const shouldPause = isMenuOpen || isSignInOpen || isQuickEditOpen || !!regenState;
+  const shouldPause = isMenuOpen || isAudioSettingsOpen || isSignInOpen || isQuickEditOpen || !!regenState;
   useEffect(() => {
     window.__PM_SHOULD_PAUSE = shouldPause;
     window.dispatchEvent(new CustomEvent('toggle-pause-game', { detail: { isPaused: shouldPause } }));
@@ -657,6 +658,7 @@ function App() {
   // unconditional exit from that state.
   const leaveRunningGame = () => {
     setHasStarted(false);
+    setIsAudioSettingsOpen(false);
     setIsMenuOpen(false);
     setIsQuickEditOpen(false);
     setIsPromptOpen(false);
@@ -1531,6 +1533,8 @@ function App() {
               onExitFullscreen={handleExitFullscreen}
               onMenuOpen={() => setIsMenuOpen(true)}
               onEditPrompt={() => setIsQuickEditOpen(true)}
+              audioSettingsOpen={isAudioSettingsOpen}
+              onAudioSettingsChange={setIsAudioSettingsOpen}
               onLogoClick={handleGoHome}
               onMyGames={handleGoMyGames}
               onSave={requestSave}

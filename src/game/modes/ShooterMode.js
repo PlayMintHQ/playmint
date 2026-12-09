@@ -770,6 +770,7 @@ export default class ShooterMode extends BaseMode {
     projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
 
     projectile.fireAt(player.x, player.y, targetX, targetY, this.projectileSpeed);
+    this.scene.audio?.play('arenaShot');
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.

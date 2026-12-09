@@ -9,6 +9,9 @@ import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
 import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
+import { gameAudio } from './audio/index';
+import { selectMusic } from './audio/selection';
+import { effectProfile } from './audio/effectProfile.js';
 
 
 export default class GameManagerScene extends Phaser.Scene {
@@ -218,6 +221,11 @@ export default class GameManagerScene extends Phaser.Scene {
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
     this.activeTheme = getTheme(this.gameConfig.themeKey);
     this.secondaryTheme = this.gameConfig.secondaryThemeKey ? getTheme(this.gameConfig.secondaryThemeKey) : null;
+    const usesGeneratedArt = !!this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_bg_far');
+    const track = selectMusic(this.gameConfig, usesGeneratedArt);
+    this.audio = gameAudio.begin(track, !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING), null, effectProfile(this.gameConfig.gameType,track));
+    const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
+    if (window.__GAME_IS_TRANSITIONING) window.addEventListener('transition-complete', onAudioTransitionEnd, {once:true});
 
     // Enable multitouch for mobile controls (movement + jumping)
     this.input.addPointer(2);
@@ -644,6 +652,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.isGamePaused = false;
     this.togglePauseListener = (e) => {
       const isPaused = e.detail.isPaused;
+      this.audio?.setPaused(isPaused || !!window.__GAME_IS_TRANSITIONING);
       if (isPaused) {
         this.physics.pause();
         if (this.scoreTimer) this.scoreTimer.paused = true;
@@ -695,6 +704,11 @@ export default class GameManagerScene extends Phaser.Scene {
     const cleanupScene = () => {
       if (this._cleanedUp) return;
       this._cleanedUp = true;
+      this.events.off('shutdown', cleanupScene);
+      this.events.off('destroy', cleanupScene);
+      window.removeEventListener('transition-complete', onAudioTransitionEnd);
+      this.audio?.dispose();
+      this.audio = null;
       if (this.player) { this.player.destroy(); this.player = null; }
       if (this.floor) { this.floor.destroy(); this.floor = null; }
       window.removeEventListener('keydown', this.domKeyDown);
@@ -1062,6 +1076,7 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   createGameOverUI(isWin, playerTint, scoreBonus) {
+    this.audio?.result(isWin ? 'victory' : 'gameOver');
     if (scoreBonus) {
       this.score += scoreBonus;
       window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
@@ -1098,6 +1113,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // is paused but tweens and the scene clock keep running, so the flash,
     // shake and debris all read. A scene.restart() (the retry path) clears this
     // timer, and the guard covers anything else that resets the run.
+    this.audio?.finish(this.gameConfig.gameType === 'runner' ? 'collision' : 'playerDamage');
     this.fx?.playerHit(this.player);
     this.time.delayedCall(240, () => {
       if (!this.isGameOver) return;
@@ -1113,6 +1129,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.physics.pause();
     this.player.anims.stop();
 
+    this.audio?.finish();
     this.fx?.flash(90, 230, 140, 220);
     this.fx?.burst(this.player.x, this.player.body?.center?.y ?? this.player.y, {
       color: 0x7CFFB2, count: 18, speed: 260, gravityY: 120, scale: 1.2

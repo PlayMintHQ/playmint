@@ -102,6 +102,9 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
         style={{
           width: '100%',
           maxWidth: '520px',
+          maxHeight: '100%',
+          boxSizing: 'border-box',
+          overflowY: 'auto',
           padding: '18px',
           display: 'flex',
           flexDirection: 'column',
