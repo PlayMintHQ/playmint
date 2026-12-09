@@ -1,3 +1,4 @@
+import {aiForestProp} from './rpgAiPack.js';
 import {stageRandom} from '../progression.js';
 import {rpgArt} from './rpgArt.js';
 const BASE={
@@ -113,11 +114,12 @@ export function drawRpgTerrain(scene,plan,stage,width,height,library){
  const layout=roomComposition(plan,stage,width,height),art=rpgArt(plan.art).id,floor=terrain(scene,plan,stage,width,height,library,layout),scenery=[],blockers=[],lights=[];
  const scale=art==='retro'?1:art==='dark'?1.08:1.04;
  for(const a of layout.objects){
-  const prop=library.props[a.slot];if(!prop)continue;
+  const generated=layout.biome==='forest'?aiForestProp(library,a.slot):null;
+  const prop=generated||library.props[a.slot];if(!prop)continue;
   const size=a.size*scale,f=scene.textures.getFrame(prop.key),sc=size/Math.max(f.width,f.height);
   const shadow=scene.add.ellipse(a.x+size*.09,a.y,size*.66,size*.23,0x0c201c,art==='dark'?.50:.31).setDepth(.2);
   const img=scene.add.image(a.x,a.y,prop.key).setOrigin(.5,.83).setScale(sc).setDepth(1+a.y/height*2);
-  if(art==='dark')img.setTint(0x9db5bd);else if(art==='cinematic')img.setTint(0xffddb5);
+  if(!generated){if(art==='dark')img.setTint(0x9db5bd);else if(art==='cinematic')img.setTint(0xffddb5);}
   scenery.push(shadow,img);
   if(a.kind==='building'&&stage===1&&!['city','space'].includes(layout.biome)){
    // Footprint only, not the overhanging roof. Keep the main road clear.

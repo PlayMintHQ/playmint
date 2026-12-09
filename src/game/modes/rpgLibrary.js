@@ -1,3 +1,4 @@
+import {loadRpgAiPack} from './rpgAiPack.js';
 // RPG adapter for PlayMint's pinned contextual source library.
 // Asset bytes and source manifests come from feat/contextual-world-details.
 // No provider calls; no remote Blob mutations.
@@ -24,7 +25,7 @@ export const getRpgLibrary=c=>ready.get(keyFor(c));
 export async function prepareRpgLibrary(config,onProgress){
  const key=keyFor(config);if(ready.has(key))return ready.get(key);
  const p=config.rpg||{role:'warrior',regions:[config.themeKey||'forest'],bossKind:'champion'};
- const result={art:p.art||'retro',actors:{},grounds:{},props:{},report:{library:[],fallback:[],providerCalls:0}};
+ const result={art:p.art||'retro',actors:{},grounds:{},props:{},aiProps:{},report:{library:[],fallback:[],providerCalls:0,aiPack:'not-available'}};
  const add=async(group,slot,record,png,qualification='compatible-preview-candidate')=>{try{const a=await decode(record,png);result[group][slot]={...a,qualification};result.report.library=result.report.library.filter(x=>x.slot!==slot);result.report.library.push({slot,id:record.id||record.key||record.path||record.sha256.slice(0,12),qualification});}catch(e){result.report.fallback.push({slot,reason:e.message});}};
  onProgress?.('[RPG LIBRARY] Resolving compatible top-down assets',78);
  let advanced={records:[]},manifest=null,legacy={},world={};
@@ -95,20 +96,27 @@ export async function prepareRpgLibrary(config,onProgress){
     if(r)await add('props',kind+'Tile',r,r.png,'library-surface-material');
   }
  }catch{}
+ // Only forest/village decor is covered by the paid trial. Never apply
+ // its vegetation to desert, cyberpunk or other unrelated biomes.
+ if(biomeKeys.includes('forest')){
+  try{const props=await loadRpgAiPack(p.art||'retro');if(props){result.aiProps=props;result.report.aiPack='cached';for(const [slot,a] of Object.entries(props))result.report.library.push({slot:'ai-'+slot,id:a.rec.id,qualification:a.qualification});}}
+  catch(e){result.report.fallback.push({slot:'aiPack',reason:e.message});}
+  if(result.report.aiPack!=='cached')result.report.fallback.push({slot:'aiPack',reason:'No transferred AI atlas for this style'});
+ }
  ready.set(key,result);
  onProgress?.('[RPG LIBRARY] '+result.report.library.length+' library assets; '+result.report.fallback.length+' unresolved slots; 0 provider calls',95);
  return result;
 }
 export function installRpgLibrary(scene,library){
- if(!library)return {actors:{},grounds:{},props:{}};
- const out={art:library.art||'retro',actors:{},grounds:{},props:{}};
- for(const [group,slots] of Object.entries({actors:library.actors,grounds:library.grounds,props:library.props})){
+ if(!library)return {actors:{},grounds:{},props:{},aiProps:{}};
+ const out={art:library.art||'retro',actors:{},grounds:{},props:{},aiProps:{}};
+ for(const [group,slots] of Object.entries({actors:library.actors,grounds:library.grounds,props:library.props,aiProps:library.aiProps||{}})){
   for(const [slot,a] of Object.entries(slots)){
    const key='pm-rpg-'+group+'-'+slot+'-'+a.rec.sha256.slice(0,12);
    const frames=a.rec.frames||(group==='actors'?a.rec:null);
-   if(!scene.textures.exists(key)){if(frames)scene.textures.addSpriteSheet(key,a.image,{frameWidth:frames.frameWidth,frameHeight:frames.frameHeight});else scene.textures.addImage(key,a.image);}
+   if(!scene.textures.exists(key)){if(frames)scene.textures.addSpriteSheet(key,a.image,{frameWidth:frames.frameWidth,frameHeight:frames.frameHeight});else if(group==='aiProps')scene.textures.addCanvas(key,a.image);else scene.textures.addImage(key,a.image);}
    if(group==='props'&&a.qualification==='environment-bank-preview-decoration')scene.textures.get(key).setFilter(1);
-   if(group==='actors')scene.textures.get(key).setFilter(library.art==='retro'?1:0);
+   if(group==='actors'||group==='aiProps')scene.textures.get(key).setFilter(library.art==='retro'?1:0);
    out[group][slot]={key,frames,qualification:a.qualification};
   }
  }
