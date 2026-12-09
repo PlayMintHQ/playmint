@@ -226,7 +226,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     // failure paths also null it via toStaticThemeConfig.
     config.dynamicAssetUrls = isGeminiConfigured() ? true : null;
 
-    config = assertDirector(applyDirector(config,plan),plan);
+    config = assertDirector(applyDirector({...config,animationRequired:options.director!==false},plan),plan);
     onProgress('[DIRECTOR] Requested settings validated.', 90);
 
     console.log('[Local Generation] Final config:', config);

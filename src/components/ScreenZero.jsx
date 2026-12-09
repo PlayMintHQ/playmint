@@ -709,7 +709,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
-        if (err.directorBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
+        if (err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         if (overlayConfig) {
           failToStatic(
@@ -785,7 +785,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       });
     } catch (err) {
       metrics.mark('assets-failed');
-      if (err.directorBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
+      if (err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
       console.error('[Compilation Error] Game generation or preloading failed:', err);
       if (generatedConfig?.visualProfile === 'advanced') {
         metrics.cancelRun();

@@ -1,3 +1,4 @@
+import { heightOutliers } from '../motionContract.js';
 /**
  * Asset generation pipeline — the single entry point for every generation path
  * (ScreenZero prompt flow, App.jsx prompt flow, CreatorPanel regeneration).
@@ -615,6 +616,11 @@ export function evaluateAndCullCells(cells, gridMeta, runCountOverride = null, {
     if (!bad[i] && ious[i] != null && ious[i] > 0.965) bad[i] = true; // duplicate — keep the first
   }
 
+  // Cull isolated scale outliers before rejecting an otherwise usable sheet.
+  const healthy=cells.slice(0,runCount).map((cell,i)=>({cell,i})).filter(({i})=>!bad[i]);
+  const h=healthy.map(({cell})=>{const b=contentBoundsOf(cell);return b?b.maxY-b.minY+1:0;});
+  const remaining=Math.max(0,maxBadRun-bad.slice(0,runCount).filter((b,i)=>b&&!preBadSet.has(i)).length);
+  for(const k of heightOutliers(h,remaining)){bad[healthy[k].i]=true;geomIssue=geomIssue||'has inconsistent frame sizes';}
   // Only ORGANIC failures (geometry/identity/continuity) count against the
   // cull budget; pre-flagged stains are culled for free (minKept still guards).
   const badRunCount = bad.slice(0, runCount).filter((b, i) => b && !preBadSet.has(i)).length;
@@ -633,7 +639,7 @@ export function evaluateAndCullCells(cells, gridMeta, runCountOverride = null, {
     const b = contentBoundsOf(c);
     return b.maxY - b.minY + 1;
   });
-  if (Math.max(...heights) / Math.min(...heights) > 1.35) return { issue: 'has inconsistent frame sizes' };
+  if (Math.max(...heights) / Math.min(...heights) > 1.35) return { issue: 'has inconsistent frame sizes', badIndices: bad.map((b,i)=>b?i:-1).filter(i=>i>=0) };
 
   const jumpKept = hasJump && !bad[cells.length - 1];
   if (badRunCount === 0 && (!hasJump || jumpKept) && gridMeta) {

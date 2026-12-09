@@ -30,3 +30,6 @@ The creation path now interprets explicit gameplay mechanics via one structured 
 
 ### Automated deployment checks
 npm run test:gameplay runs the Director contract, placement coverage, health/attack state, visual-profile/cache and contextual-audio unit suites. npm run build runs them first via prebuild. No live Gemini, PixelLab or production data calls are made. These checks are configuration and pure-logic checks, not end-to-end rendering or actual sprite animation assessment. Explicit enemy counts are a maximum in the historical platformer spawn system and can be lower for safe placement.
+
+## Motion gate pilot
+New prompt-generated side-view art must contain a structurally valid run strip before fresh or merged art is saved. Exact and matched static-cache hits attempt only the required player-sheet repair; no global cache deletion. Existing saved games remain playable. Isolated height outliers can be culled within the existing cull budget. This is a structure gate, not evidence that arms/legs move convincingly or that attack/jump poses are fully authored; action-specific player and enemy sprite sheets and end-to-end rendering remain required. No provider calls made during development. PixelLab unchanged.

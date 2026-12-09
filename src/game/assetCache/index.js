@@ -1,3 +1,4 @@
+import { requiresMotion, hasRunSheet, assertMotion } from '../motionContract.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
 // Local-first: entries live in IndexedDB (idbBackend.js) keyed by a game id
@@ -344,7 +345,8 @@ export async function auditRestoredArt(preloadedImages, assetMeta) {
 // base entry is never modified). Shared by the matcher's partial reuse and by
 // exact/preset hits whose characters predate ART_REV.
 async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, promptKey, onProgress, cancelToken, t0, matcherCost = null, label, reason = '', tier = 'reuse-partial', awaitServer = false, bailOnFail = false, requireAdvanced = false }) {
-  const regenSlots = [...new Set(slots.map((s) => (s === 'player' && config?.gameType !== 'shooter' ? 'player_sheet' : s)))];
+  const repairMotion=requiresMotion(config)&&!hasRunSheet(entry.assetMeta?.slots?.player,baseImages?.player);
+  const regenSlots = [...new Set([...slots.map((s) => (s === 'player' && config?.gameType !== 'shooter' ? 'player_sheet' : s)),...(repairMotion?['player_sheet']:[])])];
   let regen = null;
   try {
     regen = await regenerateAssetSlots({
@@ -358,7 +360,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
     });
   } catch (err) {
     if (err?.cancelled) throw err;
-    if (requireAdvanced) throw err;
+    if (requireAdvanced || repairMotion) throw err;
     onProgress?.('[CACHE] Redraw failed — reusing the cached art as-is.', null);
   }
   // Quick Start pool: a failed redraw must NEVER be stored under the pool key (it would
@@ -411,6 +413,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
       estUsd: cost.estUsd
     })
   };
+  assertMotion(config,mergedImages,assetMeta);
   bumpStats('reusePartial', cost.estUsd, matcherCost?.estUsd || 0);
   if (!generatedSlots.length) {
     // Nothing new to persist — the base entry is reused as-is.
@@ -550,6 +553,10 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // (Deliberately AFTER the redraw-cost cap — completing a player never
   // disqualifies an otherwise-good match.)
   const isShooterRun = config?.gameType === 'shooter';
+  if (requiresMotion(config)&&!hasRunSheet(entry.assetMeta?.slots?.player,baseImages.player)) {
+    if(cacheOnly||!isGeminiConfigured())return null;
+    if(!slots.includes('player')&&!slots.includes('player_sheet'))slots=[...slots,'player_sheet'];
+  }
   if (!cacheOnly && !isShooterRun && !baseImages.player && !slots.includes('player') && !slots.includes('player_sheet') && isGeminiConfigured()) {
     slots = [...slots, 'player_sheet'];
   }
@@ -588,6 +595,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
         estUsd: cost.estUsd
       })
     };
+    assertMotion(config,audited.preloadedImages,assetMeta);
     bumpStats('reuse', 0, matcherCost?.estUsd || 0);
     return {
       config: { ...config, gameId: entry.id, sourcePrompt: userPrompt, dynamicAssetUrls: true },
@@ -704,7 +712,7 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
   try {
     return await generateAndCache({ config, userPrompt, promptKey, onProgress, cancelToken, t0, extraCost });
   } catch (err) {
-    if (err?.cancelled || config?.visualProfile === 'advanced') throw err;
+    if (err?.cancelled || err?.animationBlocked || config?.visualProfile === 'advanced') throw err;
     console.warn('[AssetCache] Fresh generation failed — using built-in theme art:', err?.message || err);
     return buildFallbackBoot({ config, onProgress, reason: describeFailure(err) });
   }
@@ -722,6 +730,12 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
       const images = await rehydrateEntry(exact, cancelToken);
       const audited = await auditRestoredArt(images, restoredMeta(exact));
       if (!hasAdvancedArt(audited.assetMeta?.slots, config.gameType, audited.preloadedImages)) throw new Error('Cached Advanced textures incomplete.');
+      if(requiresMotion(config)&&(!hasRunSheet(audited.assetMeta?.slots?.player,audited.preloadedImages.player)||audited.assetMeta.audit?.needsRepair)){
+        if(cacheOnly)assertMotion(config,audited.preloadedImages,audited.assetMeta);
+        const fixed=await redrawOverEntry({entry:exact,baseImages:images,slots:['player_sheet'],config,userPrompt,promptKey,onProgress,cancelToken,t0,label:exact.config?.gameName||userPrompt,reason:'repair missing animation'});
+        if(!hasAdvancedArt(fixed.assetMeta?.slots,config.gameType,fixed.preloadedImages))throw new Error('Advanced artwork incomplete after animation repair.');
+        return {config:{...config,gameId:fixed.gameId,dynamicAssetUrls:true},preloadedImages:fixed.preloadedImages,assetMeta:fixed.assetMeta,fromCache:true};
+      }
       backend.touch(exact.id);
       bumpStats('exact');
       onProgress?.('[CACHE] Advanced exact match — reused artwork.', 90);
@@ -764,6 +778,10 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         // drawn before today's sprite checks: redraw just those, persist the fixed
         // set as a NEW entry under the same key (newest access wins next time).
         const stale = cacheOnly || !isGeminiConfigured() ? [] : staleCharacterSlots(entry.assetMeta, rehydrated, config?.gameType);
+        if(requiresMotion(config)&&!hasRunSheet(entry.assetMeta?.slots?.player,rehydrated.player)){
+          if(cacheOnly||!isGeminiConfigured())assertMotion(config,rehydrated,entry.assetMeta);
+          if(!stale.includes('player_sheet'))stale.push('player_sheet');
+        }
         if (!cacheOnly && isGeminiConfigured() && config?.gameType === 'shooter' && !rehydrated.obstacle) stale.push('obstacle');
         if (stale.length) {
           onProgress?.(`[CACHE] Exact match found, but its characters predate today's sprite checks — redrawing: ${stale.join(', ')}`, 78);
@@ -795,6 +813,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
             estUsd: 0
           })
         };
+        assertMotion(config,preloadedImages,assetMeta);
         bumpStats('exact');
         return {
           config: { ...artOnlyConfig(entry.config), ...config, gameId: entry.id, sourcePrompt: userPrompt || config.sourcePrompt || entry.sourcePrompt || '', dynamicAssetUrls: true },
@@ -803,7 +822,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
           fromCache: true
         };
       } catch (err) {
-        if (err?.cancelled) throw err;
+        if (err?.cancelled || err?.animationBlocked) throw err;
         backend.deleteGame(entry.id); // corrupt entry — regenerate below
       }
     } else if (entry) {
@@ -1008,6 +1027,7 @@ export async function generateAndCache({ config, userPrompt = '', promptKey = nu
   const started = t0 ?? performance.now();
   const { preloadedImages, assetMeta } = await generateGameAssets({ config, userPrompt, onProgress, cancelToken, skipSlots });
   if (config?.visualProfile === 'advanced' && !hasAdvancedArt(assetMeta?.slots, config.gameType, preloadedImages)) throw new Error('Advanced artwork incomplete. No Standard artwork was saved as Advanced.');
+  assertMotion(config,preloadedImages,assetMeta);
   timeMark('assets-generated');
   // Run-truth telemetry: every generated slot is provenance-marked, the run cost
   // includes any pre-generation matcher spend, and the run block records timing.

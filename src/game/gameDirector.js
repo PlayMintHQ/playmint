@@ -67,7 +67,7 @@ export function compileDirector(prompt,mode,response=null){
   if(!s.modes.includes(mode)){if(r.value!=='false')unsupported.push(s.label+' in this game mode');continue;}
   let value;
   if(s.bool){if(!['true','false'].includes(r.value)){unsupported.push(s.label+' (unclear value)');continue;}value=r.value==='true';}
-  else {value=Number(r.value);if(!/^\d+$/.test(r.value)||!Number.isInteger(value)||value<s.min||value>s.max){unsupported.push(s.label+' (not available at this value)');continue;}}
+  else {value=Number(r.value);if(!/^\d+$/.test(r.value)||!Number.isInteger(value)||value<s.min||value>s.max){unsupported.push(s.label+' ('+s.min+'–'+s.max+' supported)');continue;}}
   recognized.push({kind:r.kind,value});
   if(r.kind==='enemyCount')changes.actionEnemyCount=value;else if(r.kind!=='levels')changes[r.kind]=value;
  }
