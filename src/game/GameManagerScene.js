@@ -10,6 +10,7 @@ import SpriteAlignmentManager from './SpriteAlignmentManager';
 import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
 import { gameAudio } from './audio/index';
+import { initialHealth, receiveDamage, adjustHealth, rewardHealth } from './gameDirector.js';
 import { selectMusic } from './audio/selection';
 import { effectProfile } from './audio/effectProfile.js';
 
@@ -222,6 +223,8 @@ export default class GameManagerScene extends Phaser.Scene {
     }
 
     this.isGameOver = false;
+    this.combatHealth = ['platformer','shooter'].includes(this.gameConfig.gameType) ? initialHealth(this.gameConfig) : null;
+    this.publishHealth();
     this.deathCause = null;
     window.dispatchEvent(new CustomEvent('game-reset'));
     this.score = 0;
@@ -634,6 +637,7 @@ export default class GameManagerScene extends Phaser.Scene {
         `hasPlayer: ${!!this.player}`);
 
       this.gameConfig = { ...this.gameConfig, ...newConfig };
+      if (!this.isGameOver && this.combatHealth && newConfig.playerHearts !== oldConfig.playerHearts) { this.combatHealth = adjustHealth(this.combatHealth,newConfig.playerHearts); this.publishHealth(); }
       if (this.time.now < this._bootGraceUntil) return;
 
       if (newConfig.gameType !== oldConfig.gameType) {
@@ -1106,10 +1110,28 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
+  publishHealth() {
+    const detail=this.combatHealth?{hearts:this.combatHealth.hearts,max:this.combatHealth.max,shield:this.combatHealth.shield}:null;
+    window.__PM_COMBAT_HEALTH=detail;
+    window.dispatchEvent(new CustomEvent('pm-combat-health',{detail}));
+  }
+  healPlayer() { if(this.combatHealth){this.combatHealth=rewardHealth(this.combatHealth);this.publishHealth();} }
+  shieldPlayer() { if(this.combatHealth){this.combatHealth={...this.combatHealth,shield:true};this.publishHealth();} }
   // `cause` is optional: only the shooter's environment deaths pass one.
   hitObstacle(_player, _other, cause = null) {
     if (this.isGameOver) return;
-
+    if (this.combatHealth && !['fall','burn','drown'].includes(cause)) {
+      if(this.isGamePaused)return;
+      const result=receiveDamage(this.combatHealth,this.time.now);
+      this.combatHealth=result.state; this.publishHealth();
+      if(!result.hit)return;
+      if(!result.dead){
+        this.audio?.play(result.absorbed?'projectileImpact':'playerDamage');
+        this.fx?.playerHit(this.player);
+        if(result.absorbed)this.fx?.popText(this.player.x,this.player.y-40,'Shield absorbed hit','#7ceeff');
+        return;
+      }
+    } else if(this.combatHealth) {this.combatHealth={...this.combatHealth,hearts:0};this.publishHealth();}
     this.isGameOver = true;
     this.deathCause = cause;
 

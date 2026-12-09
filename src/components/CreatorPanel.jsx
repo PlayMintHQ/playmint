@@ -84,8 +84,11 @@ const RunnerControls = ({ liveParams, onSliderChange }) => (
   </>
 );
 
+const HeartsControl=({liveParams,onSliderChange})=><div><label className="pm-label">Player hearts · {liveParams.playerHearts??3}</label><input type="range" className="pm-slider" name="playerHearts" min="1" max="10" step="1" value={liveParams.playerHearts??3} onChange={onSliderChange}/></div>;
 const PlatformerControls = ({ liveParams, onSliderChange }) => (
   <>
+    <HeartsControl liveParams={liveParams} onSliderChange={onSliderChange}/>
+    <div><label className="pm-label">Enemy hearts · {liveParams.enemyHearts??3}</label><input type="range" className="pm-slider" name="enemyHearts" min="1" max="10" step="1" value={liveParams.enemyHearts??3} onChange={onSliderChange}/></div>
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
         <label className="pm-label" style={{ margin: 0 }}>Jump Height</label>
@@ -103,9 +106,9 @@ const PlatformerControls = ({ liveParams, onSliderChange }) => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
         <label className="pm-label" style={{ margin: 0 }}>Enemy Count</label>
-        <span style={{ fontSize: '13px', color: 'var(--pm-accent-teal)', fontWeight: '600' }}>{Math.round(liveParams.actionEnemyCount || 5)}</span>
+        <span style={{ fontSize: '13px', color: 'var(--pm-accent-teal)', fontWeight: '600' }}>{Math.round(liveParams.actionEnemyCount ?? 5)}</span>
       </div>
-      <input type="range" className="pm-slider" name="actionEnemyCount" min="0" max="20" step="1" value={liveParams.actionEnemyCount || 5} onChange={onSliderChange} />
+      <input type="range" className="pm-slider" name="actionEnemyCount" min="0" max="20" step="1" value={liveParams.actionEnemyCount ?? 5} onChange={onSliderChange} />
     </div>
     {/* Temporarily disabled
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
@@ -118,6 +121,7 @@ const PlatformerControls = ({ liveParams, onSliderChange }) => (
 
 const ShooterControls = ({ liveParams, onSliderChange }) => (
   <>
+    <HeartsControl liveParams={liveParams} onSliderChange={onSliderChange}/>
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
         <label className="pm-label" style={{ margin: 0 }}>Move Speed</label>

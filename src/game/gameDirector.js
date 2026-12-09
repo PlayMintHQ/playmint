@@ -102,3 +102,14 @@ export function questAttackStep(state,now,inRange,enabled=true){
  return inRange?{phase:'windup',until:now+420,strike:false}:{phase:'patrol',until:0,strike:false};
 }
 export function rewardTypes(cfg){return [['heart',cfg.heartPickups],['shield',cfg.shieldPickups],['melee',cfg.weaponBoost],['gem',cfg.scoreBonus]].filter(([,on])=>on!==false).map(([type])=>type);}
+
+// Reserve at least one separate reachable-platform position per enabled reward.
+export function planQuestRewards(layout,cfg,tileWidth=128){
+ const types=rewardTypes(cfg), result=[];
+ const candidates=layout.map((p,index)=>({p,index})).filter(({p,index})=>index<layout.length-1 && Number.isFinite(p.x) && Number.isFinite(p.y));
+ const slots=[];
+ for(const {p,index} of candidates){const half=Math.max(0,(p.scaleX*tileWidth-48)/2);slots.push({index,offset:0,enemy:!!p.hasEnemy});for(let d=40;d<=half;d+=40){slots.push({index,offset:-d,enemy:!!p.hasEnemy},{index,offset:d,enemy:!!p.hasEnemy});}}
+ slots.sort((a,b)=>Number(a.enemy)-Number(b.enemy)||Number(a.offset!==0)-Number(b.offset!==0)||a.index-b.index);
+ for(let i=0;i<types.length&&i<slots.length;i++)result.push({...slots[i],type:types[i]});
+ return result;
+}

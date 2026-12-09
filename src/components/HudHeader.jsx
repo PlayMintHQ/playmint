@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect,useState} from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import AccountButton from '../auth/AccountButton';
 import AudioSettings from './AudioSettings';
@@ -22,6 +22,8 @@ const HudHeader = ({
   audioSettingsOpen,
   onAudioSettingsChange,
 }) => {
+  const [health,setHealth]=useState(()=>window.__PM_COMBAT_HEALTH||null);
+  useEffect(()=>{const update=e=>setHealth(e.detail);window.addEventListener('pm-combat-health',update);setHealth(window.__PM_COMBAT_HEALTH||null);return()=>window.removeEventListener('pm-combat-health',update);},[]);
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
       {/* Top row: Logo + Controls (always single line) */}
@@ -126,6 +128,7 @@ const HudHeader = ({
       </div>
 
       <div style={{display:'flex', alignItems:'center', justifyContent:'flex-end', gap:8, padding:'2px 8px', pointerEvents:'auto'}}>
+        {['platformer','shooter'].includes(liveParams.gameType) && health && <span role="status" aria-label={health.hearts+' of '+health.max+' hearts'} style={{color:'#ff688e',fontSize:12,marginRight:'auto'}}>{Array.from({length:Math.min(health.max,10)},(_,i)=>i<health.hearts?'♥':'♡').join('')} {health.hearts}/{health.max}{health.shield?' ◇':''}</span>}
         {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>{liveParams.assetMeta?.visualRevision === 'adv3' ? 'Advanced · HD' : 'Advanced · legacy'}</span>}
         {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline" style={{fontSize:12,padding:'4px 10px',minHeight:32}} onClick={onEditPrompt}><IconEdit /> Quick Edit</button>}
       </div>

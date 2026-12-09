@@ -36,12 +36,10 @@ export function pickupTexture(scene, skin, type) {
   const ctx = tex.context;
   const palette = skins[skin];
   const color = { heart: '#ff688e', shield: palette.ward, gem: palette.gem }[type] || palette.boost;
+  // Transparent silhouette, no opaque collectible card. Shared pixel outline.
   ctx.fillStyle = '#181528';
-  ctx.fillRect(2, 5, 24, 18);
-  ctx.fillRect(5, 2, 18, 24);
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.85;
-  ctx.strokeRect(4.5, 4.5, 19, 19);
+  const outline=icons[type];
+  outline.forEach((row,y)=>[...row].forEach((pixel,x)=>{if(pixel!=='.')ctx.fillRect(5+x*2,13-outline.length+y*2,4,4);}));
   const rows = icons[type];
   ctx.globalAlpha = 1;
   rows.forEach((row, y) => [...row].forEach((pixel, x) => {

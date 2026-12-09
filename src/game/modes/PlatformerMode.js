@@ -3,6 +3,8 @@ import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import MeleeAttack from '../objects/MeleeAttack';
 import { getCornerMargins } from '../uiZones';
+import { healthLimit, questAttackStep, planQuestRewards } from '../gameDirector.js';
+import { lootSkin, pickupTexture } from '../loot/art.js';
 import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../../gameConfig';
 
 export default class PlatformerMode extends BaseMode {
@@ -14,7 +16,7 @@ export default class PlatformerMode extends BaseMode {
     this.gravity = this.scene.gameConfig.actionGravity || theme.gravity || 1500;
     
     // Feature hooks for future combat implementation
-    this.enemyCount = this.scene.gameConfig.actionEnemyCount || 5;
+    this.enemyCount = this.scene.gameConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = this.scene.gameConfig.actionProjectileEnabled || false;
     
     // World width. The CONFIG owns it, not the theme: the level is generated
@@ -46,6 +48,7 @@ export default class PlatformerMode extends BaseMode {
     this.winZone = null;
     this.collectibles = null;
     this.progressMilestones = new Set();
+    this.powerSwordUntil=0;
 
     // Melee cooldown: prevent spamming (ms)
     this.meleeCooldown = 0;
@@ -110,8 +113,15 @@ export default class PlatformerMode extends BaseMode {
 
     this.scene.physics.add.overlap(this.scene.player, this.collectibles, (player, collectible) => {
       if (!collectible || !collectible.active) return;
-      const value = this.scene.gameConfig.coinValue ?? 25;
+      if(this.scene.isGameOver || this.scene.isGamePaused)return;
+      const type=collectible.rewardType;
+      if(type==='heart' && this.scene.combatHealth?.hearts>=this.scene.combatHealth?.max)return;
+      if(type==='heart')this.scene.healPlayer();
+      if(type==='shield')this.scene.shieldPlayer();
+      if(type==='melee')this.powerSwordUntil=this.scene.time.now+15000;
+      const value = type==='gem'?100:type?0:(this.scene.gameConfig.coinValue ?? 25);
       this.scene.fx?.pickup(collectible.x, collectible.y, value);
+      if(type)this.scene.fx?.popText(collectible.x,collectible.y-25,({heart:'+1 heart',shield:'Shield',melee:'Power Sword · 15s',gem:'+100 bonus'})[type],'#adffda');
       this.awardScore(value);
       collectible.destroy();
     });
@@ -130,7 +140,7 @@ export default class PlatformerMode extends BaseMode {
     this.scene.physics.add.overlap(this.meleeAttacks, this.enemies, (atk, enemy) => {
       if (!atk.hasHit) {
         atk.hasHit = true;
-        this.damageEnemy(enemy);
+        this.damageEnemy(enemy,atk.damage || 1);
       }
     });
 
@@ -253,6 +263,8 @@ export default class PlatformerMode extends BaseMode {
     const frameWidth = frame ? frame.width : TILE_W;
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
+    const cfg=this.scene.gameConfig;
+    const rewardPlan=planQuestRewards(layout,cfg,TILE_W);
     layout.forEach((p, index) => {
       const platWidth = p.scaleX * TILE_W;
 
@@ -275,7 +287,7 @@ export default class PlatformerMode extends BaseMode {
         block.hasEnemySpot = true;
       }
 
-      if (!p.hasEnemy && index % 2 === 0) {
+      if (!p.hasEnemy && index % 2 === 0 && !rewardPlan.some(r=>r.index===index)) {
         const collectible = this.collectibles.create(p.x, p.y - 80, collectibleTexture);
         if (collectibleTexture === 'fox') {
           if (this.scene.anims.exists('star_spin')) {
@@ -293,6 +305,16 @@ export default class PlatformerMode extends BaseMode {
         collectible.body.setAllowGravity(false);
       }
 
+      for(const r of rewardPlan.filter(r=>r.index===index)) {
+        const texture=pickupTexture(this.scene,lootSkin(cfg),r.type);
+        const pickup=this.collectibles.create(p.x+r.offset,p.y-80,texture);
+        pickup.rewardType=r.type;
+        const frame=this.scene.textures.get(texture)?.get(0);
+        pickup.setScale(32/Math.max(frame?.width||32,frame?.height||32));
+        pickup.body.setAllowGravity(false);
+        this.scene.tweens.add({targets:pickup,alpha:.72,duration:650,yoyo:true,repeat:-1});
+        pickup.once('destroy',()=>this.scene.tweens.killTweensOf(pickup));
+      }
       // Add win zone on the last block
       if (index === layout.length - 1) {
         this.winZone = this.scene.physics.add.sprite(p.x, p.y - 100, 'crate').setVisible(false);
@@ -367,10 +389,38 @@ export default class PlatformerMode extends BaseMode {
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active) return;
       
+      const cfg=this.scene.gameConfig;
+      const center=player.body.center, ec=enemy.body.center;
+      const close=Math.abs(center.x-ec.x)<=74 && Math.abs(center.y-ec.y)<=58;
+      const prior=enemy.attackState||{phase:'patrol',until:0};
+      const next=questAttackStep(prior,this.scene.time.now,close,cfg.enemyAttacks!==false);
+      enemy.attackState=next;
+      if(next.phase==='windup') {
+        enemy.setVelocityX(0);enemy.setFlipX(center.x<ec.x);
+        if(prior.phase!=='windup'){enemy.setTint(0xffcb78);this.scene.fx?.pulse(enemy,1.08,.88,170);}
+        return;
+      }
+      if(next.phase==='recover') {
+        enemy.setVelocityX(0);
+        if(prior.phase==='windup'){
+          enemy.clearTint();this.scene.fx?.pulse(enemy,1.22,.92,100);
+          this.scene.audio?.play('melee');
+          const x=ec.x+(enemy.flipX?-28:28);
+          if(this.scene.anims.exists('slash_anim')){
+            const swing=this.scene.add.sprite(x,ec.y,'slash_f0').setFlipX(enemy.flipX).setScale(.65).setTint(0xffa66b).setDepth(enemy.depth+1);
+            swing.once('animationcomplete',()=>swing.destroy());swing.play('slash_anim');
+          }
+          this.scene.fx?.burst(x,ec.y,{color:0xffae66,count:5,speed:90,lifespan:150});
+          if(next.strike)this.scene.hitObstacle(player,enemy,'hit');
+        }
+        return;
+      }
+      if(prior.phase!=='patrol'){enemy.clearTint();enemy.setVelocityX(enemy.flipX?-50:50);}
       // Face direction of movement
       if (enemy.body.velocity.x > 0) enemy.setFlipX(false);
       else if (enemy.body.velocity.x < 0) enemy.setFlipX(true);
       
+      if(!enemy.anims?.isPlaying && Math.abs(enemy.body.velocity.x)>5 && time>=(enemy.nextStepAt||0)){enemy.nextStepAt=time+360;this.scene.fx?.pulse(enemy,1.04,.96,100);}
       // Edge detection
       if (enemy.patrolPlatform) {
         const p = enemy.patrolPlatform;
@@ -437,6 +487,7 @@ export default class PlatformerMode extends BaseMode {
     if (!atk) return;   // Pool exhausted – silently skip
 
     const isFacingLeft = this.scene.player.flipX;
+    atk.damage=this.scene.time.now<this.powerSwordUntil?2:1;
     // Place the slash in front of the player. Use the body center — dynamic-asset
     // players have origin (0.5, 1), so player.y is the FEET, not the torso.
     const offsetX = isFacingLeft ? -72 : 72;
@@ -445,6 +496,7 @@ export default class PlatformerMode extends BaseMode {
       this.scene.player.body.center.y,
       isFacingLeft
     );
+    if(atk.damage>1)atk.setTint(0xffce65);else atk.clearTint();
   }
 
   shoot() {
@@ -473,10 +525,9 @@ export default class PlatformerMode extends BaseMode {
     }
   }
 
-  damageEnemy(enemy) {
+  damageEnemy(enemy, damage=1) {
     if (!enemy || !enemy.active || enemy._dying) return;
-    
-    enemy.health -= 1;
+    enemy.health -= damage;
     this.awardScore(10);
     
     if (enemy.health <= 0) {
@@ -507,13 +558,12 @@ export default class PlatformerMode extends BaseMode {
   }
 
   handlePlayerEnemyCollision(player, enemy) {
-    if (enemy._dying) return;
-    this.scene.hitObstacle(player, enemy);
+    // Damage happens at the end of the visible attack windup, not merely on overlap.
   }
 
   onConfigUpdate(newConfig, oldConfig) {
     this.jumpForce = newConfig.actionJumpHeight || 600;
-    this.enemyCount = newConfig.actionEnemyCount || 5;
+    this.enemyCount = newConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = !!newConfig.actionProjectileEnabled;
     this.moveSpeed = newConfig.actionWalkSpeed || ACTION_WALK_SPEED_DEFAULT;
     
@@ -523,7 +573,7 @@ export default class PlatformerMode extends BaseMode {
         this.scene.player.body.setGravityY(this.gravity);
       }
     }
-    if (newConfig.actionEnemyCount !== oldConfig.actionEnemyCount) {
+    if (newConfig.actionEnemyCount !== oldConfig.actionEnemyCount || newConfig.enemyHearts !== oldConfig.enemyHearts) {
       this.refreshEnemies();
     }
     // Level length is a live-editable field (AI editor / share link), and it is
@@ -596,7 +646,8 @@ export default class PlatformerMode extends BaseMode {
       if (corner.right && block.leftEdge > this.worldWidth - corner.right) return;
 
       const enemy = this.enemies.create(block.x, block.y - 40, enemyTexture);
-      enemy.health = 3;
+      enemy.health = healthLimit(this.scene.gameConfig.enemyHearts,3);
+      enemy.attackState={phase:'patrol',until:0};
       enemy.setGravityY(this.gravity);
       
       if (this.scene.gameConfig.dynamicAssetUrls) {
