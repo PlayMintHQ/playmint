@@ -24,6 +24,32 @@ export function motionEvidence(steps,minFrames=3){
  const peak=usable?Math.max(...steps):0;
  return {pass:!!usable&&moving>=Math.ceil(steps.length*.5)&&peak>=.08,moving,peak};
 }
+// Pixel evidence complements silhouette evidence, never replaces the visual
+// identity/action/orientation review. Measure *spatial* RGB changes inside
+// the common opaque region, subtracting global channel shifts (lighting).
+// This catches rotating wheel markings or articulating internal details while
+// rejecting a frozen image or uniform brightness flicker.
+export function internalMotionEvidence(a,b,{alphaMin=64}={}){
+ if(!a||!b||a.length!==b.length||a.length%4!==0||!a.length)return 0;
+ let count=0,sums=[0,0,0];
+ for(let i=0;i<a.length;i+=4)if(a[i+3]>=alphaMin&&b[i+3]>=alphaMin){
+  count++;for(let c=0;c<3;c++)sums[c]+=b[i+c]-a[i+c];
+ }
+ if(count<16)return 0;
+ const means=sums.map(v=>v/count);
+ let changed=0,energy=0;
+ for(let i=0;i<a.length;i+=4)if(a[i+3]>=alphaMin&&b[i+3]>=alphaMin){
+  const d=Math.max(...means.map((v,c)=>Math.abs(b[i+c]-a[i+c]-v)));
+  if(d>=32){changed++;energy+=Math.min(1,d/128);}
+ }
+ if(changed/count<.075)return 0;
+ return Math.min(1,energy/count);
+}
+export function acceptsInternalMotion(subject){
+ // Explicit mechanical/winged motion only. Organic walkers retain the stricter
+ // silhouette rule, so costume flicker cannot make a stationary human walk.
+ return /\b(?:wheel(?:ed|s)?|rolling|tracks|drone|hovering|winged|bird|bat|wings|roues|ailes)\b/i.test(String(subject||''));
+}
 export function validQuestAnimation(frames,minRun=3){
  if(!frames||!Number.isInteger(frames.runFrameCount)||frames.runFrameCount<minRun||
  !Number.isInteger(frames.cols)||!Number.isInteger(frames.rows)||frames.cols<1||frames.rows<1||
