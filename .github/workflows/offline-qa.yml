@@ -1,0 +1,61 @@
+name: Offline Phaser QA
+on:
+  push:
+    branches: [develop/bogdan-baseline-ux]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: offline-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  engine-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run test:gameplay
+      - run: |
+          python3 -m venv .qa-venv
+          .qa-venv/bin/python -m pip install playwright==1.51.0
+          .qa-venv/bin/python -m playwright install --with-deps chromium
+      - name: Run offline real-engine browser checks
+        env:
+          PM_DEV_API: '0'
+          PM_QA_OUTPUT: qa-results
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/pm-qa-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/scripts/qa-fixture.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/scripts/qa-fixture.html >/dev/null
+          .qa-venv/bin/python scripts/test-engine-browser.py
+      - name: Report engine cases
+        if: always()
+        run: |
+          if [ -f qa-results/report.json ]; then
+            echo '### Offline Phaser browser QA' >> "$GITHUB_STEP_SUMMARY"
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          for row in json.load(open('qa-results/report.json')):
+              print(f"- {row['case']}: {row['status']}")
+              if row.get('error'):
+                  print('  - ' + row['error'].splitlines()[0])
+          PY
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: offline-engine-qa
+          path: qa-results/
+          if-no-files-found: ignore
+          retention-days: 7
