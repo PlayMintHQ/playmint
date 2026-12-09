@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction,sideActorReviewIssue} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction,sideActorReviewIssue,fastActorCheckpointKey,verifiedFastActorCheckpoint} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
@@ -33,7 +33,7 @@ import { auditGeneratedSprites, inspectVisualSlot } from '../visualQuality/audit
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SLOT_MODEL, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE, IDLE_POSE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide, renderLocalRigPoses, extractRigArtwork, drawRigConstructionGuide } from './rig';
 import { RIG_GRID,gridRigPrompt,actorLaneCount,guidedRigGeometry } from './rigGridPolicy.js';
-import {localRigEligible,localRigPoses,rigPoseContract,directRigActor} from './localRigPlan.js';
+import {localRigEligible,localRigPoses,rigPoseContract,directRigActor,fastActorMotionRoute} from './localRigPlan.js';
 import { acceptsRunnerSkeleton } from '../visualQuality/animationProfile.js';
 import { animateHeroRun, PixelLabError, createPixelSprite, animatePixelClip, prepareHeroFrame } from './providers/pixellabAnimation';
 import { finishPixellabSheet } from './pixellabRung';
@@ -2368,7 +2368,7 @@ async function generateAssetsInRun({
     const fail=(message,stage='motion-contract',issue=null)=>Object.assign(Error(message),{kind:'animation-quality',slot:slot+'_motion',motionStage:stage,motionIssue:issue});
     if(!plan||(!direct&&!base))throw fail('Missing actor reference');
     if(plan.overhead&&old.topdownIssue)throw fail('Actor reference does not match overhead camera');
-    const source=old.frames&&base?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
+    let source=old.frames&&base?sliceSheetFrames(base,old.frames)[old.frames.idleFrameIndex??0]:base;
     if(!direct&&!source)throw fail('Missing actor idle reference');
     if(!nativeRunner&&!plan.overhead&&old.sideOrientationVerified!==true){
       // Cached/static source images must satisfy the same perspective contract.
@@ -2376,17 +2376,33 @@ async function generateAssetsInRun({
       const baseReview=await reviewSprite(image.toDataURL('image/png'),{kind:'side-actor',label:'qa:'+slot+'_source',admission,nativeMatte:true});
       const sourceIssue=sideActorReviewIssue(baseReview);
       if(sourceIssue)throw fail('Source actor camera or isolation unverified','vision-review',sourceIssue);
+      if(baseReview.sideOrientation==='left')source=await mirrorImage(source);
     }
     const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
     const frames=plan.frames;
     const spec={canvas:plan.canvas,frames,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
     const native=nativeRunner&&slot==='player'&&pixelState.active();
-    // Preserve the known working specialist path. Other styles/modes keep
-    // their own source artwork and use two smaller pose groups.
-    report('[FAST] '+slot+': '+(native?'requesting native run and jump clips':'generating two source-anchored motion groups'));
+    // Decide the strategy from the request and source BEFORE any motion call.
+    // Never switch providers or animation routes after a provider refusal.
+    const route=fastActorMotionRoute(rigOptions(slot),{native});
+    const localRig=route==='source-rig-v1';
+    report('[FAST] '+slot+': '+route);
     const t0=performance.now();
     let raw,processed,transforms,review;
     const actorSubject=rigOptions(slot).subject;
+    const groups=splitActorMotionPlan(plan,{subject:actorSubject});
+    const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
+    const validMotion=(cells,f)=>cells.length===f.cols*f.rows&&cells.every(c=>!!contentBoundsOf(c,{alphaMin:16}))&&moving(cells.slice(0,f.runFrameCount))&&(gameType==='runner'||(moving(f.clips.attack.map(i=>cells[i]))&&1-maskIoU(cells[f.clips.hurt[0]],cells[f.clips.hurt[1]])>=.035));
+    const markReady=()=>{if(slot==='player'&&slots.includes('player_sheet'))doneCount++;if(pendingActionMotion.delete(slot))doneCount++;};
+    let atlasCheckpoint=null;
+    if(!native&&admission&&admission.authorization!==undefined&&source){
+      try{
+        const sourceData=drawToCanvas(source,{width:source.naturalWidth||source.width,height:source.naturalHeight||source.height,fit:'stretch'}).toDataURL('image/png');
+        const payload=fastActorCheckpointKey({revision:ART_REV,mode:gameType,family:artFamily,role:slot,route,subject:actorSubject,source:sourceData,model:runState.modelOverrides[slot]||null});
+        const context=payload&&await recoveryContext(admission.authorization,admission,true);
+        if(context){atlasCheckpoint={context,payload};const saved=await readRecovery(context,payload);if(saved){const image=await loadImage(saved.dataUrl,{timeoutMs:10000});if(verifiedFastActorCheckpoint(saved,image,{revision:ART_REV,mode:gameType,role:slot,route})&&validMotion(sliceSheetFrames(image,saved.meta.frames),saved.meta.frames)){ensureActive();preloadedImages[slot]=image;meta[slot]={...saved.meta,source:'cache',fromCheckpoint:true,motionAttempts:0,motionElapsedMs:0};markReady();gemini.recordExternalCall({kind:'recovered',label:'verified-fast-actor-atlas',model:saved.meta.model,estUsd:0});report('[CACHE] Exact verified '+slot+' atlas recovered.');return;}}}
+      }catch(error){if(error?.cancelled||fatal||runState.skipError)throw error;}
+    }
     const reviewGroup=async(cells,groupPlan,label,requestedActor=null)=>{
       ensureActive();
       const verdict=await reviewFastActorAtlas(cells,source,groupPlan,{admission,label,requestedActor});
@@ -2408,8 +2424,23 @@ async function generateAssetsInRun({
       raw={provider:'pixellab',upstreamProvider:'pixellab',model:'animate-with-text-v3',attempts:2};
       const verified=await reviewGroup(cells,plan,'qa:'+slot+'_motion',actorSubject);
       transforms=verified.orientation;review=verified.verdict;
+    }else if(localRig){
+      if(!groups||!source)throw fail('Missing source for articulated animation');
+      const ref=document.createElement('canvas');ref.width=384;ref.height=384;const ctx=ref.getContext('2d');ctx.fillStyle=chroma==='green'?'#00ff00':'#ff00ff';ctx.fillRect(0,0,384,384);ctx.imageSmoothingEnabled=artFamily!=='retro';const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height,k=Math.min(300/w,300/h);ctx.drawImage(source,(384-w*k)/2,(384-h*k)/2,w*k,h*k);
+      const prompt=gridRigPrompt(chroma)+' Image 2 is a geometry-only construction guide: match its six separate component positions and relative proportions, but use only the character identity and visual style of Image 1. '+qualityStyle(artFamily);
+      raw=await generateSlotImage(slot+'_motion',prompt,seed,report,1,runState,()=>{},[ref.toDataURL('image/png'),drawRigConstructionGuide(chroma).toDataURL('image/png')],{gen:{aspectRatio:RIG_GRID.aspectRatio,model:GEMINI_SLOT_MODEL,imageSize:'1K'}});
+      ensureActive();
+      const extracted=await extractRigArtwork(raw.dataUrl,{chroma});
+      const issue=extracted.issue||guidedRigGeometry(extracted.parts);
+      if(issue)throw fail('Articulated component rejected: '+issue,'rig-parts');
+      const poses=localRigPoses(gameType,plan);
+      if(!rigPoseContract(poses,plan))throw fail('Invalid local rig pose table','rig-poses');
+      const cells=renderLocalRigPoses(extracted.parts,poses,{pixelated:artFamily==='retro'});
+      if(cells.length!==frames.cols*frames.rows||cells.some(c=>!contentBoundsOf(c,{alphaMin:16})))throw fail('Incomplete rendered rig','rig-render');
+      transforms=[];
+      for(const g of groups){const groupPlan={...plan,frames:{cols:g.cols,rows:g.rows},poses:g.poses.map((pose,j)=>'Cell '+(j+1)+': '+pose).join('. ')};const verified=await reviewGroup(cells.slice(g.start,g.start+g.cols*g.rows),groupPlan,'qa:'+slot+'_motion',null);transforms.push(...verified.orientation);}
+      processed={cells};
     }else{
-      const groups=splitActorMotionPlan(plan);
       if(!groups||!source)throw fail('Missing motion group plan or actor reference');
       // The old 128px nearest-neighbour PixelLab reference discarded detail
       // from Illustrated/Cinematic. Use a correctly keyed 384px reference.
@@ -2465,14 +2496,12 @@ async function generateAssetsInRun({
     if(!sheet)throw fail('Missing actor atlas');
     const checked=await inspectVisualSlot(sheet.img,{slot,frames:sheet.frames,direction:{family:artFamily,view:plan.overhead?'topdown':'side'},chroma:native?null:chroma});
     const finalCells=sliceSheetFrames(checked.image,sheet.frames);
-    const moving=clip=>motionEvidence(clip.map((cell,i)=>1-maskIoU(cell,clip[(i+1)%clip.length]))).pass;
     const run=finalCells.slice(0,frames.runFrameCount);
     const f=sheet.frames;
-    if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!moving(run))throw fail('Movement atlas failed pixel-level motion check','pixel-motion');
-    if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static','pixel-motion');
+    if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!validMotion(finalCells,f))throw fail('Movement atlas failed pixel-level motion check','pixel-motion','pixel-motion');
     ensureActive();
     preloadedImages[slot]=checked.image;
-    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':'gemini',baseProvider:old.provider,baseModel:old.model,promptUsed:old.promptUsed||finalPrompts[slot],orientationVerified:true,facingVerified:true,motionVerified:true,requestedActorVerified:native&&review?.matchesRequestedActor===true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:native?'native-runner-v1':'split-atlas-v1',motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':localRig?'local-rig':'gemini',baseProvider:old.provider,baseModel:old.model,promptUsed:old.promptUsed||finalPrompts[slot],orientationVerified:true,facingVerified:true,motionVerified:true,requestedActorVerified:native&&review?.matchesRequestedActor===true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:route,motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
     if(native){
       const checkpoint=await runnerCheckpoint(slot);
@@ -2484,9 +2513,9 @@ async function generateAssetsInRun({
         }catch{/* optional local cache; never retry a paid request */}
       }
     }
+    if(atlasCheckpoint&&!fatal&&!runState.skipError&&!cancelToken?.cancelled){try{const dataUrl=drawToCanvas(checked.image,{width:checked.image.naturalWidth||checked.image.width,height:checked.image.naturalHeight||checked.image.height,fit:'stretch'}).toDataURL('image/png');const saved={revision:ART_REV,dataUrl,meta:meta[slot]};if(verifiedFastActorCheckpoint(saved,checked.image,{revision:ART_REV,mode:gameType,role:slot,route}))await writeRecovery(atlasCheckpoint.context,atlasCheckpoint.payload,saved);}catch{/* optional cache only */}}
     if(direct&&scheduledSlots.includes(slot))doneCount++;
-    if(slot==='player'&&slots.includes('player_sheet'))doneCount++;
-    if(pendingActionMotion.delete(slot))doneCount++;
+    markReady();
     report('[FAST] '+slot+': verified animation atlas ready');
   };
 
