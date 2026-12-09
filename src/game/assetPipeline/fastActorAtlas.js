@@ -41,3 +41,16 @@ export function verifiedMotionPack(mode,images,slots){
  const roles=mode==='runner'?['player']:['platformer','shooter'].includes(mode)?['player','enemy','boss']:[];
  return roles.length>0&&roles.every(role=>reusableVerifiedAtlas(slots?.[role],mode,role,images?.[role]));
 }
+
+// Exact, scoped checkpoint of an already accepted Runner actor. Bind the
+// complete semantic request, art prompt, world anchor and renderer revision.
+// Different character descriptions, scenery references, modes or styles
+// must miss; this is not a fuzzy cross-world character substitution.
+export function nativeRunnerCheckpointKey({mode,family,role,route,revision,creationPrompt,subject,artPrompt,worldReference,libraryReference=null,seed,modelOverride=null}={}){
+ if(mode!=='runner'||family!=='retro'||role!=='player'||route!=='native-runner-v1'||!Number.isSafeInteger(revision)||typeof creationPrompt!=='string'||typeof subject!=='string'||!subject.trim()||typeof artPrompt!=='string'||!artPrompt.trim()||typeof worldReference!=='string'||!worldReference.startsWith('data:image/')||!Number.isFinite(seed))return null;
+ return ['verified-native-runner-atlas-v1',revision,mode,family,role,route,creationPrompt,subject,artPrompt,worldReference,libraryReference,seed,modelOverride];
+}
+export function verifiedRunnerCheckpoint(value,image,revision){
+ const m=value?.meta;
+ return value?.revision===revision&&typeof value.dataUrl==='string'&&value.dataUrl.startsWith('data:image/png;base64,')&&m?.motionRoute==='native-runner-v1'&&m.provider==='pixellab'&&m.motionView==='side'&&m.visualQuality?.status==='pass'&&m.requestedActorVerified===true&&reusableVerifiedAtlas(m,'runner','player',image);
+}

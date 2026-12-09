@@ -2,8 +2,9 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,nativeRunnerCheckpointKey,verifiedRunnerCheckpoint} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
+import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
@@ -2297,6 +2298,36 @@ async function generateAssetsInRun({
   };
 
   const ensureActive=()=>{if(cancelToken?.cancelled)throw cancelledError();if(runState.skipError)throw runState.skipError;if(fatal)throw Object.assign(Error('Artwork run stopped'),{kind:'asset-processing'});};
+  // A scoped checkpoint is consulted before the static sprite request, so
+  // a completed, accepted motion atlas can survive later scene failures.
+  const runnerCheckpoint=async slot=>{
+    if(!nativeRunner||slot!=='player'||!admission||admission.authorization===undefined)return null;
+    const payload=nativeRunnerCheckpointKey({mode:gameType,family:artFamily,role:slot,route:'native-runner-v1',revision:ART_REV,creationPrompt,subject:rigOptions(slot).subject,artPrompt:finalPrompts[slot],worldReference,libraryReference:libraryReferences[slot]?.dataUrl||null,seed,modelOverride:runState.modelOverrides.player});
+    if(!payload)return null;
+    const context=await recoveryContext(admission.authorization,admission,true);
+    return context?{context,payload}:null;
+  };
+  const recoverRunnerAtlas=async slot=>{
+    if(preloadedImages[slot])return false;
+    const checkpoint=await runnerCheckpoint(slot);
+    if(!checkpoint)return false;
+    const saved=await readRecovery(checkpoint.context,checkpoint.payload);
+    if(!saved)return false;
+    try{
+      const image=await loadImage(saved.dataUrl,{timeoutMs:10000});
+      if(!verifiedRunnerCheckpoint(saved,image,ART_REV))return false;
+      const cells=sliceSheetFrames(image,saved.meta.frames);
+      const run=cells.slice(0,saved.meta.frames.runFrameCount);
+      if(cells.some(cell=>!contentBoundsOf(cell,{alphaMin:16}))||!motionEvidence(run.map((cell,i)=>1-maskIoU(cell,run[(i+1)%run.length]))).pass)return false;
+      ensureActive();
+      preloadedImages[slot]=image;
+      meta[slot]={...saved.meta,source:'cache',fromCheckpoint:true,motionAttempts:0,motionElapsedMs:0};
+      doneCount+=scheduledSlots.filter(s=>s===slot||s==='player_sheet').length;
+      gemini.recordExternalCall({kind:'recovered',label:'verified-runner-atlas',model:'animate-with-text-v3',estUsd:0});
+      report('[CACHE] Exact verified Runner animation reused; no new sprite or motion requests.');
+      return true;
+    }catch(error){if(error?.cancelled||fatal)throw error;return false;}
+  };
   const runFastActorAtlas=async slot=>{
     if(reusableVerifiedAtlas(meta[slot],gameType,slot,preloadedImages[slot]))return;
     ensureActive();
@@ -2375,8 +2406,18 @@ async function generateAssetsInRun({
     if(gameType!=='runner'&&(!moving(f.clips.attack.map(i=>finalCells[i]))||1-maskIoU(finalCells[f.clips.hurt[0]],finalCells[f.clips.hurt[1]])<.035))throw fail('Attack or recoil is static');
     ensureActive();
     preloadedImages[slot]=checked.image;
-    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':useLocalRig?'local-rig':'gemini',baseProvider:direct?raw.provider:old.provider,baseModel:direct?raw.model:old.model,promptUsed:old.promptUsed||finalPrompts[slot],...(direct?{directRig:true,attempts:raw.attempts}:{}),orientationVerified:true,facingVerified:true,motionVerified:true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:native?'native-runner-v1':direct?'direct-local-rig-v1':useLocalRig?'local-rig-v1':'combined-atlas-v1',...(useLocalRig?{localRenderMs:processed.localRenderMs,localPoseCount:frames.cols*frames.rows}:{}),motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':useLocalRig?'local-rig':'gemini',baseProvider:direct?raw.provider:old.provider,baseModel:direct?raw.model:old.model,promptUsed:old.promptUsed||finalPrompts[slot],...(direct?{directRig:true,attempts:raw.attempts}:{}),orientationVerified:true,facingVerified:true,motionVerified:true,requestedActorVerified:(direct||native)&&review?.matchesRequestedActor===true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:native?'native-runner-v1':direct?'direct-local-rig-v1':useLocalRig?'local-rig-v1':'combined-atlas-v1',...(useLocalRig?{localRenderMs:processed.localRenderMs,localPoseCount:frames.cols*frames.rows}:{}),motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
+    if(native){
+      const checkpoint=await runnerCheckpoint(slot);
+      if(checkpoint){
+        try{
+          const dataUrl=drawToCanvas(checked.image,{width:checked.image.naturalWidth||checked.image.width,height:checked.image.naturalHeight||checked.image.height,fit:'stretch'}).toDataURL('image/png');
+          const saved={revision:ART_REV,dataUrl,meta:meta[slot]};
+          if(verifiedRunnerCheckpoint(saved,checked.image,ART_REV)&&!cancelToken?.cancelled&&!fatal)await writeRecovery(checkpoint.context,checkpoint.payload,saved);
+        }catch{/* optional local cache; never retry a paid request */}
+      }
+    }
     if(direct&&scheduledSlots.includes(slot))doneCount++;
     if(slot==='player'&&slots.includes('player_sheet'))doneCount++;
     if(pendingActionMotion.delete(slot))doneCount++;
@@ -2505,7 +2546,8 @@ async function generateAssetsInRun({
   const executeSlot=async item=>{
     ensureActive();
     if(runState.skipError)throw runState.skipError;
-    if(fastActors&&(item==='player_sheet'||directRigSlots.has(item)))return; // handled once in the actor authoring stage
+    if(fastActors&&(item==='player_sheet'||directRigSlots.has(item)))return;
+    if(nativeRunner&&item==='player'&&await recoverRunnerAtlas(item))return; // handled once in the actor authoring stage
     if(item==='__props_grid__')await runPropsGrid(activeGrid);
     else await runSlot(item);
     if(runState.skipError&&stopsImageRun(generationFailureCause(runState.skipError)))throw runState.skipError;

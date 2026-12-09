@@ -296,3 +296,20 @@ test('native Runner pilot separates faster base image from native clip provider 
  assert.equal(nativeActorBaseProvider({...o,pixelAvailable:false,nativeRunner:false}),'configured-image');
  assert.equal(nativeRunnerPilot({fastActors:true,pixelActors:true,mode:'runner',family:'retro'}),true);
 });
+
+import {nativeRunnerCheckpointKey,verifiedRunnerCheckpoint} from '../src/game/assetPipeline/fastActorAtlas.js';
+test('exact verified Runner checkpoint includes all semantic, visual and route inputs',()=>{
+ const o={mode:'runner',family:'retro',role:'player',route:'native-runner-v1',revision:20261209,creationPrompt:'runner in green in a park',subject:'green runner',artPrompt:'right-facing pixel art',worldReference:'data:image/jpeg;base64,A',seed:123,libraryReference:null,modelOverride:null};
+ const key=nativeRunnerCheckpointKey(o);assert.ok(key);
+ for(const [k,v] of Object.entries({creationPrompt:'runner in blue',subject:'blue runner',artPrompt:'other art',worldReference:'data:image/jpeg;base64,B',seed:124,revision:20261210,modelOverride:'other-model',libraryReference:'data:image/png;base64,X'}))assert.notDeepEqual(nativeRunnerCheckpointKey({...o,[k]:v}),key);
+ for(const p of [{mode:'platformer'},{family:'illustrated'},{role:'enemy'},{route:'sheet'},{subject:''},{worldReference:null}])assert.equal(nativeRunnerCheckpointKey({...o,...p}),null);
+});
+test('checkpoint requires the exact native route, verified requested character, and real atlas geometry',()=>{
+ const revision=20261209,image={width:512,height:256};
+ const meta={provider:'pixellab',motionRoute:'native-runner-v1',motionView:'side',requestedActorVerified:true,orientationVerified:true,motionVerified:true,visualQuality:{status:'pass'},frames:{cols:4,rows:2,frameWidth:128,frameHeight:128,runFrameCount:6,idleFrameIndex:6,jumpFrameIndex:7}};
+ const value={revision,dataUrl:'data:image/png;base64,AA',meta};
+ assert.equal(verifiedRunnerCheckpoint(value,image,revision),true);
+ assert.equal(verifiedRunnerCheckpoint(value,image,revision+1),false);
+ assert.equal(verifiedRunnerCheckpoint(value,{width:511,height:256},revision),false);
+ for(const patch of [{requestedActorVerified:false},{orientationVerified:false},{provider:'gemini'},{motionRoute:'local-rig-v1'},{visualQuality:{status:'invalid'}}])assert.equal(verifiedRunnerCheckpoint({...value,meta:{...meta,...patch}},image,revision),false);
+});
