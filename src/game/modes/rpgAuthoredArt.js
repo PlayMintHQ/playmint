@@ -157,7 +157,7 @@ export function propMarkup(art,biome,slot){
  else body=rock(s,film,desert,seed);
  return svg(192,192,s,film,body);
 }
-function humanoid(s,film,slot,role,dir,frame){
+function humanoid(s,film,slot,role,dir,frame,tier=0){
  const isHero=slot==='hero',npc=slot==='npc',enemy=slot==='enemy',up=dir==='up',side=dir==='left'||dir==='right',face=dir==='left'?-1:1,walk=[1,2,3,4].includes(frame),attack=frame===5,step=walk?[0,5,0,-5][frame-1]:0,bob=walk?Math.abs(step)*.25:0;
  const robe=isHero?fill('robe'):npc?fill('gold'):fill('clay'),accent=isHero?s.gold:npc?s.roof:s.gem;
  let out='';
@@ -178,8 +178,14 @@ function humanoid(s,film,slot,role,dir,frame){
  body+=path('M79 96 L91 94 L96 103 L89 109 L78 106Z',s.bark,outline,1.2)+path('M80 99 L92 100','none',s.gold,1);
  const arm=attack?group('rotate(-45 92 64)',path('M85 58 Q99 56 103 68 L101 84 Q94 88 88 81Z',robe,outline,sw)+ellipse(96,84,6,5,s.skin,outline,1)):path('M85 58 Q99 56 101 69 L98 84 Q91 88 86 82Z',robe,outline,sw)+ellipse(92,84,6,5,s.skin,outline,1);
  body+=path('M55 59 Q45 55 41 68 L43 '+(82-step*.3)+' Q51 88 57 81Z',robe,outline,sw)+ellipse(49,83-step*.3,6,5,s.skin,outline,1)+arm;
- // Class-specific weapons; no unrelated guns or spaceship sprites.
- if((isHero&&role==='mage')||npc){
+ // Upgrade changes silhouette, not merely a color tint. All 24 frames are rendered.
+ if(isHero&&tier>0&&role==='mage'){
+ const gem=tier===2?'#ffb651':s.gem;body+=group('rotate('+(attack?-24:7)+' 102 83)',path('M104 116 L101 31','none',outline,7)+path('M104 116 L101 31','none',tier===2?s.gold:s.bark,4.8)+path('M84 23 Q87 10 101 7 Q115 10 119 23 L111 40 L101 48 L91 40Z',tier===2?s.gold:s.robe,outline,2)+poly('101,10 113,25 101,41 89,25',gem,outline,1.4)+ellipse(101,24,tier===2?23:17,tier===2?23:17,fill('glow'))+(tier===2?path('M84 24 L76 16 L81 36 M119 24 L127 16 L122 36','none',s.gold,3):''));
+ }else if(isHero&&tier>0&&role==='archer'){
+ body+=path('M100 32 Q135 73 100 117 L107 104 Q124 73 107 44Z',tier===2?s.gold:s.robe,outline,2)+path('M100 32 L100 117','none',s.cloth,1.4)+poly('102,35 113,44 105,53',tier===2?s.gold:s.gem,outline,1)+poly('105,97 113,105 102,115',tier===2?s.gold:s.gem,outline,1);
+ }else if(isHero&&tier>0){
+ body+=group('rotate('+(attack?45:-12)+' 102 84)',path('M99 91 L96 48 L107 25 L120 48 L112 91Z',tier===2?s.gold:fill('stone'),outline,2)+path('M107 32 L106 86','none',tier===2?s.cloth:s.gem,2.4)+path('M93 91 H119','none',s.gold,5)+path('M106 93 V110','none',s.wood,6)+ellipse(106,110,5,4,s.gem,outline,1));
+ }else if((isHero&&role==='mage')||npc){
   body+=group('rotate('+(attack?-24:7)+' 102 83)',path('M104 116 L101 32','none',outline,6)+path('M104 115 L101 32','none',s.bark,3.8)+path('M101 35 Q87 27 94 16 Q102 9 111 17 Q118 28 101 35Z',s.gold,outline,1.8)+poly('101,15 108,23 101,31 94,23',npc?s.cloth:s.gem,outline,1)+ellipse(101,23,15,15,fill('glow')));
  }else if(isHero&&role==='archer'){
   body+=path('M104 42 Q128 78 103 113','none',outline,6)+path('M104 42 Q128 78 103 113','none',s.gold,3)+path('M104 42 L104 113','none',s.cloth,1);
@@ -221,10 +227,10 @@ function dragon(s,film,dir,frame){
  if(face===-1)body=group('translate(144 0) scale(-1 1)',body);
  return out+body;
 }
-export function actorMarkup(art,slot,role,bossKind){
+export function actorMarkup(art,slot,role,bossKind,tier=0){
  const s=STYLES[art],film=art==='cinematic',dirs=['down','left','right','up'],size=144;let body='';
  for(let y=0;y<4;y++)for(let f=0;f<6;f++){
-  const d=dirs[y],content=slot==='boss'&&bossKind==='dragon'?dragon(s,film,d,f):humanoid(s,film,slot==='boss'?'enemy':slot,role,d,f);
+  const d=dirs[y],content=slot==='boss'&&bossKind==='dragon'?dragon(s,film,d,f):humanoid(s,film,slot==='boss'?'enemy':slot,role,d,f,tier);
   body+=group('translate('+(f*size)+' '+(y*size)+')',slot==='boss'&&bossKind!=='dragon'?group('translate(72 72) scale(1.09) translate(-72 -72)',content):content);
  }
  return svg(size*6,size*4,s,film,body);
@@ -237,7 +243,9 @@ export function groundMarkup(art,biome){
 }
 export function fxMarkup(art,slot){
  const s=STYLES[art],film=art==='cinematic';let body=ellipse(96,96,77,77,fill('glow'));
- if(slot==='attack'){body+=path('M27 130 Q28 49 155 26 Q94 58 71 134 Q55 155 27 130Z',s.gold,s.cloth,film?3:1.6)+path('M37 130 Q49 66 137 38','none',s.magic,4);}
+ if(slot==='fire'){body+=path('M96 15 Q126 46 118 69 Q155 48 159 99 Q163 150 96 175 Q31 150 32 102 Q33 68 64 58 Q56 101 81 102 Q70 56 96 15Z','#ff9345',s.ink,film?3:1.6)+path('M96 80 Q128 110 112 149 Q96 166 81 149 Q67 119 96 80Z','#fff2ab','#ffc45c',2);}
+ else if(slot==='frost'){for(let i=0;i<6;i++)body+=group('translate(96 96) rotate('+(i*60)+')',poly('0,-83 10,-36 0,-12 -10,-36','#a7f4ff','#e1ffff',film?3:1.6)+path('M0 -43 L19 -58 M0 -43 L-19 -58','none','#b8efff',3));body+=poly('96,65 125,96 96,127 67,96','#d7ffff','#78bfdc',2);}
+ else if(slot==='attack'){body+=path('M27 130 Q28 49 155 26 Q94 58 71 134 Q55 155 27 130Z',s.gold,s.cloth,film?3:1.6)+path('M37 130 Q49 66 137 38','none',s.magic,4);}
  else if(slot==='heal'){body+=ellipse(96,96,51,51,'none',s.magic,5)+path('M88 58 H104 V86 H132 V102 H104 V130 H88 V102 H60 V86 H88Z',s.magic,s.cloth,2);}
  else{body+=poly('96,16 108,70 157,42 122,91 176,105 120,116 143,165 101,133 76,179 77,122 24,139 65,99 21,71 76,80',slot==='skill'?s.gem:s.gold,s.cloth,film?2.5:1.2);}
  for(let i=0;i<8;i++){const a=i*Math.PI/4,x=96+Math.cos(a)*64,y=96+Math.sin(a)*64;body+=poly(x+','+(y-8)+' '+(x+3)+','+y+' '+x+','+(y+8)+' '+(x-3)+','+y,s.cloth);}
@@ -265,7 +273,7 @@ export async function buildAuthoredRpgSet(plan){
  // Only humanoid opponents can use the authored guardian set. Do not silently
  // replace a requested alien, wolf or robot with a fantasy humanoid.
  if(!['Sentinel','Guardian','Bandit','Revenant'].includes(plan.enemy))return null;
- const directionId='authored-'+art+'-v1';
+ const directionId='authored-'+art+'-v2';
  const key=JSON.stringify([art,biomes,plan.role,plan.bossKind,plan.enemy]);
  if(cache.has(key))return cache.get(key);
  const promise=(async()=>{
@@ -278,8 +286,9 @@ export async function buildAuthoredRpgSet(plan){
    group[slot]={image,rec,qualification:'authored-style-preview'};report.push({slot,id,qualification:'authored-style-preview'});
   };
   const jobs=['hero','npc','enemy','boss'].map(slot=>add(actors,slot,actorMarkup(art,slot,plan.role,plan.bossKind),864,576,true));
+  jobs.push(add(actors,'heroRare',actorMarkup(art,'hero',plan.role,plan.bossKind,1),864,576,true),add(actors,'heroLegendary',actorMarkup(art,'hero',plan.role,plan.bossKind,2),864,576,true),add(actors,'companion',actorMarkup(art,'hero','guardian',plan.bossKind,1),864,576,true));
   for(const biome of biomes){palettes[biome]=PAL[art][biome];jobs.push(add(grounds,biome,groundMarkup(art,biome),192,192));for(const slot of PROPS[biome])jobs.push(add(props,biome+':'+slot,propMarkup(art,biome,slot),192,192));}
-  for(const slot of ['attack','skill','heal','pickup'])jobs.push(add(props,'fx:'+slot,fxMarkup(art,slot),192,192));
+  for(const slot of ['attack','skill','heal','pickup','fire','frost'])jobs.push(add(props,'fx:'+slot,fxMarkup(art,slot),192,192));
   await Promise.all(jobs);
   return {status:'authored-preview',directionId,actors,props,grounds,palettes,report};
  })();
