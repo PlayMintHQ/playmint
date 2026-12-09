@@ -330,3 +330,28 @@ test('split motion groups retain the exact runtime action order for every existi
   assert.equal(mergeActorMotionGroups(groups,[parts[0],parts[1].map(()=>null)],plan),null);
  }
 });
+
+import {actorReviewIssue,motionRepairInstruction} from '../src/game/assetPipeline/fastActorAtlas.js';
+test('actor group review reports identity, orientation and movement failures separately without accepting them',()=>{
+ for(const mode of ['runner','platformer','shooter'])for(const {role} of requiredActorStages(mode)){
+  const plan=fastActorPlan(mode,role),groups=splitActorMotionPlan(plan);
+  for(const g of groups){
+   const p={...plan,frames:{cols:g.cols,rows:g.rows}};
+   const v={sameCharacter:true,correctActions:true,orientations:Array(g.cols*g.rows).fill('right')};
+   assert.equal(actorReviewIssue(v,p),null);
+   assert.equal(actorReviewIssue({...v,sameCharacter:false},p),'identity-or-isolation');
+   assert.equal(actorReviewIssue({...v,correctActions:false},p),'action-mismatch');
+   assert.equal(actorReviewIssue({...v,orientations:[]},p),'orientation-count');
+   assert.equal(actorReviewIssue({...v,orientations:Array(g.cols*g.rows).fill('invalid')},p),'invalid-orientation');
+   assert.equal(actorReviewIssue(v,p,true),'requested-identity');
+   assert.equal(actorReviewIssue(null,p),'missing-verdict');
+  }
+  assert.match(groups[0].poses[0],/source anatomy/);
+ }
+});
+test('motion repair is restricted to successful but defective artwork; refusal is never a repair reason',()=>{
+ for(const k of ['incomplete-group','identity-or-isolation','action-mismatch','invalid-orientation'])assert.ok(motionRepairInstruction(k));
+ for(const k of ['safety','billing','quota','timeout','network','missing-verdict','requested-identity'])assert.equal(motionRepairInstruction(k),null);
+ assert.deepEqual(motionFailureDiagnostic(Object.assign(Error('review rejected'),{motionStage:'vision-review',motionIssue:'action-mismatch',slot:'enemy_motion'})),{stage:'vision-review',issue:'action-mismatch',slot:'enemy_motion'});
+ assert.equal(motionFailureDiagnostic(Object.assign(Error('review rejected'),{motionStage:'vision-review',motionIssue:'raw private message'})).issue,null);
+});
