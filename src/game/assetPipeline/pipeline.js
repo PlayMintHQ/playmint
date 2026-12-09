@@ -947,6 +947,7 @@ async function generateAssetsInRun({
     // model's quota, while QA uses the text/vision model whose quota is separate.
     // This is exactly the run where QA matters most — images fell back to the free
     // provider (weaker facing/pose adherence) but vision review still works.
+    if(runState.skipError)throw runState.skipError;
     if (!spec.qa || !gemini.isGeminiConfigured()) return { img, outcome };
 
     // The shooter's cover MATERIAL swatch: it must be a flat material, not a crate / block / scene. A
@@ -2070,6 +2071,7 @@ async function generateAssetsInRun({
         }
         const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + (materialOnly?'Render only the specified terrain material, using the text art direction. No scenery image reference, no figure, horizon, or repeated landscape.':referenceInstruction(slot,!!legacyImage,composition,artFamily)) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         if(!raw)raw=await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
+        if(runState.skipError)throw runState.skipError;
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
         assetStage='postprocess';
@@ -2234,6 +2236,7 @@ async function generateAssetsInRun({
       fallbackSlots(members);
       return;
     }
+    if(runState.skipError)throw runState.skipError;
     members.forEach((s) => noteSlotProgress(s, 0.6));
     let cellUrls = null;
     try {
@@ -2362,6 +2365,7 @@ async function generateAssetsInRun({
     let raw,processed,transforms,review;
     const actorSubject=rigOptions(slot).subject;
     const reviewGroup=async(cells,groupPlan,label,requestedActor=null)=>{
+      ensureActive();
       const verdict=await reviewFastActorAtlas(cells,source,groupPlan,{admission,label,requestedActor});
       if(requestedActor&&verdict?.matchesRequestedActor!==true)throw fail('Character appearance did not match the requested actor','vision-review');
       const orientation=atlasOrientationPlan(verdict,groupPlan);
@@ -2603,7 +2607,7 @@ async function generateAssetsInRun({
       runActors:(actorQueue,stopped,fail)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:2,onFailure:fail}),
       runScene:executeSlot,
       dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
-      shouldStop:()=>!!cancelToken?.cancelled,
+      shouldStop:()=>!!cancelToken?.cancelled||!!runState.skipError,
       onFailure:error=>{fatal=true;if(!runState.skipError||(runState.skipError.cancelled&&!error?.cancelled))runState.skipError=error;},
       concurrency,actorConcurrency:actorLaneCount(runState.gameType,fastActors)
     });
