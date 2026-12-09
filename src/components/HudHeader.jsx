@@ -176,6 +176,7 @@ const HudHeader = ({
           <div className="hud-rpg__stats"><strong>{runProgress.rpg.hero} · Lv {runProgress.rpg.level}</strong><span>XP {runProgress.rpg.xp}/{runProgress.rpg.xpMax}</span><span>MP {runProgress.rpg.energy}</span><span>✚ {runProgress.rpg.potions}</span><span>◈ {runProgress.rpg.gold}</span></div>
           {runProgress.rpg.chapter && <div className="hud-rpg__chapter">{runProgress.rpg.chapter}</div>}
           <div className="hud-rpg__objective">{runProgress.rpg.objective}</div>
+          {runProgress.rpg.equipment && <div className="hud-rpg__gear"><span>{runProgress.rpg.equipment.weapon || (runProgress.rpg.equipment.language==='fr'?'Arme de départ':'Starter weapon')}</span>{runProgress.rpg.equipment.power && <span> · {runProgress.rpg.equipment.power}</span>}{runProgress.rpg.room===2 && <div>{runProgress.rpg.equipment.quest} · {runProgress.rpg.equipment.seals}/2{runProgress.rpg.equipment.complete?' ✓':''}</div>}</div>}
           {runProgress.rpg.notice && <div className="hud-rpg__notice">{runProgress.rpg.notice}</div>}
         </div>
       )}
@@ -184,7 +185,7 @@ const HudHeader = ({
           <div className="rpg-dialogue__kicker">{runProgress.rpg.storyTitle}</div>
           <strong>{runProgress.rpg.dialogue.title}</strong>
           <p>{runProgress.rpg.dialogue.text}</p>
-          <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('game-input',{detail:{action:'rpg-interact',state:'down'}}))}>{runProgress.rpg.dialogue.action}</button>
+          {runProgress.rpg.dialogue.kind==='power-choice' ? (runProgress.rpg.dialogue.choices||[]).map(choice=><button type="button" key={choice.id} className="rpg-power-choice" onClick={()=>window.dispatchEvent(new CustomEvent('game-input',{detail:{action:'rpg-power-choice',state:'down',choice:choice.id}}))}>{choice.label}<small>{choice.description}</small></button>) : <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('game-input',{detail:{action:'rpg-interact',state:'down'}}))}>{runProgress.rpg.dialogue.action}</button>}
         </div>
       )}
       {runProgress?.loot?.length > 0 && (
