@@ -365,3 +365,37 @@ test('source actor camera qualification rejects frontal and unverified sprites b
  for(const sideOrientation of ['left','right','neutral'])assert.equal(sideActorReviewIssue({sideOrientation,backgroundClean:true}),null);
  assert.equal(sideActorReviewIssue({sideOrientation:'up',backgroundClean:true}),'missing-verdict');
 });
+
+import {fastActorCheckpointKey,verifiedFastActorCheckpoint} from '../src/game/assetPipeline/fastActorAtlas.js';
+import {fastActorMotionRoute} from '../src/game/assetPipeline/localRigPlan.js';
+test('runner groups keep the complete gait separate from idle and jump',()=>{
+ const groups=splitActorMotionPlan(fastActorPlan('runner','player'),{subject:'unarmed adult human'});
+ assert.equal(groups[0].poses.length,6);
+ assert.ok(groups[0].poses.every(p=>p.startsWith('locomotion phase')));
+ assert.equal(groups[1].start,6);
+ assert.deepEqual(groups[1].poses.map(p=>p.includes('idle')?'idle':p.includes('jump')?'jump':'other'),['idle','jump']);
+ assert.match(groups[0].poses[0],/near leg forward/);
+ assert.match(splitActorMotionPlan(fastActorPlan('runner','player'),{subject:'winged bird'})[0].poses[0],/wings raised/);
+ assert.match(splitActorMotionPlan(fastActorPlan('runner','player'),{subject:'wheeled robot'})[0].poses[0],/wheel markings/);
+});
+test('motion routing is selected before requests and preserves specialist/native and nonhumanoid paths',()=>{
+ const options={mode:'runner',family:'illustrated',role:'player',subject:'unarmed adult human in blue tracksuit'};
+ assert.equal(fastActorMotionRoute(options),'source-rig-v1');
+ assert.equal(fastActorMotionRoute(options,{native:true}),'native-runner-v1');
+ for(const subject of ['unarmed wheeled robot','unarmed hovering robot','unarmed human with sword','fox','unarmed human with wings'])assert.equal(fastActorMotionRoute({...options,subject}),'split-atlas-v2');
+ assert.equal(fastActorMotionRoute({...options,mode:'shooter'}),'split-atlas-v2');
+});
+test('exact verified actor checkpoint is bound to source, identity, route, family, model and mode',()=>{
+ const source='data:image/png;base64,abc',options={revision:1,mode:'platformer',role:'enemy',family:'illustrated',route:'split-atlas-v2',subject:'clockwork beetle',source};
+ const key=fastActorCheckpointKey(options);
+ assert.ok(key);
+ for(const change of [{source:'data:image/png;base64,other'},{subject:'clockwork bird'},{family:'cinematic'},{mode:'shooter'},{route:'source-rig-v1'},{model:'other'},{revision:2}])assert.notDeepEqual(fastActorCheckpointKey({...options,...change}),key);
+ const f={...fastActorPlan(options.mode,options.role).frames,frameWidth:64,frameHeight:64};
+ const m={frames:f,motionVerified:true,orientationVerified:true,actionMotionVerified:true,motionView:'side',motionRoute:options.route,visualQuality:{status:'pass'}};
+ const im={width:64*f.cols,height:64*f.rows},saved={revision:1,dataUrl:source,meta:m};
+ assert.equal(verifiedFastActorCheckpoint(saved,im,options),true);
+ assert.equal(verifiedFastActorCheckpoint({...saved,meta:{...m,motionVerified:false}},im,options),false);
+ assert.equal(verifiedFastActorCheckpoint({...saved,meta:{...m,visualQuality:{status:'invalid'}}},im,options),false);
+ assert.equal(verifiedFastActorCheckpoint(saved,im,{...options,route:'source-rig-v1'}),false);
+ assert.equal(verifiedFastActorCheckpoint(saved,{...im,width:3},options),false);
+});
