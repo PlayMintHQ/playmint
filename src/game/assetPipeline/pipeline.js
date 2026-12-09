@@ -4,7 +4,7 @@ import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attac
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
 import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
-import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas} from './motionRoute.js';
+import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
@@ -2055,7 +2055,7 @@ async function generateAssetsInRun({
         }
         const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         let raw;
-        if(pixelRole(slot)){
+        if(nativeActorBaseProvider({nativeRunner,pixelAvailable:pixelState.active(),slot})==='pixellab'){
           try{raw=await createPixelSprite({description:pixelActorDescription(actorSubjects[slot]||(slot==='player'?playerSubject:'')||prompt,gameType==='shooter'?'topdown':'side'),view:gameType==='shooter'?'topdown':'side',...pixelOptions});}
           catch(error){if(!switchOnCreditRefusal(error))throw error;}
         }
@@ -2327,8 +2327,8 @@ async function generateAssetsInRun({
       // Provider-native frames use the real base sprite. No paid fallback
       // following a failed animation or a provider moderation decision.
       const [run,jump]=await runClipBatch([
-        {name:'run',run:()=>animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8,onProgress:()=>{}})},
-        {name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:()=>{}})}
+        {name:'run',run:()=>animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8,onProgress:text=>report('[FAST] player: '+text)})},
+        {name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:text=>report('[FAST] player: '+text)})}
       ],{cancelled:pixelOptions.isCancelled,onBatch:names=>report('[MOTION] player: '+names.join(' + '))});
       ensureActive();
       const cells=nativeRunnerAtlas(run,jump,prepareHeroFrame(source),frames.runFrameCount);

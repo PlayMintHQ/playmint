@@ -285,3 +285,14 @@ test('native Runner atlas uses only delivered frames, preserving chronological o
  assert.equal(nativeRunnerAtlas(run,jump.slice(1),idle),null);
  assert.equal(nativeRunnerAtlas(run,jump,null),null);
 });
+
+import {nativeActorBaseProvider} from '../src/game/assetPipeline/motionRoute.js';
+test('native Runner pilot separates faster base image from native clip provider before dispatch',()=>{
+ const o={nativeRunner:true,pixelAvailable:true,slot:'player'};
+ assert.equal(nativeActorBaseProvider(o),'configured-image');
+ assert.equal(nativeActorBaseProvider({...o,nativeRunner:false}),'pixellab');
+ assert.equal(nativeActorBaseProvider({...o,slot:'enemy'}),'pixellab');
+ assert.equal(nativeActorBaseProvider({...o,slot:'floor'}),'configured-image');
+ assert.equal(nativeActorBaseProvider({...o,pixelAvailable:false,nativeRunner:false}),'configured-image');
+ assert.equal(nativeRunnerPilot({fastActors:true,pixelActors:true,mode:'runner',family:'retro'}),true);
+});

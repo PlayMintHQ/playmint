@@ -86,6 +86,8 @@ function cleanSkeleton(frame) {
 async function pl(method, path, body, paidOperation = null) {
   const key = (process.env.PIXELLAB_API_KEY || '').trim();
   const meta = { provider: 'pixellab', operation: paidOperation };
+  const startedAt=Date.now();
+  const timing=outcome=>console.info(JSON.stringify({event:'playmint.pixellab.timing.v1',operation:paidOperation||'poll',route:paidOperation?path:'/background-jobs',elapsedMs:Date.now()-startedAt,outcome}));
   let res;
   try {
     res = await fetch(`${API}${path}`, {
@@ -94,6 +96,7 @@ async function pl(method, path, body, paidOperation = null) {
       body: body ? JSON.stringify(body) : undefined
     });
   } catch (err) {
+    timing('network-error');
     if (paidOperation) recordProviderAttempt({ ...meta, outcome: 'failed', failureKind: 'network' });
     throw err;
   }
@@ -105,6 +108,7 @@ async function pl(method, path, body, paidOperation = null) {
       failureKind: res.ok ? undefined : classifyGenerationError({ status: res.status }),
     });
   }
+  timing(res.ok?(paidOperation?'delivered':String(data?.status||'ok').slice(0,24)):'http-'+res.status);
   return { status: res.status, data };
 }
 

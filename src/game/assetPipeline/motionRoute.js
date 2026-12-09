@@ -27,3 +27,10 @@ export function nativeRunnerAtlas(run,jump,idle,frameCount=6){
  const cycle=Array.from({length:frameCount},(_,i)=>run[Math.floor(i*run.length/frameCount)]);
  return [...cycle,idle,jump[2]];
 }
+
+// A fast Runner trial uses the configured scene-image provider for the
+// static reference, while preserving the separately chosen native motion
+// provider. No failure, refusal or moderation result is an input.
+export function nativeActorBaseProvider({nativeRunner=false,pixelAvailable=false,slot}={}){
+ return pixelAvailable&&['player','enemy','boss'].includes(slot)&&!(nativeRunner&&slot==='player')?'pixellab':'configured-image';
+}

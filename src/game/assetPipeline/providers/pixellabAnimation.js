@@ -206,16 +206,22 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
  const saved=await readRecovery(checkpoint,body);
  if(saved?.images?.length===frameCount){if(isCancelled())throw new PixelLabError('cancelled','cancelled');const cells=await decodeFrames(saved.images,{native:true});recordExternalCall({kind:'recovered',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:0});return cells;}
  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
- onProgress('[ASSETS] PixelLab: '+motion+' animation...');
+ onProgress('requesting '+motion+' animation from PixelLab');
  let job;
  try{job=await post(body,undefined,admission);}catch(error){if(error?.kind==='busy')error.beforeAcceptance=true;throw error;}
  if(!job.jobId||!job.pollToken)throw new PixelLabError('Animation job not authorized','bad-output');
- const deadline=performance.now()+TEXT_ANIMATION_TIMEOUT_MS;
+ const acceptedAt=performance.now(),deadline=acceptedAt+TEXT_ANIMATION_TIMEOUT_MS;
+ let lastProgress=-10;
  while(performance.now()<deadline){
   await sleep(3000);if(isCancelled())throw new PixelLabError('cancelled','cancelled');
   const r=await post({action:'poll',jobId:job.jobId,pollToken:job.pollToken},undefined,false,admission);
   if(r.status==='failed')throw new PixelLabError(r.error||'Animation failed',r.kind||'upstream');
-  if(r.status!=='completed')continue;
+  if(r.status!=='completed'){
+   const seconds=Math.floor((performance.now()-acceptedAt)/1000);
+   if(seconds-lastProgress>=10){lastProgress=seconds;onProgress('waiting for PixelLab '+motion+' frames ('+seconds+'s since acceptance)');}
+   continue;
+  }
+  onProgress('PixelLab '+motion+' frames delivered; validating');
   if(!Array.isArray(r.images)||![frameCount,frameCount+1].includes(r.images.length))throw new PixelLabError('Unexpected number of animation frames','bad-output');
   const decoded=await decodeFrames(r.images,{native:true});
   const rgba=canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
