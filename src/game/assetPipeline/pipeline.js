@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,nativeRunnerCheckpointKey,verifiedRunnerCheckpoint} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
@@ -777,6 +777,9 @@ async function generateAssetsInRun({
   };
   const pixelOptions={admission,isCancelled:()=>!!cancelToken?.cancelled||fatal,onProgress:text=>onProgress(text,null)};
   let worldReference = null;
+  let pendingWorldReference = null;
+  let earlyNativeActorTask = null;
+  let earlyNativeActorError = null;
   let legacyReferenceUsed = false;
   const compactReference = image => {
     if (!image) return null;
@@ -2045,21 +2048,25 @@ async function generateAssetsInRun({
       };
       const attemptOnce = async (attemptSeed, attemptPrompt) => {
         assetStage='request';
-        let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : worldReference) : null;
-        let sourceInstruction='';
-        const source=libraryReferences[slot];
-        if(anchorEnabled&&slot!=='background_far'){
-          const refs=refImage?[refImage]:[];
-          if(slot==='loot_chest_open'&&preloadedImages.loot_chest){const closed=compactReference(preloadedImages.loot_chest);if(closed){refs.push(closed);sourceInstruction+=' Image '+refs.length+' is the exact closed chest. Open its lid, preserve materials, shape, lock, palette and anchor.';}}
-          if(source?.dataUrl){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
-          if(refs.length)refImage=refs.length===1?refs[0]:refs;
-        }
-        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + referenceInstruction(slot,!!legacyImage,composition,artFamily) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         let raw;
         if(nativeActorBaseProvider({nativeRunner,pixelAvailable:pixelState.active(),slot})==='pixellab'){
           try{raw=await createPixelSprite({description:pixelActorDescription(actorSubjects[slot]||(slot==='player'?playerSubject:'')||prompt,gameType==='shooter'?'topdown':'side'),view:gameType==='shooter'?'topdown':'side',...pixelOptions});}
           catch(error){if(!switchOnCreditRefusal(error))throw error;}
         }
+        // Native actors are independent of the scenery image. If the provider
+        // refuses credit and the anchored fallback is needed, wait for the real world.
+        if(!raw&&slot!=='background_far'&&pendingWorldReference)await pendingWorldReference;
+        const materialOnly=anchorEnabled&&slot==='floor'&&gameType!=='shooter';
+        let refImage = anchorEnabled ? (slot === 'background_far' ? legacyImage : materialOnly?null:worldReference) : null;
+        let sourceInstruction='';
+        const source=libraryReferences[slot];
+        if(anchorEnabled&&slot!=='background_far'){
+          const refs=refImage?[refImage]:[];
+          if(slot==='loot_chest_open'&&preloadedImages.loot_chest){const closed=compactReference(preloadedImages.loot_chest);if(closed){refs.push(closed);sourceInstruction+=' Image '+refs.length+' is the exact closed chest. Open its lid, preserve materials, shape, lock, palette and anchor.';}}
+          if(source?.dataUrl&&!materialOnly){refs.push(source.dataUrl);sourceInstruction+=' Image '+refs.length+' is a licensed source-library shape reference. Redraw it into the requested premium visual direction and camera; do not copy its old flat finish, background or cast shadow.';}
+          if(refs.length)refImage=refs.length===1?refs[0]:refs;
+        }
+        const anchoredPrompt = anchorEnabled ? attemptPrompt + ' ' + (materialOnly?'Render only the specified terrain material, using the text art direction. No scenery image reference, no figure, horizon, or repeated landscape.':referenceInstruction(slot,!!legacyImage,composition,artFamily)) + (slot==='platform'?' This is a standalone elevated solid ledge with its own readable top and side face. Never compress or crop a scenery image.':slot==='obstacle'?' One isolated tangible obstacle, not a cropped or framed scene, landscape or texture swatch.':'') + sourceInstruction + (['player','enemy','boss',...QUEST_LOOT_SLOTS,...CHEST_SLOTS,'obstacle'].includes(slot)?' The empty background is the specified uniform key color, not a checkerboard, transparency preview, speckle pattern, halo or card.':'') : attemptPrompt;
         if(!raw)raw=await generateSlotImage(slot, anchoredPrompt, attemptSeed, report, maxAttemptsPerProvider, runState, onAttempt, refImage, genSpec);
         if (slot === 'background_far' && refImage) legacyReferenceUsed=true;
         noteSlotProgress(slot, 0.8);
@@ -2094,7 +2101,7 @@ async function generateAssetsInRun({
             measurements: measureLayerImage(finalImg, spec)
           });
         }
-        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&source?.dataUrl) };
+        return { raw, finalImg, outcome, libraryReferenceApplied:!!(raw.provider!=='pixellab'&&anchorEnabled&&slot!=='background_far'&&!materialOnly&&source?.dataUrl) };
       };
 
       // Vision verdict "not cutout shapes" (vignette panels) is as disqualifying for a
@@ -2302,7 +2309,8 @@ async function generateAssetsInRun({
   // a completed, accepted motion atlas can survive later scene failures.
   const runnerCheckpoint=async slot=>{
     if(!nativeRunner||slot!=='player'||!admission||admission.authorization===undefined)return null;
-    const payload=nativeRunnerCheckpointKey({mode:gameType,family:artFamily,role:slot,route:'native-runner-v1',revision:ART_REV,creationPrompt,subject:rigOptions(slot).subject,artPrompt:finalPrompts[slot],worldReference,libraryReference:libraryReferences[slot]?.dataUrl||null,seed,modelOverride:runState.modelOverrides.player});
+    const identity=rigOptions(slot).subject;
+    const payload=identity?.trim()?['verified-native-runner-isolated-actor-v2',ART_REV,gameType,artFamily,slot,pixelActorDescription(identity,'side'),runState.modelOverrides.player||null]:null;
     if(!payload)return null;
     const context=await recoveryContext(admission.authorization,admission,true);
     return context?{context,payload}:null;
@@ -2510,9 +2518,23 @@ async function generateAssetsInRun({
   if (anchorEnabled && queue.includes('background_far')) {
     // Draw the world first; the remaining existing calls share its image as reference.
     queue.splice(queue.indexOf('background_far'),1);
-    await runSlot('background_far');
-    worldReference=compactReference(preloadedImages.background_far);
-    if (!worldReference) throw new Error('Premium world reference unavailable.');
+    pendingWorldReference=(async()=>{
+      await runSlot('background_far');
+      worldReference=compactReference(preloadedImages.background_far);
+      if(!worldReference)throw new Error('Premium world reference unavailable.');
+    })();
+    if(nativeRunner&&queue.includes('player')&&!preloadedImages.player&&pixelState.active()){
+      for(const slot of ['player','player_sheet']){const i=queue.indexOf(slot);if(i>=0)queue.splice(i,1);}
+      // The PixelLab sprite does not consume worldReference. Start its paid
+      // request while the independently required backdrop is in flight.
+      // The normal actor lane joins this task instead of dispatching it twice.
+      earlyNativeActorTask=(async()=>{
+        if(!await recoverRunnerAtlas('player')){await runSlot('player');await runFastActorAtlas('player');}
+      })().catch(error=>{earlyNativeActorError=error;fatal=true;if(!runState.skipError)runState.skipError=error;});
+    }
+    try{await pendingWorldReference;}
+    catch(error){fatal=true;if(!runState.skipError)runState.skipError=error;await earlyNativeActorTask;throw earlyNativeActorError&&!earlyNativeActorError.cancelled?earlyNativeActorError:error;}
+    if(earlyNativeActorError)throw earlyNativeActorError;
     const priorities=['floor','platform','enemy','boss','obstacle','collectible','projectile','player','player_sheet'];
     const rank=s=>priorities.includes(s)?priorities.indexOf(s):priorities.length;
     queue.sort((a,b)=>rank(a)-rank(b));
@@ -2537,6 +2559,7 @@ async function generateAssetsInRun({
   // Targeted edits keep their existing isolated slot workflow.
   const earlyActorGate=!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled&&!motionTargets&&requiredActorStages(runState.gameType).length);
   const validateActor=async ({role,actionMotion})=>{
+    if(role==='player'&&earlyNativeActorTask){await earlyNativeActorTask;if(earlyNativeActorError)throw earlyNativeActorError;return;}
     if(runState.skipError)throw runState.skipError;
     if(fastActors){await runFastActorAtlas(role);return;}
     if(role==='player'&&runState.gameType!=='shooter'&&!meta.player?.motionVerified)
