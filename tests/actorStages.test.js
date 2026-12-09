@@ -410,3 +410,24 @@ test('overhead actors reject missing camera verdicts, non-overhead poses, lying 
  assert.equal(overheadActorReviewIssue({...v,facing:'unclear'}),'invalid-orientation');
  assert.equal(overheadActorReviewIssue({...v,backgroundClean:false}),'identity-or-isolation');
 });
+
+import {internalMotionEvidence,acceptsInternalMotion,motionEvidence} from '../src/game/visualQuality/questPremium.js';
+test('localized internal motion rejects static frames and uniform light changes while retaining wheel-like detail movement',()=>{
+ const frame=(offset=0,light=0)=>{
+  const pixels=new Uint8ClampedArray(16*16*4);
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+   const i=(y*16+x)*4,v=((x+offset)%8<4?45:175)+light;
+   pixels.set([v,v,v,255],i);
+  }
+  return pixels;
+ };
+ const a=frame(),b=frame(4),c=frame(2);
+ assert.equal(internalMotionEvidence(a,a),0);
+ assert.equal(internalMotionEvidence(a,frame(0,20)),0);
+ assert.equal(internalMotionEvidence(a,new Uint8ClampedArray(a.length)),0);
+ assert.ok(internalMotionEvidence(a,b)>=.08);
+ assert.ok(motionEvidence([internalMotionEvidence(a,b),internalMotionEvidence(b,c),internalMotionEvidence(c,a)]).pass);
+ assert.equal(acceptsInternalMotion('unarmed human athlete'),false);
+ assert.equal(acceptsInternalMotion('small wheeled robot'),true);
+ assert.equal(acceptsInternalMotion('a bird with wings'),true);
+});
