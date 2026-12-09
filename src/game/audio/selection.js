@@ -10,7 +10,7 @@ const quickStartTracks = new Map(Object.entries({
   'jungle-temple': 'forest',
   'neon-city': 'futuristic',
   'african-future': 'desert',
-  'cherry-blossom': 'fantasy',
+  'cherry-blossom': 'japan-traditional',
   'pirate-cove': 'fantasy',
   'haunted-graveyard': 'fantasy',
   'steampunk-factory': 'fantasy',
@@ -40,8 +40,27 @@ const environmentTags = new Map(Object.entries({
   lava: 'volcanic', volcano: 'volcanic', volcanic: 'volcanic',
 }));
 
+// Match a specific setting, era and activity, not the broad continent.
+// Explicit music instructions can select the Japanese variants even for built-in artwork.
+const japanese = /\b(japan(?:ese)?|japon(?:ais(?:e)?)?|tokyo|kyoto|osaka|edo|samurai|samourai|shogun|shogunate|shamisen|shakuhachi|koto|taiko|sakura|shinobi|torii)\b/i;
+const futuristic = /\b(cyberpunk|futuristic|futuriste|neon|sci.fi|cyber|modern(?:e)?|metropolis|metropole|nightlife|city pop)\b/i;
+const battle = /\b(battle|boss|combat|fight|guerre|war|assault|siege|duel|bataille)\b/i;
+const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+export function japaneseMusicProfile({ sourcePrompt, assetMeta, gameType, quickStartWorld }, usesGeneratedArt) {
+  const prompt = normalize(sourcePrompt);
+  const tags = Array.isArray(assetMeta?.tags) ? assetMeta.tags.map(normalize).join(' ') : '';
+  const design = normalize(assetMeta?.design?.styleSummary || assetMeta?.design?.styleGuide?.styleSummary);
+  const text = usesGeneratedArt ? [prompt,tags,design].join(' ') : '';
+  const explicitAudio = /\b(music|soundtrack|musique|bande sonore|audio)\b/.test(prompt) && japanese.test(prompt);
+  if (!japanese.test(text) && !(usesGeneratedArt && quickStartWorld === 'cherry-blossom') && !explicitAudio) return null;
+  const setting = explicitAudio ? prompt : text;
+  if (gameType === 'shooter' || battle.test(setting)) return 'japan-battle';
+  if (futuristic.test(setting)) return 'japan-urban';
+  return gameType === 'runner' ? 'japan-battle' : 'japan-traditional';
+}
 export function selectMusic({ themeKey, secondaryThemeKey, quickStartWorld, sourcePrompt, assetMeta, gameType }, usesGeneratedArt) {
-  // Arena music is mode-first. Future variants here must all be combat tracks.
+  const regional = japaneseMusicProfile({sourcePrompt,assetMeta,gameType,quickStartWorld},usesGeneratedArt);
+  if (regional) return regional;
   if (gameType === 'shooter') return 'combat';
 
   // The built-in replacement artwork takes priority over the requested world.

@@ -58,3 +58,7 @@ The regression test checks listener and pointer counts, stale orientation work, 
 ### Saved Shooter Arena review
 
 Open `/audio-arena-review` on a branch preview to play **Ancient Ruins Assault**, a completed art set in PlayMint's existing shared Quick Start cache. The route loads the stored game configuration and artwork before starting the real app. Background character repairs are suppressed for the reviewed game. A missing or incomplete entry displays an error so the built-in prototype artwork cannot be mistaken for the stored version. The review route is excluded from production builds.
+
+## Contextual soundtrack pilot: Japanese settings
+
+The preview now recognizes Japanese settings in the prompt and art tags before choosing the general theme/mode loop. Traditional, futuristic urban and combat variants have distinct original eight-bar synthesized test compositions (not acoustic instrument recordings). They render locally only on selection; no Gemini or PixelLab usage. Explicit Japanese music instructions can override the generic built-in fallback. Other regions still use existing mappings until suitable curated tracks are added. Listening review on mobile remains required. Candidate licensed recordings for a later curated bank: Hot Springs Town by Kistol and Looping Japanese fight track by Pepsidog, both listed CC0 on OpenGameArt; neither recording is included in this commit. No production changes.

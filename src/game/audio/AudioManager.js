@@ -174,6 +174,10 @@ export class AudioManager {
 
   async decode(url, signal) {
     try {
+      if (typeof url === 'function') {
+        if (signal?.aborted) return null;
+        return await this.context.decodeAudioData(url());
+      }
       const response = await this.scope.fetch(url, { signal, cache: 'force-cache' });
       if (!response.ok) return null;
       return await this.context.decodeAudioData(await response.arrayBuffer());

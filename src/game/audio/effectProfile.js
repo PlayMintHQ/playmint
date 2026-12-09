@@ -2,7 +2,7 @@
 // No provider calls; clip aliases provide distinct feedback for loot events.
 export function effectProfile(gameType, track) {
   if(gameType!=='platformer') return 'default';
-  return ['fantasy','desert','forest','ice','volcanic'].includes(track)?'quest-organic':'quest-tech';
+  return ['fantasy','desert','forest','ice','volcanic','japan-traditional','japan-battle'].includes(track)?'quest-organic':'quest-tech';
 }
 export function resolveEffectCue(cue, profile='default') {
   if(cue==='heal') return {cue:'pickup',rate:1.28};
