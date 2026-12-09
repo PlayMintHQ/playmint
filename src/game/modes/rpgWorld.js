@@ -1,3 +1,4 @@
+import {rpgBiomeProp} from './rpgHarmony.js';
 import {aiForestProp} from './rpgAiPack.js';
 import {stageRandom} from '../progression.js';
 import {rpgArt} from './rpgArt.js';
@@ -57,7 +58,7 @@ export function roomComposition(plan,stage,width,height){
 }
 function terrain(scene,plan,stage,width,height,library,layout){
  const art=rpgArt(plan.art).id,{biome,palette}=layout,sci=['city','space'].includes(biome),sand=biome==='desert',frost=biome==='ice',wet=['forest','water','ice','lava'].includes(biome);
- const key='pm-rpg-terrain-v5-'+art+'-'+width+'x'+height+'-'+String(plan.seed||'').split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)+'-'+stage;
+ const key='pm-rpg-terrain-v6-'+(library.harmony?.directionId||'experimental')+'-'+art+'-'+width+'x'+height+'-'+String(plan.seed||'').split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)+'-'+stage;
  if(!scene.textures.exists(key)){
   const scale=art==='retro'?3:2,tex=scene.textures.createCanvas(key,Math.ceil(width/scale),Math.ceil(height/scale)),ctx=tex.getContext(),w=tex.width,h=tex.height,rand=stageRandom(plan.seed+'|texture-v5',stage),seed=Math.floor(rand()*2147483647);
   const cols=palette.map(c=>c.match(/\d+/g).map(Number));const [mid,deep,light,hi,trail,water,foam]=cols;
@@ -82,9 +83,10 @@ function terrain(scene,plan,stage,width,height,library,layout){
    for(let dy=0;dy<cell&&y+dy<h;dy++)for(let dx=0;dx<cell&&x+dx<w;dx++){let i=((y+dy)*w+x+dx)*4;pixels[i]=c[0];pixels[i+1]=c[1];pixels[i+2]=c[2];pixels[i+3]=255;}
   }
   ctx.putImageData(colors,0,0);
+  if(library.harmony&&library.grounds[biome]?.key){const image=scene.textures.get(library.grounds[biome].key).getSourceImage(),pattern=ctx.createPattern(image,'repeat');if(pattern){ctx.globalAlpha=.45;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}}
   // Reuse the library's top-down surface tile on the outside strip, not
   // as a repeating scene plate. Only visible outside the playable border.
-  const surface=library.props[biome==='lava'?'lavaTile':'waterTile'];
+  const surface=library.harmony?null:library.props[biome==='lava'?'lavaTile':'waterTile'];
   if(wet&&surface&&scene.textures.exists(surface.key)){
     const im=scene.textures.get(surface.key).getSourceImage(),pat=ctx.createPattern(im,'repeat');
     if(pat){ctx.globalAlpha=.18;ctx.fillStyle=pat;const b=12;ctx.fillRect(0,0,w,b);ctx.fillRect(0,h-b,w,b);ctx.fillRect(0,0,b,h);ctx.fillRect(w-b,0,b,h);ctx.globalAlpha=1;}
@@ -111,11 +113,13 @@ function terrain(scene,plan,stage,width,height,library,layout){
  return scene.add.image(0,0,key).setOrigin(0,0).setDisplaySize(width,height).setDepth(-.8);
 }
 export function drawRpgTerrain(scene,plan,stage,width,height,library){
- const layout=roomComposition(plan,stage,width,height),art=rpgArt(plan.art).id,floor=terrain(scene,plan,stage,width,height,library,layout),scenery=[],blockers=[],lights=[];
+ const layout=roomComposition(plan,stage,width,height),art=rpgArt(plan.art).id;
+ if(library.harmony?.palettes[layout.biome])layout.palette=library.harmony.palettes[layout.biome].map(c=>css(rgb(c)));
+ const floor=terrain(scene,plan,stage,width,height,library,layout),scenery=[],blockers=[],lights=[];
  const scale=art==='retro'?1:art==='dark'?1.08:1.04;
  for(const a of layout.objects){
-  const generated=layout.biome==='forest'?aiForestProp(library,a.slot):null;
-  const prop=generated||library.props[a.slot];if(!prop)continue;
+  const generated=library.harmony?rpgBiomeProp(library,layout.biome,a.slot):layout.biome==='forest'?aiForestProp(library,a.slot):null;
+  const prop=generated||(!library.harmony?rpgBiomeProp(library,layout.biome,a.slot):null);if(!prop)continue;
   const size=a.size*scale,f=scene.textures.getFrame(prop.key),sc=size/Math.max(f.width,f.height);
   const shadow=scene.add.ellipse(a.x+size*.09,a.y,size*.66,size*.23,0x0c201c,art==='dark'?.50:.31).setDepth(.2);
   const img=scene.add.image(a.x,a.y,prop.key).setOrigin(.5,.83).setScale(sc).setDepth(1+a.y/height*2);

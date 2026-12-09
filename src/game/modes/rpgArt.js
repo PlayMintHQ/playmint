@@ -1,7 +1,7 @@
 export const RPG_ARTS=[
  {id:'retro',label:'Retro Rich',family:'Retro Enhanced',description:'AI forest sprites · crisp pixel art · warm daylight'},
- {id:'illustrated',label:'Illustrated Adventure',family:'Illustrated Premium',description:'AI forest sprites · painterly village · golden light'},
- {id:'cinematic',label:'Desert Identity',family:'Cinematic Premium',description:'AI forest set pieces · graphic silhouettes · sunlit colors'},
+ {id:'illustrated',label:'Illustrated Adventure',family:'Illustrated Premium',description:'Illustrated · partial AI forest trial; complete cast pending'},
+ {id:'cinematic',label:'Desert Identity',family:'Cinematic Premium',description:'Cinematic · partial AI forest trial; complete cast pending'},
  {id:'dark',label:'Dark Lush',family:'Illustrated Premium',description:'Library-only fallback · AI pack not recovered'}
 ];
 export const rpgArt=id=>RPG_ARTS.find(x=>x.id===id)||RPG_ARTS[0];

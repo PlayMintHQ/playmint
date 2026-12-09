@@ -1,3 +1,4 @@
+import {loadRpgHarmony} from './rpgHarmony.js';
 import {loadRpgAiPack} from './rpgAiPack.js';
 // RPG adapter for PlayMint's pinned contextual source library.
 // Asset bytes and source manifests come from feat/contextual-world-details.
@@ -28,6 +29,16 @@ export async function prepareRpgLibrary(config,onProgress){
  const result={art:p.art||'retro',actors:{},grounds:{},props:{},aiProps:{},report:{library:[],fallback:[],providerCalls:0,aiPack:'not-available'}};
  const add=async(group,slot,record,png,qualification='compatible-preview-candidate')=>{try{const a=await decode(record,png);result[group][slot]={...a,qualification};result.report.library=result.report.library.filter(x=>x.slot!==slot);result.report.library.push({slot,id:record.id||record.key||record.path||record.sha256.slice(0,12),qualification});}catch(e){result.report.fallback.push({slot,reason:e.message});}};
  onProgress?.('[RPG LIBRARY] Resolving compatible top-down assets',78);
+ const harmony=await loadRpgHarmony({...p,art:p.art||'retro'});
+ result.report.harmony=harmony.status;
+ if(harmony.status==='complete-candidate'){
+  result.actors=harmony.actors;result.props=harmony.props;result.grounds=harmony.grounds;
+  result.harmony={directionId:harmony.directionId,palettes:harmony.palettes};
+  result.report.library=harmony.report;result.report.aiPack='complete-candidate';
+  ready.set(key,result);onProgress?.('[RPG] Complete single-direction candidate pack loaded; 0 provider calls',95);
+  return result;
+ }
+ if(harmony.status!=='not-requested')result.report.fallback.push({slot:'harmony',reason:harmony.reason||'Full harmonized pack not available; previous experimental assets only'});
  let advanced={records:[]},manifest=null,legacy={},world={};
  try{advanced=await json('contextual-variants/advanced-actors.json');}catch{}
  try{[manifest,legacy,world]=await Promise.all([json('catalog-retro-ruins/manifest.json'),json('catalog-retro-ruins/arena-assets.json'),json('catalog-retro-ruins/world-assets.json')]);}catch{}
@@ -109,7 +120,7 @@ export async function prepareRpgLibrary(config,onProgress){
 }
 export function installRpgLibrary(scene,library){
  if(!library)return {actors:{},grounds:{},props:{},aiProps:{}};
- const out={art:library.art||'retro',actors:{},grounds:{},props:{},aiProps:{}};
+ const out={art:library.art||'retro',actors:{},grounds:{},props:{},aiProps:{},harmony:library.harmony||null};
  for(const [group,slots] of Object.entries({actors:library.actors,grounds:library.grounds,props:library.props,aiProps:library.aiProps||{}})){
   for(const [slot,a] of Object.entries(slots)){
    const key='pm-rpg-'+group+'-'+slot+'-'+a.rec.sha256.slice(0,12);
