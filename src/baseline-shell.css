@@ -270,7 +270,7 @@
 .pm-baseline-page > .pm-route {height:100%;padding-top:1rem;}
 .pm-baseline-page .pm-route__bar {display:none;}
 .pm-baseline-page .pm-route__main {padding-top:0;}
-.pm-baseline-page .pm-screenzero-main {padding-top:64px;}
+.pm-baseline-page .pm-screenzero-main {padding-top:0;}
 .pm-baseline-shell .pm-beta-mobile-nav {flex:none;}
 .pm-baseline-transitioning {background:transparent;}
 .pm-baseline-transitioning .pm-beta-header,.pm-baseline-transitioning .pm-beta-mobile-nav {visibility:hidden;pointer-events:none;}

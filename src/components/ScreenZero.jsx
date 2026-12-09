@@ -992,7 +992,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       }} />
 
       {/* Top right: cache-only toggle + API key control */}
-      <div style={{ position: 'absolute', top: 'max(16px, env(safe-area-inset-top))', right: 'max(16px, env(safe-area-inset-right))', zIndex: 100, display: 'flex', gap: '12px', alignItems: 'center' }}>
+      <div className="pm-legacy-generation-tools" style={{ position: 'absolute', top: 'max(16px, env(safe-area-inset-top))', right: 'max(16px, env(safe-area-inset-right))', zIndex: 100, display: 'flex', gap: '12px', alignItems: 'center' }}>
         <button
           onClick={toggleCacheOnly}
           disabled={isGenerating}
@@ -1321,6 +1321,16 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     Quick Start
                   </button>
                 </form>
+                {!isOverlay && (
+                  <details className="pm-baseline-generation-options">
+                    <summary>Generation settings</summary>
+                    <label className="pm-baseline-cache-option"><input type="checkbox" checked={cacheOnly} disabled={isGenerating} onChange={toggleCacheOnly} /> Cache only — reuse artwork without new AI image generation</label>
+                    {(forceFresh || demoMode) && <button className="pm-btn pm-btn-muted" type="button" onClick={() => {
+                      try { localStorage.removeItem('PM_FORCE_FRESH'); localStorage.removeItem('PM_DEMO_MODE'); localStorage.removeItem('PM_QUALITY_MODE'); } catch { /* storage unavailable */ }
+                      setForceFresh(false); setDemoMode(false);
+                    }}>Reset legacy graphics test settings</button>}
+                  </details>
+                )}
 
                 {/* Fresh-art escape hatch lives in the Creator Panel now: ask it
                     to "redraw everything" on a running game. The cache toggle
@@ -2034,8 +2044,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
            The world assets and generation handlers are intentionally untouched. */
         .pm-screenzero-container.pm-baseline-home {padding: 0 0 1.5rem; background: #0c0a16;}
         .pm-baseline-home > div[style*="position: fixed"], .pm-baseline-home > svg {pointer-events: none;}
-        .pm-baseline-home > div[style*="z-index: 0"], .pm-baseline-home > div[style*="z-index: 1"], .pm-baseline-home > div[style*="z-index: 2"], .pm-baseline-home > svg {visibility:hidden;}
-        .pm-baseline-home .pm-screenzero-main {margin: 0 auto; justify-content: flex-start; padding-top: 70px;}
+        .pm-baseline-home > div[style*="position: fixed"], .pm-baseline-home > svg, .pm-baseline-home > .pm-legacy-generation-tools {display:none !important;}
+        .pm-baseline-home .pm-screenzero-main {margin: 0 auto; justify-content: flex-start; padding-top: 0; flex: 0 0 auto;}
         .pm-baseline-home .pm-screenzero-hero {min-height: clamp(210px, 30vw, 350px); margin:0; background:linear-gradient(180deg,#120d2740,#1a092526 50%,#0c0a16 100%),url('/assets/beta/hero-world.webp') center / cover no-repeat;}
         .pm-baseline-home .pm-screenzero-logo {height:auto !important; width:clamp(228px,40vw,415px); filter:drop-shadow(0 5px 16px #220c3a);}
         .pm-baseline-home .pm-screenzero-slogan {color:#f6efff !important; opacity:1 !important; text-transform:none !important; font-style:italic; letter-spacing:0 !important;}
@@ -2072,7 +2082,11 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         .pm-screenzero-container .pm-prompt-chips {display:flex;flex-wrap:wrap;gap:.36rem;margin-top:.85rem;justify-content:flex-start;}
         .pm-screenzero-container .pm-prompt-chips button {min-height:40px;padding:.35rem .7rem;border:1px solid #413253;border-radius:100px;background:transparent;color:#c7b7d6;font-size:.8125rem;cursor:pointer;}
         @media(min-width:641px){.pm-screenzero-container .soon-row {grid-template-columns:repeat(6,minmax(0,1fr));}}
-        @media(max-width:640px){.pm-baseline-home > div[style*="z-index: 100"] {flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px);gap:5px !important;}.pm-baseline-home .pm-screenzero-main{padding-top:100px;}}
+        .pm-baseline-generation-options {margin-top:.7rem;color:#c7b7d6;font-size:.8rem;}
+        .pm-baseline-generation-options summary {cursor:pointer;padding:.35rem 0;}
+        .pm-baseline-cache-option {display:flex;align-items:flex-start;gap:.5rem;padding:.5rem 0;line-height:1.4;}
+        .pm-screenzero-container .pm-baseline-cache-option input {width:1rem;height:1rem;flex:none;accent-color:#41e3c3;padding:0;}
+        @media(max-width:640px){.pm-baseline-home .pm-screenzero-main{padding-top:0;}}
       `}</style>
 
       {/* Info Modal Dialog */}

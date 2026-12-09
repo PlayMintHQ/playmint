@@ -17,7 +17,11 @@ const REASON_TITLES = {
   save: 'Sign in to save this game',
 };
 
-const redirectUrl = () => window.location.origin + window.location.pathname;
+// OAuth returns to the root of THIS origin, where main.jsx consumes the callback.
+// A single exact allow-listed URL per test origin is sufficient; the original
+// route/hash is restored from same-origin sessionStorage by authBoot.
+const redirectUrl = () => new URL('/', window.location.origin).href;
+const emailRedirectUrl = () => window.location.origin + window.location.pathname;
 
 const friendlyError = (err) => {
   const code = err?.code || '';
@@ -155,7 +159,7 @@ function AuthDialogBody({ dialog }) {
       const { data, error: err } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { emailRedirectTo: redirectUrl() },
+        options: { emailRedirectTo: emailRedirectUrl() },
       });
       if (err) throw err;
       if (data?.session) return; // confirmation disabled → already signed in
@@ -179,7 +183,7 @@ function AuthDialogBody({ dialog }) {
       const { error: err } = await supabase.auth.resend({
         type: 'signup',
         email: email.trim(),
-        options: { emailRedirectTo: redirectUrl() },
+        options: { emailRedirectTo: emailRedirectUrl() },
       });
       if (err) throw err;
       setInfo('Sent. Check your inbox (and the spam folder).');
@@ -190,7 +194,7 @@ function AuthDialogBody({ dialog }) {
     e.preventDefault();
     run(async (supabase) => {
       const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: redirectUrl(),
+        redirectTo: emailRedirectUrl(),
       });
       if (err) throw err;
       setInfo('If that email has an account, a reset link is on its way.');

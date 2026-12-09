@@ -57,7 +57,8 @@ const takeReturnPath = () => {
     if (!raw) return null;
     sessionStorage.removeItem(RETURN_KEY);
     const saved = JSON.parse(raw);
-    if (!saved || typeof saved.path !== 'string' || !saved.path.startsWith('/')) return null;
+    if (!saved || typeof saved.path !== 'string' || !saved.path.startsWith('/') || saved.path.startsWith('//') || saved.path.includes('\\')) return null;
+    if (new URL(saved.path, window.location.origin).origin !== window.location.origin) return null;
     if (Date.now() - (saved.at || 0) > RETURN_TTL_MS) return null;
     return saved.path;
   } catch {
