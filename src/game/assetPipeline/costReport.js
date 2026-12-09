@@ -32,6 +32,11 @@ export function buildCostReport(liveParams) {
   const run = meta.run;
   const slots = meta.slots || {};
   const lines = [];
+  const pixelCalls = (cost?.calls || []).filter(c => c.kind === 'animation' && /pixellab/i.test(c.model || ''));
+  const otherCalls = (cost?.calls || []).filter(c => c.kind !== 'animation');
+  const pixelUnits = pixelCalls.reduce((sum,c) => sum + (Number.isFinite(c.generations) ? c.generations : 0), 0);
+  const pixelUsd = pixelCalls.reduce((sum,c) => sum + (Number(c.estUsd) || 0), 0);
+  const geminiUsd = otherCalls.reduce((sum,c) => sum + (Number(c.estUsd) || 0), 0);
 
   lines.push('PlayMint — AI Generation Cost Report');
   lines.push('====================================');
@@ -54,13 +59,19 @@ export function buildCostReport(liveParams) {
     lines.push('');
   }
 
+  lines.push('PROVIDER USAGE — estimates, not provider credit balances');
+  lines.push(`  Gemini: ${usd(geminiUsd, 4)} from recorded calls`);
+  lines.push(`  PixelLab: ${pixelCalls.length} completed animation cycle(s); ${pixelUnits.toFixed(2)} estimated generation units; ${usd(pixelUsd,4)} estimated`);
+  lines.push('  PixelLab units may include fallback estimates when provider usage is missing. Failed or cancelled jobs may still be billed; consult provider billing.');
+  lines.push('');
+
   // ── This run's spend ───────────────────────────────────────────────────────
-  if (!cost || (!cost.imageCalls && !cost.visionCalls)) {
+  if (!cost || (!cost.imageCalls && !cost.visionCalls && !pixelCalls.length)) {
     if (meta.restoredFromCache) {
       lines.push('THIS RUN COST $0.00 — artwork restored from cache, no Gemini calls.');
     } else {
       lines.push('No Gemini usage was recorded for this game (built-in theme art,');
-      lines.push('preset, or share-link import) — this game cost $0.');
+      lines.push('preset, or share-link import) — no successful paid calls recorded. Actual charges are not verified.');
     }
     if (cost && (cost.imageFailures || cost.visionFailures)) {
       lines.push(`WARNING: ${cost.imageFailures || 0} image and ${cost.visionFailures || 0} vision ` +
@@ -70,7 +81,7 @@ export function buildCostReport(liveParams) {
   } else {
     lines.push(`THIS RUN — ESTIMATED TOTAL: ${usd(cost.estUsd)}`);
     lines.push(`Calls:  ${cost.imageCalls} image (${cost.imageFailures || 0} failed), ` +
-      `${cost.visionCalls} vision (${cost.visionFailures || 0} failed)`);
+      `${cost.visionCalls} vision (${cost.visionFailures || 0} failed), ${pixelCalls.length} PixelLab animation cycle(s)`);
     lines.push(`Tokens: ${cost.promptTokens} input, ${cost.outputTokens} output, ${cost.thoughtsTokens} thinking`);
     if (cost.thoughtsTokens > 0) {
       lines.push('NOTE: thinking tokens are billed — a large number here means the');
@@ -202,7 +213,7 @@ export function buildCostReport(liveParams) {
   }
 
   lines.push('All dollar figures are estimates from Gemini usage metadata and a');
-  lines.push('static price table; the authoritative spend is the Google billing console.');
+  lines.push('static price table, plus approximate PixelLab conversion; provider billing consoles are authoritative.');
   lines.push('(Per-call ms includes retries and the local image-decode probe.)');
   lines.push('');
   lines.push('Raw data (JSON):');

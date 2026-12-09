@@ -159,6 +159,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  // Server-only emergency stop; never trust a client-supplied budget flag.
+  if (/^(1|true)$/i.test(process.env.PLAYMINT_PAID_AI_DISABLED || '') || /^(1|true)$/i.test(process.env.PLAYMINT_GEMINI_DISABLED || '')) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(503).json({ kind: 'paused', error: 'Gemini generation is temporarily paused.' });
+  }
+
   // 1. Resolve Identity for Rate Limiting
   const authHeader = req.headers['authorization'] || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;

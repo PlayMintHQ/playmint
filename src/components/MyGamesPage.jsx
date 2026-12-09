@@ -403,9 +403,9 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
   );
 }
 
-export function MyGamesPage() {
+export function MyGamesPage({ initialTab = 'mine' } = {}) {
   const { status, user, displayName, openSignIn } = useAuth();
-  const [activeTab, setActiveTab] = useState('mine');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [publicData, setPublicData] = useState(null);
   const [loadingPublic, setLoadingPublic] = useState(false);
 

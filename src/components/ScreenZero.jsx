@@ -1112,7 +1112,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 back to a bare navigate('/my-games') that leaves hasStarted
                 true — the route changed but the grid never mounted, which
                 reads as "My Games is broken" until a refresh. */}
-            <AccountButton onMyGames={onMyGames} />
+            {isOverlay && <AccountButton onMyGames={onMyGames} />}
       </div>
 
       {/* Close button for overlay */}

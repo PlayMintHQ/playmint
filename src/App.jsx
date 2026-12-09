@@ -4,6 +4,8 @@ import GameSelectorModal from './components/GameSelectorModal';
 import HudHeader from './components/HudHeader';
 import CreatorPanel from './components/CreatorPanel';
 import ScreenZero from './components/ScreenZero';
+import BetaShell from './components/BetaShell';
+import { ProfilePage, PricingPage, AboutPage } from './components/BaselinePages';
 import { GAME_PRESETS } from './gameConfig';
 import { generateGameConfig } from './game/geminiService';
 import { regenerateAssetSlots, createCancelToken, isGeminiConfigured } from './game/assetPipeline';
@@ -1667,7 +1669,11 @@ function App() {
           booting a game", and gating the route pages on it made a stranded
           flag render neither the grid nor a way out. `!hasStarted` is the real
           "a game owns the screen" condition and both branches already use it. */}
-      {!hasStarted && route.name === 'my-games' && <MyGamesPage />}
+      {!hasStarted && <BetaShell route={route} transitioning={isTransitioning}>
+      {(route.name === 'my-games' || route.name === 'explore') && <MyGamesPage key={route.name} initialTab={route.name === 'explore' ? 'public' : 'mine'} />}
+      {route.name === 'profile' && <ProfilePage />}
+      {route.name === 'pricing' && <PricingPage />}
+      {route.name === 'about' && <AboutPage />}
       {!hasStarted && route.name === 'game' && (
         <PublicGamePage
           key={route.params.id}
@@ -1682,7 +1688,7 @@ function App() {
       )}
 
       {/* ScreenZero rendered if NOT started and NOT on another route */}
-      {!hasStarted && route.name === 'home' && (
+      {!hasStarted && (route.name === 'home' || route.name === 'create') && (
         <ScreenZero
           onMyGames={handleGoMyGames}
           currentConfig={liveParams}
@@ -1700,6 +1706,8 @@ function App() {
           isTransitioning={isTransitioning}
         />
       )}
+
+      </BetaShell>}
 
       {isPromptOpen && (
         <ScreenZero

@@ -16,6 +16,7 @@ const ROUTE_EVENT = 'pm-route-change';
 export const parseRoute = (pathname) => {
   const path = (pathname || '/').replace(/\/+$/, '') || '/';
   if (path === '/') return { name: 'home', params: {} };
+  if (['/create','/explore','/profile','/pricing','/about'].includes(path)) return { name: path.slice(1), params: {} };
   if (path === '/my-games') return { name: 'my-games', params: {} };
   const game = path.match(/^\/g\/([A-Za-z0-9-]{6,64})$/);
   if (game) return { name: 'game', params: { id: game[1] } };
