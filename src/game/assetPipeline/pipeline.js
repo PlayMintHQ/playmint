@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction,sideActorReviewIssue,fastActorCheckpointKey,verifiedFastActorCheckpoint} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction,sideActorReviewIssue,fastActorCheckpointKey,verifiedFastActorCheckpoint,overheadActorReviewIssue} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
@@ -1000,7 +1000,8 @@ async function generateAssetsInRun({
           img = retryImg;
           review = (await reviewSprite(img.src, { kind, label: `qa:${slot}` })) || review;
         } catch (err) {
-          console.warn(`[AssetPipeline] QA regeneration failed for "${slot}", keeping previous:`, err.message);
+          if(err?.cancelled||generationFailureCause(err)?.kind==='safety'||stopsImageRun(generationFailureCause(err)))throw err;
+        console.warn(`[AssetPipeline] QA regeneration failed for "${slot}", keeping previous:`, err.message);
         }
       }
     }
@@ -1070,6 +1071,7 @@ async function generateAssetsInRun({
           problem = retryProblem;
         }
       } catch (err) {
+        if(err?.cancelled||generationFailureCause(err)?.kind==='safety'||stopsImageRun(generationFailureCause(err)))throw err;
         console.warn(`[AssetPipeline] top-down redraw failed for "${slot}", keeping previous:`, err.message);
       }
     }
@@ -1083,6 +1085,7 @@ async function generateAssetsInRun({
     }
     outcome.qa = review;
     outcome.facingVerified = !!review && review.facing !== 'unclear';
+    if(fastActors){outcome.topdownOrientationIssue=overheadActorReviewIssue(review);outcome.topdownOrientationVerified=outcome.topdownOrientationIssue===null;outcome.facingVerified=outcome.topdownOrientationVerified;}
     return { img: oriented, outcome };
   };
 
@@ -2158,8 +2161,8 @@ async function generateAssetsInRun({
         report('[MOTION] '+slot+': source camera rejected; correcting source before animation');
         result=await attemptOnce(seed+13,prompt+' The camera is fixed at the side of the actor. Draw its complete right-facing profile, not a front or rear view or three-quarter portrait.');
       }
-      if(result.outcome.sideOrientationIssue){
-        const issue=result.outcome.sideOrientationIssue;
+      if(result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue){
+        const issue=result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue;
         throw Object.assign(Error('Source actor failed orientation or isolation: '+issue),{kind:'animation-quality',slot:slot+'_motion',motionStage:'vision-review',motionIssue:issue});
       }
       let qualityIssue = layerIssue(result);
@@ -2378,6 +2381,12 @@ async function generateAssetsInRun({
       const sourceIssue=sideActorReviewIssue(baseReview);
       if(sourceIssue)throw fail('Source actor camera or isolation unverified','vision-review',sourceIssue);
       if(baseReview.sideOrientation==='left')source=await mirrorImage(source);
+    }
+    if(plan.overhead&&old.topdownOrientationVerified!==true){
+      const image=drawToCanvas(source,{width:source.naturalWidth||source.width,height:source.naturalHeight||source.height,fit:'stretch'});
+      const baseReview=await reviewSprite(image.toDataURL('image/png'),{kind:'topdown',label:'qa:'+slot+'_source',admission,nativeMatte:true});
+      const issue=overheadActorReviewIssue(baseReview);if(issue)throw fail('Source overhead camera or isolation unverified','vision-review',issue);
+      const turns=QUARTERS_TO_RIGHT[baseReview.facing];if(turns)source=await rotateImageQuarter(source,turns);
     }
     const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
     const frames=plan.frames;
