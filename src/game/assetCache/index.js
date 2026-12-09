@@ -16,6 +16,7 @@ import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/gemin
 import { loadImage } from '../assetPipeline/postprocess.js';
 import * as backend from './idbBackend.js';
 import * as server from './serverBackend.js';
+import { selectBundledLibrary, sharedExactCards } from './libraryFirst.js';
 import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 import { QUICK_START_WORLDS, makeQuickStartKey } from '../quickStart.js';
@@ -422,7 +423,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
 // fits the new prompt (LLM with a key, deterministic theme match without), then
 // reuse it whole or redraw only the clashing slots. Returns a full result object
 // or null (fall through the ladder). Never generates a full set.
-async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box }) {
+async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box, libraryPack = null, remoteCards = null }) {
   // Shooter Arena is top-down; every other mode is side-view. Reuse never
   // crosses views — a profile sprite is unusable from above and vice versa.
   const view = config?.gameType === 'shooter' ? 'topdown' : 'side';
@@ -438,9 +439,12 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
       // carry an edit, not the prompt's world.
       .filter((e) => e.schemaVersion === SCHEMA_VERSION && !e.assetMeta?.procedural && !e.assetMeta?.derivedFrom);
     const localIds = new Set(local.map((e) => e.id));
-    const remote = (await server.listGames())
+    const remote = (remoteCards ?? await server.listGames())
       .filter((c) => c.schemaVersion === SCHEMA_VERSION && !localIds.has(c.id) && !c.derivedFrom && !c.assetMeta?.derivedFrom);
     candidates = [...local, ...remote];
+    // Generic library requests can search locally without an AI call. Keep the
+    // exact mode and normal-quality tier for this conservative match.
+    if (libraryPack) candidates = candidates.filter((c) => c.config?.gameType === config.gameType && String(c.promptKey || '').split('|')[2] === 'q0');
   } catch {
     return null;
   }
@@ -450,7 +454,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   let verdict = null;
   let matcherCost = null;
   let llmFailed = false;
-  if (isGeminiConfigured()) {
+  if (isGeminiConfigured() && !libraryPack) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -469,11 +473,11 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // (A null LLM verdict is usually an honest "no match", not a failure — the two
   // were conflated until 2026-08-23 and every fresh run read as a matcher error.)
   const matcherMode = verdict ? 'llm'
-    : !isGeminiConfigured() ? 'local'
+    : libraryPack || !isGeminiConfigured() ? 'local'
     : llmFailed ? 'llm-failed-local' : 'llm-no-match-local';
   // The offline matcher only stands in when the LLM could not run. An honest LLM
   // "nothing fits" must not be overridden by a theme-only guess.
-  if (!verdict && (!isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
+  if (!verdict && (libraryPack || !isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
   timeMark('matcher');
   timeAnnotate({ matcherMode });
   if (cancelToken?.cancelled) throw cancelledError();
@@ -590,6 +594,10 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     };
   }
 
+  // A compatible imported pack is preferable to a paid redraw for a generic
+  // world request. Specific requests still use the existing partial-reuse path.
+  if (libraryPack) return null;
+
   // Partial reuse: redraw only the clashing/stale slots (~$0.04/slot vs ~$0.40/game)
   // and persist a NEW entry under this prompt's key so the next identical prompt
   // exact-hits.
@@ -658,6 +666,15 @@ export const buildStaticBoot = (config, themeKey, notice = null) => ({
   staticBoot: true
 });
 
+// A normal, successful library boot is not an AI failure or a random fallback.
+const buildLibraryBoot = ({ config, pack, onProgress, cancelToken }) => {
+  if (cancelToken?.cancelled) throw cancelledError();
+  onProgress?.('[LIBRARY] Compatible imported theme pack: ' + pack.themeKey + ' (no AI image spend)', 90);
+  timeAnnotate({ tier: 'bundled-library', assetSource: pack.id, estUsd: 0 });
+  bumpStats('bundledLibrary');
+  return buildStaticBoot(config, pack.themeKey);
+};
+
 // Gemini is unavailable (no key / quota / fatal slot) or Cache only missed.
 //  - The prompt names a built-in world (lava, forest…): boot that world's curated
 //    art WITH a visible notice saying why.
@@ -716,21 +733,39 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
     return generateWithFallback({ config, userPrompt, promptKey, onProgress, cancelToken, t0 });
   }
 
-  // Tier 1 — exact prompt match: instant whole-set restore, exactly $0.
+  const libraryPack = selectBundledLibrary({ config, userPrompt, qualityMode: readQualityMode() || readDemoMode() });
+  let remoteCards = null;
+  // Tier 1 — exact prompt match: local, then shared library, before paid matching.
   if (promptKey) {
-    const entry = await backend.findByPromptKey(promptKey);
+    let entry = await backend.findByPromptKey(promptKey);
+    let fromServer = false;
+    if (!entry || entry.schemaVersion !== SCHEMA_VERSION) {
+      remoteCards = await server.listGames();
+      for (const card of sharedExactCards(remoteCards, { promptKey, schemaVersion: SCHEMA_VERSION, gameType: config?.gameType })) {
+        if (cancelToken?.cancelled) throw cancelledError();
+        const candidate = await server.getGame(card.id);
+        if (sharedExactCards([candidate], { promptKey, schemaVersion: SCHEMA_VERSION, gameType: config?.gameType }).length) {
+          entry = candidate;
+          fromServer = true;
+          break;
+        }
+      }
+    }
+    if (cancelToken?.cancelled) throw cancelledError();
     timeMark('cache-lookup');
     if (entry && entry.schemaVersion === SCHEMA_VERSION) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
         timeMark('rehydrate');
-        backend.touch(entry.id);
+        if (fromServer) backend.putGame(entry);
+        else backend.touch(entry.id);
         // An exact hit (same prompt typed again, or a Quick Start — every Quick
         // Start of a mode shares one preset entry) must not replay characters
         // drawn before today's sprite checks: redraw just those, persist the fixed
         // set as a NEW entry under the same key (newest access wins next time).
         const stale = cacheOnly || !isGeminiConfigured() ? [] : staleCharacterSlots(entry.assetMeta, rehydrated, config?.gameType);
         if (!cacheOnly && isGeminiConfigured() && config?.gameType === 'shooter' && !rehydrated.obstacle) stale.push('obstacle');
+        if (stale.length && libraryPack) return buildLibraryBoot({ config, pack: libraryPack, onProgress, cancelToken });
         if (stale.length) {
           onProgress?.(`[CACHE] Exact match found, but its characters predate today's sprite checks — redrawing: ${stale.join(', ')}`, 78);
           const label = entry.config?.gameName || entry.sourcePrompt || entry.id.slice(0, 8);
@@ -749,13 +784,14 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         }
         const audited = await auditRestoredArt(rehydrated, restoredMeta(entry));
         const preloadedImages = audited.preloadedImages;
-        onProgress?.('[CACHE] Exact match found — restored artwork from local cache ($0 this run)', 90);
+        onProgress?.('[CACHE] Exact match found — restored artwork from ' + (fromServer ? 'shared' : 'local') + ' cache ($0 this run)', 90);
         onProgress?.('[CACHE] Want a fresh look? Open the Creator Panel in-game and ask it to redraw everything.', null);
         const assetMeta = {
           ...audited.assetMeta,
           cost: zeroCost(),
           run: runInfo('exact', t0, {
             matchedGameId: entry.id,
+            source: fromServer ? 'server' : 'local',
             reusedSlots: Object.keys(preloadedImages),
             generatedSlots: [],
             estUsd: 0
@@ -770,7 +806,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         };
       } catch (err) {
         if (err?.cancelled) throw err;
-        backend.deleteGame(entry.id); // corrupt entry — regenerate below
+        if (!fromServer) backend.deleteGame(entry.id); // corrupt local entry only
       }
     } else if (entry) {
       backend.deleteGame(entry.id); // schema mismatch — drop
@@ -782,11 +818,14 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   // below still owns that spend in its report.
   const box = {};
   if (String(userPrompt || '').trim()) {
-    const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box });
+    const reused = await tryMatchedReuse({ config, userPrompt, promptKey, onProgress, cancelToken, cacheOnly, t0, box, libraryPack, remoteCards });
     if (reused) return reused;
   }
 
-  // Tier 3 — cache-only miss: never dead-end. Built-in theme art, the prompt's
+  // Tier 3 — curated imported library, before any fresh image generation.
+  if (libraryPack) return buildLibraryBoot({ config, pack: libraryPack, onProgress, cancelToken });
+
+  // Tier 4 — cache-only miss: never dead-end. Built-in theme art, the prompt's
   // own world if it has one and a random one if it doesn't.
   if (cacheOnly) {
     return buildFallbackBoot({ config, onProgress, reason: 'Cache only is ON and nothing cached matches this prompt.', cacheOnlyMiss: true });
