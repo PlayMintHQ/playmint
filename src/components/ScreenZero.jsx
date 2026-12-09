@@ -785,7 +785,9 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       if (generatedConfig?.visualProfile === 'advanced') {
         metrics.cancelRun();
         resetToPrompt();
-        showToast(err?.message || 'Advanced generation unavailable. No Standard world was substituted.');
+        const reason = String(err?.message || '');
+        const budgetBlocked = /budget|billing|quota/i.test(reason);
+        showToast(budgetBlocked ? 'AI generation is temporarily limited. Your existing games are still playable.' : 'Advanced artwork could not be completed. Please try again. No Standard artwork was substituted.');
         return;
       }
       if (generatedConfig) {
@@ -1510,8 +1512,15 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           border: 1px solid var(--pm-accent-teal);
           color: #fff;
           padding: 8px 16px;
-          border-radius: 999px;
-          font-size: 11px;
+          border-radius: 12px;
+          width: max-content;
+          max-width: min(420px, calc(100vw - 32px));
+          max-height: 25dvh;
+          overflow: auto;
+          overflow-wrap: anywhere;
+          box-sizing: border-box;
+          bottom: max(86px, calc(env(safe-area-inset-bottom) + 76px));
+          font-size: 13px;
           font-weight: 700;
           z-index: 10000;
           box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 12px rgba(0,229,153,0.25);
