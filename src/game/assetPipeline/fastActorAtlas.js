@@ -59,7 +59,7 @@ export function verifiedRunnerCheckpoint(value,image,revision){
 // distinct poses in one image. Preserve the existing runtime frame indices.
 export function splitActorMotionPlan(plan){
  const f=plan?.frames;if(!f||![8,12].includes(f.cols*f.rows))return null;
- const n=f.runFrameCount,run=i=>'locomotion phase '+(i+1)+' of '+n+' (distinct stride, natural alternating limbs)';
+ const n=f.runFrameCount,run=i=>'locomotion phase '+(i+1)+' of '+n+' (progressive movement appropriate to the source anatomy: stride, wingbeat, crawling, rolling or hovering, without inventing limbs)';
  const poses=Array.from({length:n},(_,i)=>run(i));
  poses.push('relaxed idle stance');
  if(n===6)poses.push('airborne jump with feet lifted');
@@ -76,4 +76,26 @@ export function mergeActorMotionGroups(groups,parts,plan){
   out.push(...p);
  }
  return out.length===plan.frames.cols*plan.frames.rows?out:null;
+}
+
+// Distinguish invalid output from a provider error; the caller can repair ONE
+// successfully returned but unusable group. No retry on thrown provider errors.
+export function actorReviewIssue(review,plan,requestedActor=false){
+ if(!review||typeof review!=='object')return 'missing-verdict';
+ if(requestedActor&&review.matchesRequestedActor!==true)return 'requested-identity';
+ if(review.sameCharacter!==true)return 'identity-or-isolation';
+ if(!Array.isArray(review.orientations)||review.orientations.length!==plan.frames.cols*plan.frames.rows)return 'orientation-count';
+ const allowed=plan.overhead?['right','up','down','left']:['right','left','neutral'];
+ if(review.orientations.some(s=>!allowed.includes(s)))return 'invalid-orientation';
+ if(review.correctActions!==true)return 'action-mismatch';
+ return null;
+}
+export function motionRepairInstruction(issue){
+ return ({
+  'incomplete-group':'Use exactly the specified number of cells; each cell contains one complete actor, fully inside its margins.',
+  'identity-or-isolation':'Preserve the exact source actor, with no background, floor, extra figures, or changes to its costume or anatomy.',
+  'invalid-orientation':'Preserve the requested orthographic camera in every cell; show the same actor facing east/right.',
+  'action-mismatch':'Show the specified motion sequence in its numbered order. Make active phases visibly different, with natural recovery to rest.',
+  'pixel-motion':'Make the active motion phases visibly different in silhouette and limb or body articulation, preserving the source identity.'
+ })[issue]||null;
 }
