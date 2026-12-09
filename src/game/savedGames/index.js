@@ -103,6 +103,7 @@ export const saveGame = async ({ liveParams, preloadedImages, frameBlob = null }
   const supabase = await client();
   if (!supabase) return fail('Accounts are not enabled on this deployment.');
   if (!liveParams) return fail('Nothing to save yet.');
+  if(liveParams.assetMeta?.automaticCreation?.reviewOnly===true)return fail('Private library review artwork is not approved for saving or publishing.');
 
   const mode = normalizeMode(liveParams.gameType);
   if (!mode) return fail('This game mode is unavailable.');
