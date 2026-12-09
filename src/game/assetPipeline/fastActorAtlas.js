@@ -127,3 +127,10 @@ export function verifiedFastActorCheckpoint(saved,image,{revision,mode,role,rout
  const m=saved?.meta;
  return saved?.revision===revision&&typeof saved.dataUrl==='string'&&saved.dataUrl.startsWith('data:image/png;base64,')&&m?.motionRoute===route&&m?.visualQuality?.status==='pass'&&reusableVerifiedAtlas(m,mode,role,image);
 }
+
+ export function overheadActorReviewIssue(review){
+  if(!review||typeof review.backgroundClean!=='boolean'||typeof review.overhead!=='boolean'||typeof review.lyingDown!=='boolean')return 'missing-verdict';
+  if(!review.backgroundClean)return 'identity-or-isolation';
+  if(!review.overhead||review.lyingDown||!['right','left','up','down'].includes(review.facing))return 'invalid-orientation';
+  return null;
+ }
