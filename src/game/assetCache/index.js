@@ -477,7 +477,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     : llmFailed ? 'llm-failed-local' : 'llm-no-match-local';
   // The offline matcher only stands in when the LLM could not run. An honest LLM
   // "nothing fits" must not be overridden by a theme-only guess.
-  if (!verdict && (libraryPack || !isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
+  if (!verdict && (libraryPack || !isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view, gameType: config?.gameType });
   timeMark('matcher');
   timeAnnotate({ matcherMode });
   if (cancelToken?.cancelled) throw cancelledError();
@@ -488,7 +488,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   let slots = cacheOnly ? [] : (verdict.replaceSlots || []);
 
   const matchedCandidate = candidates.find((c) => c.id === verdict.matchId);
-  const validation = validateSemanticMatch({ userPrompt, candidate: matchedCandidate, replaceSlots: slots });
+  const validation = validateSemanticMatch({ userPrompt, candidate: matchedCandidate, replaceSlots: slots, gameType: config?.gameType });
   if (!validation.valid) {
     const matchRejected = validation.reason;
     timeAnnotate({ matchRejected, rejectedReplaceSlots: slots.length });
@@ -589,7 +589,7 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     };
     bumpStats('reuse', 0, matcherCost?.estUsd || 0);
     return {
-      config: { ...config, gameId: entry.id, sourcePrompt: userPrompt, dynamicAssetUrls: true },
+      config: { ...config, gameId: entry.id, sourcePrompt: userPrompt, dynamicAssetUrls: true, ...(libraryPack?.entity ? { libraryEntity: libraryPack.entity } : {}) },
       preloadedImages: audited.preloadedImages,
       assetMeta,
       fromCache: true
@@ -806,7 +806,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         };
         bumpStats('exact');
         return {
-          config: { ...artOnlyConfig(entry.config), gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+          config: { ...artOnlyConfig(entry.config), gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true, ...(libraryPack?.entity ? { libraryEntity: libraryPack.entity } : {}) },
           preloadedImages,
           assetMeta,
           fromCache: true
