@@ -431,3 +431,18 @@ test('localized internal motion rejects static frames and uniform light changes 
  assert.equal(acceptsInternalMotion('small wheeled robot'),true);
  assert.equal(acceptsInternalMotion('a bird with wings'),true);
 });
+
+import {rigReviewPoses} from '../src/game/assetPipeline/localRigPlan.js';
+test('articulated Quest cast uses a ready stance for enemy/boss, but keeps player jump',()=>{
+ const player=fastActorPlan('platformer','player');
+ const hero=localRigPoses('platformer',player);
+ assert.match(rigReviewPoses(player)[6],/jump/);
+ for(const role of ['enemy','boss']){
+  const plan=fastActorPlan('platformer',role),poses=localRigPoses('platformer',plan);
+  assert.ok(rigPoseContract(poses,plan));
+  assert.equal(poses[6].dy,0);
+  assert.notDeepEqual(poses[6],hero[6]);
+  assert.match(rigReviewPoses(plan)[6],/ready stance/);
+ }
+ assert.equal(rigReviewPoses(fastActorPlan('runner','player')).length,8);
+});
