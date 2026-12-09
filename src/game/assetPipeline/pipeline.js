@@ -2,7 +2,7 @@ import {preparedSourcePlan,targetedMotionSlots} from './preparedSourcePlan.js';
 import {resolveUnifiedSourceSlots} from './unifiedSourceLibrary.js';
 import {cloudflarePlayerSheet,prioritizeCloudflareActor,cloudflarePosePlan,attachRequiredIdle} from './cloudflareSheetLayout.js';
 import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensureActorReferences} from './actorStages.js';
-import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,motionRepairInstruction,sideActorReviewIssue,fastActorCheckpointKey,verifiedFastActorCheckpoint,overheadActorReviewIssue} from './fastActorAtlas.js';
+import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,minorActionDeviationAllowed,motionRepairInstruction,sideActorReviewIssue,fastActorCheckpointKey,verifiedFastActorCheckpoint,overheadActorReviewIssue} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
 import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
@@ -984,7 +984,7 @@ async function generateAssetsInRun({
       const qualify=async candidate=>{
         ensureActive();
         if(candidate.report.status==='invalid')return {issue:'identity-or-isolation',review:null};
-        const review=await reviewSprite(candidate.image.src,{kind,label:'qa:'+slot,nativeMatte:true});
+        const review=await reviewSprite(candidate.image.src,{kind,label:'qa:'+slot,admission,nativeMatte:true});
         ensureActive();
         return {review,issue:overhead?overheadActorReviewIssue(review):sideActorReviewIssue(review)};
       };
@@ -2170,6 +2170,7 @@ async function generateAssetsInRun({
           : null);
 
       let result = await attemptOnce(seed, prompt);
+      let sourceRedrawn=false;
       // Character sprites that are still a filled rectangle after keying + the
       // card pass are sitting on their backdrop (2026-08-21). One re-roll with an
       // explicit card ban — even in cost mode, because the sheet is an EDIT of
@@ -2189,6 +2190,7 @@ async function generateAssetsInRun({
         const noCardPrompt = prompt + '. The backdrop color touches the subject\'s outline directly on every side: ' +
           'there is NO card, panel, frame, box, label or white rectangle behind or around the subject';
         try {
+          sourceRedrawn=true;
           const retry = await attemptOnce(seed + 11, noCardPrompt);
           if (!isBoxed(retry)) result = retry;
           else if (anchorEnabled) throw new Error('Premium sprite still contains a background card: '+slot);
@@ -2201,7 +2203,7 @@ async function generateAssetsInRun({
       // Repair a successfully delivered but visually defective source at most
       // once, before spending on motion. Never retry provider refusals.
       const sourceRepairIssue=result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue;
-      if(fastActors&&(!nativeRunner||!pixelState.active())&&['invalid-orientation','identity-or-isolation'].includes(sourceRepairIssue)){
+      if(!sourceRedrawn&&fastActors&&(!nativeRunner||!pixelState.active())&&['invalid-orientation','identity-or-isolation'].includes(sourceRepairIssue)){
         ensureActive();
         const camera=gameType==='shooter'?'Use the exact overhead camera, pointing right.':'Use the exact side profile facing right, head upright.';
         const correction=sourceRepairIssue==='identity-or-isolation'?'Draw exactly one complete movable character. Its silhouette must be separated from the solid key-color background by generous empty margins on ALL sides. No ground, plinth, scene, backdrop card, shadow, other character or detached object. Preserve the requested appearance and attached equipment.':'Correct the camera; no front or rear view, no portrait, no tilted or ambiguous perspective.';
@@ -2213,7 +2215,7 @@ async function generateAssetsInRun({
         throw Object.assign(Error('Source actor failed orientation or isolation: '+issue),{kind:'animation-quality',slot:slot+'_motion',motionStage:'vision-review',motionIssue:issue});
       }
       let qualityIssue = layerIssue(result);
-      if (qualityIssue && spec.optional) {
+      if (qualityIssue && spec.optional && !['background_mid','background_near'].includes(slot)) {
         report(`[ASSETS] Retrying ${slot} (${qualityIssue})...`);
         // Harsher variant: the model painted a full scene — demand cutouts explicitly
         const strictPrompt = spec.qa?.cover
@@ -2467,14 +2469,17 @@ async function generateAssetsInRun({
         if(context){atlasCheckpoint={context,payload};const saved=await readRecovery(context,payload);if(saved){const image=await loadImage(saved.dataUrl,{timeoutMs:10000});if(verifiedFastActorCheckpoint(saved,image,{revision:ART_REV,mode:gameType,role:slot,route})&&validMotion(sliceSheetFrames(image,saved.meta.frames),saved.meta.frames)){ensureActive();preloadedImages[slot]=image;meta[slot]={...saved.meta,source:'cache',fromCheckpoint:true,motionAttempts:0,motionElapsedMs:0};markReady();gemini.recordExternalCall({kind:'recovered',label:'verified-fast-actor-atlas',model:saved.meta.model,estUsd:0});report('[CACHE] Exact verified '+slot+' atlas recovered.');return;}}}
       }catch(error){if(error?.cancelled||fatal||runState.skipError)throw error;}
     }
+    const motionQualityWarnings=[];
     const reviewGroup=async(cells,groupPlan,label,requestedActor=null)=>{
       ensureActive();
-      const verdict=await reviewFastActorAtlas(cells,source,groupPlan,{admission,label,requestedActor});
+      const allowMinorActionDeviation=!native;
+      const verdict=await reviewFastActorAtlas(cells,source,groupPlan,{admission,label,requestedActor,allowMinorActionDeviation});
       ensureActive();
-      const issue=actorReviewIssue(verdict,groupPlan,!!requestedActor);
+      const issue=actorReviewIssue(verdict,groupPlan,!!requestedActor,{allowMinorActionDeviation});
       if(issue)throw fail('Actor vision review: '+issue,'vision-review',issue);
-      const orientation=atlasOrientationPlan(verdict,groupPlan);
+      const orientation=atlasOrientationPlan(verdict,groupPlan,{allowMinorActionDeviation});
       if(!orientation)throw fail('Actor orientation could not be verified','vision-review','invalid-orientation');
+      if(minorActionDeviationAllowed(verdict,allowMinorActionDeviation))motionQualityWarnings.push('cosmetic-action-deviation');
       return {orientation,verdict};
     };
     if(native){
@@ -2568,7 +2573,7 @@ async function generateAssetsInRun({
     if(checked.report.status==='invalid'||!validQuestAnimation(f,frames.runFrameCount)||!validMotion(finalCells,f))throw fail('Movement atlas failed pixel-level motion check','pixel-motion','pixel-motion');
     ensureActive();
     preloadedImages[slot]=checked.image;
-    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':localRig?'local-rig':'gemini',baseProvider:old.provider,baseModel:old.model,promptUsed:old.promptUsed||finalPrompts[slot],orientationVerified:true,facingVerified:true,motionVerified:true,requestedActorVerified:native&&review?.matchesRequestedActor===true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:route,motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
+    meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':localRig?'local-rig':'gemini',baseProvider:old.provider,baseModel:old.model,promptUsed:old.promptUsed||finalPrompts[slot],orientationVerified:true,facingVerified:true,motionVerified:true,requestedActorVerified:native&&review?.matchesRequestedActor===true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:route,motionQualityWarnings:[...new Set(motionQualityWarnings)],motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
     if(native){
       const checkpoint=await runnerCheckpoint(slot);
