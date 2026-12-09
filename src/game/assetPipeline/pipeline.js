@@ -11,7 +11,7 @@
 import { SLOT_SPECS, specForGame, BASELINE_SLOTS, GENERATED_SLOTS, GEMINI_SHEET_MODEL, GEMINI_PRO_SHEET_MODEL, GEMINI_SLOT_MODEL, PROPS_GRID_SPEC, BG_CLAUSE, GAPS_CLAUSE, RIG_PARTS_PROMPT, GUIDE_SHEET_PREAMBLE, GUIDED_POSES_SENTENCE } from './slotSpecs';
 import { extractRigParts, composeRigFrames, rigSwapsLimbs, renderPoseGuide } from './rig';
 import { animateHeroRun, PixelLabError } from './providers/pixellabAnimation';
-import { advancedModelForSlot, ADVANCED_UPGRADE_SLOTS } from '../visualProfiles.js';
+import { advancedModelForSlot, ADVANCED_UPGRADE_SLOTS, advancedArtPrompt } from '../visualProfiles.js';
 import { finishPixellabSheet } from './pixellabRung';
 import { postProcessAsset, mirrorImage, rotateImageQuarter, drawToCanvas, alphaFraction, borderResidueFraction, topBandOpaqueFraction, brightResidueFraction, contentBoundsOf, processSheet, finalizeSheetFrames, loadImage, keyCellWithQuality, cleanKeyedEdges, alignFrames, maskIoU, composeFilmstrip, lockPalette, sliceRawGrid, removeEnclosedPockets, chromaResidueFraction, isBoxedSprite, sliceSheetFrames, stripFromFrames, whiteBorderFraction, hasEdgeBar, stripEdgeBars, cropCanvasToContent } from './postprocess';
 import { reviewSprite, reviewGround } from './qa';
@@ -1829,7 +1829,7 @@ export async function generateAssets({
 
   const runSlot = async (slot) => {
     if (cancelToken?.cancelled) throw cancelledError();
-    const prompt = finalPrompts[slot];
+    const prompt = finalPrompts[slot] ? advancedArtPrompt(runState.visualProfile, slot, finalPrompts[slot]) : finalPrompts[slot];
     if (!prompt) throw new Error(`No prompt provided for asset slot "${slot}".`);
     // specForGame: the shooter's ground plate is 4:3 (a per-game override of the base spec).
     const spec = specForGame(slot, runState.gameType);

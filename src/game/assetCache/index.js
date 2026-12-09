@@ -352,7 +352,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
       config: { ...config, sourcePrompt: config?.sourcePrompt || entry.sourcePrompt || userPrompt || '', assetMeta: entry.assetMeta },
       instruction: userPrompt,
       slots: regenSlots,
-      ...(requireAdvanced ? { maxImageCalls: 4 } : {}),
+      ...(requireAdvanced ? { maxImageCalls: 8 } : {}),
       onProgress,
       cancelToken
     });
@@ -732,8 +732,8 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
     if (standard?.schemaVersion === SCHEMA_VERSION && sameVisualCacheTier(standard, 'q0')) {
       const images = await rehydrateEntry(standard, cancelToken);
       if (images.background_far && images.enemy && images.player) {
-        onProgress?.('[ADVANCED] Reusing Standard world; upgrading background and enemies only.', 78);
-        const upgraded = await redrawOverEntry({ entry: standard, baseImages: images, slots: ADVANCED_UPGRADE_SLOTS, config, userPrompt, promptKey, onProgress, cancelToken, t0, label: standard.config?.gameName || userPrompt, reason: 'Advanced visual upgrade', requireAdvanced: true });
+        onProgress?.('[ADVANCED] Reusing Standard world; upgrading visible scenery layers and enemies.', 78);
+        const upgraded = await redrawOverEntry({ entry: standard, baseImages: images, slots: [...ADVANCED_UPGRADE_SLOTS, ...['background_mid','background_near'].filter(slot => images[slot])], config, userPrompt, promptKey, onProgress, cancelToken, t0, label: standard.config?.gameName || userPrompt, reason: 'Advanced visual upgrade', requireAdvanced: true });
         return { config: { ...config, gameId: upgraded.gameId, sourcePrompt: userPrompt, dynamicAssetUrls: true }, preloadedImages: upgraded.preloadedImages, assetMeta: upgraded.assetMeta, fromCache: true };
       }
     }
