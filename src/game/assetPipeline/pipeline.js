@@ -975,6 +975,48 @@ async function generateAssetsInRun({
       if(checked.report.status!=='pass')throw Object.assign(Error('Native sprite failed pixel-level artwork review.'),{kind:'asset-processing',slot});
       img=checked.image;
     }
+    // Strict source sprites must receive the same local alpha/background
+    // cleanup as the completed atlas BEFORE vision sees them. The previous
+    // FLUX path only re-keyed the raw image and left cards/edge bars intact.
+    if(fastActors&&(!nativeRunner||!pixelState.active())&&['player','enemy','boss'].includes(slot)&&raw.provider!=='pixellab'){
+      const overhead=runState.gameType==='shooter',kind=overhead?'topdown':'side-actor';
+      const audit=async image=>inspectVisualSlot(image,{slot,direction:{family:artFamily,view:overhead?'topdown':'side'},chroma});
+      const qualify=async candidate=>{
+        ensureActive();
+        if(candidate.report.status==='invalid')return {issue:'identity-or-isolation',review:null};
+        const review=await reviewSprite(candidate.image.src,{kind,label:'qa:'+slot,nativeMatte:true});
+        ensureActive();
+        return {review,issue:overhead?overheadActorReviewIssue(review):sideActorReviewIssue(review)};
+      };
+      let candidate=await audit(img),verdict=await qualify(candidate);
+      if(verdict.issue==='identity-or-isolation'){
+        // One free re-key pass. Never spend again reviewing identical pixels.
+        ensureActive();
+        const keyed=await postProcessAsset(raw.dataUrl,spec,{keyOverrides:{seedTol:60,stepTol:20},chroma});
+        const cleaned=await audit(keyed);
+        if(cleaned.report.status!=='invalid'&&cleaned.image.src!==candidate.image.src){
+          const second=await qualify(cleaned);
+          if(!second.issue||candidate.report.status==='invalid'){candidate=cleaned;verdict=second;}
+        }
+      }
+      img=candidate.image;
+      outcome.qa=verdict.review;
+      outcome.sourcePixelReview=candidate.report;
+      if(overhead){
+        outcome.topdownOrientationIssue=verdict.issue;
+        outcome.topdownOrientationVerified=verdict.issue===null;
+        const turns=verdict.issue===null?QUARTERS_TO_RIGHT[verdict.review.facing]:0;
+        if(turns){img=await rotateImageQuarter(img,turns);outcome.rotated=verdict.review.facing;}
+      }else{
+        outcome.sideOrientationIssue=verdict.issue;
+        outcome.sideOrientationVerified=verdict.issue===null;
+        if(!verdict.issue&&verdict.review.sideOrientation==='left'){img=await mirrorImage(img);outcome.mirrored=true;}
+      }
+      outcome.facingVerified=verdict.issue===null;
+      // The outer source-repair budget permits at most ONE new image for a
+      // confirmed visual defect; no new request is sent on a provider refusal.
+      return {img,outcome};
+    }
     // Shooter characters: overhead view + facing right (see qa.js TOPDOWN_SCHEMA).
     if (runState.gameType === 'shooter' && spec.qa.facing) {
       return applyTopdownQa(slot, spec, raw, img, prompt, chroma, outcome);
@@ -2159,7 +2201,7 @@ async function generateAssetsInRun({
       // Repair a successfully delivered but visually defective source at most
       // once, before spending on motion. Never retry provider refusals.
       const sourceRepairIssue=result.outcome.sideOrientationIssue||result.outcome.topdownOrientationIssue;
-      if(fastActors&&!nativeRunner&&['invalid-orientation','identity-or-isolation'].includes(sourceRepairIssue)){
+      if(fastActors&&(!nativeRunner||!pixelState.active())&&['invalid-orientation','identity-or-isolation'].includes(sourceRepairIssue)){
         ensureActive();
         const camera=gameType==='shooter'?'Use the exact overhead camera, pointing right.':'Use the exact side profile facing right, head upright.';
         const correction=sourceRepairIssue==='identity-or-isolation'?'Draw exactly one complete movable character. Its silhouette must be separated from the solid key-color background by generous empty margins on ALL sides. No ground, plinth, scene, backdrop card, shadow, other character or detached object. Preserve the requested appearance and attached equipment.':'Correct the camera; no front or rear view, no portrait, no tilted or ambiguous perspective.';
