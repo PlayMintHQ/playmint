@@ -1,3 +1,4 @@
+import {offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
@@ -290,7 +291,13 @@ function App() {
     const id = initialConfig.pendingRestoreId;
     if (!id) return;
     let stale = false;
-    getGameById(id).then((cached) => {
+    const original=initialConfig.liveParams;
+    const libraryLink=offlineArtPreview && original.visualProfile==='advanced' && original.advancedLibraryRevision===2;
+    const token={cancelled:false};
+    const restore=libraryLink
+      ? generateOrRestoreAssets({config:original,userPrompt:original.sourcePrompt,cancelToken:token})
+      : getGameById(id);
+    restore.then((cached) => {
       if (stale) return;
       if (!cached) {
         // No cached art anywhere: the static boot already on screen IS the final
@@ -301,7 +308,7 @@ function App() {
       setLiveParams(prev => ({
         ...prev, // the link's config wins (it may carry post-generation tweaks)
         dynamicAssetUrls: true,
-        gameId: id,
+        gameId: libraryLink ? cached.config.gameId : id,
         preloadedImages: cached.preloadedImages,
         // The cache entry's own metadata is authoritative. The link's slim
         // metadata only fills fields an older/partial entry is missing — the
@@ -313,8 +320,14 @@ function App() {
       // Released after the remount is queued: the record now closes on the
       // boot that shows the real art, not the theme-art placeholder.
       metrics.releaseRun();
-    }).catch(() => metrics.releaseRun());
-    return () => { stale = true; };
+    }).catch(error => {
+      metrics.releaseRun();
+      if(libraryLink && !stale) {
+        setHasStarted(false);
+        setActiveError(error.message);
+      }
+    });
+    return () => { stale = true; token.cancelled=true; };
   }, [initialConfig]);
 
   // While a generated game is running, keep the share payload in the URL so F5
@@ -1522,7 +1535,9 @@ function App() {
           {/* Main Game Container - Rendered at zIndex: 0 */}
           <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 0, overflow: 'hidden' }}>
             <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
-              <GameComponent key={gameKey} isFullscreen={isFullscreen} />
+              {offlineArtPreview && liveParams.advancedLibraryRevision===2 && !liveParams.preloadedImages
+                ? <p role="status">Loading world artwork…</p>
+                : <GameComponent key={gameKey} isFullscreen={isFullscreen} />}
             </div>
           </div>
 

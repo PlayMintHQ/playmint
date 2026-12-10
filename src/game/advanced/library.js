@@ -74,7 +74,7 @@ export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken
   const art={revision:2,brief,sources};
   return {preloadedImages:images,assetMeta:{advancedWorld:art,view:brief.view==='top'?'topdown':'side',
     artFamily:'pixel',tags:[brief.environment],visualProfile:'advanced',slots},
-    config:{...config,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
+    config:{...config,advancedLibraryRevision:2,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
 }
 export function currentLibraryEntry(entry,brief) {
   const art=entry?.assetMeta?.advancedWorld;
