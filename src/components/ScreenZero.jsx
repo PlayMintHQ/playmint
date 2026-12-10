@@ -1,3 +1,7 @@
+import {buildLibraryLabGame} from '../game/assetPipeline/visualEngineLab.js';
+import {generateCatalogCreator as labNative} from '../game/assetPipeline/catalogCreator.js';
+import {generateOfflinePremium as labPainted} from '../game/assetPipeline/offlinePremiumCreator.js';
+import {generateExpandedWorld as labExpanded} from '../game/assetPipeline/expandedWorlds.js';
 import { OFFLINE_PREMIUM_EXAMPLES } from '../game/assetPipeline/offlinePremiumCreator.js';
 import { completeLibraryVisuals } from '../game/assetPipeline/libraryCompletion.js';
 import { EXPANDED_WORLD_EXAMPLES } from '../game/assetPipeline/expandedWorlds.js';
@@ -69,7 +73,8 @@ const getRandomDifficulty = () => {
 const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames, page = 'create' }) => {
   const libraryQuery=new URLSearchParams(location.search).get('library');
   const libraryReview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && libraryQuery==='only';
-  const hybridEnabled=!!import.meta.env.PLAYMINT_HYBRID_PREVIEW && isGeminiConfigured() && !libraryReview;
+  const visualEngineLab=!!import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB;
+  const hybridEnabled=!visualEngineLab&&!!import.meta.env.PLAYMINT_HYBRID_PREVIEW && isGeminiConfigured() && !libraryReview;
   const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (hybridEnabled||libraryQuery!=='legacy');
   const useNativeCatalog=catalogCreatorPreview|| (!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!currentConfig?.catalogWorldPreview);
   const [automaticNewArt,setAutomaticNewArt]=useState(false);
@@ -580,7 +585,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
-        let config=await withGameAdmission(undefined,async admission=>{
+        let config=visualEngineLab?await buildLibraryLabGame({config:previewConfig,prompt:text,family:resolveFamily(artFamilyChoice,text),recipes:offlineExamples,loaders:{native:labNative,painted:labPainted,expanded:labExpanded},overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token}):await withGameAdmission(undefined,async admission=>{
           const aiEnabled=hybridEnabled&&!readCacheOnlyFlag();
           const interpretation=freeCreator&&aiEnabled?await prepareCreationDesign({admission,config:result.config,prompt:text,family:resolveFamily(artFamilyChoice,text),design:designAssetPrompts,resetUsage:resetUsageTally,readUsage:getUsageTally,cancelToken:token,onProgress:assetProgressHandler}):null;
           const resolveAssets=options=>generateOrRestoreAssets({...options,admission,promptKey:makePromptKey(text,result.config.gameType)});
@@ -617,7 +622,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
           setPartialReport(err.partialReport||null);setCatalogError(reason);
           // Offer the same explicit playable fallback as the release, never
           // claim built-in art matches the requested world or save it as a new asset.
-          if(previewConfig&&kind!=='safety'&&kind!=='invalid-request'){
+          if(previewConfig&&!visualEngineLab&&kind!=='safety'&&kind!=='invalid-request'){
             setFallbackChoice({reason,kind,config:previewConfig,review,retry:()=>{setFallbackChoice(null);processPrompt(text);},themeKey:THEME_KEYS.includes(previewConfig.themeKey)?previewConfig.themeKey:pickRandomTheme(),guestLimit:isGuestLimit(err),boot:cfg=>{const safe=applyNewGameSettings({...cfg,autoSaveExempt:true},creationOverrides);if(isOverlay){setTransitionPhase('done');onGenerate('custom',safe);}else onStartTransition(safe);}});
           }else resetToPrompt();
         }
@@ -981,6 +986,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                 {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
                 {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setAutomaticNewArt(false);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
                 {freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&<section aria-label="Private library test" style={{margin:'12px 0',padding:12,border:'1px solid #786188',borderRadius:12}}><button type="button" className="pm-btn pm-btn-primary" disabled={isGenerating||needsMode||!selectedMode} onClick={e=>{gameAudio.prepare(e.nativeEvent);setAutomaticNewArt(false);launchAutomaticWorld();}}>Play instant library preview — no AI credits</button><small style={{display:'block',marginTop:8}}>Uses the selected mode and style, independently of the description below. Existing candidate artwork only; private test, not publishable.</small></section>}
+                {visualEngineLab&&<section aria-label="Visual Engine Lab" style={{margin:'12px 0',padding:12,border:'1px solid #65d8c6',borderRadius:12}}><strong>Visual Engine Lab · 0 AI credits</strong><p>Choose an exact library recipe below. The selected style, mode and description must match. These are private artwork reviews, not commercially approved games. Unsupported descriptions stay unresolved.</p><div className="pm-route__actions">{offlineExamples.map((example,i)=><button type="button" key={i} className="pm-btn pm-btn-muted" disabled={isGenerating} onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></section>}
                 <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
                 <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
                   disabled={isGenerating} placeholder={remixBase ? 'What should change?' : 'Optional: describe your world, or leave blank for an automatic game…'} />
