@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseLibraryRecipe,makeDecodedAssetCache,buildLibraryLabGame,assertLibraryLabGame,isMatchingLabReady} from '../src/game/assetPipeline/visualEngineLab.js';
+import {chooseLibraryRecipe,makeDecodedAssetCache,buildLibraryLabGame,assertLibraryLabGame,isMatchingLabReady,resolveLibraryFirstCreation} from '../src/game/assetPipeline/visualEngineLab.js';
 const recipe={gameType:'platformer',family:'retro',prompt:'A samurai crosses a misty forest.',label:'Quest'};
 const config={gameType:'platformer'};
 const image={width:64,height:64};
@@ -42,4 +42,12 @@ test('a city recipe invokes the component composer rather than the old pack load
  assert.equal(result.assetMeta.visualEngineLab.route,'component-composition');
  assert.equal(result.quickStartWorld,null);
  assert.equal(result.sourcePrompt,city.prompt);
+});
+
+test('arbitrary prompts reach slot resolver and never substitute an unrelated game',async()=>{
+ const prompt='Space world aliens';let called=0;
+ const options={config,family:'retro',prompt,recipes:[recipe],loadRecipe:async()=>{throw Error('wrong route');},resolveSlots:async()=>{called++;return {...game,sourcePrompt:prompt,dynamicAssetUrls:true};}};
+ const result=await resolveLibraryFirstCreation(options);assert.equal(called,1);assert.equal(result.sourcePrompt,prompt);assert.equal(result.autoSaveExempt,true);
+ await assert.rejects(resolveLibraryFirstCreation({...options,resolveSlots:async()=>({...game,sourcePrompt:'forest',dynamicAssetUrls:true})}));
+ await assert.rejects(resolveLibraryFirstCreation({...options,resolveSlots:async()=>({...game,sourcePrompt:prompt,dynamicAssetUrls:null})}));
 });
