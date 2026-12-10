@@ -1,23 +1,20 @@
-import { enemySheetId } from './enemyCatalog.js';
+import { actorSheetId,framesFor } from './actorLibrary.js';
 import { rooftopSlots, rooftopBriefSlots, rooftopMetadata } from './rooftop.js';
 import {readComponent} from './slotCache.js';
 import records from './assets.json' with {type:'json'};
 import { interpretArt, missingArtJobs } from './brief.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
 
-const frames = {
-  cols:6, rows:4, frameWidth:48, frameHeight:48, runFrameCount:6, idleFrameIndex:6, jumpFrameIndex:10,
-  clips:{run:[0,1,2,3,4,5],idle:[6,7,8],jump:[9,10,11],attack:[12,13,14,15],walk:[16,17,18,19],hurt:[20,21]}
-};
 const CC0 = new Set(['knight-side','ranger-top','skeleton-side','skeleton-top','coin','gem','stone-cover']);
 export function resolveArtSlots(b) {
   const w=b.environment;
   if (w==='rooftop' && b.view==='top') return rooftopBriefSlots(b);
+  const enemy=actorSheetId(b.enemy,b.view,w,'enemy') || b.enemy+'-'+b.view;
   return {
     background_far:b.view==='top'?w+'-arena':w+'-sky',
     ...(b.view==='top'?{cover:w==='sahel'?'sahel-cover':'stone-cover'}:{background_mid:w+'-mid',background_near:w+'-near',floor:w+'-floor',platform:w+'-ledge'}),
-    player:enemySheetId(b.player,b.view) || b.player+'-'+b.view, enemy:enemySheetId(b.enemy,b.view) || b.enemy+'-'+b.view,
-    obstacle:b.mode==='runner'?b.enemy+'-side':w+'-obstacle',
+    player:actorSheetId(b.player,b.view,w,'player') || b.player+'-'+b.view, enemy,
+    obstacle:b.mode==='runner'?enemy:w+'-obstacle',
     projectile:'pulse', collectible:b.collectible, mote:'mote'
   };
 }
@@ -59,7 +56,7 @@ async function readLibrarySlots(ids,view,cancelToken) {
     const record=records[id];if(!record)throw Error('Missing library asset: '+id);
     const {image,source}=await resolveImage(record);
     if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
-    const animated=record.frames||(['astronaut','alien','spider','traveler','kilnbeast','ninja'].includes(id.split('-')[0])?frames:null);
+    const animated=framesFor(id);
     images[slot]=image; sources[source]++;
     slots[slot]={id,hash:record.hash,width:record.width,height:record.height,source,
       origin:CC0.has(id)?'external-cc0':'playmint',role:slot==='background_far'&&view==='top'?'ground':slot,

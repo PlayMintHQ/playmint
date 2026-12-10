@@ -311,53 +311,89 @@
     "height": 384,
     "width": 672
   },
+  "robot-forest-side": {
+    "file": "robot-forest-side.webp",
+    "hash": "4a62e1b7188afdaded7cd3060cc4aec91447038431e3ccd1f6d8055d2a5685b6",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-forest-top": {
+    "file": "robot-forest-top.webp",
+    "hash": "f74126bf7118ba24b397ec16b3aea8114e101032ef91b410d3143ec8f7414e4f",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-ice-side": {
+    "file": "robot-ice-side.webp",
+    "hash": "02a5a0147310b8ad88b9bf71d477842f477c958b66008ca459d3e17df870ab06",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-ice-top": {
+    "file": "robot-ice-top.webp",
+    "hash": "e9762cc7bfe3add3834f814f8e34e9cf1ecec1a635d7b734125c3fa29f8e9651",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-lava-side": {
+    "file": "robot-lava-side.webp",
+    "hash": "6318ac92a4e0b1413cc6dd911cb57aeae2ff3d1f9465f0ec41d606345886dc3d",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-lava-top": {
+    "file": "robot-lava-top.webp",
+    "hash": "c788627464f2f06ad4d5a578e0ed16e3059cc4810004590eb2fc4b2f98b9a953",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-sahel-side": {
+    "file": "robot-sahel-side.webp",
+    "hash": "971c42c243ed2b510a91e81004c2b03f87b5cb489dd1d42f26678827b7eab109",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-sahel-top": {
+    "file": "robot-sahel-top.webp",
+    "hash": "5e3970269b9480f945936cbeace008b52b09deadb018ba33bf96ece7bf9dbb15",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
   "robot-side": {
-    "file": "robot-side.png",
-    "frames": {
-      "clips": {
-        "attack": [
-          12,
-          13,
-          14,
-          15
-        ],
-        "hurt": [
-          20,
-          21
-        ],
-        "idle": [
-          6,
-          7,
-          8
-        ],
-        "jump": [
-          9,
-          10,
-          11
-        ],
-        "run": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5
-        ],
-        "walk": [
-          16,
-          17,
-          18,
-          19
-        ]
-      },
-      "cols": 6,
-      "frameHeight": 78,
-      "frameWidth": 78,
-      "rows": 4
-    },
-    "hash": "0962bb99e3998fd13fed41dea43daf7ddfc28549e9839277dd79586b1ce78362",
-    "height": 312,
-    "width": 468
+    "file": "robot-side.webp",
+    "hash": "82549bc961cd439b4e465d0dffa8bde57bf417a3fe282706080d5b7a099a044c",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-space-side": {
+    "file": "robot-space-side.webp",
+    "hash": "3ed20ae478fbad978bd5642464e11d08eaa66206c19318b0afbf256fadeddaca",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-space-top": {
+    "file": "robot-space-top.webp",
+    "hash": "f62a3e9c7f7ce120edf609d29f1f1beb77f5d2fe7ca41113c73d0da4a60db1f5",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "robot-top": {
+    "file": "robot-top.webp",
+    "hash": "8f7f519fa1747aa14a2f3ea23a9c8936f23330703b4a30322b42dee49b4c21d0",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
   },
   "rooftop-boss": {
     "file": "rooftop-boss.webp",

@@ -1,4 +1,5 @@
 import { catalogBossClause, planBoss } from '../bosses/profile.js';
+import { actorTerms as actors } from './actorLibrary.js';
 import { enemyTerms } from './enemyCatalog.js';
 import { localRequests } from '../gameDirector.js';
 
@@ -12,13 +13,6 @@ const worlds = {
   ice: /\b(?:ice|icy|arctic|glaciers?|glace|glaciaire|arctique|snow|neige|winter|hiver)\b/g,
   lava: /\b(?:volcanic|volcaniqu\w*|volcano(?:es)?|volcans?|lava|lave)\b/g,
   forest: /\b(?:forest[s]?|foret[s]?|woodland[s]?|wooded)\b/g
-};
-const actors = {
-  ...enemyTerms,
-  traveler: /\b(?:travel(?:l)?ers?|voyageurs?|voyageuses?)\b/g,
-  astronaut: /\b(?:astronauts?|astronautes?|cosmonautes?|cosmonauts?)\b/g,
-  ranger: /\b(?:rangers?|rodeurs?)\b/g,
-  knight: /\b(?:knights?|chevaliers?|chevalieres?)\b/g,
 };
 // A generic creature asks for an enemy role. Its species comes from the
 // resolved setting, while explicitly named species keep priority.

@@ -1,9 +1,10 @@
+import { sceneWorld,framesFor } from './actorLibrary.js';
 import { enemySheetId, enemyCatalog } from './enemyCatalog.js';
 import records from './assets.json' with {type:'json'};
 
 function skinRecord(config) {
   const view=config.gameType==='shooter'?'top':'side';
-  const id=enemySheetId(config.quickEnemy,view);
+  const id=enemySheetId(config.quickEnemy,view,sceneWorld(config));
   if (!id) return null;
   return {id,key:'edit-'+id,record:records[id]};
 }
@@ -13,7 +14,7 @@ export function preloadEnemyEdit(scene) {
   const skin=skinRecord(scene.gameConfig);
   if (!skin || scene.textures.exists(skin.key)) return;
   const {record,key}=skin;
-  const frames=record.frames ?? {frameWidth:48,frameHeight:48};
+  const frames=framesFor(skin.id);
   scene.load.spritesheet(key,'assets/advanced/'+record.file+'?v='+record.hash,frames);
 }
 
@@ -29,7 +30,7 @@ export async function prepareEnemyEdit(scene,species) {
 export function applyEnemyEdit(scene,enemy) {
   const skin=skinRecord(scene.gameConfig);
   if (!skin || !enemy?.active || !scene.textures.exists(skin.key) || enemy.texture.key===skin.key) return;
-  const {record,key}=skin;
+  const {key}=skin;
   const {displayWidth,displayHeight,body}=enemy;
   const oldWidth=enemy.width,oldHeight=enemy.height;
   const size=[body.sourceWidth/oldWidth,body.sourceHeight/oldHeight];
@@ -38,7 +39,7 @@ export function applyEnemyEdit(scene,enemy) {
   enemy.setTexture(key,0).setDisplaySize(displayWidth,displayHeight).clearTint();
   body.setSize(size[0]*enemy.width,size[1]*enemy.height,false);
   body.setOffset(offset[0]*enemy.width,offset[1]*enemy.height);
-  enemy._editFrames=record.frames || {cols:6,rows:4,clips:{run:[0,1,2,3,4,5],idle:[6,7,8],attack:[12,13,14,15],walk:[16,17,18,19],hurt:[20,21]}};
+  enemy._editFrames=framesFor(skin.id);
 }
 
 export function enemyEditNotice(scene,species) {

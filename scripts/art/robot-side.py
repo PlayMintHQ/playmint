@@ -1,21 +1,151 @@
-"""Animate the library's original tracked robot chassis for side-view encounters."""
+"""Paint articulated biped sentries for the side and overhead library slots."""
+import hashlib
+import json
+from math import cos, sin, tau
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-root = Path(__file__).resolve().parents[2] / 'public/assets'
-tank = Image.open(root/'bosses/robot.png').convert('RGBA')
-sheet = Image.new('RGBA', (78*6, 78*4))
-for i in range(22):
-    attacking = 12 <= i <= 15
-    recoil = [0, -6, -2, 1][i-12] if attacking else 0
-    lift = [0, 1, 2, 1][i%4]
-    cell = Image.new('RGBA', tank.size)
-    cell.paste(tank.crop((0, 0, 78, 60)), (recoil, lift))
-    cell.paste(tank.crop((0, 60, 78, 78)), (0, 60))
-    d = ImageDraw.Draw(cell)
-    for x in range(15+i%4, 66, 6):
-        d.line((x, 66, x-2, 70), fill='#768fa4', width=2)
-    if i == 13:
-        d.polygon([(65,32),(77,28),(73,35),(77,40),(65,37)], fill='#ffe6a1')
-    sheet.paste(cell, ((i%6)*78, (i//6)*78))
-sheet.save(root/'advanced/robot-side.png', optimize=True)
+ROOT = Path(__file__).resolve().parents[2]
+ART = ROOT / 'public/assets/advanced'
+INK = '#242336'
+JOINT = '#444357'
+STEEL = '#91a4a8'
+# Shell, shade, edge, enamel, lamp. The sand-filter mantle, insulated collar,
+# orbital aerial and basalt fins also change the outline at game resolution.
+PALETTES = {
+    'sahel': ('#c78252','#784950','#f0b879','#298786','#b6ffda'),
+    'forest': ('#869a75','#465857','#c5cfa0','#9c744b','#fff49b'),
+    'ice': ('#a4ced2','#536d87','#e9f4e3','#4c8fa7','#bcffff'),
+    'space': ('#b9bec6','#60617f','#e9e9d8','#7c67a7','#80f4f2'),
+    'lava': ('#8d7475','#584957','#c69b81','#a65244','#ffe083'),
+    'neutral': ('#a2aeb3','#586577','#dfe1c8','#527985','#a4f6e1')
+}
+CLIPS = [('run',6),('idle',3),('jump',3),('attack',4),('walk',4),('hurt',2)]
+SIZE = 64
+
+
+def paint(world, view, action, i, count):
+    im = Image.new('RGBA',(SIZE,SIZE))
+    d = ImageDraw.Draw(im)
+    shell,shade,edge,enamel,lamp=PALETTES[world]
+    t=i/count
+    gait=sin(t*tau) if action in ('walk','run') else 0
+    lift=cos(t*tau) if action in ('walk','run') else 0
+    bob=round(abs(gait)*2) if gait or lift else round(sin(t*tau))
+    extend=(-3,-5,9,4)[i] if action=='attack' else 0
+    lean=-3 if action=='hurt' else round(extend*.36)
+
+    def line(points,color,width=1):
+        d.line([(round(x),round(y)) for x,y in points],color,width,joint='curve')
+    def plate(points,color,highlight=edge):
+        pts=[(round(x),round(y)) for x,y in points]
+        d.polygon(pts,fill=color,outline=INK)
+        d.line(pts[:3],fill=highlight,width=1)
+    def pivot(x,y,r):
+        x,y=round(x),round(y)
+        d.ellipse((x-r,y-r,x+r,y+r),fill=JOINT,outline=INK)
+        d.line((x-1,y-1,x+1,y-1),fill=STEEL)
+    def arm(points,width,metal):
+        line(points,INK,width+3)
+        line(points,metal,width)
+        line([(x-1,y-1) for x,y in points[:2]],edge,1)
+    if view=='top':
+        for side in (-1,1):
+            # Two separate striding boots behind girdle and shoulder pads.
+            swing=side*gait*6
+            foot=(16+swing,32+side*9)
+            arm([(27,32+side*6),(23+swing*.4,32+side*11),foot],5,shade)
+            plate([(foot[0]-5,foot[1]-3),(foot[0]+5,foot[1]-4),(foot[0]+8,foot[1]),(foot[0]+5,foot[1]+4),(foot[0]-5,foot[1]+3)],shell)
+            y=32+side*13
+            hx=41-side*gait*4+(extend if side==1 else 0)
+            arm([(33,y),(33-side*3,32+side*19),(hx,32+side*17)],5,shade)
+            plate([(hx-4,32+side*14),(hx+4,32+side*14),(hx+7,32+side*17),(hx+4,32+side*20),(hx-3,32+side*20)],shell)
+            plate([(25,y-side*3),(29,y+side*6),(38,y+side*7),(41,y+side*2),(37,y-side*3)],shell)
+            line([(29,y+side*4),(36,y+side*5)],enamel,2)
+        plate([(20,25),(26,21),(37,23),(42,28),(42,37),(34,42),(23,40),(18,36)],shade)
+        plate([(16,25),(22,24),(24,38),(18,39),(14,36)],enamel)
+        for k in (0,3,6):line([(17,28+k),(21,27+k)],edge)
+        x=32+lean
+        plate([(x-6,29),(x-4,25),(x+3,23),(x+9,27),(x+11,34),(x+6,38),(x-3,38),(x-7,35)],shell)
+        line([(x+7,27),(x+9,31),(x+9,35)],INK,3)
+        line([(x+8,29),(x+9,34)],lamp,2)
+        if world=='sahel':
+            plate([(27,22),(25,18),(20,13),(19,17),(22,23)],enamel)
+            line([(20,15),(24,20)],edge)
+        elif world=='space':line([(26,26),(18,17),(15,17)],STEEL,2);pivot(15,17,2)
+        elif world=='lava':plate([(23,26),(13,19),(14,27),(21,30)],shade)
+        elif world=='ice':line([(25,24),(21,23),(20,28)],edge,3)
+        return im
+
+    for side in (-1,1):
+        stride=side*gait*(8 if action=='walk' else 10)
+        rise=max(0,side*lift)*6
+        if action=='jump':
+            stride=side*(4+i);rise=6+i
+        hip=(29+side*4,40+bob);knee=(hip[0]+1+stride*.6,48+bob-rise*.6)
+        ankle=(hip[0]-1+stride,56-rise)
+        arm([hip,knee,ankle],5,shell if side==1 else shade)
+        pivot(*knee,3)
+        ax,ay=ankle
+        plate([(ax-3,ay-4),(ax+3,ay-5),(ax+3,ay),(ax+7,ay+2),(ax+8,ay+4),(ax-4,ay+4)],shell if side==1 else shade)
+        line([(ax-2,ay+2),(ax+3,ay+1)],STEEL)
+    x,y=29+lean,bob
+    def shape(points,fill,highlight=edge):plate([(x+a,y+b) for a,b in points],fill,highlight)
+    def seam(points,fill,width=1):line([(x+a,y+b) for a,b in points],fill,width)
+    arm([(x+2,24+y),(x+11+gait*3,31+y),(x+12-gait*3,37+y)],4,shade)
+    shape([(-12,21),(-8,18),(-5,21),(-3,34),(-11,37),(-15,32)],shade)
+    for k in range(3):seam([(-12,24+k*3),(-7,23+k*3)],STEEL)
+    shape([(-8,21),(1,18),(10,22),(11,27),(6,34),(4,39),(-4,40),(-10,34)],shell)
+    shape([(-7,25),(1,24),(8,23),(9,27),(3,31),(-5,30)],enamel)
+    seam([(0,33),(6,31)],INK,2);seam([(-1,36),(5,34)],edge)
+    shape([(-7,36),(2,37),(6,35),(5,41),(0,43),(-8,40)],shade)
+    pivot(x-3,y+40,2)
+    if world=='sahel':
+        # Wind scarf, ceramic shoulder and a brass dust intake.
+        shape([(-4,20),(-11,21),(-16,18),(-19,15+gait*2),(-17,22),(-10,25),(-3,24)],enamel)
+        seam([(-15,20),(-10,22),(-7,22)],edge)
+        seam([(-7,27),(-4,25),(-1,27),(2,25)],edge)
+    elif world=='space':
+        seam([(-11,23),(-14,12),(-16,10)],STEEL,2);pivot(x-16,y+10,2)
+    elif world=='forest':shape([(-6,21),(-13,15),(-14,10),(-9,12),(-4,17)],enamel)
+    elif world=='ice':shape([(-9,23),(-11,17),(-6,15),(4,17),(7,21),(-3,24)],edge)
+    elif world=='lava':
+        for k in range(2):shape([(-9-k*4,25),(-12-k*4,15),(-8-k*4,19),(-6-k*4,24)],shade)
+    # Distinct head, slot visor, ear bearing and neck piston.
+    seam([(-1,18),(0,21)],JOINT,4)
+    shape([(-8,11),(-6,6),(-1,4),(7,6),(11,10),(10,16),(5,20),(-3,19),(-7,16)],shell)
+    shape([(-2,10),(6,9),(11,11),(10,15),(2,16),(-1,14)],INK,shade)
+    seam([(4,12),(9,12)],lamp,2);pivot(x-5,y+13,3)
+    seam([(-5,7),(0,6),(5,7)],edge)
+    hx=x+7+extend-round(gait*5);hy=y+36-round(max(0,extend)*.7)
+    elbow=(x-5-round(extend*.2),31+y-round(gait*2))
+    arm([(x-5,y+24),elbow,(hx,hy)],5,shade)
+    pivot(*elbow,3)
+    shape([(-10,21),(-6,18),(-1,20),(1,24),(-4,27),(-10,25)],shell)
+    seam([(-8,22),(-4,21),(-2,22)],enamel,2)
+    plate([(hx-4,hy-3),(hx+2,hy-4),(hx+5,hy-2),(hx+5,hy+2),(hx+2,hy+4),(hx-4,hy+3)],shell)
+    line([(hx+1,hy-1),(hx+4,hy-1)],lamp)
+    return im
+
+
+def bake():
+    path=ROOT/'src/game/advanced/assets.json'
+    records=json.loads(path.read_text())
+    for world in PALETTES:
+        for view in ('side','top'):
+            key='robot-'+view if world=='neutral' else 'robot-'+world+'-'+view
+            atlas=Image.new('RGBA',(SIZE*6,SIZE*4))
+            n=0
+            for action,count in CLIPS:
+                for i in range(count):
+                    atlas.paste(paint(world,view,action,i,count),((n%6)*SIZE,(n//6)*SIZE))
+                    n+=1
+            output=ART/(key+'.webp')
+            atlas.save(output,lossless=True,method=6)
+            records[key]=dict(file=output.name,width=atlas.width,height=atlas.height,
+                hash=hashlib.sha256(output.read_bytes()).hexdigest(),
+                poseSet='biped64')
+    path.write_text(json.dumps(records,indent=2,sort_keys=True,ensure_ascii=False)+'\n')
+
+if __name__=='__main__':
+    bake()
