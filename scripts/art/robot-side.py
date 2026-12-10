@@ -113,15 +113,24 @@ def paint(world, view, action, i, count):
         for k in range(2):shape([(-9-k*4,25),(-12-k*4,15),(-8-k*4,19),(-6-k*4,24)],shade)
     # Distinct head, slot visor, ear bearing and neck piston.
     seam([(-1,18),(0,21)],JOINT,4)
-    shape([(-8,11),(-6,6),(-1,4),(7,6),(11,10),(10,16),(5,20),(-3,19),(-7,16)],shell)
-    shape([(-2,10),(6,9),(11,11),(10,15),(2,16),(-1,14)],INK,shade)
-    seam([(4,12),(9,12)],lamp,2);pivot(x-5,y+13,3)
-    seam([(-5,7),(0,6),(5,7)],edge)
+    # A rectangular sensor housing, a recessed optic and an exposed neck
+    # piston distinguish the head from a helmet even at patrol size.
+    shape([(-10,6),(-7,3),(7,3),(12,7),(12,15),(8,17),(-7,17),(-10,14)],shade)
+    shape([(-8,5),(6,4),(10,6),(10,8),(-7,9)],shell)
+    shape([(-4,8),(10,7),(12,9),(11,14),(7,16),(-4,15)],INK,STEEL)
+    seam([(0,10),(8,10),(9,12),(1,13)],enamel,4)
+    seam([(2,10),(8,10),(8,12),(2,12)],lamp,2)
+    pivot(x-7,y+11,3)
+    seam([(-4,17),(3,17)],STEEL,2)
     if world=='sahel':
-        # The cyan optical bar and light metal jaw stay readable against adobe.
-        shape([(-3,10),(7,9),(12,10),(11,16),(4,18),(-2,16)],INK,STEEL)
-        seam([(1,12),(9,11)],'#46d9d6',3);seam([(5,12),(9,12)],lamp,2)
-        seam([(4,17),(8,16)],STEEL,2)
+        # Brass dust intake with three dark slots. A turquoise signal mast
+        # and a pale chest diode separate the sentry from the adobe backdrop.
+        seam([(-8,8),(-12,5),(-12,0)],INK,3)
+        seam([(-12,1),(-12,3)],lamp,2)
+        for k in (0,3,6):seam([(-9+k,6),(-8+k,6)],INK)
+        seam([(0,10),(8,10),(8,12),(1,12)],'#4ce7e1',3)
+        seam([(4,10),(8,10)],lamp,2)
+        seam([(-4,27),(1,26)],lamp,2)
         seam([(-8,30),(-8,34),(-4,35)],STEEL,2)
     hx=x+7+extend-round(gait*5);hy=y+36-round(max(0,extend)*.7)
     elbow=(x-5-round(extend*.2),31+y-round(gait*2))

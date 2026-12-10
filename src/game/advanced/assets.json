@@ -313,7 +313,7 @@
   },
   "robot-forest-side": {
     "file": "robot-forest-side.webp",
-    "hash": "4a62e1b7188afdaded7cd3060cc4aec91447038431e3ccd1f6d8055d2a5685b6",
+    "hash": "2ae86f88452becf7439f141761e3f300ec903277c717807edfc51daa15402d52",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
@@ -327,7 +327,7 @@
   },
   "robot-ice-side": {
     "file": "robot-ice-side.webp",
-    "hash": "02a5a0147310b8ad88b9bf71d477842f477c958b66008ca459d3e17df870ab06",
+    "hash": "08531d1486e82575d98ea4a8ac6b014a269759f2a1b508ae6db41d329fb8855e",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
@@ -341,7 +341,7 @@
   },
   "robot-lava-side": {
     "file": "robot-lava-side.webp",
-    "hash": "6318ac92a4e0b1413cc6dd911cb57aeae2ff3d1f9465f0ec41d606345886dc3d",
+    "hash": "9b72a2e2a09828b81e14e3c784410364c137b46d86dc4ab6d21d830fca725ef8",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
@@ -355,7 +355,7 @@
   },
   "robot-sahel-side": {
     "file": "robot-sahel-side.webp",
-    "hash": "069298b56f594688fdfe35bf83a11297a8be88110015d2e4118ad00d48b530ea",
+    "hash": "7a274feca46635df538c213f9dcf61c244c82e6367c8ebfebe8849190784fc4a",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
@@ -369,14 +369,14 @@
   },
   "robot-side": {
     "file": "robot-side.webp",
-    "hash": "82549bc961cd439b4e465d0dffa8bde57bf417a3fe282706080d5b7a099a044c",
+    "hash": "1ea622d66996d2df6338618a1327471776a0b0829d53f2c76a2ba20af205c68b",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
   },
   "robot-space-side": {
     "file": "robot-space-side.webp",
-    "hash": "3ed20ae478fbad978bd5642464e11d08eaa66206c19318b0afbf256fadeddaca",
+    "hash": "6d37253cf49ba39e6782795bddf1c74537d564dbf8bedc963186b9cbc6ddf27a",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
