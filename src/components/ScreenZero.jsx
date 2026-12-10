@@ -75,7 +75,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   const libraryReview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && libraryQuery==='only';
   const visualEngineLab=!!import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB;
   const hybridEnabled=!visualEngineLab&&!!import.meta.env.PLAYMINT_HYBRID_PREVIEW && isGeminiConfigured() && !libraryReview;
-  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (hybridEnabled||libraryQuery!=='legacy');
+  const catalogCreatorPreview=!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!import.meta.env.PLAYMINT_REVIEW_ROUTES && (visualEngineLab||hybridEnabled||libraryQuery!=='legacy');
   const useNativeCatalog=catalogCreatorPreview|| (!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW && !!currentConfig?.catalogWorldPreview);
   const [automaticNewArt,setAutomaticNewArt]=useState(false);
   const [catalogError,setCatalogError]=useState('');
@@ -599,6 +599,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         creationProgressRef.current={phase:'ready',percent:95};setProgress(95);
         if(creation.automatic)config={...config,layoutSeed:Math.floor(Math.random()*0x100000000).toString(36)+'-'+Date.now().toString(36),assetMeta:{...config.assetMeta,automaticCreation:{source:'hybrid',world:creation.automatic,mode:config.gameType,family:config.artFamily}}};
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
+        if(visualEngineLab&&config.assetMeta?.visualEngineLab){const stats=config.assetMeta.visualEngineLab;showToast('Library recipe ready — 0 AI credits. '+stats.decodedCacheHits+' cached image/atlas hits. Private artwork review.');}
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
         if(config.assetMeta?.unifiedLibrary?.reviewOnly)showToast('Staging artwork review: compatible source assets reused. This test game is not saved or published automatically.');
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
@@ -1003,7 +1004,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
                 {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
                 {freeCreator&&hybridEnabled&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&!prompt.trim()&&<label className="pm-route__actions"><input type="checkbox" checked={automaticNewArt} disabled={isGenerating} onChange={e=>setAutomaticNewArt(e.target.checked)}/> Invent new artwork with AI (experimental, uses credits)</label>}
-                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&!selectedMode)}><IconRemix /> {freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW?(prompt.trim()||automaticNewArt?'Generate new artwork with AI (experimental)':'Generate'):'Generate'}</button>
+                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&!selectedMode)}><IconRemix /> {visualEngineLab?'Build compatible library game — 0 AI credits':freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW?(prompt.trim()||automaticNewArt?'Generate new artwork with AI (experimental)':'Generate'):'Generate'}</button>
               </form>
               {isHome ? (
                 <>
