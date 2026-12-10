@@ -10,15 +10,15 @@ export default function QuickEditLoading({state,onCancel}) {
   useEffect(()=>{
     target.current?.focus({preventScroll:true});
     const key=e=>{
-      if(e.key==='Escape'){e.preventDefault();onCancel();}
+      if(e.key==='Escape' && !state.committed){e.preventDefault();onCancel();}
       if(e.key==='Tab'){
         e.preventDefault();
-        (document.activeElement===target.current?back:target).current?.focus();
+        (document.activeElement===target.current && back.current?back:target).current?.focus();
       }
     };
     window.addEventListener('keydown',key,true);
     return ()=>window.removeEventListener('keydown',key,true);
-  },[onCancel]);
+  },[onCancel,state.committed]);
   const [x,y]=stops[sparks%stops.length];
   const log=state.logs.at(-1)?.replace(/^\[[^\]]+\]\s*/,'');
   return <section data-pm-modal className="pm-edit-loading" role="dialog" aria-modal="true" aria-labelledby="pm-edit-load-title">
@@ -33,7 +33,7 @@ export default function QuickEditLoading({state,onCancel}) {
         <h2 id="pm-edit-load-title">Updating your game</h2>
         <p role="status">{log}</p>
         <progress aria-label="Edit progress" max="100" value={state.progress}/>
-        <button type="button" ref={back} className="pm-btn pm-btn-outline" onClick={onCancel}>Cancel edit</button>
+        {!state.committed && <button type="button" ref={back} className="pm-btn pm-btn-outline" onClick={onCancel}>Cancel edit</button>}
       </div>
     </div>
   </section>;

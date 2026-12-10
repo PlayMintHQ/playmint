@@ -203,6 +203,10 @@ function App() {
   const [bootError, setBootError] = useState(null);
   const handleBootError = useCallback((error) => {
     console.error('[Game boot]', error);
+    editTokenRef.current?.cancel();
+    editTokenRef.current=null;
+    setRegenState(null);
+    setIsQuickEditOpen(false);
     metrics.cancelRun();
     setIsTransitioning(false);
     setHasStarted(false);
@@ -1366,8 +1370,7 @@ function App() {
         const changes={...request.changes};
         if (request.enemy) changes.quickEnemy=request.enemy;
         const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
-        if (!scene?.player?.body) return {applied:false,summary:'The level is opening. Your edit is ready to try again.'};
-        const restart=request.restart || scene.isGameOver;
+        const restart=request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
         if (!restart && !request.enemy) {
           applyLiveEdit(changes);
           return {applied:true,notice:'Applied to this game.'};
@@ -1412,13 +1415,28 @@ function App() {
               levels:next.gameType==='runner' && next.runnerFormat==='endless'?0:changes.levelCount || base.progression?.levels || 3};
             if ('bossEnabled' in changes) next.progression.bossEnabled=changes.bossEnabled;
           }
+          progress={...progress,committed:true};
           report('Opening the edited game',97);
+          const firstFrame=new Promise(resolve=>{
+            const finish=ready=>{
+              clearTimeout(timer);
+              window.removeEventListener('playmint-first-frame',onFrame);
+              controller.signal.removeEventListener('abort',onAbort);
+              resolve(ready);
+            };
+            const onFrame=event=>{if(event.detail?.runId===base.saveRunId)finish(true);};
+            const onAbort=()=>finish(false);
+            const timer=setTimeout(()=>finish(false),12000);
+            window.addEventListener('playmint-first-frame',onFrame);
+            controller.signal.addEventListener('abort',onAbort,{once:true});
+          });
           applyLiveEdit(next);
           setGameKey(k=>k+1);
           setIsGameOver(false);
           setGameOverData(null);
           updateOwnRowAfterEdit(base.saveRunId,Promise.resolve());
-          return {applied:true,notice:'Edited game ready.'};
+          const rendered=await firstFrame;
+          return {applied:true,notice:rendered?'Edited game ready.':'Edit saved. The game is opening.'};
         };
         try {
           const cancelled=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve({applied:false,summary:'Edit cancelled. Your description is kept.'}),{once:true}));
@@ -1789,6 +1807,7 @@ function App() {
           cause={gameOverData.cause}
           onRestart={handleRestartGame}
           onTweakSettings={handleTweakSettings}
+          onQuickEdit={offlineArtPreview?()=>setIsQuickEditOpen(true):undefined}
           onMainMenu={handleGoHome}
           onRemix={canRemix ? () => handleRemix(liveParams) : null}
         />

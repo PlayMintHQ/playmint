@@ -74,5 +74,11 @@ with sync_playwright() as pw:
         submit('Space world with aliens and make it day')
         page.wait_for_function(ready,arg='space')
         assert page.evaluate("s.gameConfig.quickLighting==='day' && s.gameConfig.gameType==='platformer'")
+        # Edit a completed game directly from the victory screen.
+        page.evaluate('s.winGame()')
+        page.locator('.go-overlay').get_by_role('button',name='Quick Edit').tap()
+        submit('Give me 7 hearts')
+        page.wait_for_function(ready,arg='space')
+        page.wait_for_function("!s.isGameOver && s.combatHealth.max===7")
         assert not errors and not paid,(errors,paid)
-        print('Guest, combined FR edit, reload, atomic unknown clause, retained draft, pointer and keyboard sparks, cancel and retry, mode preserved. No generation calls.')
+        print('Guest, combined FR edit, reload, atomic unknown clause, retained draft, pointer and keyboard sparks, cancel and retry, edit after victory, mode preserved. No generation calls.')

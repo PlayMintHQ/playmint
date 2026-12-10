@@ -52,7 +52,7 @@ const CAUSE_LINES = {
   drown: 'You drowned'
 };
 
-const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, onRestart, onTweakSettings, onRemix, onMainMenu }) => {
+const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, onRestart, onTweakSettings, onQuickEdit, onRemix, onMainMenu }) => {
   const [isBtnHovered, setIsBtnHovered] = useState(false);
   const [isTweakHovered, setIsTweakHovered] = useState(false);
   const [isRemixHovered, setIsRemixHovered] = useState(false);
@@ -421,6 +421,8 @@ const GameOverOverlay = ({ isWin, score, themeKey, gameType, cause, onRestart, o
               Remix Game
             </button>
           )}
+
+          {onQuickEdit && <button type="button" className="pm-btn pm-btn-outline" onClick={onQuickEdit}>Quick Edit</button>}
 
           {/* Tweak Settings Button */}
           <button
