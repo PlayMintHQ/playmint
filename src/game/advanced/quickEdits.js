@@ -1,3 +1,4 @@
+import { readCastInstruction } from './castIntent.js';
 import { enemyCatalog, findEnemy, enemyTerms } from './enemyCatalog.js';
 import { catalogBossClause,planBoss } from '../bosses/profile.js';
 import { compileDirector,localRequests } from '../gameDirector.js';
@@ -73,10 +74,13 @@ function parsePart(config, phrase) {
   const text=normal(phrase);
   const rename=/^(?:rename (?:the game )?(?:to )?|renomme (?:le jeu )?(?:en )?)(.+)$/i.exec(phrase.trim());
   if (rename) return rename[1].trim().length<=60 ? {changes:{gameName:rename[1].trim()}} : {error:'Use a title of 60 characters or fewer.'};
+  const cast=readCastInstruction(text,config);
+  if(cast)return cast;
   const role=/^(?:replace|change|swap|remplace|changez?) (?:the |my |mon |le |la |les )?(player|hero|joueur|heros|personnage|coins|gems|pieces|gemmes|collectibles|objets) (?:with|to|for|par|en) (?:a |an |un |une |des |les )?(.+)$/.exec(text);
   if(role){
     const player=/^(?:player|hero|joueur|heros|personnage)$/.test(role[1]);
-    return {role:player?'player':'collectible',subject:role[2]};
+    if(player)return {error:'Missing compatible player artwork: '+role[2]+'.'};
+    return {role:'collectible',subject:role[2]};
   }
   const named=catalogBossClause(text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: '));
   if(named && /^(?:(?:change|replace|set|remplace) .+|(?:final boss|boss)\b.*)$/.test(text)) {
@@ -154,10 +158,10 @@ export function previewQuickEdit(config, instruction) {
   // A full supported art description can include conjunctions in its cast.
   const whole=artOrSpeed(config,instruction);
   const rename=/^(?:rename|renomme)\b/i.test(instruction.trim());
-  const parts=(whole?.world || rename) ? [instruction] : instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
+  const parts=(whole?.world && !/[,;]/.test(instruction) || rename) ? [instruction] : instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
   if (!parts.length) return note(instruction);
   const changes={};
-  let world, explicitCast, enemy;
+  let world, explicitCast, enemy, player;
   const roles={};
   for (const part of parts) {
     const step=parsePart({...config,...changes},part);
@@ -173,6 +177,8 @@ export function previewQuickEdit(config, instruction) {
     }
     if(step.world){world=step.world;explicitCast=step.explicitCast;}
     if(step.enemy)enemy=step.enemy;
+    if(step.player && player && player!==step.player)return {error:'Choose one player character for this edit.'};
+    if(step.player)player=step.player;
     if(step.role){
       if(roles[step.role] && roles[step.role]!==step.subject)return {error:'Choose one '+step.role+' per edit.'};
       roles[step.role]=step.subject;
@@ -183,7 +189,7 @@ export function previewQuickEdit(config, instruction) {
     if(!b || !availableWorlds[b.environment])return {error:'Choose a library world for this character or collectible.'};
     const foe=enemy || config.quickEnemy || b.enemy;
     const item=roles.collectible || b.collectible;
-    const actor=roles.player || b.player;
+    const actor=player || config.quickPlayer || b.player;
     const prompt=availableWorlds[b.environment]+' play as '+actor+' with '+foe+' and '+item+(b.atmosphere==='night'?' at night':'');
     const proposed=interpretArt(prompt,config.gameType);
     if(proposed.missing.length)return {error:'Missing compatible art: '+proposed.missing.map(m=>m.subject).join(', ')+'.'};
@@ -202,5 +208,5 @@ export function previewQuickEdit(config, instruction) {
       ...changes,bossEnabled:true,progression:{levels:1}});
     if(!profile?.verified) return {error:'This boss needs a compatible world and game mode.'};
   }
-  return {changes,world,explicitCast,enemy,restart:!!world || Object.keys(changes).some(k=>restartFields.has(k))};
+  return {changes,world,explicitCast,enemy,player,restart:!!world || Object.keys(changes).some(k=>restartFields.has(k))};
 }

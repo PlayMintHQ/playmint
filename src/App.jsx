@@ -1,5 +1,5 @@
 import {previewQuickEdit} from './game/advanced/quickEdits.js';
-import {prepareEnemyEdit,enemyEditNotice} from './game/advanced/enemyEdit.js';
+import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
 import {offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -1369,9 +1369,10 @@ function App() {
         if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions};
         const changes={...request.changes};
         if (request.enemy) changes.quickEnemy=request.enemy;
+        if (request.player) changes.quickPlayer=request.player;
         const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
         const restart=request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
-        if (!restart && !request.enemy) {
+        if (!restart && !request.enemy && !request.player) {
           applyLiveEdit(changes);
           return {applied:true,notice:'Applied to this game.'};
         }
@@ -1398,17 +1399,18 @@ function App() {
             if (!current()) return {applied:false,summary:'Edit cancelled.'};
             next={...base,...art.config,...changes,visualProfile:base.visualProfile,
               quickBoss:changes.quickBoss || (base.assetMeta?.advancedWorld?.brief.environment===art.assetMeta?.advancedWorld?.brief.environment ? base.quickBoss : undefined),
+              quickPlayer:request.player || (art.assetMeta?.advancedWorld?.brief?.player===base.assetMeta?.advancedWorld?.brief?.player?base.quickPlayer:undefined),
               quickEnemy:request.enemy || (request.explicitCast?undefined:base.quickEnemy),
               preloadedImages:art.preloadedImages,assetMeta:art.assetMeta};
-          } else if (request.enemy && !restart) {
-            report('Loading enemy artwork',45);
-            await prepareEnemyEdit(scene,request.enemy);
+          } else if ((request.enemy || request.player) && !restart) {
+            report('Loading character artwork',45);
+            await prepareActorEdits(scene,request);
           }
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
           if (!restart) {
             const notice=enemyEditNotice(scene,request.enemy);
             applyLiveEdit(changes);
-            return {applied:true,notice:notice || 'Enemies updated.'};
+            return {applied:true,notice:notice || [request.player?'Hero updated.':'',request.enemy?'Enemies updated.':''].filter(Boolean).join(' ')};
           }
           if ('levelCount' in changes || 'runnerFormat' in changes || 'bossEnabled' in changes) {
             next.progression={...base.progression,

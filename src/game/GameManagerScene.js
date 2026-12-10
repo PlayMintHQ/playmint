@@ -1,5 +1,5 @@
 import {preloadBossMotion} from './bosses/motion.js';
-import {preloadEnemyEdit,applyEnemyEdit} from './advanced/enemyEdit.js';
+import {preloadActorEdits,applyPlayerEdit,applyEnemyEdit,alignEditedFacing} from './advanced/actorEdits.js';
 import { usesRooftopArt } from './advanced/rooftop.js';
 import { offlineArtPreview } from './advanced/environment.js';
 import CombatLoot from './loot/CombatLoot.js';
@@ -40,7 +40,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // unaffected. Do NOT use <base href> instead: it would retarget App's
     // relative '#config=' replaceState.
     this.load.setPath('/');
-    preloadEnemyEdit(this);
+    preloadActorEdits(this);
     preloadBossMotion(this);
     const bossAsset=this.contextualBoss?.asset;
     if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossLoaderPath(bossAsset.url));
@@ -581,6 +581,7 @@ export default class GameManagerScene extends Phaser.Scene {
       }
     }
 
+    applyPlayerEdit(this);
     // Shooter has no floor body to collide against.
     if (!isShooter) {
       this.physics.add.collider(this.player, this.floor);
@@ -686,6 +687,7 @@ export default class GameManagerScene extends Phaser.Scene {
       if (!this.isGameOver && this.combatHealth && newConfig.playerHearts !== oldConfig.playerHearts) { this.combatHealth = adjustHealth(this.combatHealth,newConfig.playerHearts); this.publishHealth(); }
       if (newConfig.quickLighting !== oldConfig.quickLighting)
         setWorldLighting(this,newConfig.quickLighting || newConfig.assetMeta?.advancedWorld?.brief?.atmosphere);
+      if(newConfig.quickPlayer && newConfig.quickPlayer!==oldConfig.quickPlayer)applyPlayerEdit(this);
       if (newConfig.quickEnemy && newConfig.quickEnemy !== oldConfig.quickEnemy) {
         const mode=this.gameModeManager.activeMode;
         for (const actor of (mode.enemies || mode.obstacles)?.getChildren() || [])
@@ -1074,6 +1076,7 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playActorMotion(actor,requested) {
+    if(actor?._editAnchor)alignEditedFacing(actor);
     const slot={dyn_player:'player',dyn_enemy:'enemy',dyn_heavy:'heavy',dyn_boss:'boss'}[actor?.texture?.key];
     const frames=actor?._editFrames || (slot && this.gameConfig.assetMeta?.slots?.[slot]?.frames);
     return applyActorMotion(actor,frames,requested,this.time.now);

@@ -355,14 +355,14 @@
   },
   "robot-sahel-side": {
     "file": "robot-sahel-side.webp",
-    "hash": "971c42c243ed2b510a91e81004c2b03f87b5cb489dd1d42f26678827b7eab109",
+    "hash": "069298b56f594688fdfe35bf83a11297a8be88110015d2e4118ad00d48b530ea",
     "height": 256,
     "poseSet": "biped64",
     "width": 384
   },
   "robot-sahel-top": {
     "file": "robot-sahel-top.webp",
-    "hash": "5e3970269b9480f945936cbeace008b52b09deadb018ba33bf96ece7bf9dbb15",
+    "hash": "bee6de3dcb2f34ed2691c3fc55fe9b4841f05ff1378f4474f0e02840bf08ea43",
     "height": 256,
     "poseSet": "biped64",
     "width": 384

@@ -1,4 +1,4 @@
-import {applyEnemyEdit} from '../advanced/enemyEdit.js';
+import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import ArenaEnemyCombat from './ArenaEnemyCombat';
 import ArenaBoss from './ArenaBoss.js';

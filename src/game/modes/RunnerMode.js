@@ -1,4 +1,4 @@
-import {applyEnemyEdit} from '../advanced/enemyEdit.js';
+import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import {applyActorMotion} from '../actorMotion.js';
 import { createLevelMarker } from './levelMarker.js';
 import { runnerFinishDistance } from '../progression.js';

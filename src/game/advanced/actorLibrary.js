@@ -25,6 +25,8 @@ export function framesFor(id){
 
 export function actorSheetId(species,view,world,role){
   if(view==='top' && world==='rooftop' && species==='robot' && role==='player')return 'rooftop-player';
+  if(species==='drone' || species==='tank')return view==='top' && world==='rooftop'?'rooftop-'+species:null;
+  if(!Object.hasOwn(actorTerms,species))return null;
   const id=enemySheetId(species,view,world) || species+'-'+view;
   return Object.hasOwn(records,id) && framesFor(id) ? id : null;
 }

@@ -13,7 +13,7 @@ STEEL = '#91a4a8'
 # Shell, shade, edge, enamel, lamp. The sand-filter mantle, insulated collar,
 # orbital aerial and basalt fins also change the outline at game resolution.
 PALETTES = {
-    'sahel': ('#c78252','#784950','#f0b879','#298786','#b6ffda'),
+    'sahel': ('#cf9664','#4d4856','#f3d09a','#227d80','#b8fff6'),
     'forest': ('#869a75','#465857','#c5cfa0','#9c744b','#fff49b'),
     'ice': ('#a4ced2','#536d87','#e9f4e3','#4c8fa7','#bcffff'),
     'space': ('#b9bec6','#60617f','#e9e9d8','#7c67a7','#80f4f2'),
@@ -117,6 +117,12 @@ def paint(world, view, action, i, count):
     shape([(-2,10),(6,9),(11,11),(10,15),(2,16),(-1,14)],INK,shade)
     seam([(4,12),(9,12)],lamp,2);pivot(x-5,y+13,3)
     seam([(-5,7),(0,6),(5,7)],edge)
+    if world=='sahel':
+        # The cyan optical bar and light metal jaw stay readable against adobe.
+        shape([(-3,10),(7,9),(12,10),(11,16),(4,18),(-2,16)],INK,STEEL)
+        seam([(1,12),(9,11)],'#46d9d6',3);seam([(5,12),(9,12)],lamp,2)
+        seam([(4,17),(8,16)],STEEL,2)
+        seam([(-8,30),(-8,34),(-4,35)],STEEL,2)
     hx=x+7+extend-round(gait*5);hy=y+36-round(max(0,extend)*.7)
     elbow=(x-5-round(extend*.2),31+y-round(gait*2))
     arm([(x-5,y+24),elbow,(hx,hy)],5,shade)

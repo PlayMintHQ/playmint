@@ -1,5 +1,5 @@
 import {BossMotion,bossMotionTexture} from '../bosses/motion.js';
-import {applyEnemyEdit} from '../advanced/enemyEdit.js';
+import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { createLevelMarker } from './levelMarker.js';
 import { bossProfile } from '../progression.js';
 import { bossNotice,bossTuning } from '../bosses/profile.js';

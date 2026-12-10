@@ -2,7 +2,7 @@ const frameBounds = new WeakMap();
 
 // Atlas crops use cut coordinates in the source image and x/y within the
 // untrimmed sprite. The result is in unscaled sprite coordinates.
-function visibleBounds(frame) {
+export function visibleBounds(frame) {
   if (frameBounds.has(frame)) return frameBounds.get(frame);
   const { cutX, cutY, cutWidth, cutHeight, x, y, realWidth, realHeight } = frame;
   let bounds = { left: x, right: x + cutWidth, top: y, bottom: y + cutHeight };
