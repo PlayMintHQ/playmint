@@ -13,7 +13,7 @@ test('world-first encounter detection retains hero and chosen mode',()=>{
  assert.deepEqual(explicitActorSubjects('Samurai with cat','platformer'),{player:'samurai'});
 });
 test('actor subject discovery includes breeds but not accessories or representations',()=>{
- const index=Object.fromEntries(['black cat','tabby cat','cat tree','cat mask','toy cat','cat statue','cat','black widow spider','spider web','spider','robot head','humanoid robot','robot'].map(s=>[s,{count:1}]));
+ const index=Object.fromEntries(['black cat','tabby cat','cat tree','cat mask','toy cat','cat statue','cat','black widow spider','jar of spiders','spider web','spider','robot head','humanoid robot','robot'].map(s=>[s,{count:1}]));
  assert.deepEqual(actorAtlasLabels(index,'cat'),['cat','black cat','tabby cat']);
  assert.deepEqual(actorAtlasLabels(index,'spider'),['spider','black widow spider']);
  assert.deepEqual(actorAtlasLabels(index,'robot'),['robot','humanoid robot']);
