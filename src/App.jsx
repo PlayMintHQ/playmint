@@ -1,4 +1,4 @@
-import {previewQuickEdit} from './game/advanced/quickEdits.js';
+import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
 import {offlineArtPreview} from './game/advanced/environment.js';
@@ -1365,18 +1365,6 @@ function App() {
     if (hasStarted) {
       if (offlineArtPreview) {
         const base=liveParamsRef.current;
-        const request=previewQuickEdit(base,raw);
-        if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions};
-        const changes={...request.changes};
-        if (request.enemy) changes.quickEnemy=request.enemy;
-        if (request.player) changes.quickPlayer=request.player;
-        const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
-        const restart=request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
-        if (!restart && !request.enemy && !request.player) {
-          applyLiveEdit(changes);
-          return {applied:true,notice:'Applied to this game.'};
-        }
-
         const token=beginEdit();
         const controller=new AbortController();
         token.cancel=()=>{token.cancelled=true;controller.abort();};
@@ -1392,6 +1380,19 @@ function App() {
         // while actual work is pending and never hold the result for the gamelet.
         indicator=setTimeout(()=>{if(current())setRegenState(progress);},180);
         const apply=async()=>{
+          const request=await resolveQuickEdit(base,raw,{signal:controller.signal,
+            onInterpret:()=>report('Interpreting your words on this device',24)});
+          if (!current()) return {applied:false,summary:'Edit cancelled.'};
+          if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};
+          const changes={...request.changes};
+          if (request.enemy) changes.quickEnemy=request.enemy;
+          if (request.player) changes.quickPlayer=request.player;
+          const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
+          const restart=request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
+          if (!restart && !request.enemy && !request.player) {
+            applyLiveEdit(changes);
+            return {applied:true,notice:'Applied to this game.'};
+          }
           let next={...base,...changes};
           if (request.world) {
             const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},userPrompt:request.world,cancelToken:token,

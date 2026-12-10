@@ -33,15 +33,15 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
     if(isOpen && !loading && !busy && message)inputRef.current?.focus();
   },[isOpen,loading,busy,message]);
 
-  const submit = useCallback(async () => {
-    const value = text.trim();
+  const submit = useCallback(async (proposal) => {
+    const value = (typeof proposal === 'string' ? proposal : text).trim();
     if (!value || busy) return;
     setBusy(true);
     setMessage(null);
     try {
       const result = await onSubmit(value);
       if (result && result.applied === false) {
-        setMessage({ ok: false, text: result.summary || 'No changes were applied.', suggestions:result.suggestions });
+        setMessage({ ok: false, text: result.summary || 'No changes were applied.', suggestions:result.suggestions, proposal:result.proposal });
         setBusy(false);
         return;
       }
@@ -143,7 +143,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
 
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--pm-text-secondary)' }}>
           {offlineArtPreview
-            ? 'Describe one change or combine several. World, boss and campaign changes restart the run.'
+            ? 'Describe a hero, enemy or gameplay change in your own words. Changing the world, boss or campaign restarts the run.'
             : 'Describe a change to the running game. Small changes apply live; bigger ones redraw or regenerate the world.'}
         </p>
 
@@ -152,7 +152,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
           type="text"
           className="pm-input"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {setText(e.target.value);setMessage(null);}}
           placeholder="What would you like to change?"
           disabled={busy}
           autoComplete="off"
@@ -161,17 +161,19 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {['Make it night', 'Replace the enemies with robots', 'Change this into a fire world', 'Make the player faster'].map((chip) => (
             <button key={chip} type="button" className="pm-btn pm-btn-outline" disabled={busy}
-              onClick={() => { setText(chip); inputRef.current?.focus(); }}
+              onClick={() => { setText(chip); setMessage(null); inputRef.current?.focus(); }}
               style={{ fontSize: '12px', padding: '4px 10px' }}>
               {chip}
             </button>
           ))}
         </div>
 
-        {message?.suggestions?.length>0 && <div>
-          <p>Apply separately</p>
+        {message?.proposal && <button type="button" className="pm-btn pm-btn-outline" disabled={busy}
+          onClick={()=>submit(message.proposal)}>Apply “{message.proposal}”</button>}
+        {!message?.proposal && message?.suggestions?.length>0 && <div>
+          <p>Apply just this change</p>
           {message.suggestions.map(part=><button type="button" className="pm-btn pm-btn-outline" key={part}
-            onClick={()=>{setText(part);setMessage(null);inputRef.current?.focus();}}>{part}</button>)}
+            disabled={busy} onClick={()=>submit(part)}>{part}</button>)}
         </div>}
         {message && (
           <p role="alert" style={{

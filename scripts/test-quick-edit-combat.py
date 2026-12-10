@@ -25,7 +25,7 @@ def edit(page,phrase,chip=False,fail=False):
     else:dialog.get_by_role('textbox').fill(phrase)
     dialog.get_by_role('button',name='Apply',exact=True).tap()
     if fail:
-        dialog.get_by_text('Available enemies:',exact=False).wait_for()
+        assert 'dragons' in dialog.get_by_role('alert').inner_text()
         dialog.get_by_role('button',name='Cancel').tap()
     else:
         dialog.wait_for(state='hidden',timeout=12000)

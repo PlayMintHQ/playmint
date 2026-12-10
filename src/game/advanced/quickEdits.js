@@ -1,5 +1,6 @@
+import { actorSheetId } from './actorLibrary.js';
 import { readCastInstruction } from './castIntent.js';
-import { enemyCatalog, findEnemy, enemyTerms } from './enemyCatalog.js';
+import { findEnemy, enemyTerms } from './enemyCatalog.js';
 import { catalogBossClause,planBoss } from '../bosses/profile.js';
 import { compileDirector,localRequests } from '../gameDirector.js';
 import { MECHANICS_TUNING_TABLE } from '../promptUtils.js';
@@ -34,7 +35,7 @@ function artOrSpeed(config, instruction) {
   const enemy=/^(?:(?:replace|change|swap) (?:the )?enem(?:y|ies) (?:with|to|for)|(?:remplace[rz]?|change[rz]?) (?:les )?ennemis (?:par|en)) (?:des |les |some )?(.+)$/.exec(text);
   if (enemy) {
     const species=findEnemy(enemy[1].trim());
-    return species ? {enemy:species} : {error:'Available enemies: '+Object.values(enemyCatalog).map(e=>e.label).join(', ')+'.'};
+    return species ? {enemy:species} : {unrecognized:true,error:'The library has no matching enemy for “'+enemy[1]+'” in this view.'};
   }
   const world=/^(?:(?:change|turn|transform) (?:this|it|the world) (?:into|to) (?:a |an )?|(?:change[rz]?|transforme[rz]?|passe[rz]?) (?:le |ce )?(?:monde |jeu )?(?:en |dans )?(?:un monde |un |une )?(?:de )?)(.+?)(?: world)?$/.exec(text);
   if (world && Object.hasOwn(worlds,world[1])) return {world:worlds[world[1]]};
@@ -58,17 +59,46 @@ const modeFields={
   shooter:{speed:'shooterMoveSpeed',fire:'shooterFireRate',range:'shooterFireRange',shot:'shooterProjectileSpeed',foe:'shooterEnemySpeed',waves:'shooterWaveCount',enemies:'shooterEnemiesPerWave'}
 };
 const settings={
-  speed:'(?:player speed|move speed|walk speed|vitesse du joueur|vitesse)',
-  jump:'(?:jump height|jump force|hauteur de saut|saut)',
+  speed:'(?:player speed|move speed|walk speed|walking speed|run speed|vitesse (?:de marche|du joueur)|vitesse)',
+  jump:'(?:jump height|jump force|jump impulse|hauteur (?:de |du )?saut|saut)',
   gravity:'(?:gravity|gravite)',delay:'(?:obstacle delay|delai des obstacles)',
   fire:'(?:fire rate|shot interval|intervalle de tir)',range:'(?:fire range|portee de tir)',
   shot:'(?:projectile speed|vitesse des projectiles)',foe:'(?:enemy speed|vitesse des ennemis)',
   waves:'(?:waves|wave count|vagues)',enemies:'(?:enemies per wave|ennemis par vague|enemy count|nombre d.ennemis)',
-  difficulty:'(?:difficulty|difficulte)',coinValue:'(?:coin value|valeur des pieces)'
+  difficulty:'(?:overall difficulty|difficulty|difficulte)',
+  coinValue:'(?:coin value|(?:each|every|a) coin|(?:valeur des|chaque) piece[s]?)',
+  worldWidth:'(?:level length|length of (?:the |my )?level|longueur (?:des niveaux|du niveau))',
+  playerHearts:'(?:player health|player hearts|hero health|vie du joueur|points de vie du joueur)',
+  enemyHearts:'(?:enemy health|enemy hearts|vie des ennemis|points de vie des ennemis)',
+  shooterHazardCount:'(?:hazard count|number of hazard pools|nombre de bassins)',
 };
-const fieldNames=new RegExp('^(?:(?:set|put|mets?|mettre|regle|regler|fixe|fixer|change|changez) (?:la |le |les |the )?)?('+
-  Object.values(settings).join('|')+')\\s*(?:to|at|a|sur|=|:)?\\s*(\\d+)(?:\\s*(?:ms|px/s|px))?$');
-const note=(subject)=>({error:'“'+subject+'” could not be applied in this mode. Try a library world, an enemy, or a gameplay setting.'});
+const commonFields=new Set(['coinValue','difficulty']);
+const modeExtras={platformer:['worldWidth','playerHearts','enemyHearts'],shooter:['shooterHazardCount','playerHearts']};
+const settingPatterns=Object.entries(settings).map(([type,pattern])=>[type,new RegExp('\\b'+pattern+'\\b')]);
+const note=subject=>({unrecognized:true,error:'PlayMint could not match the whole edit “'+subject+'” to the art and controls of this game. Your game and description are kept.'});
+
+// Bind a quantity to a capability of the selected mode. Both word orders work,
+// and every remaining word must express assignment, units or polite framing.
+const quantityWords=new Set(('the a an my your this game should be is are of to at on for and i d like want would could can you please put make give set change use have has equal exactly worth each per points point units px ms pixels '+
+  'le la l les des de du un une mon ma ce jeu je j aimerais souhaite voudrais veux tu peux vous que soit sois soit a sur pour en regle regler fixe fixer mets mettre vaut vaille valent valoir donne donner points point pixels exactement').split(/\s+/));
+function readQuantity(config,text,source){
+  const values=[...text.matchAll(/\b\d+(?:\.\d+)?\b/g)];
+  if(values.length!==1 || /[-−%/]/.test(text.replace(/px\/s/gi,'px')))return null;
+  const quantity=values[0];
+  const options=settingPatterns.map(([type,pattern])=>[type,pattern.exec(text)]).filter(([,m])=>m)
+    .sort((a,b)=>b[1][0].length-a[1][0].length);
+  if(!options.length)return null;
+  const [type,mention]=options[0];
+  const other=text.slice(0,mention.index)+' '+text.slice(mention.index+mention[0].length);
+  const rest=other.replace(quantity[0],' ').replace(/px\/s/g,'px').replace(/[’'=:?,]/g,' ').trim();
+  if(rest && rest.split(/\s+/).some(word=>!quantityWords.has(word)))return null;
+  const key=modeFields[config.gameType]?.[type] || (commonFields.has(type) || modeExtras[config.gameType]?.includes(type)?type:null);
+  if(!key)return note(source);
+  const spec=EDITABLE_FIELDS[key],value=Number(quantity[0]);
+  if(value<spec.min || value>spec.max || spec.int && !Number.isInteger(value))
+    return {error:mention[0]+' supports '+(spec.int?'whole numbers from ':'')+spec.min+'–'+spec.max+'.'};
+  return {changes:{[key]:value}};
+}
 
 function parsePart(config, phrase) {
   const text=normal(phrase);
@@ -100,14 +130,8 @@ function parsePart(config, phrase) {
   const first=artOrSpeed(config,travel?.[1] || normalized);
   if (first && !first.error) return first;
 
-  const numeric=fieldNames.exec(text);
-  if (numeric) {
-    const type=Object.keys(settings).find(k=>new RegExp('^'+settings[k]+'$').test(numeric[1]));
-    const field=modeFields[config.gameType]?.[type] || (['coinValue','difficulty'].includes(type)?type:null);
-    if (!field) return note(phrase);
-    const value=Number(numeric[2]), spec=EDITABLE_FIELDS[field];
-    return value>=spec.min&&value<=spec.max ? {changes:{[field]:value}} : {error:numeric[1]+' supports '+spec.min+'–'+spec.max+'.'};
-  }
+  const numeric=readQuantity(config,text,phrase);
+  if(numeric)return numeric;
   if (/^(?:jump higher|higher jump|(?:make (?:the |my )?(?:player |hero )?jump higher)|(?:saute[rz]?|sauter) plus haut|augmente (?:la hauteur (?:du |de )?)?du saut)$/.test(text)) {
     const field=modeFields[config.gameType]?.jump;
     return field ? {changes:{[field]:Math.min(EDITABLE_FIELDS[field].max,Math.round((config[field] || 600)*1.25))}} : note(phrase);
@@ -166,7 +190,7 @@ export function previewQuickEdit(config, instruction) {
   for (const part of parts) {
     const step=parsePart({...config,...changes},part);
     if(step.error){
-      const suggestions=parts.filter(p=>p!==part && !parsePart(config,p).error).slice(0,3);
+      const suggestions=[...(step.suggestions || []),...parts.filter(p=>p!==part && !parsePart(config,p).error)].slice(0,3);
       return {...step,suggestions};
     }
     if((world && step.world && world!==step.world) || (enemy && step.enemy && enemy!==step.enemy))
@@ -202,6 +226,13 @@ export function previewQuickEdit(config, instruction) {
   }
   if(world && explicitCast && enemy && interpretArt(world,config.gameType).enemy!==enemy)
     return {error:'The world description and the replacement specify different enemies.'};
+  if(world && (enemy || player)){
+    const target=interpretArt(world,config.gameType);
+    for(const [role,id] of Object.entries({enemy,player})){
+      if(id && !actorSheetId(id,target.view,target.environment,role))
+        return {error:'The library needs '+target.view+'-view artwork for '+id+' in '+target.environment+'.'};
+    }
+  }
   if(changes.quickBoss){
     const theme=world?interpretArt(world,config.gameType).environment:config.themeKey;
     const profile=planBoss({...config,assetMeta:world?undefined:config.assetMeta,themeKey:theme,sourcePrompt:world || availableWorlds[theme] || config.sourcePrompt,
