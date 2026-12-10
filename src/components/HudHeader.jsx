@@ -1,11 +1,13 @@
 import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
+import { PICKUPS } from '../game/pickups';
 import { QUEST_LOOKS } from '../game/questLooks';
 import AccountButton from '../auth/AccountButton';
 
 const HudHeader = ({
   liveParams,
   score,
+  pickups,
   isFullscreen,
   isFullscreenSupported,
   onFullscreen,
@@ -135,6 +137,24 @@ const HudHeader = ({
         </div>
       )}
 
+      {pickups && (pickups.hearts != null || pickups.shield || pickups.power) && (
+        <div className="pickup-hud">
+          {pickups.hearts != null && (
+            <span className="pickup-chip" aria-label={`Énergie : ${pickups.hearts} sur 3`}>
+              <span className="pickup-hearts" aria-hidden="true">{'♥'.repeat(pickups.hearts)}<i>{'♡'.repeat(3 - pickups.hearts)}</i></span>
+            </span>
+          )}
+          {[pickups.shield && 'shield', pickups.power].filter(Boolean).map(type => (
+            <span key={type} className="pickup-chip">
+              <i className="pickup-icon" aria-hidden="true"
+                style={{ backgroundPositionX: `${100 * PICKUPS[type].frame / (Object.keys(PICKUPS).length - 1)}%` }} />
+              {PICKUPS[type].label}
+              {PICKUPS[type].key && <kbd>{PICKUPS[type].key}</kbd>}
+              {type !== 'shield' && <b>{pickups.seconds} s</b>}
+            </span>
+          ))}
+        </div>
+      )}
       {onQuestLook && (
         <div className="quest-looks" role="group" aria-label="Rendu de la scène">
           {Object.entries(QUEST_LOOKS).map(([key, look]) => (

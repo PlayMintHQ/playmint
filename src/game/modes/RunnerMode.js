@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { spawnPickup } from '../pickups';
 import BaseMode from './BaseMode';
 import { normalizeRunnerPacing } from '../../game/promptUtils';
 import {
@@ -46,6 +47,7 @@ export default class RunnerMode extends BaseMode {
     // scene.restart(), so a retry gets to report its own config.
     this.timingWarned = false;
     this._spawnedAny = false;
+    this.obstacleCount = 0;
   }
 
   create() {
@@ -89,9 +91,10 @@ export default class RunnerMode extends BaseMode {
     // let Arcade shove the player and leave a drifting velocity behind.
     this.scene.physics.add.collider(this.scene.player, this.obstacles, (player, obstacle) => {
       this.scene.hitObstacle(player, obstacle);
-    }, () => {
-      if (!this._collisionsEnabled) return false;
-      return (this.scene.time.now - (this.scene._createTime || 0)) >= 1500;
+    }, (_player, obstacle) => {
+      if (!this._collisionsEnabled || this.scene.isGameOver || this.scene.isGamePaused ||
+          this.scene.time.now - (this.scene._createTime || 0) < 1500) return false;
+      return !this.pickups.absorbObstacle(obstacle);
     }, this);
 
     // Coin pickups: spawned in an arc over obstacles (see spawnCoinArc), collected
@@ -99,6 +102,7 @@ export default class RunnerMode extends BaseMode {
     this.coins = this.scene.physics.add.group();
     this.scene.physics.add.overlap(this.scene.player, this.coins, (player, coin) => {
       if (!coin || !coin.active) return;
+      if (coin.pickupType) { this.pickups.collect(coin); return; }
       const value = this.scene.gameConfig.coinValue ?? 25;
       // Read the position before destroying — the burst needs to spawn where the
       // coin was, not where the (fixed-position) player is.
@@ -280,6 +284,12 @@ export default class RunnerMode extends BaseMode {
     obstacle.body.setGravityY(this.scene.gameConfig.gravity || (theme.gravity || 1800));
     obstacle.body.setVelocityX(-this.runSpeed);
 
+    if (this.obstacleCount % 3 === 0) {
+      const type = this.obstacleCount % 6 === 0 ? 'magnet' : 'shield';
+      const pickup = spawnPickup(this.coins, type, spawnX - 115, this.scene.LOGICAL_FLOOR_Y - 29);
+      pickup.body.setVelocityX(-this.runSpeed);
+    }
+    this.obstacleCount++;
     this.spawnCoinArc(spawnX);
   }
 
@@ -356,8 +366,16 @@ export default class RunnerMode extends BaseMode {
     // Cleanup off-screen (missed) coins
     if (this.coins && this.coins.children) {
       this.coins.children.iterate((coin) => {
-        if (coin && coin.x < -50) {
-          coin.destroy();
+        if (!coin?.active) return;
+        if (coin.x < -50) { coin.destroy(); return; }
+        if (coin.pickupType) return;
+        const center = player.body.center;
+        if (this.pickups.power === 'magnet' && Phaser.Math.Distance.Between(coin.x, coin.y, center.x, center.y) < 165) {
+          this.scene.physics.moveTo(coin, center.x, center.y, Math.max(520, this.runSpeed * 1.5));
+          coin.attracted = true;
+        } else if (coin.attracted) {
+          coin.body.setVelocity(-this.runSpeed, 0);
+          coin.attracted = false;
         }
       });
     }

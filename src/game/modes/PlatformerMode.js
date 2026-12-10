@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { spawnPickup } from '../pickups';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import MeleeAttack from '../objects/MeleeAttack';
@@ -96,6 +97,7 @@ export default class PlatformerMode extends BaseMode {
     });
 
     this.buildLevel1(height);
+    this.placeRoutePickups();
 
     this.spawnEnemiesForPlatforms();
     
@@ -110,27 +112,29 @@ export default class PlatformerMode extends BaseMode {
 
     this.scene.physics.add.overlap(this.scene.player, this.collectibles, (player, collectible) => {
       if (!collectible || !collectible.active) return;
+      if (collectible.pickupType) { this.pickups.collect(collectible); return; }
       const value = this.scene.gameConfig.coinValue ?? 25;
       this.scene.fx?.pickup(collectible.x, collectible.y, value);
       this.awardScore(value);
       collectible.destroy();
     });
     
-    // Player hits enemy -> Game Over (if not attacking)
+    // Enemy contact consumes one heart, with a brief recovery between hits.
     this.scene.physics.add.overlap(this.scene.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
 
     // Projectile hits enemy -> Kill Enemy
     this.scene.physics.add.overlap(this.projectiles, this.enemies, (proj, enemy) => {
+      if (!proj.active || !enemy.active || enemy._dying) return;
       this.scene.fx?.projectileImpact(proj.x, proj.y);
-      if (proj.deactivate) proj.deactivate();
-      this.damageEnemy(enemy);
+      proj.deactivate();
+      this.damageEnemy(enemy, proj.damage);
     });
 
     // Melee hits enemy -> Kill Enemy (only once per swing via hasHit flag)
     this.scene.physics.add.overlap(this.meleeAttacks, this.enemies, (atk, enemy) => {
       if (!atk.hasHit) {
         atk.hasHit = true;
-        this.damageEnemy(enemy);
+        this.damageEnemy(enemy, atk.damage);
       }
     });
 
@@ -293,6 +297,32 @@ export default class PlatformerMode extends BaseMode {
     });
   }
 
+  placeRoutePickups() {
+    // Use the walkable floor even when a prompt authors very high platforms.
+    const start = (this.scene.activeTheme?.spawnX || 150) + 115;
+    const end = this.worldWidth - 80;
+    if (end < start) return;
+    const span = end - start;
+    const count = Math.min(16, 1 + Math.floor(span / 125), Math.max(3, 1 + Math.floor(span / 285)));
+    const step = (end - start) / Math.max(1, count - 1);
+    const y = this.scene.LOGICAL_FLOOR_Y - 29;
+    const cycle = ['ember', 'heart', 'blade', 'heart'];
+    const blocks = this.platforms.getChildren();
+    let placed = 0;
+    let lastX = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const target = start + i * step;
+      const x = [0, -40, 40, -85, 85, -125, 125].map(dx => target + dx).find(px =>
+        px >= start - 35 && px <= end + 20 && px - lastX >= 65 && !blocks.some(b =>
+          px + 18 > b.leftEdge && px - 18 < b.rightEdge && b.body.bottom > y - 25 && b.body.top < y + 18));
+      if (x != null) {
+        spawnPickup(this.collectibles, cycle[placed % cycle.length], x, y);
+        lastX = x;
+        placed++;
+      }
+    }
+  }
+
   jump() {
     if (this.scene.isGameOver) return;
 
@@ -345,7 +375,7 @@ export default class PlatformerMode extends BaseMode {
       this.scene.keyStates._meleeTrigger = false;
       this.melee();
     }
-    if (this.projectilesEnabled && this.scene.keyStates._shootTrigger) {
+    if (this.scene.keyStates._shootTrigger) {
       this.scene.keyStates._shootTrigger = false;
       this.shoot();
     }
@@ -414,7 +444,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   melee() {
-    if (this.scene.isGameOver) return;
+    if (this.scene.isGameOver || this.scene.isGamePaused) return;
     if (this.meleeCooldown > 0) return;   // Respect cooldown
 
     this.meleeCooldown = this.MELEE_COOLDOWN_MS;
@@ -436,10 +466,15 @@ export default class PlatformerMode extends BaseMode {
       this.scene.player.body.center.y,
       isFacingLeft
     );
+    const empowered = this.pickups.power === 'blade';
+    atk.damage = empowered ? 2 : 1;
+    if (empowered) atk.setScale(1.8).setTint(0x9feaff);
+    else atk.clearTint();
   }
 
   shoot() {
-    if (this.scene.isGameOver || !this.projectilesEnabled) return;
+    const ember = this.pickups.power === 'ember';
+    if (this.scene.isGameOver || this.scene.isGamePaused || (!ember && !this.projectilesEnabled)) return;
     
     // Retrieve an inactive projectile from the pool
     const projectile = this.projectiles.get();
@@ -450,23 +485,23 @@ export default class PlatformerMode extends BaseMode {
 
       // Prefer the AI-generated projectile; themed SVG bolt otherwise
       const useDynamic = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_projectile');
-      const textureKey = useDynamic
-        ? 'dyn_projectile'
-        : (this.scene.gameConfig.actionProjectileType || 'projectile');
+      const baseTexture = useDynamic ? 'dyn_projectile' : (this.scene.gameConfig.actionProjectileType || 'projectile');
+      const textureKey = ember ? 'fireball' : baseTexture;
+      projectile.damage = ember ? 2 : 1;
       projectile.setTexture(textureKey);
       // Generated textures come content-cropped at arbitrary sizes — normalize to the
       // SVG bolt's on-screen width (~44px); arcade bodies follow the sprite scale
-      projectile.setScale(useDynamic ? 44 / projectile.frame.width : 1);
+      projectile.setScale((useDynamic || ember) ? 44 / projectile.frame.width : 1);
 
       // Fire from the body center — player.y is the feet on the dynamic path (origin 0.5,1)
       projectile.fire(this.scene.player.x + offsetX, this.scene.player.body.center.y, isFacingLeft);
     }
   }
 
-  damageEnemy(enemy) {
+  damageEnemy(enemy, damage = 1) {
     if (!enemy || !enemy.active || enemy._dying) return;
     
-    enemy.health -= 1;
+    enemy.health -= damage;
     this.awardScore(10);
     
     if (enemy.health <= 0) {
@@ -498,7 +533,7 @@ export default class PlatformerMode extends BaseMode {
 
   handlePlayerEnemyCollision(player, enemy) {
     if (enemy._dying) return;
-    this.scene.hitObstacle(player, enemy);
+    this.pickups.contactDamage(player, enemy);
   }
 
   onConfigUpdate(newConfig, oldConfig) {

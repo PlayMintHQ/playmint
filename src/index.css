@@ -1088,3 +1088,17 @@ body.pm-capture .pm-auth-toast { display: none !important; }
 @media (pointer: coarse) {
   .quest-looks button { min-height: 44px; }
 }
+
+.pickup-hud { display: flex; flex-wrap: wrap; align-self: flex-start; gap: 5px; }
+.pickup-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+  min-height: 23px; border: 1px solid #6b6b78; border-radius: 7px;
+  background: #171923ec; color: #fff3d8; line-height: 1.1;
+  font-family: inherit; font-size: 13px; font-weight: 600;
+}
+.pickup-hearts { letter-spacing: 2px; font-size: 18px; color: #ff8296; }
+.pickup-hearts i { font-style: normal; color: #d3a3b1; }
+.pickup-icon { width: 21px; height: 21px; background: url('/assets/quest-pickups.png') 0 center / 700% 100%; image-rendering: pixelated; }
+.pickup-chip b { font-variant-numeric: tabular-nums; color: #f7d888; }
+.pickup-chip kbd { border: 1px solid #8e8790; border-radius: 3px; padding: 1px 3px; }
+@media (pointer: coarse) { .pickup-chip kbd { display: none; } }

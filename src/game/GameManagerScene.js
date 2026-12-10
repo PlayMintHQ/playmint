@@ -59,6 +59,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.log('[Phaser Preloader] Dynamic assets already registered via browser preloader. Bypassing loader requests.');
     }
 
+    this.load.spritesheet('run-pickups', 'assets/quest-pickups.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('dude', 'assets/dude.png', { frameWidth: 32, frameHeight: 48 });
     this.load.atlas('fox', 'assets/atlas/atlas.png', 'assets/atlas/atlas.json');
     this.load.image('crate', 'assets/crate.png');

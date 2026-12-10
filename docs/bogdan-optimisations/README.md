@@ -4,6 +4,20 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Essayer les objets à ramasser
+
+Ce lot prolonge le comparateur livré à `b024086`. Retrouver son commit avec `git log -1 -- docs/bogdan-optimisations/collectibles.webp`. Les sept pictogrammes sont livrés dans une planche PNG transparente. Le script Pillow `scripts/build-pickup-art.py` reprend des silhouettes du projet. Les objets fonctionnent aussi en invité et avec les jeux ouverts par lien. [Captures des trois modes](collectibles.webp)
+
+| Mode | Où regarder | Effet |
+| --- | --- | --- |
+| Action Quest | Avancer à droite dans le village ou la forêt à l’encre. | Un cœur rend une vie sur trois. La boule de feu donne une attaque à distance pendant 12 s (F). La lame de givre augmente la portée du coup pendant 15 s (E). Les deux armes infligent deux dégâts. |
+| Runner | Suivre les pièces en arc. Le premier aimant arrive avant le premier obstacle. | L’aimant attire les pièces proches pendant 8 s. Le bouclier absorbe le prochain obstacle. Les deux effets peuvent coexister. |
+| Shooter Arena | Chercher les trois objets autour du point de départ. Chaque vague remplace les objets utilisés. | Le cœur soigne. Le tir triple ouvre un éventail pendant 12 s. Le plasma inflige deux dégâts pendant 10 s. Appuyer sur F ou sur le bouton de tir. Maintenir la commande répète le tir à la cadence de l’arme. |
+
+Le compte à rebours utilise le temps de jeu. Mettre la partie en pause suspend l’effet. Ramasser une autre arme remplace celle en cours. Les cœurs à pleine santé restent disponibles. Les effets et les points de vie recommencent à neuf en rejouant.
+
+Sur le bundle local en mode cache seul, lancer `python3 scripts/test-pickups.py --origin http://127.0.0.1:4175 --captures /tmp/playmint-pickups` (serveur et dépendances ci-dessous). Le test traverse naturellement les premiers bonus d’Action Quest et de Runner. Pour vérifier séparément armes, soins et impacts, il rapproche ensuite des objets ou ennemis existants et laisse les collisions Phaser s’exécuter. Les captures montrent Action Quest en émulation tactile 390 × 844, Runner et Shooter Arena sur ordinateur 1024 × 640. Aucun appel de génération ni dépense IA.
+
 ## Comparer le village enneigé et la forêt à l’encre
 
 Sur la prévisualisation de la branche, ouvrir `/#quest=village` ou `/#quest=encre`. Les deux boutons en haut de l’écran habillent la partie en cours. Les quatre plateformes du parcours de référence, les trois patrouilles, la vitesse de marche de 240, le saut de 600 et la gravité de 1500 sont communs. F5 reprend le rendu sélectionné et redémarre la partie. [Captures au même instant de jeu](action-quest-comparaison.webp)

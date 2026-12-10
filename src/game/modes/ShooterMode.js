@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { spawnPickup } from '../pickups';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import { buildNavGrid, computeFlowField, cellOf, steerPoint } from './arenaNav';
@@ -152,17 +153,14 @@ export default class ShooterMode extends BaseMode {
     scene.physics.add.overlap(player, this.enemies, this.handlePlayerEnemyCollision, null, this);
 
     scene.physics.add.overlap(this.projectiles, this.enemies, (proj, enemy) => {
+      if (!proj.active || !enemy.active || enemy._dying) return;
       scene.fx?.projectileImpact(proj.x, proj.y);
-      if (proj.deactivate) proj.deactivate();
-      this.damageEnemy(enemy);
+      proj.deactivate();
+      this.damageEnemy(enemy, proj.damage);
     });
 
     scene.physics.add.overlap(player, this.collectibles, (p, collectible) => {
-      if (!collectible || !collectible.active) return;
-      const value = scene.gameConfig.coinValue ?? 25;
-      scene.fx?.pickup(collectible.x, collectible.y, value);
-      this.awardScore(value);
-      collectible.destroy();
+      if (!this.falling) this.pickups.collect(collectible);
     });
 
     // Auto-aim lock indicator. One persistent Graphics, cleared and restroked
@@ -370,6 +368,8 @@ export default class ShooterMode extends BaseMode {
       this.drawCoverShadows();
     }
     this.buildNav();
+    this.collectibles.clear(true, true);
+    this.placeSupplies();
     this.hazardGraceUntil = scene.time.now + 1500;
     scene.cameraManager?.applyArenaBounds?.();
   }
@@ -451,8 +451,34 @@ export default class ShooterMode extends BaseMode {
     }
   }
 
-  // Places enemies at randomized points on the arena perimeter, clear of the
-  // camera's current framing, clamped inside the world bounds.
+  placeSupplies() {
+    // At most one of each on the floor. Every new wave replenishes the used items.
+    const { player } = this.scene;
+    const field = this.navGrid ? computeFlowField(this.navGrid, player.x, player.y) : null;
+    const types = ['spread', 'heart', 'plasma'];
+    const size = Math.min(64, Math.max(40, 30 / this.scene.cameras.main.zoom));
+    const pad = size / 2 + 5;
+    types.forEach((type, i) => {
+      const existing = this.collectibles.getChildren();
+      if (existing.some(other => other.pickupType === type)) return;
+      for (const radius of [135, 205, 85]) {
+        for (let j = 0; j < 16; j++) {
+          const angle = 2 * Math.PI * (i / 3 + j / 16);
+          const x = player.x + Math.cos(angle) * radius;
+          const y = player.y + Math.sin(angle) * radius;
+          if (x < pad || y < pad || x > this.worldWidth - pad || y > this.worldHeight - pad) continue;
+          if (surfaceAt(this.arena, x, y) || this.walkRects.some(r =>
+            x > r.x-pad && x < r.x+r.width+pad && y > r.y-pad && y < r.y+r.height+pad)) continue;
+          if (field && !Number.isFinite(field[cellOf(this.navGrid, x, y)])) continue;
+          if (existing.some(other => Math.hypot(x-other.x, y-other.y) < size+12)) continue;
+          spawnPickup(this.collectibles, type, x, y, size);
+          return;
+        }
+      }
+    });
+  }
+
+  // Spawn enemies around the arena perimeter, inside the world bounds.
   spawnWave() {
     const { scene } = this;
     const count = this.enemiesPerWave + this.currentWave;
@@ -502,6 +528,7 @@ export default class ShooterMode extends BaseMode {
     }
 
     this.currentWave += 1;
+    this.placeSupplies();
   }
 
   update(time, delta) {
@@ -762,15 +789,22 @@ export default class ShooterMode extends BaseMode {
   spawnProjectileToward(targetX, targetY) {
     const { scene } = this;
     const player = scene.player;
-    const projectile = this.projectiles.get();
-    if (!projectile) return;
-
-    const useDynamic = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_projectile');
-    const textureKey = useDynamic ? 'dyn_projectile' : 'projectile';
-    projectile.setTexture(textureKey);
-    projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
-
-    projectile.fireAt(player.x, player.y, targetX, targetY, this.projectileSpeed);
+    const power = this.pickups.power;
+    const dynamic = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_projectile');
+    const baseTexture = dynamic ? 'dyn_projectile' : 'projectile';
+    const texture = power === 'plasma' ? 'laser' : baseTexture;
+    const heading = Phaser.Math.Angle.Between(player.x, player.y, targetX, targetY);
+    const angles = power === 'spread' ? [0, -0.22, 0.22] : [0];
+    for (const offset of angles) {
+      const projectile = this.projectiles.get();
+      if (!projectile) break;
+      projectile.setTexture(texture);
+      projectile.setScale(texture === 'dyn_projectile' ? 32 / projectile.frame.width : 1);
+      projectile.damage = power === 'plasma' ? 2 : 1;
+      const angle = heading + offset;
+      projectile.fireAt(player.x, player.y, player.x + Math.cos(angle) * this.fireRange,
+        player.y + Math.sin(angle) * this.fireRange, this.projectileSpeed);
+    }
     // No rotation write here: facing belongs to update() alone (the rate-limited
     // assist turn, the aim stick, or the mouse), so a shot never snaps the
     // sprite out from under the aim the player is holding.
@@ -782,11 +816,11 @@ export default class ShooterMode extends BaseMode {
     // handler unconditionally calls gameModeManager.jump().
   }
 
-  damageEnemy(enemy) {
+  damageEnemy(enemy, damage = 1) {
     if (!enemy || !enemy.active || enemy._dying) return;
     const { scene } = this;
 
-    enemy.health -= 1;
+    enemy.health -= damage;
     this.awardScore(10);
 
     if (enemy.health <= 0) {
@@ -809,7 +843,7 @@ export default class ShooterMode extends BaseMode {
 
   handlePlayerEnemyCollision(player, enemy) {
     if (enemy._dying) return;
-    this.scene.hitObstacle(player, enemy, 'hit');
+    if (!this.falling) this.pickups.contactDamage(player, enemy);
   }
 
   onConfigUpdate(newConfig) {

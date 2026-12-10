@@ -196,6 +196,8 @@ function App() {
   const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [score, setScore] = useState(0);
+  const [pickupStatus, setPickupStatus] = useState(null);
+  const runPickups = pickupStatus?.runId === liveParams.saveRunId ? pickupStatus : null;
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
@@ -468,7 +470,13 @@ function App() {
   useEffect(() => {
     const handleScoreUpdate = (e) => setScore(e.detail);
     window.addEventListener('update-score', handleScoreUpdate);
-    return () => window.removeEventListener('update-score', handleScoreUpdate);
+    const handlePickups = event => setPickupStatus(event.detail);
+    window.addEventListener('pm-pickups', handlePickups);
+    window.__PHASER_GAME?.scene.scenes[0]?.gameModeManager?.activeMode?.pickups?.publish();
+    return () => {
+      window.removeEventListener('update-score', handleScoreUpdate);
+      window.removeEventListener('pm-pickups', handlePickups);
+    };
   }, []);
 
   // Pause game when the CreatorPanel menu OR the sign-in dialog is open. ONE
@@ -1525,6 +1533,7 @@ function App() {
             pointerEvents: 'none'
           }}>
             <HudHeader
+              pickups={runPickups}
               onQuestLook={questLook(liveParams) ? key => setLiveParams(prev => ({ ...prev, questLook: key })) : null}
               liveParams={liveParams}
               score={score}
@@ -1601,7 +1610,7 @@ function App() {
               <MobileControls
                 gameType={liveParams.gameType}
                 themeKey={liveParams.themeKey}
-                projectilesEnabled={!!liveParams.actionProjectileEnabled}
+                projectilesEnabled={!!liveParams.actionProjectileEnabled || runPickups?.power === 'ember'}
                 manualAim={!!liveParams.shooterManualAim}
               />
             )}

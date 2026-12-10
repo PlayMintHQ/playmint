@@ -1,3 +1,4 @@
+import { RunPickups } from './pickups';
 import RunnerMode from './modes/RunnerMode';
 import PlatformerMode from './modes/PlatformerMode';
 import ShooterMode from './modes/ShooterMode';
@@ -30,15 +31,22 @@ export default class GameModeManager {
         break;
     }
 
+    this.activeMode.pickups = new RunPickups(this.scene);
     this.activeMode.init();
   }
 
   create() {
-    if (this.activeMode) this.activeMode.create();
+    if (this.activeMode) {
+      this.activeMode.create();
+      this.activeMode.pickups.publish();
+    }
   }
 
   update(time, delta) {
-    if (this.activeMode) this.activeMode.update(time, delta);
+    if (this.activeMode && !this.scene.isGamePaused && !this.scene.isGameOver) {
+      this.activeMode.pickups.update(delta);
+      this.activeMode.update(time, delta);
+    }
   }
 
   handleResize(gameSize) {
