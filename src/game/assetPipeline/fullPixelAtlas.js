@@ -255,7 +255,7 @@ export async function resolveAtlasActorCandidates(subject,{fetcher=globalThis.fe
 export function actorAtlasLabels(index,subject){
  const wanted=singular(translate(subject));
  if(!wanted)return [];
- const objects=/\b(?:toy|figurine|statue|mask|helmet|armor|armour|gauntlet|headband|plush|doll|logo|icon|painting|portrait|skeleton|skull|head|torso|leg|arm|hand|egg|web|plant)\b/;
+ const objects=/\b(?:toy|figurine|statue|mask|helmet|armor|armour|gauntlet|headband|plush|doll|logo|icon|painting|portrait|skeleton|skull|head|torso|leg|arm|hand|egg|web|plant|jar|bottle|cage|box|basket|of)\b/;
  return Object.keys(index||{}).filter(label=>{
   const value=singular(label);
   return value===wanted||(!objects.test(value)&&value.endsWith(' '+wanted));
