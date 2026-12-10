@@ -34,3 +34,24 @@ export function nativeRunnerAtlas(run,jump,idle,frameCount=6){
 export function nativeActorBaseProvider({nativeRunner=false,pixelAvailable=false,slot}={}){
  return pixelAvailable&&['player','enemy','boss'].includes(slot)&&!(nativeRunner&&slot==='player')?'pixellab':'configured-image';
 }
+
+// Action Quest native clips, selected BEFORE any motion request. Each action
+// has its own specialist job; no alternate route after an artwork refusal.
+// Keep paid calls bounded and retain the existing server budget admission.
+export function nativeQuestPilot({fastActors=false,pixelActors=false,mode,family}={}){
+ return !!(fastActors&&pixelActors&&mode==='platformer'&&family==='retro');
+}
+export function nativeQuestClipPlan(role){
+ if(!['player','enemy','boss'].includes(role))return null;
+ return [{motion:'walk',frameCount:8},{motion:'attack',frameCount:4},{motion:'hurt',frameCount:4},...(role==='player'?[{motion:'jump',frameCount:4}]:[])];
+}
+export function nativeQuestAtlas(role,clips,idle){
+ const plan=nativeQuestClipPlan(role);
+ if(!plan||!idle||!clips||plan.some(({motion,frameCount})=>!Array.isArray(clips[motion])||clips[motion].length!==frameCount||clips[motion].some(c=>!c)))return null;
+ // Fixed runtime indices: 0–4 gait, 5 idle, 6 jump/ready, 7–9 attack,
+ // 10–11 hurt. All active poses are original delivered frames, no fake motion.
+ const gait=[0,2,3,5,6].map(i=>clips.walk[i]);
+ const attack=[0,1,3].map(i=>clips.attack[i]);
+ const hurt=[1,3].map(i=>clips.hurt[i]);
+ return [...gait,idle,role==='player'?clips.jump[2]:clips.attack[0],...attack,...hurt];
+}
