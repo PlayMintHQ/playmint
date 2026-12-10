@@ -1,7 +1,7 @@
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import ArenaEnemyCombat from './ArenaEnemyCombat';
 import ArenaBoss from './ArenaBoss.js';
-import { stageWaveLimit } from '../progression.js';
+import { arenaWaveCount, stageWaveLimit } from '../progression.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -56,13 +56,14 @@ export default class ShooterMode extends BaseMode {
     this.projectileSpeed = cfg.shooterProjectileSpeed || 500;
     this.fireRange = cfg.shooterFireRange || 400;
     this.enemySpeed = cfg.shooterEnemySpeed || 100;
-    this.waveCount = cfg.shooterWaveCount || 5;
+    this.waveCount = arenaWaveCount(cfg,this.scene.progress.levels);
     this.enemiesPerWave = cfg.shooterEnemiesPerWave || 4;
 
     this.worldWidth = cfg.worldWidth || 2000;
     this.worldHeight = cfg.worldHeight || 1500;
 
     this.currentWave = 0;
+    this.stageStartWave = 0;
     this.boss=null;
     this.fireCooldown = 0;
     // One-shot trigger flags (a press, or the scene's click flag) plus the
@@ -545,6 +546,18 @@ export default class ShooterMode extends BaseMode {
     }
 
     this.currentWave += 1;
+    this.publishWave();
+  }
+
+  publishWave() {
+    const { scene } = this;
+    const { stage, levels } = scene.progress;
+    if (levels) {
+      const number = this.currentWave - this.stageStartWave;
+      scene.stageWave = {
+        number, total:Math.max(number,stageWaveLimit(stage,levels,this.waveCount) - this.stageStartWave)
+      };
+    }
     scene.publishCampaign();
   }
 
@@ -733,9 +746,17 @@ export default class ShooterMode extends BaseMode {
       this.enemyCombat?.clear();
       if(this.boss){scene.winGame();return;}
       const p=scene.progress;
-      if(p.levels&&p.stage<p.levels&&this.currentWave>=stageWaveLimit(p.stage,p.levels,this.waveCount)){scene.completeStage(()=>this.spawnWave());}
+      if(p.levels&&p.stage<p.levels&&this.currentWave>=stageWaveLimit(p.stage,p.levels,this.waveCount)){
+        scene.completeStage(()=>{
+          this.stageStartWave = this.currentWave;
+          this.spawnWave();
+        });
+      }
       else if(this.currentWave<this.waveCount)this.spawnWave();
-      else if(p.bossEnabled)this.boss=new ArenaBoss(this);
+      else if(p.bossEnabled)scene.completeStage(() => {
+        scene.stageWave = null;
+        this.boss = new ArenaBoss(this);
+      }, { finalBoss:true });
       else scene.winGame();
     }
   }
@@ -890,7 +911,16 @@ export default class ShooterMode extends BaseMode {
     this.fireRange = newConfig.shooterFireRange || 400;
     this.enemySpeed = newConfig.shooterEnemySpeed || 100;
     // Wave/enemy-count changes apply starting the next wave, not mid-wave.
-    this.waveCount = newConfig.shooterWaveCount || 5;
+    const { levels, stage } = this.scene.progress;
+    if (!this.boss && !this.scene.stageComplete) {
+      const requested = arenaWaveCount(this.scene.gameConfig,levels);
+      const remainingStages = Math.max(0,levels-stage);
+      const total = Math.max(requested,this.currentWave+remainingStages);
+      if (total !== this.waveCount) {
+        this.waveCount = total;
+        this.publishWave();
+      }
+    }
     this.enemiesPerWave = newConfig.shooterEnemiesPerWave || 4;
     // The aim mode is read once at init: switching it mid-run would leave a
     // half-wired input scheme (a right stick that no longer aims, a mouse that

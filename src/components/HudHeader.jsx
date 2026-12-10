@@ -134,8 +134,12 @@ const HudHeader = ({
         {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>{liveParams.assetMeta?.advancedWorld ? 'Advanced · Library' : liveParams.assetMeta?.visualRevision === 'adv3' ? 'Advanced · HD' : 'Advanced · legacy'}</span>}
         {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline" style={{fontSize:12,padding:'4px 10px',minHeight:32}} onClick={onEditPrompt}><IconEdit /> Quick Edit</button>}
       </div>
-      {campaign?.levels>0&&<div role="status" style={{fontSize:12,padding:'2px 8px',color:'#b8e4d8'}}>{liveParams.gameType==='shooter'?'Stage':'Level'} {campaign.stage}/{campaign.levels}{campaign.completed?' · Complete':''}</div>}
-      {campaign?.boss&&<div role="status" style={{padding:'2px 8px',fontSize:12,color:'#ffd5ab'}}>{campaign.boss.name} · {Math.max(0,campaign.boss.hearts)}/{campaign.boss.max} <progress value={Math.max(0,campaign.boss.hearts)} max={campaign.boss.max}/>{campaign.boss.notice&&<small> · {campaign.boss.notice}</small>}</div>}
+      {campaign?.levels>0&&!campaign.boss&&<div role="status" style={{fontSize:12,padding:'2px 8px',color:'#b8e4d8'}}>
+        {liveParams.gameType==='shooter'?'Stage':'Level'} {campaign.stage}/{campaign.levels}
+        {campaign.completed ? (campaign.stage===campaign.levels&&campaign.bossEnabled?' · Complete · Boss incoming':' · Complete')
+          : campaign.wave && ` · Wave ${campaign.wave.number}/${campaign.wave.total}`}
+      </div>}
+      {campaign?.boss&&<div role="status" style={{padding:'2px 8px',fontSize:12,color:'#ffd5ab'}}>Final boss · {campaign.boss.name} · {Math.max(0,campaign.boss.hearts)}/{campaign.boss.max} <progress aria-label={campaign.boss.name} value={Math.max(0,campaign.boss.hearts)} max={campaign.boss.max}/>{campaign.boss.notice&&<small> · {campaign.boss.notice}</small>}</div>}
       {/* Mobile title row: shown below the icon bar on small screens */}
       {liveParams.gameName && (
         <div className="hud-header__title hud-header__title--mobile">

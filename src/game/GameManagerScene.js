@@ -141,7 +141,7 @@ export default class GameManagerScene extends Phaser.Scene {
     const continuation=this.pendingCampaign;this.pendingCampaign=null;
     this.progress=continuation?.progress||createRunProgress(this.gameConfig);
     this.campaignContinuation=continuation;
-    this.stageComplete=false;this.bossVitals=null;
+    this.stageComplete=false;this.bossVitals=null;this.stageWave=null;
     this.contextualBoss=planBoss(this.gameConfig);
     if(this.gameConfig.gameType==='platformer'&&this.progress.stage>1){const cfg=this.gameConfig;this.gameConfig={...cfg,layoutArray:generateProceduralLayout(cfg.sourcePrompt||'', 'action_quest',cfg.worldWidth||4000,cfg.difficulty||5,{walkSpeed:cfg.actionWalkSpeed,jumpHeight:cfg.actionJumpHeight,gravity:cfg.actionGravity},stageRandom(cfg.layoutSeed||cfg.sourcePrompt||'quest',this.progress.stage))};}
     // Register preloaded HTML images into Phaser's Texture Manager
@@ -1154,14 +1154,29 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
-  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
-  setBossHealth(name,hearts,max,notice=null){this.bossVitals={name,hearts,max,notice};this.publishCampaign();}
+  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals,wave:this.stageWave};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
+  setBossHealth(name,hearts,max,notice=null){
+    if (usesRooftopArt(this.gameConfig) && this.contextualBoss?.requested?.origin==='inferred')
+      name=this.gameConfig.assetMeta.bossDesign?.name || name;
+    this.bossVitals={name,hearts,max,notice};this.publishCampaign();
+  }
   damagePlayer(cause='hit'){this.hitObstacle(this.player,null,cause);}
-  completeStage(continueInScene=null){
+  completeStage(continueInScene=null, {finalBoss=false}={}){
     if(this.isGameOver||this.stageComplete)return;
-    if(!this.progress.levels||this.progress.stage>=this.progress.levels){this.winGame();return;}
+    if(!this.progress.levels||(!finalBoss&&this.progress.stage>=this.progress.levels)){this.winGame();return;}
     this.stageComplete=true;this.physics.pause();if(this.scoreTimer)this.scoreTimer.paused=true;this.audio?.play('waveComplete');this.publishCampaign();
-    this.time.delayedCall(1000,()=>{this.progress.stage++;this.bossVitals=null;if(continueInScene){this.stageComplete=false;this.keyStates={};if(!this.isGamePaused)this.physics.resume();continueInScene();this.publishCampaign();}else{this.pendingCampaign={progress:{...this.progress},score:this.score,health:this.combatHealth};this.scene.restart();}});
+    this.time.delayedCall(finalBoss ? 1500 : 1000,()=>{
+      if (!finalBoss) this.progress.stage++;
+      this.bossVitals=null;
+      if(continueInScene){
+        this.stageComplete=false;this.keyStates={};
+        if(!this.isGamePaused)this.physics.resume();
+        continueInScene();this.publishCampaign();
+      }else{
+        this.pendingCampaign={progress:{...this.progress},score:this.score,health:this.combatHealth};
+        this.scene.restart();
+      }
+    });
   }
   publishHealth() {
     const detail=this.combatHealth?{hearts:this.combatHealth.hearts,max:this.combatHealth.max,shield:this.combatHealth.shield}:null;

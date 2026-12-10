@@ -1,3 +1,5 @@
+import { usesRooftopArt } from './advanced/rooftop.js';
+
 export const MAX_LEVELS = 3;
 export const NORMAL_DIFFICULTY = 5;
 
@@ -17,12 +19,12 @@ export function creationProgression(gameType, overrides = {}) {
 }
 
 export function createRunProgress(config) {
-  const campaign = config.progression?.levels;
+  const campaign = config.progression?.levels ?? (usesRooftopArt(config) ? MAX_LEVELS : 0);
   const hasCampaign = Number.isInteger(campaign) && campaign >= 1 && campaign <= MAX_LEVELS;
   const { gameType } = config;
   const combat = gameType === 'platformer' || gameType === 'shooter';
   const maxHearts = combat ? (Number.isInteger(config.playerHearts) ? Math.min(10,Math.max(1,config.playerHearts)) : healthPreset(config.difficulty).hearts) : 0;
-  const waves = Math.max(1, config.shooterWaveCount || 5);
+  const waves = arenaWaveCount(config, hasCampaign ? campaign : 0);
   return {
     stage: 1,
     levels: hasCampaign ? Math.min(campaign, gameType === 'shooter' ? waves : MAX_LEVELS) : 0,
@@ -30,6 +32,12 @@ export function createRunProgress(config) {
     maxHearts,
     hearts: maxHearts,
   };
+}
+
+// Older rooftop links can have a smaller wave budget than their campaign.
+// Every selected stage needs an encounter before it can be cleared.
+export function arenaWaveCount(config, levels) {
+  return Math.max(1, config.shooterWaveCount || 5, usesRooftopArt(config) ? levels : 0);
 }
 
 // Existing wave count is the total. Every stage gets at least one wave.
