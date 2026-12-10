@@ -6,6 +6,8 @@ import {DEFAULT_CONFIG,GAME_PRESETS} from '../src/gameConfig.js';
 import {compileDirector,applyDirector,assertDirector} from '../src/game/gameDirector.js';
 import {generateProceduralLayout} from '../src/game/promptUtils.js';
 import {stageRandom} from '../src/game/progression.js';
+import {ACTION_LAYOUT,ACTION_ATLAS_MODEL,inspectActionAtlas,actionAtlasCacheKey,upgradeActionActors} from '../src/game/assetPipeline/actionAtlas.js';
+import {loadImage} from '../src/game/assetPipeline/postprocess.js';
 const mode=new URLSearchParams(location.search).get('mode')||'platformer';
 const allowed={platformer:'action_quest',runner:'standard',shooter:'shooter_arena'};
 if(!Object.hasOwn(allowed,mode))throw Error('Unknown fixture mode');
@@ -26,4 +28,25 @@ startGame(document.getElementById('game'));
 // Synthetic, intentionally simple silhouettes for runtime verification only.
 // This is not a generated asset or artistic acceptance fixture.
 window.qaAttachMotion=()=>{const s=qaScene(),p=s.player;const frames={cols:4,rows:4,frameWidth:32,frameHeight:48,clips:{idle:[0,1],run:[2,3,4,5],walk:[6,7,8],jump:[9,10,11],attack:[12,13,14],hurt:[14,15]}};const c=document.createElement('canvas');c.width=128;c.height=192;const ctx=c.getContext('2d');for(let i=0;i<16;i++){const x=i%4*32,y=Math.floor(i/4)*48;ctx.fillStyle='#ffdc8a';ctx.fillRect(x+12,y+4,8,8);ctx.fillStyle='#459fbd';ctx.fillRect(x+11,y+12,10,19);ctx.fillStyle='#4b374f';ctx.fillRect(x+11-(i%3)*3,y+31,5,12);ctx.fillRect(x+18+(i%3)*3,y+31,5,12);ctx.fillStyle='#e3b584';ctx.fillRect(x+6+i%4*2,y+14+i%3*3,5,12);}s.textures.addSpriteSheet('dyn_player',c,{frameWidth:32,frameHeight:48});s.gameConfig.assetMeta={...s.gameConfig.assetMeta,slots:{...s.gameConfig.assetMeta?.slots,player:{frames}}};s.useDynPlayer=true;p.setTexture('dyn_player',0);return true;};
+// Exercise actual canvas decoding, pixel verification and the injected provider.
+// Synthetic artwork intentionally uses pronounced distinct silhouettes.
+window.qaActionAtlas=async()=>{
+ const atlas=document.createElement('canvas');atlas.width=1024;atlas.height=1280;const g=atlas.getContext('2d');g.fillStyle='#ff00ff';g.fillRect(0,0,atlas.width,atlas.height);
+ for(let i=0;i<20;i++){const x=i%4*256,y=Math.floor(i/4)*256,phase=i%4;g.fillStyle='#b48a50';g.fillRect(x+102,y+30,52,48);g.fillStyle='#345674';g.fillRect(x+91,y+78,74,90);g.fillStyle='#263448';g.fillRect(x+90-phase*14,y+168,26,48);g.fillRect(x+140+phase*14,y+168,26,48);g.fillStyle='#ab793c';g.fillRect(x+54+phase*12,y+88-phase*13,38,72);g.fillRect(x+165-phase*12,y+97+phase*7,32,55);}
+ const still=document.createElement('canvas');still.width=128;still.height=128;const c=still.getContext('2d');c.drawImage(atlas,0,0,256,256,0,0,128,128);const ref=await loadImage(still.toDataURL());
+ let calls=0;
+ const generate=async req=>{calls++;if(req.model!==ACTION_ATLAS_MODEL||!req.referenceImageDataUrl||!req.label.startsWith('action_atlas:'))throw Error('bad adapter request');return {dataUrl:atlas.toDataURL(),model:ACTION_ATLAS_MODEL};};
+ const base={player:ref,enemy:ref},slots={player:{model:ACTION_ATLAS_MODEL},enemy:{model:ACTION_ATLAS_MODEL}};
+ const result=await upgradeActionActors({images:base,slots,generate});
+ if(calls!==2||result.generated.length!==2||base.player!==ref||slots.player.frames)throw Error('actor upgrades or immutability failed');
+ // Rehydrate from actual PNG + serialized metadata, as the real cache does.
+ const restored={};for(const role of ['player','enemy'])restored[role]=await loadImage(result.images[role].src);
+ const again=await upgradeActionActors({images:restored,slots:JSON.parse(JSON.stringify(result.slots)),generate});
+ if(calls!==2||again.generated.length!==0)throw Error('cache re-use tried to buy frames again');
+ const frames=result.slots.player.frames,repeat=document.createElement('canvas');repeat.width=result.images.player.width;repeat.height=result.images.player.height;const rc=repeat.getContext('2d');for(let i=0;i<20;i++)rc.drawImage(result.images.player,0,0,frames.frameWidth,frames.frameHeight,i%4*frames.frameWidth,Math.floor(i/4)*frames.frameHeight,frames.frameWidth,frames.frameHeight);
+ if(inspectActionAtlas(repeat,frames).pass)throw Error('frozen frames accepted');
+ if(inspectActionAtlas(restored.player,{...frames,clips:{...frames.clips,attack:[12,99]}}).pass)throw Error('invalid indices accepted');
+ if(actionAtlasCacheKey('v1|platformer|adv3|forest')!=='v1|platformer|adv3-motion1|forest')throw Error('cache version not isolated');
+ return {calls,generated:result.generated,reused:again.generated.length,staticRejected:true};
+};
 </script></body></html>

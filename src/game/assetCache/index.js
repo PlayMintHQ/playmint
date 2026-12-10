@@ -13,7 +13,8 @@ import { requiresMotion, hasRunSheet, assertMotion } from '../motionContract.js'
 // Every cache failure degrades to a miss; nothing here may break generation.
 
 import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
-import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
+import { resetUsageTally, getUsageTally, generateImage } from '../assetPipeline/providers/geminiImage.js';
+import {actionAtlasCacheKey,validActionAtlas,upgradeActionActors,ACTION_ACTORS,ACTION_ATLAS_REV} from '../assetPipeline/actionAtlas.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
 import * as backend from './idbBackend.js';
 import * as server from './serverBackend.js';
@@ -374,7 +375,7 @@ async function redrawOverEntry({ entry, baseImages, slots, config, userPrompt, p
   if (bailOnFail && !regen) return null;
   // The new entry starts from CLEAN base props (divider debris stripped), so a
   // persisted redraw never re-uploads an old bar.
-  const cleanedProps = await cleanStoredProps(baseImages).catch(() => ({ images: {} }));
+  const cleanedProps = await cleanStoredProps(baseImages,['enemy','obstacle','collectible'].filter(slot=>!entry.assetMeta?.slots?.[slot]?.frames)).catch(() => ({ images: {} }));
   const mergedImages = { ...baseImages, ...cleanedProps.images };
   const baseMeta = restoredMeta(entry); // slots marked 'cache', cost → originalCost
   const mergedSlots = { ...baseMeta.slots };
@@ -722,9 +723,48 @@ const generateWithFallback = async ({ config, userPrompt, promptKey = null, onPr
   }
 };
 
+// Deliberate internal pilot, never enabled by selecting Advanced alone.
+// Require an already cached, exact Advanced world: do not buy a whole world
+// to validate animations. Separate versioned key keeps existing art immutable.
+async function generateActionMotionPilot({config,userPrompt,onProgress,cancelToken,t0,cacheOnly}){
+ const baseKey=makePromptKey(userPrompt,'platformer','advanced'),promptKey=actionAtlasCacheKey(baseKey);
+ const {actionMotionPilot:_pilot,...plainConfig}=config;
+ const resultConfig=id=>({...plainConfig,gameId:id,sourcePrompt:userPrompt,dynamicAssetUrls:true});
+ const hit=await backend.findByPromptKey(promptKey);
+ if(hit?.schemaVersion===SCHEMA_VERSION){
+   const images=await rehydrateEntry(hit,cancelToken),assetMeta=restoredMeta(hit);
+   if(!hasAdvancedArt(assetMeta.slots,'platformer',images)||!ACTION_ACTORS.every(role=>validActionAtlas(images[role],assetMeta.slots[role],role)))throw Error('Cached action atlas invalid; no paid repair was started.');
+   assertMotion(plainConfig,images,assetMeta);
+   backend.touch(hit.id);bumpStats('exact');
+   assetMeta.cost=zeroCost();assetMeta.run=runInfo('exact',t0,{matchedGameId:hit.id,reusedSlots:Object.keys(images),generatedSlots:[],estUsd:0});
+   return {config:resultConfig(hit.id),preloadedImages:images,assetMeta,fromCache:true};
+ }
+ if(cacheOnly)throw Error('No matching action atlas in cache. No generation started.');
+ const base=await backend.findByPromptKey(baseKey);
+ if(base?.schemaVersion!==SCHEMA_VERSION)throw Error('Action animation pilot requires an existing exact Advanced world in local cache.');
+ const images=await rehydrateEntry(base,cancelToken),assetMeta=restoredMeta(base);
+ if(!hasAdvancedArt(assetMeta.slots,'platformer',images)||!images.player||!images.enemy)throw Error('Cached Advanced world is incomplete; no generation started.');
+ resetUsageTally();
+ const upgraded=await upgradeActionActors({images,slots:assetMeta.slots,generate:generateImage,onProgress,cancelToken});
+ if(cancelToken?.cancelled)throw cancelledError();
+ const id=newGameId(),cost=getUsageTally();
+ const nextMeta={...assetMeta,slots:upgraded.slots,actionAtlasRevision:ACTION_ATLAS_REV,cost,
+ run:runInfo('reuse-partial',t0,{matchedGameId:base.id,reusedSlots:Object.keys(images).filter(s=>!upgraded.generated.includes(s)),generatedSlots:upgraded.generated,estUsd:cost.estUsd})};
+ assertMotion(plainConfig,upgraded.images,nextMeta);
+ await persistRun({id,promptKey,sourcePrompt:userPrompt,config:resultConfig(id),preloadedImages:upgraded.images,assetMeta:nextMeta},{awaitServer:true});
+ const saved=await backend.findByPromptKey(promptKey);
+ if(saved?.id!==id)throw Error('Action atlas was generated but could not be saved to local cache.');
+ bumpStats('reusePartial',cost.estUsd,0);
+ return {config:resultConfig(id),preloadedImages:upgraded.images,assetMeta:nextMeta,fromCache:false};
+}
+
 export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
+  if(config?.actionMotionPilot===true){
+    if(config.visualProfile!=='advanced'||config.gameType!=='platformer')throw Error('Action animation pilot supports Advanced Action Quest only.');
+    return generateActionMotionPilot({config,userPrompt,onProgress,cancelToken,t0,cacheOnly});
+  }
   // Advanced trial: exact Advanced cache first; upgrade only two slots of an
   // exact Standard world where available; never label a fallback as Advanced.
   if (config?.visualProfile === 'advanced') {

@@ -99,6 +99,12 @@ def action_motion(page):
     wait(page, "qaScene().player.frame.name===15")
 
 
+def action_atlas(page):
+    boot(page, 'platformer')
+    result=page.evaluate('qaActionAtlas()')
+    assert result=={'calls':2,'generated':['player','enemy'],'reused':0,'staticRejected':True}, result
+
+
 def runner(page):
     boot(page, "runner")
     grounded(page)
@@ -176,7 +182,7 @@ def main():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(args=["--no-sandbox","--disable-webgl","--autoplay-policy=user-gesture-required"])
         for mobile in (False,True):
-            for mode,test in (("platformer",quest),("runner",runner),("shooter",shooter),("action-motion",action_motion)):
+            for mode,test in (("platformer",quest),("runner",runner),("shooter",shooter),("action-motion",action_motion),("action-atlas",action_atlas)):
                 results.append(run_case(browser,mode,test,mobile))
         browser.close()
     (OUT/"report.json").write_text(json.dumps(results,indent=2))
