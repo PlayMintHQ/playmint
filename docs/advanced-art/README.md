@@ -1,5 +1,24 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Shooter Arena en invité, bouton Generate sans description
+
+Sur l’ancienne préproduction (`1b877b5`), Standard choisissait le toit cyberpunk. Si ses images étaient absentes du cache de l’invité, Phaser dessinait des triangles et des caisses sur un dallage uniforme. Le correctif du démarrage avait rendu ce chemin accessible sans lui restituer les illustrations.
+
+Le même chemin charge maintenant les personnages mécaniques de Library First, avec 16 images par atlas, et un toit illustré de 1 536 × 1 152 pixels. Les façades éclairées sont visibles sous les passerelles vitrées. Le joueur porte deux feux cyan. Les drones ont des ailes roses, les blindés des chenilles ambre. Les turbines et les relais matérialisent les abris. En Advanced, « Toit cyberpunk avec des drones » conserve le choix des drones. Le dessin du sol, les reflets et l’éclairage sont calculés avant le déploiement. La pluie utilise au plus 18 particules et respecte la préférence de réduction des animations.
+
+![La même partie en portrait, avant et après le rétablissement du toit cyberpunk](../../public/comparisons/rooftop-mobile.jpg)
+
+Les deux captures montrent une partie créée en invité avec le champ vide, puis rouverte avec le même lien sur les deux builds. La graine `5w4uhexi`, les réglages de la campagne et les positions et dimensions des onze abris sont identiques. Les ennemis se déplacent librement. Le tir par pression brève et le déplacement au joystick ont été vérifiés dans la partie illustrée.
+
+| Parcours sur Chromium tactile émulé, 390 × 844, WebGL logiciel | Temps jusqu’au joueur actif | Cache des textures |
+|---|---:|---:|
+| Standard, champ vide, première création | 4,24 s | 0 / 10 |
+| Même partie, rechargement | 1,25 s | 10 / 10 |
+| Lien direct dans un nouveau profil invité | 1,34 s | 0 / 10 |
+| Advanced, demande explicite de drones, nouveau profil | 3,56 s | 0 / 10 |
+
+Ce sont des mesures individuelles sur un serveur local. La partie Standard utilise 662 508 octets de fichiers images, dont deux effets déjà présents. Le premier lancement lit les dix ressources dans la bibliothèque embarquée. La relance en retrouve dix dans le cache. Aucune requête au générateur et 0 USD de dépense IA sur ces essais. Le taux de réutilisation sur l’ensemble des joueurs et la fluidité sur téléphone physique restent à mesurer.
+
 ## Générer sans description
 
 En Standard, le bouton Generate lance une partie rapide dans le mode choisi. Un essai en invité sur Shooter Arena, cache vide, a reproduit la disparition de toute l’interface. Une mise à jour différée du journal React lisait le nom du dernier monde après son retrait de la liste des candidats. Le journal conserve maintenant le nom au moment de la tentative. La partie peut alors démarrer avec les textures intégrées.
