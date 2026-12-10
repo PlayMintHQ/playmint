@@ -36,7 +36,7 @@ export default class Projectile extends Phaser.Physics.Arcade.Sprite {
     if (this.body) {
       // Re-enable the physics body
       this.body.enable = true;
-      this.setPosition(x, y);
+      this.body.reset(x, y);
 
       // Adjust the body size to match the current texture dimensions
       this.body.setSize(this.width, this.height);

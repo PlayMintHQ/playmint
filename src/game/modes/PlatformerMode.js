@@ -12,7 +12,7 @@ import MeleeAttack from '../objects/MeleeAttack';
 import { getCornerMargins } from '../uiZones';
 import { healthLimit, questAttackStep, planQuestRewards } from '../gameDirector.js';
 import { lootSkin, pickupTexture } from '../loot/art.js';
-import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT } from '../../gameConfig';
+import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT, questProjectilesEnabled } from '../../gameConfig';
 
 export default class PlatformerMode extends BaseMode {
   init() {
@@ -24,7 +24,7 @@ export default class PlatformerMode extends BaseMode {
     
     // Feature hooks for future combat implementation
     this.enemyCount = this.scene.gameConfig.actionEnemyCount ?? 5;
-    this.projectilesEnabled = this.scene.gameConfig.actionProjectileEnabled || false;
+    this.projectilesEnabled = questProjectilesEnabled(this.scene.gameConfig);
     
     // World width. The CONFIG owns it, not the theme: the level is generated
     // from config.worldWidth (geminiService builds the chain out to
@@ -98,6 +98,7 @@ export default class PlatformerMode extends BaseMode {
     this.collectibles = this.scene.physics.add.group();
     this.projectiles = this.scene.physics.add.group({
       classType: Projectile,
+      allowGravity: false,
       maxSize: 10,
       runChildUpdate: true
     });
@@ -618,7 +619,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   shoot() {
-    if (this.scene.isGameOver || !this.projectilesEnabled) return;
+    if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete || !this.projectilesEnabled) return;
     
     // Retrieve an inactive projectile from the pool
     const projectile = this.projectiles.get();
@@ -632,7 +633,7 @@ export default class PlatformerMode extends BaseMode {
       const textureKey = useDynamic
         ? 'dyn_projectile'
         : (this.scene.gameConfig.actionProjectileType || 'projectile');
-      projectile.setTexture(textureKey);
+      projectile.setTexture(this.scene.textures.exists(textureKey) ? textureKey : 'projectile').setDepth(this.scene.player.depth + 1);
       // Generated textures come content-cropped at arbitrary sizes — normalize to the
       // SVG bolt's on-screen width (~44px); arcade bodies follow the sprite scale
       projectile.setScale(useDynamic ? 44 / projectile.frame.width : 1);
@@ -689,7 +690,7 @@ export default class PlatformerMode extends BaseMode {
   onConfigUpdate(newConfig, oldConfig) {
     this.jumpForce = newConfig.actionJumpHeight || 600;
     this.enemyCount = newConfig.actionEnemyCount ?? 5;
-    this.projectilesEnabled = !!newConfig.actionProjectileEnabled;
+    this.projectilesEnabled = questProjectilesEnabled(newConfig);
     this.moveSpeed = newConfig.actionWalkSpeed || ACTION_WALK_SPEED_DEFAULT;
     
     if (newConfig.actionGravity !== oldConfig.actionGravity) {

@@ -10,7 +10,7 @@ import { applyActorMotion, triggerActorMotion } from './actorMotion.js';
 import Phaser from 'phaser';
 
 let sceneBootCount = 0;
-import { DEFAULT_CONFIG } from '../gameConfig';
+import { DEFAULT_CONFIG, questProjectilesEnabled } from '../gameConfig';
 import { getTheme } from './themes';
 import GameModeManager from './GameModeManager';
 import MultiCameraManager from './MultiCameraManager';
@@ -140,6 +140,9 @@ export default class GameManagerScene extends Phaser.Scene {
       ...data
     };
 
+    if (this.gameConfig.gameType === 'platformer') {
+      this.gameConfig.actionProjectileEnabled = questProjectilesEnabled({...window.__GAME_LIVE_CONFIG, ...data, gameType:'platformer'});
+    }
     const continuation=this.pendingCampaign;this.pendingCampaign=null;
     this.progress=continuation?.progress||createRunProgress(this.gameConfig);
     this.campaignContinuation=continuation;

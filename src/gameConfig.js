@@ -129,6 +129,11 @@ export function runnerMinObstacleLead({ runSpeed, jumpForce, gravity } = {}) {
   return v * runnerObstacleWarningS({ jumpForce, gravity });
 }
 
+// Older guest links omit the flag; the Action Quest preset enables the ranged attack.
+export function questProjectilesEnabled(config) {
+  return config.gameType === 'platformer' && config.actionProjectileEnabled !== false;
+}
+
 export const DEFAULT_CONFIG = {
   gameType: 'runner', // 'runner', 'platformer', 'shooter', 'dodge'
   themeKey: 'ice',

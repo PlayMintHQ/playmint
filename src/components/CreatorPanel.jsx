@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useState } from 'react';
-import { GAME_PRESETS } from '../gameConfig';
+import { GAME_PRESETS, questProjectilesEnabled } from '../gameConfig';
 import { IconShare, IconExport, IconImport, IconReset, IconHome } from './Icons';
 import { downloadCostReport } from '../game/assetPipeline/costReport';
 import { downloadMetricsReport } from '../game/metricsReport';
@@ -113,7 +113,7 @@ const PlatformerControls = ({ liveParams, onSliderChange }) => (
     {/* Temporarily disabled
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
       <label className="pm-label" style={{ margin: 0 }}>Enable Projectiles</label>
-      <input type="checkbox" checked={!!liveParams.actionProjectileEnabled} onChange={(e) => setLiveParams(prev => ({ ...prev, actionProjectileEnabled: e.target.checked }))} style={{ accentColor: 'var(--pm-accent-teal)', width: '20px', height: '20px', cursor: 'pointer' }} />
+      <input type="checkbox" checked={questProjectilesEnabled(liveParams)} onChange={(e) => setLiveParams(prev => ({ ...prev, actionProjectileEnabled: e.target.checked }))} style={{ accentColor: 'var(--pm-accent-teal)', width: '20px', height: '20px', cursor: 'pointer' }} />
     </div>
     */}
   </>
