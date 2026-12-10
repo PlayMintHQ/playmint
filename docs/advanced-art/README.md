@@ -1,5 +1,13 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Générer sans description
+
+En Standard, le bouton Generate lance une partie rapide dans le mode choisi. Un essai en invité sur Shooter Arena, cache vide, a reproduit la disparition de toute l’interface. Une mise à jour différée du journal React lisait le nom du dernier monde après son retrait de la liste des candidats. Le journal conserve maintenant le nom au moment de la tentative. La partie peut alors démarrer avec les textures intégrées.
+
+Sur un profil Chromium tactile de 390 × 844, Runner, Action Quest et Shooter Arena ont démarré sans description. Un refus simulé de WebGL après la détection initiale a lancé Runner en Canvas 2D. Un refus des deux moteurs a rendu le formulaire utilisable et une nouvelle tentative a démarré Action Quest. L’écran de chargement attend désormais la première image du monde avec son joueur. Le bouton Back to creator a permis d’annuler une transition retardée puis de relancer Shooter Arena. En Advanced, une description vide affiche la demande de saisie et le prompt « African city and monsters » démarre toujours le marché. Les essais ont coûté 0 USD en IA. Le téléphone de la capture initiale n’a pas été instrumenté.
+
+[Comparaison en Shooter Arena avec le champ vide](empty-prompt.jpg) · [Test mobile reproductible](../../scripts/test-mobile-boot.py)
+
 ## Correctif du créateur mobile
 
 « African city and monsters » et « Ville africaine avec des monstres » démarrent un jeu invité en Action Quest, Runner et Shooter Arena. Le choix artistique pour cette demande générale est un marché fictif d’inspiration sahélienne. Le voyageur porte une tunique turquoise et les ennemis sont des bêtes d’argile à cornes. Une demande nommant un autre ennemi disponible, par exemple des araignées, conserve cette espèce. Une ville réelle précise ou une espèce absente de la bibliothèque demande encore des ressources compatibles.
