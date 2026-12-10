@@ -2,7 +2,9 @@ import { createLevelMarker } from './levelMarker.js';
 import { bossProfile } from '../progression.js';
 import { bossNotice,bossTuning } from '../bosses/profile.js';
 import ContextBossCombat,{compatibleBossTexture} from '../bosses/Combat.js';
-import {placeEnemy} from './platformerPlacement.js';
+import {findSurfaceLane,placeEnemy} from './platformerPlacement.js';
+import {segmentClear} from './arenaNav';
+import {combatItems} from '../loot/combatDrops.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -55,6 +57,7 @@ export default class PlatformerMode extends BaseMode {
     this.collectibles = null;
     this.progressMilestones = new Set();
     this.powerSwordUntil=0;
+    this.burning=new Map();
 
     // Melee cooldown: prevent spamming (ms)
     this.meleeCooldown = 0;
@@ -124,7 +127,10 @@ export default class PlatformerMode extends BaseMode {
       if(type==='heart' && this.scene.combatHealth?.hearts>=this.scene.combatHealth?.max)return;
       if(type==='heart')this.scene.healPlayer();
       if(type==='shield')this.scene.shieldPlayer();
-      if(type==='melee')this.powerSwordUntil=this.scene.time.now+15000;
+      if(type==='melee') {
+        if (this.scene.loot) this.scene.loot.equip('melee');
+        else this.powerSwordUntil=this.scene.time.now+15000;
+      }
       const value = type==='gem'?100:type?0:(this.scene.gameConfig.coinValue ?? 25);
       this.scene.fx?.pickup(collectible.x, collectible.y, value);
       if(type)this.scene.fx?.popText(collectible.x,collectible.y-25,({heart:'+1 heart',shield:'Shield',melee:'Power Sword · 15s',gem:'+100 bonus'})[type],'#adffda');
@@ -146,7 +152,7 @@ export default class PlatformerMode extends BaseMode {
     this.scene.physics.add.overlap(this.meleeAttacks, this.enemies, (atk, enemy) => {
       if (!atk.hasHit) {
         atk.hasHit = true;
-        this.damageEnemy(enemy,atk.damage || 1);
+        this.hitWithBlade(enemy,atk);
       }
     });
 
@@ -379,6 +385,17 @@ export default class PlatformerMode extends BaseMode {
 
   update(time, delta) {
     if (this.scene.isGameOver || this.scene.isGamePaused) return;
+    for (const [enemy,burn] of this.burning) {
+      if (!enemy.active) {this.burning.delete(enemy);continue;}
+      burn.untilTick -= delta;
+      if (burn.untilTick<=0) {
+        burn.untilTick+=600;
+        if (--burn.ticks===0) this.burning.delete(enemy);
+        this.scene.fx?.burst(enemy.x,enemy.body.center.y,{color:combatItems.ember.color,count:5,lifespan:170,speed:70});
+        this.damageEnemy(enemy);
+        if (this.scene.isGameOver) return;
+      }
+    }
 
     const { player } = this.scene;
     let isMoving = false;
@@ -534,7 +551,8 @@ export default class PlatformerMode extends BaseMode {
     if (!atk) return;   // Pool exhausted – silently skip
 
     const isFacingLeft = this.scene.player.flipX;
-    atk.damage=this.scene.time.now<this.powerSwordUntil?2:1;
+    atk.weapon=this.scene.loot?.state.weapon;
+    atk.damage=atk.weapon==='melee'||this.scene.time.now<this.powerSwordUntil?2:1;
     // Place the slash in front of the player. Use the body center — dynamic-asset
     // players have origin (0.5, 1), so player.y is the FEET, not the torso.
     const offsetX = isFacingLeft ? -72 : 72;
@@ -543,7 +561,51 @@ export default class PlatformerMode extends BaseMode {
       this.scene.player.body.center.y,
       isFacingLeft
     );
-    if(atk.damage>1)atk.setTint(0xffce65);else atk.clearTint();
+    if(atk.weapon)atk.setTint(combatItems[atk.weapon].color);
+    else if(atk.damage>1)atk.setTint(0xffce65);
+    else atk.clearTint();
+  }
+
+  hitWithBlade(enemy,attack) {
+    if (!enemy.active || enemy._dying) return;
+    const origin={x:enemy.body.center.x,y:enemy.body.center.y};
+    this.damageEnemy(enemy,attack.damage || 1);
+    if (this.scene.isGameOver) return;
+    if (attack.weapon==='ember' && enemy.active) {
+      const burn=this.burning.get(enemy) || {untilTick:600};
+      burn.ticks=2;
+      this.burning.set(enemy,burn);
+    }
+    if (attack.weapon!=='arc') return;
+    // The historical lightning power jumps to at most two nearby targets.
+    const solids=this.platforms.getChildren().map(block=>block.body);
+    const nearby=this.enemies.getChildren().filter(other=>other!==enemy && other.active && !other._dying)
+      .map(other=>({other,point:other.body.center,distance:Math.hypot(other.body.center.x-origin.x,other.body.center.y-origin.y)}))
+      .filter(({point,distance})=>distance<=150 && segmentClear(origin.x,origin.y,point.x,point.y,solids))
+      .sort((a,b)=>a.distance-b.distance).slice(0,2);
+    for (const {other,point} of nearby) {
+      if (this.scene.isGameOver) break;
+      const beam=this.scene.add.graphics().setDepth(6);
+      beam.lineStyle(3,combatItems.arc.color,1).beginPath().moveTo(origin.x,origin.y)
+        .lineTo((origin.x+point.x)/2,(origin.y+point.y)/2-8).lineTo(point.x,point.y).strokePath();
+      this.scene.tweens.add({targets:beam,alpha:0,duration:150,onComplete:()=>beam.destroy()});
+      this.damageEnemy(other);
+    }
+  }
+
+  lootLanding(enemy) {
+    const bodies=[this.scene.floor.body,...this.platforms.getChildren().map(block=>block.body)];
+    const {center,bottom}=enemy.body;
+    const foot={left:-18,right:18,top:-36};
+    let best=null, nearest=Infinity;
+    for (const support of bodies) {
+      if (support.top<bottom-12) continue;
+      const lane=findSurfaceLane(support,bodies,foot,center.x);
+      if (!lane) continue;
+      const distance=Math.hypot(lane.x-center.x,lane.y-bottom);
+      if (distance<nearest) {nearest=distance;best={x:lane.x,y:lane.y-24};}
+    }
+    return best;
   }
 
   shoot() {
@@ -581,6 +643,8 @@ export default class PlatformerMode extends BaseMode {
     if (enemy.health <= 0) {
       // Mark dying immediately to prevent double-processing from rapid overlaps
       enemy._dying = true;
+      if (this.scene.loot && enemy!==this.boss) this.scene.loot.drop(this.lootLanding(enemy));
+      this.burning.delete(enemy);
       if (enemy.body) {
         enemy.body.enable = false;
       }
