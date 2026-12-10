@@ -49,6 +49,7 @@ export class RunPickups {
     }
     const { x, y } = sprite;
     sprite.destroy();
+    this.scene.audio?.play(type === 'heart' ? 'heal' : 'upgrade');
     this.scene.fx?.burst(x, y, { color: Number.parseInt(item.color.slice(1),16), count: 8, speed: 90, lifespan: 280 });
     this.scene.fx?.popText(x, y - 10, type === 'heart' ? '+1 ♥' : item.label, item.color);
     this.publish();
@@ -59,6 +60,7 @@ export class RunPickups {
     this.shield = false;
     this.scene.fx?.popText(obstacle.x, obstacle.y - 36, 'Impact bloqué', PICKUPS.shield.color);
     obstacle.destroy();
+    this.scene.audio?.play('ward');
     this.publish();
     return true;
   }
@@ -72,6 +74,7 @@ export class RunPickups {
       scene.hitObstacle(player, enemy, 'hit');
       return;
     }
+    scene.audio?.play('playerDamage');
     this.recovery = 1400;
     scene.fx?.popText(player.x, player.body.top - 10, '−1 ♥', PICKUPS.heart.color);
   }

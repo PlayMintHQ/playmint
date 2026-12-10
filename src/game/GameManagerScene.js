@@ -8,6 +8,8 @@ import MultiCameraManager from './MultiCameraManager';
 import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
 import HitFx from './fx/HitFx';
+import { gameAudio } from './audio/index';
+import { selectSoundscape } from './audio/selection';
 import { buildArenaGround } from './modes/arenaGround';
 import { preloadArenaCast, registerArenaCast } from './modes/arenaCast';
 import { questLook, preloadQuestLooks, questTheme, createQuestAnimations, setQuestActors, switchQuestLook } from './questLooks';
@@ -207,6 +209,14 @@ export default class GameManagerScene extends Phaser.Scene {
     if (questLook(this.gameConfig) && questLook(liveConfig) && liveConfig.saveRunId === this.gameConfig.saveRunId) {
       this.gameConfig.questLook = liveConfig.questLook;
     }
+    const updateSoundscape = () => {
+      const { track, world, mood } = selectSoundscape(this.gameConfig);
+      this.audio = gameAudio.begin(track, !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING),
+        this.audio, world, mood);
+    };
+    updateSoundscape();
+    const onTransitionComplete = () => this.audio?.setPaused(!!window.__PM_SHOULD_PAUSE);
+    window.addEventListener('transition-complete', onTransitionComplete);
     const look = questLook(this.gameConfig);
     const baseTheme = getTheme(this.gameConfig.themeKey);
     this.activeTheme = look ? questTheme(baseTheme, look) : baseTheme;
@@ -588,6 +598,7 @@ export default class GameManagerScene extends Phaser.Scene {
         `hasPlayer: ${!!this.player}`);
 
       this.gameConfig = { ...this.gameConfig, ...newConfig };
+      if (!this.isGameOver) updateSoundscape();
       const nextLook = questLook(this.gameConfig);
       if (questLook(oldConfig) && nextLook && oldConfig.questLook !== this.gameConfig.questLook) {
         switchQuestLook(this, getTheme(this.gameConfig.themeKey), nextLook);
@@ -617,6 +628,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.isGamePaused = false;
     this.togglePauseListener = (e) => {
       const isPaused = e.detail.isPaused;
+      this.audio?.setPaused(isPaused || !!window.__GAME_IS_TRANSITIONING);
       if (isPaused) {
         this.physics.pause();
         if (this.scoreTimer) this.scoreTimer.paused = true;
@@ -668,6 +680,11 @@ export default class GameManagerScene extends Phaser.Scene {
     const cleanupScene = () => {
       if (this._cleanedUp) return;
       this._cleanedUp = true;
+      window.removeEventListener('transition-complete', onTransitionComplete);
+      this.audio?.dispose();
+      this.audio = null;
+      this.events.off('shutdown', cleanupScene);
+      this.events.off('destroy', cleanupScene);
       if (this.player) { this.player.destroy(); this.player = null; }
       if (this.floor) { this.floor.destroy(); this.floor = null; }
       window.removeEventListener('keydown', this.domKeyDown);
@@ -1043,6 +1060,7 @@ export default class GameManagerScene extends Phaser.Scene {
       window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
     }
 
+    this.audio?.result(isWin ? 'victory' : 'gameOver');
     // Apply player tint
     this.player.setTint(playerTint);
 
@@ -1066,6 +1084,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
     this.isGameOver = true;
     this.deathCause = cause;
+    this.audio?.finish(this.gameConfig.gameType === 'runner' ? 'collision' : 'playerDamage');
 
     this.physics.pause();
     this.player.anims.stop();
@@ -1085,6 +1104,7 @@ export default class GameManagerScene extends Phaser.Scene {
     if (this.isGameOver) return;
     this.isGameOver = true;
     this.hasWon = true;
+    this.audio?.finish();
 
     this.physics.pause();
     this.player.anims.stop();

@@ -205,6 +205,7 @@ export default class HitFx {
    * (PlatformerMode.damageEnemy) keeps control of it.
    */
   enemyHit(enemy, impactX, impactY) {
+    this.scene.audio?.play('enemyDamage');
     this.shake(0.0025, 70);
     this.burst(impactX ?? enemy.x, impactY ?? enemy.y, {
       color: 0xffdd55, count: 6, speed: 150, lifespan: 300, scale: 0.8
@@ -212,6 +213,7 @@ export default class HitFx {
   }
 
   enemyKilled(enemy, points) {
+    this.scene.audio?.play('enemyDefeat');
     this.shake(0.004, 110);
     this.burst(enemy.x, enemy.y, { color: 0xff4444, count: 14, speed: 240, scale: 1.1 });
     if (points) this.popText(enemy.x, enemy.y - 20, `+${points}`, '#FFD166');
@@ -219,15 +221,18 @@ export default class HitFx {
 
   /** Highest-frequency feedback in the game, and it had none at all. */
   pickup(x, y, points) {
+    this.scene.audio?.play('pickup');
     this.burst(x, y, { color: 0xffd54a, count: 8, speed: 130, lifespan: 340, gravityY: -40, scale: 0.7 });
     if (points) this.popText(x, y - 10, `+${points}`, '#FFD166');
   }
 
   projectileImpact(x, y) {
+    this.scene.audio?.play('projectileImpact');
     this.burst(x, y, { color: 0xaad4ff, count: 5, speed: 130, lifespan: 260, gravityY: 0, scale: 0.7 });
   }
 
   landing(x, y) {
+    this.scene.audio?.play('landing');
     this.burst(x, y, { color: 0xdddddd, count: 5, speed: 90, lifespan: 300, gravityY: 120, scale: 0.6 });
   }
 }

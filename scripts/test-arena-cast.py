@@ -144,7 +144,8 @@ def restored_sprites(browser, origin):
       await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);});db.close();
     }""")
     for complete in (True,False):
-        cfg={**CONFIG,"gameId":"local-arena-"+str(complete).lower(),"bossEnabled":False}
+        cfg={**CONFIG,"gameId":"local-arena-"+str(complete).lower(),"bossEnabled":False,
+             "sourcePrompt":"Kyoto, musique traditionnelle et ambiance calme"}
         page.goto("about:blank")
         page.goto(helpers["share_url"](origin,cfg))
         page.wait_for_function(f"{helpers['SCENE']}?.useDynPlayer && {helpers['MODE']}?.currentWave===1")
@@ -152,6 +153,10 @@ def restored_sprites(browser, origin):
         assert page.evaluate("s.player.texture.key==='dyn_player' && m.fireRange===420 && !m.sentinel")
         textures=page.evaluate("m.enemies.getChildren().map(e=>e.texture.key)")
         assert textures == (["dyn_enemy"]*3 if complete else ["arena-drone","arena-tank","arena-drone"]),textures
+        page.keyboard.press("ArrowRight")
+        page.wait_for_function("performance.getEntriesByType('resource').some(r => r.name.includes('/japan-traditional') && r.responseEnd > 0)")
+        page.get_by_role("button", name="Réglages audio").click()
+        assert page.get_by_text("Musique · Japon · Tradition", exact=True).is_visible()
     assert not paid and not errors,(paid,errors)
     ctx.close()
     print("Saved custom sprites, partial fallback, boss opt-out and requested gameplay OK",flush=True)

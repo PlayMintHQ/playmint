@@ -388,6 +388,7 @@ export default class RunnerMode extends BaseMode {
     if (this.scene.isGameOver) return;
     
     if (this.scene.player.body.touching.down || this.scene.player.body.blocked.down) {
+      this.scene.audio?.play('jump');
       this.scene.player.body.setVelocityY(-(this.scene.gameConfig.jumpForce || RUNNER_JUMP_FORCE));
       this.scene.playPlayerAnim('jump');
       this.scene.fx?.pulse(this.scene.player, 0.86, 1.18, 80); // stretch on takeoff

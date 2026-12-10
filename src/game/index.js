@@ -8,6 +8,7 @@ const config = {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  audio: { noAudio: true }, // Audio Lite owns the shared music and effects context.
   pixelArt: true,
   roundPixels: true,
   input: {

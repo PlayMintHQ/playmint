@@ -418,6 +418,7 @@ export default class ShooterMode extends BaseMode {
     const { scene } = this;
     enemy._dying = true;
     if (enemy.body) enemy.body.enable = false;
+    scene.audio?.play('enemyDefeat');
     const fall = SURFACE[surface]?.kind === 'fall';
     if (!fall) enemy.setTint(surface === 'acid' ? 0x9dff3a : surface === 'deep' ? 0x6ab8ff : 0xff6a2a);
     scene.tweens.add({
@@ -530,6 +531,7 @@ export default class ShooterMode extends BaseMode {
       }
     }
 
+    if (this.currentWave > 0) scene.audio?.play('waveComplete');
     this.currentWave += 1;
     this.placeSupplies();
   }
@@ -804,7 +806,10 @@ export default class ShooterMode extends BaseMode {
     for (const offset of angles) {
       const projectile = this.projectiles.get();
       if (!projectile) break;
-      if (offset === 0) playActor(player, 'fire');
+      if (offset === 0) {
+        playActor(player, 'fire');
+        scene.audio?.play(power === 'plasma' || power === 'spread' ? power : 'arenaShot');
+      }
       projectile.setTexture(texture);
       projectile.setScale(texture === 'dyn_projectile' ? 32 / projectile.frame.width : 1);
       projectile.damage = power === 'plasma' ? 2 : 1;

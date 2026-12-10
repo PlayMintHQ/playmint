@@ -2,6 +2,7 @@ import { beginGenerationRequest } from './game/assetPipeline/providers/generatio
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
+import { gameAudio } from './game/audio';
 import HudHeader from './components/HudHeader';
 import CreatorPanel from './components/CreatorPanel';
 import ScreenZero from './components/ScreenZero';
@@ -192,6 +193,7 @@ function App() {
   // Shown when the browser refuses native fullscreen (notably iOS Safari
   // portrait). Self-clearing: it is guidance, not a modal.
   const [fullscreenHint, setFullscreenHint] = useState(false);
+  const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
@@ -493,7 +495,7 @@ function App() {
   // progress screen is visible — the game must STAY paused until the edit is
   // applied or cancelled (client report 2026-11-04: typed edits let the run end
   // in Game Over behind the progress screen).
-  const shouldPause = isMenuOpen || isSignInOpen || isQuickEditOpen || !!regenState;
+  const shouldPause = audioSettingsOpen || isMenuOpen || isSignInOpen || isQuickEditOpen || !!regenState;
   useEffect(() => {
     window.__PM_SHOULD_PAUSE = shouldPause;
     window.dispatchEvent(new CustomEvent('toggle-pause-game', { detail: { isPaused: shouldPause } }));
@@ -703,8 +705,9 @@ function App() {
   //    row's own snapshot (asset_meta) is compared with the stored art; on a
   //    different WORLD we never show someone else's game — the row boots in its
   //    built-in world with a notice instead.
-  const handlePlayPublicGame = (publicGame) => {
+  const handlePlayPublicGame = (publicGame, event) => {
     if (!publicGame) return;
+    gameAudio.prepare(event?.nativeEvent);
     const isOwner = authStatus === 'authed' && user?.id === publicGame.owner_id;
     const artId = publicGame.art_id || null;
     const themeKey = THEME_KEYS.includes(publicGame.config?.themeKey) ? publicGame.config.themeKey : 'ice';
@@ -1533,6 +1536,8 @@ function App() {
             pointerEvents: 'none'
           }}>
             <HudHeader
+              audioSettingsOpen={audioSettingsOpen}
+              setAudioSettingsOpen={setAudioSettingsOpen}
               pickups={runPickups}
               onQuestLook={questLook(liveParams) ? key => setLiveParams(prev => ({ ...prev, questLook: key })) : null}
               liveParams={liveParams}

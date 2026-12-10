@@ -1,3 +1,4 @@
+import { gameAudio } from '../game/audio';
 import { beginGenerationRequest, cacheOnlyBuild } from '../game/assetPipeline/providers/generationGuard.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
@@ -338,18 +339,21 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
 
   const handleGenerate = (e) => {
+    gameAudio.prepare(e?.nativeEvent);
     if (e) e.preventDefault();
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
     processPrompt(prompt).catch(console.error);
   };
 
-  const handleQuickStart = () => {
+  const handleQuickStart = (event) => {
+    gameAudio.prepare(event?.nativeEvent);
     beginGenerationRequest();
     generateRandom("Quick start! Generated a default preset.");
   };
 
-  const handleExampleClick = (exampleText) => {
+  const handleExampleClick = (exampleText, event) => {
+    gameAudio.prepare(event.nativeEvent);
     setPrompt(exampleText);
     processPrompt(exampleText);
   };
@@ -1358,7 +1362,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     <button
                       key={i}
                       type="button"
-                      onClick={() => handleExampleClick(example)}
+                      onClick={(event) => handleExampleClick(example, event)}
                     >
                       {example}
                     </button>

@@ -328,6 +328,7 @@ export default class PlatformerMode extends BaseMode {
 
     const touchingDown = this.scene.player.body.touching.down || this.scene.player.body.blocked.down;
     if (touchingDown) {
+      this.scene.audio?.play('jump');
       this.scene.player.setVelocityY(-this.jumpForce);
       this.scene.fx?.pulse(this.scene.player, 0.86, 1.18, 80); // stretch on takeoff
       this.wasGrounded = false;
@@ -467,6 +468,7 @@ export default class PlatformerMode extends BaseMode {
       isFacingLeft
     );
     const empowered = this.pickups.power === 'blade';
+    this.scene.audio?.play(empowered ? 'blade' : 'melee');
     atk.damage = empowered ? 2 : 1;
     if (empowered) atk.setScale(1.8).setTint(0x9feaff);
     else atk.clearTint();
@@ -494,6 +496,7 @@ export default class PlatformerMode extends BaseMode {
       projectile.setScale((useDynamic || ember) ? 44 / projectile.frame.width : 1);
 
       // Fire from the body center — player.y is the feet on the dynamic path (origin 0.5,1)
+      this.scene.audio?.play(ember ? 'ember' : 'questShot');
       projectile.fire(this.scene.player.x + offsetX, this.scene.player.body.center.y, isFacingLeft);
     }
   }

@@ -4,6 +4,20 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Audio en jeu
+
+Le lot repart de `3517c89`. La commande `git log -1 -- scripts/test-game-audio-browser.py` retrouve le commit livré. Les trois modes partagent 11 musiques locales, 14 bruitages Kenney et la fanfare de victoire de Beatscribe. Le moteur lit la consigne musicale du prompt puis le décor, les métadonnées et le thème disponibles. Une demande de calme ou d’intensité module la lecture. Les réglages de volume et de sourdine sont propres à l’appareil.
+
+Dans la comparaison Action Quest, ouvrir `/#quest=village`, sauter, puis choisir la forêt et attaquer avec E. Le premier geste active l’audio. Le passage de *Peaceful Theme* à *Peaceful Days* et les bruitages s’entendent dans cet extrait de sept secondes capturé sur la sortie audio effective de Chromium. [Écouter le jeu](comparaison-audio.mp3) · [Sources](credits-audio.md)
+
+Après un build cache seul et le lancement de Vite Preview, exécuter `node scripts/test-game-audio.mjs`, puis `python3 scripts/test-game-audio-browser.py --origin http://127.0.0.1:4188`. Ce test vérifie les échantillons audio des trois modes, le changement de décor, les commandes, les réglages, la pause, la reprise, la fin de partie et le tir tactile en émulation. Aucun fournisseur IA n’intervient.
+
+## Bibliothèque et proposition de sélecteur
+
+Le manifeste expérimental de Pixel Art Atlas référence 1 409 404 sprites 16 × 16, 6 194 sujets et 128 blocs. Ces entrées sont des candidats à examiner par sujet, licence, rôle et vue. L’audio du jeu provient des fichiers embarqués. Un autre manifeste de l’ancienne preview inventorie 772 entrées audio. [Manifeste graphique de la preview protégée](https://playmint-h7gsj9or8-floriandjondo-7216s-projects.vercel.app/assets/full-pixel-atlas/manifest.json) · [Manifeste audio](https://playmint-h7gsj9or8-floriandjondo-7216s-projects.vercel.app/assets/audio-library/manifest.json)
+
+**Proposition de produit à examiner.** Auto choisirait parmi les styles compatibles avec l’univers et le mode. Pixel art et Encre & papier ont un exemple jouable sur Action Quest. Illustration peinte dispose d’un décor d’hiver archivé et Cinéma d’ambiance d’une ville futuriste archivée. Ces deux derniers nécessitent une validation du décor, des acteurs et de leurs animations ensemble. Le sélecteur proposé reste à implémenter. [Archives des décors](https://github.com/PlayMintHQ/playmint/tree/859b42a34d4cccf740a597bc82fc943f797747c8/public/assets/expanded-worlds)
+
 ## Shooter Arena — Relais orbital
 
 Ce lot part de `3607d53`. Le rendu et le combat sont à `b1972b1`. Retrouver la révision de vérification avec `git log -1 -- scripts/test-arena-cast.py`. Dans Relais orbital, une vague réunit le pilote, un drone rapide, un blindé plus lent et la Sentinelle. Dans une partie à plusieurs vagues, la Sentinelle prend une place dans la dernière vague si le jeu autorise les boss et si une position accessible offre assez de recul. Son cercle orange annonce l’impulsion une seconde à l’avance. Sortir du cercle ou se mettre derrière une couverture évite ses dégâts. Le tir du joueur conserve son bouton et son assistance à la visée.

@@ -53,6 +53,7 @@ export default class ArenaSentinel {
     if (this.phase === 'charge' && !this.remaining) {
       this.phase = 'pulse';
       this.remaining = 230;
+      mode.scene.audio?.play('sentinelPulse');
       playActor(fighter, 'pulse');
       if (distance <= RANGE && mode.hasLineOfSight(fighter.x, fighter.y, player.x, player.y)) {
         mode.pickups.contactDamage(player, fighter);
@@ -67,6 +68,7 @@ export default class ArenaSentinel {
     } else if (this.phase === 'move' && !this.cooldown && inReach) {
       this.phase = 'charge';
       this.remaining = CHARGE;
+      mode.scene.audio?.play('sentinelCharge');
       playActor(fighter, 'charge');
     }
     signal.clear();

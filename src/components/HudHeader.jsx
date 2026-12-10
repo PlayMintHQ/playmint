@@ -2,10 +2,13 @@ import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
 import { PICKUPS } from '../game/pickups';
 import { QUEST_LOOKS } from '../game/questLooks';
+import AudioSettings from './AudioSettings';
 import AccountButton from '../auth/AccountButton';
 
 const HudHeader = ({
   liveParams,
+  audioSettingsOpen,
+  setAudioSettingsOpen,
   score,
   pickups,
   isFullscreen,
@@ -74,6 +77,7 @@ const HudHeader = ({
           )}
 
           {/* Renders nothing when accounts are not configured. */}
+          <AudioSettings open={audioSettingsOpen} onOpenChange={setAudioSettingsOpen} config={liveParams} />
           <AccountButton compact onMyGames={onMyGames} />
 
           {/* Save to My Games. Hidden entirely when the deployment has no
