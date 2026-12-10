@@ -15,7 +15,7 @@ const aliases={
 };
 const subjectFor={ 'side-hero':'samurai','side-lizard':'lizard','side-snake':'snake','side-dragon':'dragon','gothic-hero':'adventurer','gothic-hound':'hound','gothic-ghost':'ghost','gothic-demon':'demon'};
 const identify=text=>Object.keys(aliases).filter(k=>aliases[k].some(a=>new RegExp('(?:^| )'+a+'s?(?: |$)').test(norm(text))));
-export function explicitActorSubjects(prompt){
+export function explicitActorSubjects(prompt,mode='platformer'){
  const p=norm(prompt),out={};
  // The leading cast member is the hero; a named enemy/boss must have a role
  // cue. Do not turn an animal in the scenery into the player's character.
@@ -26,8 +26,15 @@ export function explicitActorSubjects(prompt){
   const m=p.match(new RegExp('(?:^| )(?:'+cue+') (?:a |an |the |un |une |des |le |la )?([a-z ]{1,65}?)(?= (?:and|et|with|avec|in|dans|boss) |$)'));
   if(m){const f=identify(m[1]);if(f.length===1&&aliases[f[0]].some(a=>norm(m[1])===a||norm(m[1])===a+'s'))out[role]=f[0];}
  }
- // A trailing "aliens" after an explicit world is an enemy request, not hero.
- if(!out.enemy&&/^(?:space|espace)(?: world| monde)? (?:aliens|extraterrestres)$/.test(p))out.enemy='alien';
+ // A short world-first prompt delegates the encounter role to the chosen
+ // mode. Keep named heroes and explicit roles authoritative. Never treat
+ // "hero with companion" or a negated creature as a hostile encounter.
+ const worldFirst=/^(?:the |la |le |une? )?(?:space|espace|forest|foret|jungle|desert|cyberpunk|city|ville|ocean|oceanic|underwater|castle|chateau|japan|japon|ice|glace)(?: (?:world|monde|city|ville|worlds|environment))?(?: (?:with|avec))? ([a-z ]{1,65})$/.exec(p);
+ if(!out.player&&!out.enemy&&worldFirst){
+  const phrase=worldFirst[1],f=identify(phrase);
+  if(f.length===1&&aliases[f[0]].some(a=>phrase===a||phrase===a+'s'))out[mode==='runner'?'obstacle':'enemy']=f[0];
+ }
+ if(mode==='runner'&&out.enemy){out.obstacle=out.enemy;delete out.enemy;}
  return out;
 }
 const indexLoads=new Map(),decoded=new Map();
@@ -117,7 +124,7 @@ export async function adaptNativeActor(r,image,{mode,role}){
 export async function resolveNativeActorSlots({config,prompt,requested,occupied=[],fetcher=globalThis.fetch,cancelToken,records,loader=loadImage,adapter=adaptNativeActor}){
  const result={images:{},meta:{},selected:[]};
  if(config.artFamily!=='retro'||!['runner','platformer'].includes(config.gameType))return result;
- const needs=explicitActorSubjects(prompt),roles=[...new Set(requested.map(s=>s==='player_sheet'?'player':s))].filter(s=>needs[s]&&!occupied.includes(s));
+ const needs=explicitActorSubjects(prompt,config.gameType),roles=[...new Set(requested.map(s=>s==='player_sheet'?'player':s))].filter(s=>needs[s]&&!occupied.includes(s));
  if(!roles.length)return result;
  const pool=records||await loadRecords(fetcher);
  for(const role of roles){check(cancelToken);const r=selectNativeActor(pool,{mode:config.gameType,role,subject:needs[role]});if(!r)continue;
