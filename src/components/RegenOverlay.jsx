@@ -1,4 +1,5 @@
 import React from 'react';
+import QuickEditLoading from './QuickEditLoading.jsx';
 
 const LOG_COLORS = [
   ['[SYSTEM]', 'var(--pm-accent-teal)'],
@@ -20,6 +21,7 @@ const LOG_COLORS = [
  */
 const RegenOverlay = ({ state, onCancel }) => {
   if (!state) return null;
+  if (state.interactive) return <QuickEditLoading state={state} onCancel={onCancel} />;
 
   return (
     <div

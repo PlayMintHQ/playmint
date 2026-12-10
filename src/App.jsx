@@ -698,6 +698,9 @@ function App() {
   // route gates below never mounted anything. Navigating away is a second,
   // unconditional exit from that state.
   const leaveRunningGame = () => {
+    editTokenRef.current?.cancel();
+    editTokenRef.current=null;
+    setRegenState(null);
     setHasStarted(false);
     setIsAudioSettingsOpen(false);
     setIsMenuOpen(false);
@@ -1359,38 +1362,72 @@ function App() {
       if (offlineArtPreview) {
         const base=liveParamsRef.current;
         const request=previewQuickEdit(base,raw);
-        if (request?.error) return {applied:false,summary:request.error};
-        if (request?.changes || request?.enemy) {
-          const changes=request.changes || {quickEnemy:request.enemy};
-          let notice='';
-          if (request.enemy) {
-            const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
-            if (!scene?.player?.body) return {applied:false,summary:'Wait until the level is ready.'};
-            await prepareEnemyEdit(scene,request.enemy);
-            notice=enemyEditNotice(scene,request.enemy);
-          }
-          if (liveParamsRef.current.saveRunId!==base.saveRunId) return {applied:false,summary:'The game has changed.'};
+        if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions};
+        const changes={...request.changes};
+        if (request.enemy) changes.quickEnemy=request.enemy;
+        const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
+        if (!scene?.player?.body) return {applied:false,summary:'The level is opening. Your edit is ready to try again.'};
+        const restart=request.restart || scene.isGameOver;
+        if (!restart && !request.enemy) {
           applyLiveEdit(changes);
-          return {applied:true,summary:notice || 'Applied to this game.',notice};
+          return {applied:true,notice:'Applied to this game.'};
         }
-        if (request?.world) {
-          const token=beginEdit();
-          try {
-            const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},
-              userPrompt:request.world,cancelToken:token});
-            if (token.cancelled || liveParamsRef.current.saveRunId!==base.saveRunId)
-              return {applied:false,summary:'Edit cancelled.'};
-            const next={...base,...art.config,visualProfile:base.visualProfile,
-              quickEnemy:request.explicitCast ? undefined : base.quickEnemy,
+
+        const token=beginEdit();
+        const controller=new AbortController();
+        token.cancel=()=>{token.cancelled=true;controller.abort();};
+        let indicator;
+        const current=()=>!token.cancelled && editTokenRef.current===token && liveParamsRef.current.saveRunId===base.saveRunId;
+        let progress={title:'Updating your game',progress:12,logs:['Checking the local library'],interactive:true};
+        const report=(message,percent)=>{
+          if (!current()) return;
+          progress={...progress,progress:Math.max(progress.progress,percent || 0),logs:message?[...progress.logs.slice(-3),message]:progress.logs};
+          setRegenState(prev=>prev?.interactive?progress:prev);
+        };
+        // A warm edit can finish before the next paint. Show the overlay only
+        // while actual work is pending and never hold the result for the gamelet.
+        indicator=setTimeout(()=>{if(current())setRegenState(progress);},180);
+        const apply=async()=>{
+          let next={...base,...changes};
+          if (request.world) {
+            const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},userPrompt:request.world,cancelToken:token,
+              onProgress:(log,percent)=>report(log,percent)});
+            if (!current()) return {applied:false,summary:'Edit cancelled.'};
+            next={...base,...art.config,...changes,visualProfile:base.visualProfile,
+              quickBoss:changes.quickBoss || (base.assetMeta?.advancedWorld?.brief.environment===art.assetMeta?.advancedWorld?.brief.environment ? base.quickBoss : undefined),
+              quickEnemy:request.enemy || (request.explicitCast?undefined:base.quickEnemy),
               preloadedImages:art.preloadedImages,assetMeta:art.assetMeta};
-            setLiveParams(next);
-            setGameKey(k=>k+1);
-            setPresetKey('custom');
-            setIsGameOver(false);
-            setGameOverData(null);
-            updateOwnRowAfterEdit(base.saveRunId,Promise.resolve());
-            return {applied:true,summary:'World changed.'};
-          } finally { endEdit(token); }
+          } else if (request.enemy && !restart) {
+            report('Loading enemy artwork',45);
+            await prepareEnemyEdit(scene,request.enemy);
+          }
+          if (!current()) return {applied:false,summary:'Edit cancelled.'};
+          if (!restart) {
+            const notice=enemyEditNotice(scene,request.enemy);
+            applyLiveEdit(changes);
+            return {applied:true,notice:notice || 'Enemies updated.'};
+          }
+          if ('levelCount' in changes || 'runnerFormat' in changes || 'bossEnabled' in changes) {
+            next.progression={...base.progression,
+              levels:next.gameType==='runner' && next.runnerFormat==='endless'?0:changes.levelCount || base.progression?.levels || 3};
+            if ('bossEnabled' in changes) next.progression.bossEnabled=changes.bossEnabled;
+          }
+          report('Opening the edited game',97);
+          applyLiveEdit(next);
+          setGameKey(k=>k+1);
+          setIsGameOver(false);
+          setGameOverData(null);
+          updateOwnRowAfterEdit(base.saveRunId,Promise.resolve());
+          return {applied:true,notice:'Edited game ready.'};
+        };
+        try {
+          const cancelled=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve({applied:false,summary:'Edit cancelled. Your description is kept.'}),{once:true}));
+          return await Promise.race([cancelled,apply()]);
+        } catch (error) {
+          return {applied:false,summary:token.cancelled?'Edit cancelled.':error.message || 'The artwork could not be loaded. Try again.'};
+        } finally {
+          clearTimeout(indicator);
+          endEdit(token);
         }
       }
       const plan = compileDirector(raw,liveParams.gameType);
@@ -1588,13 +1625,13 @@ function App() {
   }
   // Cancel button on the progress overlay: the result is dropped when it lands
   // (the pipeline also stops at its next checkpoint), and the game resumes NOW.
-  const cancelEdit = () => {
+  const cancelEdit = useCallback(() => {
     const token = editTokenRef.current;
     if (!token) return;
     token.cancel();
     editTokenRef.current = null;
     setRegenState(null);
-  };
+  },[]);
 
   return (
     <div ref={fullscreenContainerRef} style={{ position: 'relative', width: '100%', height: '100dvh', overflow: 'hidden' }}>
@@ -1839,6 +1876,8 @@ function App() {
           MUST stay inside the fullscreen container for the same reason as
           AuthDialog above. */}
       <QuickEditOverlay
+        key={liveParams.saveRunId}
+        loading={!!regenState?.interactive}
         isOpen={isQuickEditOpen}
         onSubmit={handlePromptGenerate}
         onClose={() => setIsQuickEditOpen(false)}

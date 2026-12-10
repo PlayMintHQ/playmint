@@ -1,9 +1,13 @@
 import { enemyCatalog, findEnemy, enemyTerms } from './enemyCatalog.js';
+import { catalogBossClause,planBoss } from '../bosses/profile.js';
+import { compileDirector,localRequests } from '../gameDirector.js';
+import { MECHANICS_TUNING_TABLE } from '../promptUtils.js';
+import { EDITABLE_FIELDS } from '../editorFields.js';
 import { interpretArt } from './brief.js';
 
 // Closed phrases make edits atomic: an unknown qualifier cannot silently disappear.
 const normal = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-  .trim().replace(/[.!?]+$/,'').replace(/^(?:please |s'il te plait |peux-tu )/,'');
+  .replace(/œ/g,'oe').replace(/[’]/g,"'").trim().replace(/[.!?]+$/,'').replace(/^(?:(?:please|can you|could you|i want(?: you to)?|j'aimerais(?: que)?|je (?:veux|voudrais)(?: que)?|s'il te plait|peux[- ]tu|pourrais[- ]tu)[ ,]+)+/,'').trim();
 const worlds = {
   'fire':'Volcanic world','lava':'Volcanic world','volcanique':'Volcanic world','feu':'Volcanic world',
   forest:'Forest',foret:'Forest',space:'Space',spatial:'Space',ice:'Glacier',glace:'Glacier',
@@ -11,7 +15,7 @@ const worlds = {
 };
 const speeds = {shooter:['shooterMoveSpeed',260,100,500],platformer:['actionWalkSpeed',420,200,600],runner:['runSpeed',350,150,800]};
 
-export function previewQuickEdit(config, instruction) {
+function artOrSpeed(config, instruction) {
   const text=normal(instruction);
   if (/^(?:(?:make|turn|set) (?:it |the game )?(?:to )?|(?:mets?|passe|mettre) (?:le jeu )?(?:a |en |de )?(?:la |le )?)?(night(?:time)?|nuit|jour|day(?:time)?)$/.test(text))
     return {changes:{quickLighting:/night|nuit/.test(text)?'night':'day'}};
@@ -28,7 +32,7 @@ export function previewQuickEdit(config, instruction) {
   }
   const enemy=/^(?:(?:replace|change|swap) (?:the )?enem(?:y|ies) (?:with|to|for)|(?:remplace[rz]?|change[rz]?) (?:les )?ennemis (?:par|en)) (?:des |les |some )?(.+)$/.exec(text);
   if (enemy) {
-    const species=findEnemy(enemy[1]);
+    const species=findEnemy(enemy[1].trim());
     return species ? {enemy:species} : {error:'Available enemies: '+Object.values(enemyCatalog).map(e=>e.label).join(', ')+'.'};
   }
   const world=/^(?:(?:change|turn|transform) (?:this|it|the world) (?:into|to) (?:a |an )?|(?:change[rz]?|transforme[rz]?|passe[rz]?) (?:le |ce )?(?:monde |jeu )?(?:en |dans )?(?:un monde |un |une )?(?:de )?)(.+?)(?: world)?$/.exec(text);
@@ -43,4 +47,160 @@ export function previewQuickEdit(config, instruction) {
     if (world && /\b(?:world|monde|biome|into)\b/.test(text)) return {error:'Available worlds include forest, space, glacier, volcanic and African city. Use a matching cast from the library.'};
   }
   return null;
+}
+
+const availableWorlds={forest:'Forest',ice:'Glacier',space:'Space',lava:'Volcanic world',sahel:'African city',rooftop:'Cyberpunk rooftop'};
+const restartFields=new Set(['levelCount','bossEnabled','quickBoss','runnerFormat','heartPickups','shieldPickups','weaponBoost','scoreBonus','worldWidth','difficulty','shooterManualAim']);
+const modeFields={
+  platformer:{speed:'actionWalkSpeed',jump:'actionJumpHeight',gravity:'actionGravity',enemies:'actionEnemyCount'},
+  runner:{speed:'runSpeed',jump:'jumpForce',gravity:'gravity',delay:'obstacleDelay'},
+  shooter:{speed:'shooterMoveSpeed',fire:'shooterFireRate',range:'shooterFireRange',shot:'shooterProjectileSpeed',foe:'shooterEnemySpeed',waves:'shooterWaveCount',enemies:'shooterEnemiesPerWave'}
+};
+const settings={
+  speed:'(?:player speed|move speed|walk speed|vitesse du joueur|vitesse)',
+  jump:'(?:jump height|jump force|hauteur de saut|saut)',
+  gravity:'(?:gravity|gravite)',delay:'(?:obstacle delay|delai des obstacles)',
+  fire:'(?:fire rate|shot interval|intervalle de tir)',range:'(?:fire range|portee de tir)',
+  shot:'(?:projectile speed|vitesse des projectiles)',foe:'(?:enemy speed|vitesse des ennemis)',
+  waves:'(?:waves|wave count|vagues)',enemies:'(?:enemies per wave|ennemis par vague|enemy count|nombre d.ennemis)',
+  difficulty:'(?:difficulty|difficulte)',coinValue:'(?:coin value|valeur des pieces)'
+};
+const fieldNames=new RegExp('^(?:(?:set|put|mets?|mettre|regle|regler|fixe|fixer|change|changez) (?:la |le |les |the )?)?('+
+  Object.values(settings).join('|')+')\\s*(?:to|at|a|sur|=|:)?\\s*(\\d+)(?:\\s*(?:ms|px/s|px))?$');
+const note=(subject)=>({error:'“'+subject+'” could not be applied in this mode. Try a library world, an enemy, or a gameplay setting.'});
+
+function parsePart(config, phrase) {
+  const text=normal(phrase);
+  const rename=/^(?:rename (?:the game )?(?:to )?|renomme (?:le jeu )?(?:en )?)(.+)$/i.exec(phrase.trim());
+  if (rename) return rename[1].trim().length<=60 ? {changes:{gameName:rename[1].trim()}} : {error:'Use a title of 60 characters or fewer.'};
+  const role=/^(?:replace|change|swap|remplace|changez?) (?:the |my |mon |le |la |les )?(player|hero|joueur|heros|personnage|coins|gems|pieces|gemmes|collectibles|objets) (?:with|to|for|par|en) (?:a |an |un |une |des |les )?(.+)$/.exec(text);
+  if(role){
+    const player=/^(?:player|hero|joueur|heros|personnage)$/.test(role[1]);
+    return {role:player?'player':'collectible',subject:role[2]};
+  }
+  const named=catalogBossClause(text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: '));
+  if(named && /^(?:(?:change|replace|set|remplace) .+|(?:final boss|boss)\b.*)$/.test(text)) {
+    const cleaned=text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: ');
+    if(cleaned===named.evidence) return {changes:{quickBoss:named.label,bossEnabled:true}};
+  }
+  const normalized=text
+    .replace(/^(?:mets?|mettre|ajoute|ajouter) (?:moi )?(?:des |les )?(.+) (?:comme|a la place des) ennemis$/,'remplace les ennemis par $1')
+    .replace(/^(?:les ennemis (?:soient|deviennent)|(?:je veux )?affronter) (?:des |les )?(.+)$/,'remplace les ennemis par $1')
+    .replace(/^(?:make (?:the )?enemies (?:into )?|use (.+) as enemies$)/,(_,species)=>species?'replace enemies with '+species:'replace enemies with ')
+    .replace(/^(?:le personnage|le joueur|mon personnage) (?:aille|va|se deplace|court) plus (vite|lentement)$/,'rends le joueur plus $1')
+    .replace(/plus vite$/,'plus rapide').replace(/plus lentement$/,'plus lent')
+    .replace(/^(?:switch to|passer a|passe a) (?:la |le )?(nuit|jour|night|day)$/,'$1');
+  const daylight=/^(?:(?:qu.il )?(?:fasse|fait) |(?:passe[rz]?|change[rz]?) (?:en |la |le )?|(?:set|switch) (?:it |lighting )?(?:to )?)?(?:mode )?(nuit|jour|daylight|nighttime)$/.exec(normalized);
+  if(daylight)return {changes:{quickLighting:/nuit|nighttime/.test(daylight[1])?'night':'day'}};
+  const travel=/^(?:jouer|emmene.moi|transporte.moi|play|take me) (?:dans |en |in |to )(?:un |une |la |le |l'|a |an |the )?(.+)$/.exec(normalized);
+  const first=artOrSpeed(config,travel?.[1] || normalized);
+  if (first && !first.error) return first;
+
+  const numeric=fieldNames.exec(text);
+  if (numeric) {
+    const type=Object.keys(settings).find(k=>new RegExp('^'+settings[k]+'$').test(numeric[1]));
+    const field=modeFields[config.gameType]?.[type] || (['coinValue','difficulty'].includes(type)?type:null);
+    if (!field) return note(phrase);
+    const value=Number(numeric[2]), spec=EDITABLE_FIELDS[field];
+    return value>=spec.min&&value<=spec.max ? {changes:{[field]:value}} : {error:numeric[1]+' supports '+spec.min+'–'+spec.max+'.'};
+  }
+  if (/^(?:jump higher|higher jump|(?:make (?:the |my )?(?:player |hero )?jump higher)|(?:saute[rz]?|sauter) plus haut|augmente (?:la hauteur (?:du |de )?)?du saut)$/.test(text)) {
+    const field=modeFields[config.gameType]?.jump;
+    return field ? {changes:{[field]:Math.min(EDITABLE_FIELDS[field].max,Math.round((config[field] || 600)*1.25))}} : note(phrase);
+  }
+  const count=/^(?:(?:add|give me) )?(more|fewer|less|plus d'|moins d')\s*(enemies|ennemis|obstacles)$/.exec(text);
+  if(count){
+    const more=/more|plus/.test(count[1]);
+    if(config.gameType==='runner' && count[2]==='obstacles')return {changes:{obstacleDelay:Math.max(400,Math.min(3000,Math.round((config.obstacleDelay || 1200)*(more ? 0.8 : 1.25))))}};
+    const field=modeFields[config.gameType]?.enemies;
+    if(field && count[2]!=='obstacles')return {changes:{[field]:Math.max(EDITABLE_FIELDS[field].min,Math.min(20,(config[field] ?? 4)+(more?2:-2)))}};
+    return note(phrase);
+  }
+  const toggle=/^(?:(?:enable|activate|turn on|active|ajoute)|(?:disable|deactivate|turn off|desactive|retire)) (?:the |les |le |la )?(enemy attacks|attaques (?:des )?ennemis|aim assist|visee automatique|manual aim|visee manuelle)$/.exec(text);
+  if (toggle) {
+    const on=/^(?:enable|activate|turn on|active|ajoute)\b/.test(text);
+    if (/enemy|ennemis/.test(toggle[1]) && config.gameType!=='runner') return {changes:{enemyAttacks:on}};
+    if(config.gameType==='shooter' && !/enemy|ennemis/.test(toggle[1])) return {changes:{shooterManualAim:/assist|automatique/.test(toggle[1])?!on:on}};
+    return note(phrase);
+  }
+  const actor=/^(?:add|ajoute|ajouter|use|utilise|mets) (?:some |des |les )?(.+)$/.exec(text);
+  if(actor && findEnemy(actor[1]))return {enemy:findEnemy(actor[1])};
+  if(config.gameType==='shooter') {
+    const hazard=/^(?:add|put|ajoute|mets|remove|retire) (?:des |les |the |some )?(?:(lava|acid|water|fire|pit) (?:pools?|pits?)|(?:bassins?|flaques?) (?:de |d')?(lave|acide|eau|feu)|hazards?|dangers?)$/.exec(text);
+    if(hazard){
+      const kind=hazard[1]||({lave:'lava',acide:'acid',eau:'water',feu:'fire'})[hazard[2]];
+      if (/^(?:remove|retire)/.test(text))return {changes:{shooterHazard:'none',shooterHazardCount:0}};
+      if(kind)return {changes:{shooterHazard:kind,shooterHazardCount:config.shooterHazardCount || 3}};
+    }
+  }
+  const presetName=text.replace(/^(?:make (?:it|the game) |rends le jeu )/,'');
+  if(Object.hasOwn(MECHANICS_TUNING_TABLE,presetName)){
+    const allowed=new Set([...Object.values(modeFields[config.gameType] || {}),'difficulty',...(config.gameType==='platformer'?['worldWidth','actionProjectileEnabled']:[])]);
+    const changes=Object.fromEntries(Object.entries(MECHANICS_TUNING_TABLE[presetName]).filter(([k])=>allowed.has(k)).map(([k,v])=>[k,Math.max(EDITABLE_FIELDS[k].min,Math.min(EDITABLE_FIELDS[k].max,v))]));
+    if(Object.keys(changes).length)return {changes};
+  }
+  const directed=text.replace(/^(?:give me|give the player|set|add|donne[- ]moi|donne au joueur|mets?|ajoute|passer a|passe a) (?:les |des )?/,'');
+  const plan=compileDirector(directed,config.gameType);
+  // Only succeed when the director accounted for the complete clause.
+  const rest=localRequests(directed).reduce((s,r)=>s.replace(r.evidence,''),directed);
+  if(!rest.trim() || /^(?:sans boss|pas de boss|without a boss|no boss|sans ennemis|aucun ennemi|without enemies)$/.test(directed)){
+    if(plan.unsupported.length)return {error:plan.unsupported.join(', ')+'.'};
+    if(Object.keys(plan.changes).length)return {changes:plan.changes};
+  }
+  return first || note(phrase);
+}
+
+export function previewQuickEdit(config, instruction) {
+  // A full supported art description can include conjunctions in its cast.
+  const whole=artOrSpeed(config,instruction);
+  const rename=/^(?:rename|renomme)\b/i.test(instruction.trim());
+  const parts=(whole?.world || rename) ? [instruction] : instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
+  if (!parts.length) return note(instruction);
+  const changes={};
+  let world, explicitCast, enemy;
+  const roles={};
+  for (const part of parts) {
+    const step=parsePart({...config,...changes},part);
+    if(step.error){
+      const suggestions=parts.filter(p=>p!==part && !parsePart(config,p).error).slice(0,3);
+      return {...step,suggestions};
+    }
+    if((world && step.world && world!==step.world) || (enemy && step.enemy && enemy!==step.enemy))
+      return {error:'Choose one world and one enemy type for this edit.'};
+    for(const [key,value] of Object.entries(step.changes || {})) {
+      if(Object.hasOwn(changes,key) && changes[key]!==value) return {error:'Two different values were requested for '+key+'.'};
+      changes[key]=value;
+    }
+    if(step.world){world=step.world;explicitCast=step.explicitCast;}
+    if(step.enemy)enemy=step.enemy;
+    if(step.role){
+      if(roles[step.role] && roles[step.role]!==step.subject)return {error:'Choose one '+step.role+' per edit.'};
+      roles[step.role]=step.subject;
+    }
+  }
+  if(Object.keys(roles).length){
+    const b=world?interpretArt(world,config.gameType):config.assetMeta?.advancedWorld?.brief;
+    if(!b || !availableWorlds[b.environment])return {error:'Choose a library world for this character or collectible.'};
+    const foe=enemy || config.quickEnemy || b.enemy;
+    const item=roles.collectible || b.collectible;
+    const actor=roles.player || b.player;
+    const prompt=availableWorlds[b.environment]+' play as '+actor+' with '+foe+' and '+item+(b.atmosphere==='night'?' at night':'');
+    const proposed=interpretArt(prompt,config.gameType);
+    if(proposed.missing.length)return {error:'Missing compatible art: '+proposed.missing.map(m=>m.subject).join(', ')+'.'};
+    world=prompt;
+    explicitCast=true;
+    if(!changes.quickBoss && config.assetMeta?.advancedWorld?.brief?.environment===b.environment){
+      const inherited=catalogBossClause(normal(config.sourcePrompt || ''));
+      if(inherited)changes.quickBoss=inherited.label;
+    }
+  }
+  if(world && explicitCast && enemy && interpretArt(world,config.gameType).enemy!==enemy)
+    return {error:'The world description and the replacement specify different enemies.'};
+  if(changes.quickBoss){
+    const theme=world?interpretArt(world,config.gameType).environment:config.themeKey;
+    const profile=planBoss({...config,assetMeta:world?undefined:config.assetMeta,themeKey:theme,sourcePrompt:world || availableWorlds[theme] || config.sourcePrompt,
+      ...changes,bossEnabled:true,progression:{levels:1}});
+    if(!profile?.verified) return {error:'This boss needs a compatible world and game mode.'};
+  }
+  return {changes,world,explicitCast,enemy,restart:!!world || Object.keys(changes).some(k=>restartFields.has(k))};
 }

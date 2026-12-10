@@ -7,7 +7,7 @@ const states = ['idle', 'move', 'prepare', 'attack', 'hurt', 'defeat'];
 const arena = 'shooter';
 const quest = 'platformer';
 
-const catalog = {
+export const bossCatalog = {
   dragon: {
     name: 'Cinderwing', label: 'fire dragon', category: 'monster', mode: quest, themes: ['medieval', 'volcanic'],
     movement: 'ground-stalk', attacks: ['fire-breath'], color: 0xff9653,
@@ -97,7 +97,9 @@ export function planBoss(config, { prompt = config.sourcePrompt || '' } = {}) {
   const tags = Array.isArray(assetMeta?.tags) ? assetMeta.tags.join(' ') : '';
   const theme = universe(tags) || universe(prompt) || themeKeys[config.themeKey] || 'unknown';
   const style = /\b(?:realistic|watercolou?r|vector art|claymation|low.poly)\b/i.test(tags || prompt) ? 'other' : STYLE;
-  let requested = explicitBoss(prompt);
+  const override=typeof config.quickBoss==='string' && catalogBossClause('final boss: '+config.quickBoss);
+  let requested = override && override.label===config.quickBoss
+    ? {id:override.id,label:override.label,origin:'explicit'} : explicitBoss(prompt);
   if (!requested) {
     const hero = assetMeta?.slots?.player?.entity || '';
     const enemy = assetMeta?.slots?.enemy?.entity || '';
@@ -108,7 +110,7 @@ export function planBoss(config, { prompt = config.sourcePrompt || '' } = {}) {
       : theme === 'medieval' && (durable || healthPreset(config.difficulty).hearts <= 2 || /\b(?:guard|knight)\b/i.test(enemy)) ? 'champion'
       : ['medieval', 'forest'].includes(theme) ? 'sorcerer' : null;
     requested = inferred
-      ? { id: inferred, label: catalog[inferred].label, origin: 'inferred' }
+      ? { id: inferred, label: bossCatalog[inferred].label, origin: 'inferred' }
       : { id: null, label: null, origin: 'inferred' };
   }
 
@@ -119,7 +121,7 @@ function bindBoss(config, requested, artDirection) {
   const { gameType, assetMeta } = config;
   const { theme, style, perspective } = artDirection;
   const fallback = gameType === arena ? 'Arena Champion' : 'Guardian';
-  const entry = catalog[requested.id];
+  const entry = bossCatalog[requested.id];
   const request = requested.label || '';
   const divergent = (requested.id === 'dragon' && /\b(?:ice|frost|undead|skeletal|robotic|mechanical|water|poison)\b/i.test(request))
     || (requested.id === 'robot' && /\b(?:humanoid|spider|flying|aerial|steampunk)\b/i.test(request));
@@ -152,7 +154,7 @@ export function resolveBoss(config) {
   // saved art contract and local catalog, never a texture URL or stats from
   // an untrusted share payload.
   const current = bindBoss(config, {
-    id: Object.hasOwn(catalog, requested.id) ? requested.id : null,
+    id: Object.hasOwn(bossCatalog, requested.id) ? requested.id : null,
     origin: requested.origin,
     label: typeof requested.label === 'string' ? cleanIdentity(requested.label) : null,
   }, { theme: artDirection.theme, style: artDirection.style, perspective: artDirection.perspective });
@@ -163,7 +165,7 @@ export function resolveBoss(config) {
 }
 
 export function bossDescription(profile) {
-  const entry = catalog[profile?.requested?.id];
+  const entry = bossCatalog[profile?.requested?.id];
   const request = profile?.requested;
   if (request?.origin === 'explicit') return request.label;
   return entry?.mode === profile?.gameType ? entry.description : request?.label;
@@ -186,7 +188,7 @@ export function bossTuning(profile, difficulty) {
     cooldown: Math.max(base.cooldown, [2450, 2130, 1850, 1680][tier]),
     projectileSpeed: [205, 235, 260, 285][tier],
     spread: [1, 2, 3, 3][tier],
-    color: catalog[profile.verified.id].color,
+    color: bossCatalog[profile.verified.id].color,
     projectile: { width: 14, height: 14, maximumLive: 8, type: profile.category === 'monster' ? 'flame' : 'energy' },
   };
 }

@@ -1,0 +1,58 @@
+.pm-edit-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 13100;
+  display: grid;
+  place-items: center;
+  background: #070a14db;
+  padding: 18px;
+}
+.pm-edit-loading-card {
+  width: min(100%, 440px);
+  max-height: 94dvh;
+  overflow: auto;
+  border: 1px solid #536476;
+  border-radius: 18px;
+  background: #111724;
+  color: #f3f5ef;
+  box-shadow: 0 18px 70px #08080ba3;
+}
+.pm-edit-sky {
+  position: relative;
+  height: clamp(110px, 26dvh, 224px);
+  background: linear-gradient(0deg,#101726 0%,transparent 55%), url('/assets/advanced/space-mid.png') center 62%/cover, url('/assets/advanced/space-sky.webp') center/cover;
+  overflow: hidden;
+  isolation: isolate;
+}
+.pm-edit-count, .pm-edit-sky-caption {
+  position: absolute;
+  color: #ffe5a0;
+  background: #101523df;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+.pm-edit-count { top: 12px; right: 12px; font-variant-numeric: tabular-nums; }
+.pm-edit-sky-caption { bottom: 8px; left: 16px; color: #e2e8ec; }
+.pm-edit-spark {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  color: #fff3a7;
+  background: radial-gradient(circle,#946d40 0%,#59384f99 37%,transparent 70%);
+  border: 0;
+  border-radius: 50%;
+  font-size: 28px;
+  cursor: pointer;
+  text-shadow: 0 0 9px #ffe796;
+  touch-action: manipulation;
+}
+.pm-edit-spark:focus-visible { outline: 2px solid #fff4bd; }
+.pm-edit-loading-body { display: grid; gap: 12px; padding: 16px 22px 22px; }
+.pm-edit-loading-body h2 { font-size: 22px; margin: 0; }
+.pm-edit-loading-body p { font-size: 14px; color: #c4cfda; margin: 0; }
+.pm-edit-loading-body progress { appearance: auto; width: 100%; height: 8px; accent-color: #69e3bf; }
+.pm-edit-loading-body button { justify-self: end; }

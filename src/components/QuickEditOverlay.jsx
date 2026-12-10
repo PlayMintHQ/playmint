@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  * SAME App handler as the panel, so tweak / restyle / regenerate semantics are
  * identical — this component only collects the sentence.
  */
-const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
+const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
   const [text, setText] = useState('');
   const [notice,setNotice] = useState('');
   useEffect(()=>{
@@ -22,13 +22,16 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    setText('');
     setNotice('');
     setMessage(null);
     setBusy(false);
     const timer = setTimeout(() => inputRef.current?.focus(), 30);
     return () => clearTimeout(timer);
   }, [isOpen]);
+
+  useEffect(()=>{
+    if(isOpen && !loading && !busy && message)inputRef.current?.focus();
+  },[isOpen,loading,busy,message]);
 
   const submit = useCallback(async () => {
     const value = text.trim();
@@ -38,10 +41,11 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
     try {
       const result = await onSubmit(value);
       if (result && result.applied === false) {
-        setMessage({ ok: false, text: result.summary || 'No changes were applied.' });
+        setMessage({ ok: false, text: result.summary || 'No changes were applied.', suggestions:result.suggestions });
         setBusy(false);
         return;
       }
+      setText('');
       if (result?.notice) setNotice(result.notice);
       onClose?.();
     } catch (err) {
@@ -60,7 +64,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
   const busyRef = useRef(false);
   useEffect(() => { busyRef.current = busy; }, [busy]);
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || loading) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -76,8 +80,9 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, loading]);
 
+  if (loading) return null;
   if (!isOpen) return notice ? <div role="status" className="pm-card" style={{
     position:'fixed',bottom:'24%',left:'50%',transform:'translateX(-50%)',zIndex:11000,
     width:'max-content',maxWidth:'88vw',padding:'8px 14px',pointerEvents:'none'
@@ -138,7 +143,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
 
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--pm-text-secondary)' }}>
           {offlineArtPreview
-            ? 'Lighting, enemies and speed change during play. Changing worlds restarts the campaign.'
+            ? 'Describe one change or combine several. World, boss and campaign changes restart the run.'
             : 'Describe a change to the running game. Small changes apply live; bigger ones redraw or regenerate the world.'}
         </p>
 
@@ -163,8 +168,13 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
           ))}
         </div>
 
+        {message?.suggestions?.length>0 && <div>
+          <p>Apply separately</p>
+          {message.suggestions.map(part=><button type="button" className="pm-btn pm-btn-outline" key={part}
+            onClick={()=>{setText(part);setMessage(null);inputRef.current?.focus();}}>{part}</button>)}
+        </div>}
         {message && (
-          <p style={{
+          <p role="alert" style={{
             margin: 0,
             fontSize: '12px',
             lineHeight: 1.4,
