@@ -1,3 +1,4 @@
+import {decodedLibraryCache} from './visualEngineLab.js';
 import { worldQualityProfile, validClip } from '../visualQuality/worldQuality.js';
 import { universalWorldSlots } from './universalWorldContract.js';
 export const WORLD_KEY='verdant-ruins-candidate-v1';
@@ -75,9 +76,14 @@ export async function loadCatalogWorld(mode,key=NATIVE_WORLD_KEY,variant='mistwo
   await Promise.all(Object.entries(specs).map(async([slot,record])=>{
     const encoded=(record.actor?actors:world)[record.path];
     if(typeof encoded!=='string')throw Error('Missing art: '+slot);
-    if(globalThis.crypto?.subtle){const bytes=Uint8Array.from(atob(encoded),x=>x.charCodeAt(0));const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==record.sha256)throw Error('Asset checksum mismatch: '+slot);}
-    const img=new Image();img.src='data:image/png;base64,'+encoded;await img.decode();
-    if(img.naturalWidth!==record.width||img.naturalHeight!==record.height)throw Error('Bad dimensions: '+slot);
+    const decode=async()=>{
+      if(globalThis.crypto?.subtle){const bytes=Uint8Array.from(atob(encoded),x=>x.charCodeAt(0));const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==record.sha256)throw Error('Asset checksum mismatch: '+slot);}
+      else if(import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB)throw Error('Source checksum verification unavailable');
+      const img=new Image();img.src='data:image/png;base64,'+encoded;await img.decode();
+      if(img.naturalWidth!==record.width||img.naturalHeight!==record.height)throw Error('Bad dimensions: '+slot);
+      return img;
+    };
+    const img=import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB?await decodedLibraryCache.resolve({hash:record.sha256,width:record.width,height:record.height},decode):await decode();
     images[slot]=img;slots[slot]={provider:'catalog',medium:record.medium,sourceSha256:record.sha256,role:slot==='background_far'&&mode==='shooter'?'ground':slot,width:record.width,height:record.height,...((slot==='exit'||slot.startsWith('surface_'))?{kind:record.kind,family:record.family,world:record.world,view:record.view,tileable:record.tileable}:{}),...(record.actor?{frames:record,facingVerified:record.view==='side'}:{})};
   }));
   return {preloadedImages:images,assetMeta:{slots,catalogWorld:{worldKey:key,variant,status:manifest.status}}};
