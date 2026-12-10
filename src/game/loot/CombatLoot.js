@@ -11,6 +11,10 @@ export default class CombatLoot {
     this.skin = lootSkin(scene.gameConfig);
     this.group = scene.physics.add.group({maxSize:MAX_PICKUPS,allowGravity:false});
     this.overlap = scene.physics.add.overlap(scene.player,this.group,(_player,pickup)=>this.collect(pickup));
+    this.caption = scene.add.text(0,0,'',{
+      fontFamily:'system-ui, sans-serif',fontSize:'18px',fontStyle:'bold',
+      backgroundColor:'#101b28',color:'#ffffff',padding:{x:6,y:2}
+    }).setResolution(2).setDepth(5).setOrigin(.5,1).setVisible(false);
   }
 
   get hud() {
@@ -36,7 +40,8 @@ export default class CombatLoot {
     }
     const {x,y} = position;
     const pickup = group.get(x,y,key);
-    pickup.setTexture(key).setDepth(4).setDisplaySize(46,46).setAlpha(1);
+    const size = scene.gameConfig.gameType==='shooter' ? 58 : 46;
+    pickup.setTexture(key).setDepth(4).setDisplaySize(size,size).setAlpha(1);
     pickup.enableBody(true,x,y,true,true);
     pickup.body.setAllowGravity(false).setCircle(22,10,10);
     pickup.lootType=type;
@@ -68,11 +73,22 @@ export default class CombatLoot {
   }
 
   tick(delta) {
+    let nearest=null, closest=200*200;
+    const player=this.scene.player.body.center;
     for (const pickup of this.group.getChildren()) {
       if (!pickup.active) continue;
       pickup.remaining -= delta;
-      if (pickup.remaining<=0) pickup.disableBody(true,true);
-      else if (pickup.remaining<2000) pickup.alpha=.65+.35*Math.cos(pickup.remaining/140);
+      if (pickup.remaining<=0) {pickup.disableBody(true,true);continue;}
+      if (pickup.remaining<2000) pickup.alpha=.65+.35*Math.cos(pickup.remaining/140);
+      const distance=(pickup.x-player.x)**2+(pickup.y-player.y)**2;
+      if (distance<closest) {closest=distance;nearest=pickup;}
+    }
+    this.caption.setVisible(!!nearest);
+    if (nearest) {
+      const item=combatItems[nearest.lootType];
+      if (this.caption.text!==item.label)
+        this.caption.setText(item.label).setColor('#'+item.color.toString(16).padStart(6,'0'));
+      this.caption.setPosition(nearest.x,nearest.y-nearest.displayHeight*.48);
     }
     const s = this.state;
     if (!s.weapon) return;
@@ -85,5 +101,6 @@ export default class CombatLoot {
   destroy() {
     if (this.overlap.active) this.overlap.destroy();
     if (this.group.scene) this.group.destroy(true,true);
+    if (this.caption.scene) this.caption.destroy();
   }
 }

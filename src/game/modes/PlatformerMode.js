@@ -128,12 +128,15 @@ export default class PlatformerMode extends BaseMode {
       if(type==='heart')this.scene.healPlayer();
       if(type==='shield')this.scene.shieldPlayer();
       if(type==='melee') {
-        if (this.scene.loot) this.scene.loot.equip('melee');
+        // A pre-placed strength bonus can share a platform with a dropped
+        // elemental blade. Preserve the blade the player just collected.
+        const equipped=this.scene.loot?.state.weapon;
+        if (this.scene.loot && (!equipped || equipped==='melee')) this.scene.loot.equip('melee');
         else this.powerSwordUntil=this.scene.time.now+15000;
       }
       const value = type==='gem'?100:type?0:(this.scene.gameConfig.coinValue ?? 25);
       this.scene.fx?.pickup(collectible.x, collectible.y, value);
-      if(type)this.scene.fx?.popText(collectible.x,collectible.y-25,({heart:'+1 heart',shield:'Shield',melee:'Power Sword · 15s',gem:'+100 bonus'})[type],'#adffda');
+      if(type)this.scene.fx?.popText(collectible.x,collectible.y-25,({heart:'+1 heart',shield:'Shield',melee:'Melee boost · 15s',gem:'+100 bonus'})[type],'#adffda');
       this.awardScore(value);
       collectible.destroy();
     });
@@ -597,13 +600,19 @@ export default class PlatformerMode extends BaseMode {
     const bodies=[this.scene.floor.body,...this.platforms.getChildren().map(block=>block.body)];
     const {center,bottom}=enemy.body;
     const foot={left:-18,right:18,top:-36};
+    const occupied=[...this.collectibles.getChildren(),...this.scene.loot.group.getChildren()].filter(p=>p.active);
     let best=null, nearest=Infinity;
     for (const support of bodies) {
       if (support.top<bottom-12) continue;
       const lane=findSurfaceLane(support,bodies,foot,center.x);
       if (!lane) continue;
-      const distance=Math.hypot(lane.x-center.x,lane.y-bottom);
-      if (distance<nearest) {nearest=distance;best={x:lane.x,y:lane.y-24};}
+      const y=lane.y-24;
+      for (const offset of [0,56,-56]) {
+        const x=Math.max(lane.left,Math.min(lane.right,lane.x+offset));
+        const crowded=occupied.some(p=>Math.abs(p.x-x)<48 && Math.abs(p.y-y)<65);
+        const distance=Math.hypot(x-center.x,lane.y-bottom)+(crowded?96:0);
+        if (distance<nearest) {nearest=distance;best={x,y};}
+      }
     }
     return best;
   }
