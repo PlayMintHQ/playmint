@@ -268,7 +268,9 @@ export default class ShooterMode extends BaseMode {
     });
     if (!placements.length) return;
     const rooftop = usesRooftopArt(cfg);
-    const nativeCover=cfg.assetMeta?.slots?.cover?.sourcePack && scene.textures.exists('dyn_cover');
+    const cover=cfg.assetMeta?.slots?.cover;
+    const authoredOverhead=cfg.assetMeta?.advancedWorld && cover?.origin==='playmint' && cover.perspective==='top';
+    const nativeCover=(cover?.sourcePack || authoredOverhead) && scene.textures.exists('dyn_cover');
     const slab = nativeCover?'dyn_cover':rooftop?null:this.makeCoverSlab();
     this.cover = scene.physics.add.staticGroup();
     for (const [index,p] of placements.entries()) {

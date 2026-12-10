@@ -7,7 +7,7 @@ from pathlib import Path
 from random import Random
 
 from PIL import Image, ImageColor, ImageDraw
-from landscapes import ridge
+from landscapes import noise, ridge
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / 'public/assets/advanced'
@@ -22,9 +22,16 @@ def sky():
         for y in range(round(576*a),round(576*b)):
             t=(y/576-a)/(b-a)
             d.line((0,y,1024,y),tuple(round(s+(v-s)*t) for s,v in zip(start,end)))
+    y,x=np.mgrid[0:576,0:1024]
+    haze=noise(1024,576,54)-.45
+    veil=np.clip((haze+.12)*3,0,1)*np.exp(-((y-214)/98)**2)
+    glow=np.exp(-(((x-567)/116)**2+((y-228)/70)**2))
+    sky_pixels=np.asarray(im).astype(float)+veil[:,:,None]*[17,10,9]+glow[:,:,None]*[25,15,7]
+    im=Image.fromarray(np.uint8(np.clip(sky_pixels,0,255)))
+    d=ImageDraw.Draw(im)
     d.ellipse((535,196,600,261), fill='#ffddb0')
     rng=Random(43)
-    for _ in range(72):
+    for _ in range(32):
         x,y=rng.randrange(1024),rng.randrange(95,348)
         width=rng.randrange(9,65)
         d.line((x,y,x+width,y),fill=('#cfabad' if y<200 else '#f7c3ac'),width=rng.choice([1,1,2]))
@@ -90,6 +97,23 @@ def pagoda(d,x,y):
     for dy in (71,74,77):d.line((x-2,y-dy,x+2,y-dy),fill='#535268')
 
 
+def cherry_tree(d,x,y,seed):
+    rng=Random(seed)
+    bark='#554451'
+    limbs=[(x,y,x+2,y-23),(x+2,y-22,x-9,y-38),(x-9,y-38,x-17,y-43),
+           (x+2,y-21,x+13,y-35),(x+13,y-35,x+17,y-44),(x-4,y-31,x+1,y-47)]
+    for x1,y1,x2,y2 in limbs:
+        d.line((x1,y1,x2,y2),fill=bark,width=3)
+    for dx,dy in [(-18,-45),(-7,-41),(0,-51),(11,-46),(19,-50)]:
+        for _ in range(12):
+            cx=x+dx+rng.randrange(-7,8);cy=y+dy+rng.randrange(-3,6)
+            d.ellipse((cx-5,cy-3,cx+5,cy+3),fill=rng.choice(('#a67483','#b77e88','#c59098')))
+            d.line((cx-3,cy-2,cx,cy-3),fill=rng.choice(('#e0acaa','#ebbbad')))
+    for _ in range(14):
+        px=x+rng.randrange(-27,28);py=y+rng.randrange(-30,-9)
+        d.point((px,py),fill='#d6979c')
+
+
 def street(near):
     h=200 if near else 248
     im=Image.new('RGBA',(W,h))
@@ -106,6 +130,8 @@ def street(near):
         for x,y in [(64,h-62),(285,h-70),(533,h-98)]:
             pagoda(d,x,y)
     else:
+        for x in (152,470,718):
+            cherry_tree(d,x,start,x)
         for x in (94,399,653):
             top=start-78
             for post in (x-17,x+17):
@@ -213,5 +239,7 @@ if __name__=='__main__':
     for name,im in files.items():
         path=ART/(name+'.webp')
         im.save(path,lossless=True,method=6)
-        records[name]=dict(file=path.name,hash=sha256(path.read_bytes()).hexdigest(),height=im.height,width=im.width)
+        top=name in ('japan-arena','japan-cover','ninja-rival-top')
+        records[name]=dict(file=path.name,hash=sha256(path.read_bytes()).hexdigest(),height=im.height,width=im.width,
+                           view='top' if top else 'side')
     catalog.write_text(json.dumps(records,indent=2,sort_keys=True)+'\n')

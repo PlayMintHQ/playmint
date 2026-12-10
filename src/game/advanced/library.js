@@ -52,7 +52,8 @@ export async function readLibrarySlots(ids,view,cancelToken) {
     const animated=framesFor(id);
     images[slot]=image; sources[source]++;
     slots[slot]={id,hash:record.hash,width:record.width,height:record.height,source,
-      origin:CC0.has(id)||record.license==='CC0-1.0'?'external-cc0':'playmint',...(record.sourcePack?{sourcePack:record.sourcePack}: {}),role:slot==='background_far'&&view==='top'?'ground':slot,
+      origin:CC0.has(id)||record.license==='CC0-1.0'?'external-cc0':'playmint',...(record.sourcePack?{sourcePack:record.sourcePack}: {}),
+      ...(record.view?{perspective:record.view}:{}),role:slot==='background_far'&&view==='top'?'ground':slot,
       ...(animated?{frames:animated,facingVerified:true}:{})};
   }));
   return {slots,images,sources};
