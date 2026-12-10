@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseLibraryRecipe,makeDecodedAssetCache,buildLibraryLabGame,assertLibraryLabGame} from '../src/game/assetPipeline/visualEngineLab.js';
+import {chooseLibraryRecipe,makeDecodedAssetCache,buildLibraryLabGame,assertLibraryLabGame,isMatchingLabReady} from '../src/game/assetPipeline/visualEngineLab.js';
 const recipe={gameType:'platformer',family:'retro',prompt:'A samurai crosses a misty forest.',label:'Quest'};
 const config={gameType:'platformer'};
 const image={width:64,height:64};
@@ -29,4 +29,17 @@ test('missing atlas, wrong mode or nonzero provider spend cannot pass',()=>{
  assert.throws(()=>assertLibraryLabGame({...game,preloadedImages:{...game.preloadedImages,boss:null}},opts));
  assert.throws(()=>assertLibraryLabGame({...game,gameType:'runner'},opts));
  assert.throws(()=>assertLibraryLabGame({...game,assetMeta:{...game.assetMeta,cost:{estUsd:.01,imageCalls:1,visionCalls:0}}},opts));
+});
+
+test('only the current fully created lab scene may finish the transition',()=>{
+ assert.equal(isMatchingLabReady('boot-new',{bootId:'boot-new',verified:true}),true);
+ for(const detail of [undefined,{}, {bootId:'boot-old',verified:true},{bootId:'boot-new',verified:false}])assert.equal(isMatchingLabReady('boot-new',detail),false);
+ assert.equal(isMatchingLabReady(null,{bootId:null,verified:true}),false);
+});
+test('a city recipe invokes the component composer rather than the old pack loader',async()=>{
+ const city={...recipe,composer:'sahel-market-v1',prompt:'Samurai in African City'};
+ const result=await buildLibraryLabGame({config,prompt:city.prompt,family:'retro',recipes:[city],loaders:{native:()=>{throw Error('wrong route');},compose:async()=>({...game,sourcePrompt:city.prompt,quickStartWorld:'old'})}});
+ assert.equal(result.assetMeta.visualEngineLab.route,'component-composition');
+ assert.equal(result.quickStartWorld,null);
+ assert.equal(result.sourcePrompt,city.prompt);
 });
