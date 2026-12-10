@@ -1,4 +1,4 @@
-import {buildLibraryLabGame,isMatchingLabReady} from '../game/assetPipeline/visualEngineLab.js';
+import {buildLibraryLabGame,isMatchingLabReady,resolveLibraryFirstCreation} from '../game/assetPipeline/visualEngineLab.js';
 import {composeLocalCity,LOCAL_CITY_RECIPES} from '../game/assetPipeline/localCityComposer.js';
 import {isCatalogWorldPreview as isValidatedLabPack} from '../game/assetPipeline/catalogWorldPreview.js';
 import {generateCatalogCreator as labNative} from '../game/assetPipeline/catalogCreator.js';
@@ -595,7 +595,13 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
-        let config=visualEngineLab?await buildLibraryLabGame({config:previewConfig,prompt:text,family:resolveFamily(artFamilyChoice,text),recipes:offlineExamples,loaders:{native:labNative,painted:labPainted,expanded:labExpanded,compose:composeLocalCity},overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token}):await withGameAdmission(undefined,async admission=>{
+        let config=visualEngineLab?await resolveLibraryFirstCreation({config:previewConfig,prompt:text,family:resolveFamily(artFamilyChoice,text),recipes:offlineExamples,cancelToken:token,
+          loadRecipe:()=>buildLibraryLabGame({config:previewConfig,prompt:text,family:resolveFamily(artFamilyChoice,text),recipes:offlineExamples,loaders:{native:labNative,painted:labPainted,expanded:labExpanded,compose:composeLocalCity},overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token}),
+          resolveSlots:async()=>{
+            const resolveAssets=options=>generateOrRestoreAssets({...options,admission:null,promptKey:makePromptKey(text,result.config.gameType),libraryOnly:!options.exactOnly,cacheOnlyOverride:true,libraryProbe:!options.exactOnly});
+            const generated=await generateHybridCreator({...previewConfig,unifiedSourcePreview:true},text,{aiEnabled:false,qualifiedOnly:['illustrated','cinematic'].includes(resolveFamily(artFamilyChoice,text)),allowSourcePreview:false,openCreation:true,strictActorMotion:true,previewScope:'guest',preparePartial:true,offlinePremium:true,universal:true,restoreExact:resolveAssets,resolveLibraryOnly:resolveAssets,overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token});
+            return {...generated,autoSaveExempt:true,assetMeta:{...generated.assetMeta,visualEngineLab:{revision:2,route:'individual-slots',reviewOnly:true}}};
+          }}):await withGameAdmission(undefined,async admission=>{
           const aiEnabled=hybridEnabled&&!readCacheOnlyFlag();
           const interpretation=freeCreator&&aiEnabled?await prepareCreationDesign({admission,config:result.config,prompt:text,family:resolveFamily(artFamilyChoice,text),design:designAssetPrompts,resetUsage:resetUsageTally,readUsage:getUsageTally,cancelToken:token,onProgress:assetProgressHandler}):null;
           const resolveAssets=options=>generateOrRestoreAssets({...options,admission,promptKey:makePromptKey(text,result.config.gameType)});
@@ -609,7 +615,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         creationProgressRef.current={phase:'ready',percent:95};setProgress(95);
         if(creation.automatic)config={...config,layoutSeed:Math.floor(Math.random()*0x100000000).toString(36)+'-'+Date.now().toString(36),assetMeta:{...config.assetMeta,automaticCreation:{source:'hybrid',world:creation.automatic,mode:config.gameType,family:config.artFamily}}};
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
-        if(visualEngineLab){if(!isValidatedLabPack(config)||!config.assetMeta?.visualEngineLab)throw Error('Incomplete library assets. No substitute launched.');const bootId=crypto.randomUUID();labBootRef.current=bootId;config={...config,quickStartWorld:null,visualEngineLabBootId:bootId};setPhaserLoaded(false);const stats=config.assetMeta.visualEngineLab;showToast('Library art ready — 0 AI credits. '+stats.decodedCacheHits+' cached image/atlas hits. Private review.');}
+        if(visualEngineLab){if((!isValidatedLabPack(config)&&config.assetMeta?.visualQuality?.coherence?.complete!==true)||!config.assetMeta?.visualEngineLab||!config.dynamicAssetUrls)throw Error('Incomplete library assets. No substitute launched.');const bootId=crypto.randomUUID();labBootRef.current=bootId;config={...config,quickStartWorld:null,visualEngineLabBootId:bootId};setPhaserLoaded(false);const stats=config.assetMeta.visualEngineLab;showToast('Library art ready — 0 new AI calls. '+(Number.isFinite(stats.decodedCacheHits)?stats.decodedCacheHits+' cached image/atlas hits. ':'Individual slot matching. ')+'Private review.');}
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
         if(config.assetMeta?.unifiedLibrary?.reviewOnly)showToast('Staging artwork review: compatible source assets reused. This test game is not saved or published automatically.');
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
@@ -620,8 +626,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         if(!token.cancelled){
           const kind=classifyGenerationError(generationFailureCause(err));
           const searched=err.librarySearch?.sourceCount;
-          const missing=Array.isArray(err.libraryMiss?.missingSlots)?[...new Set(err.libraryMiss.missingSlots)].filter(s=>typeof s==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(s)):[];
-          const reuse=Array.isArray(err.libraryMiss?.reusedSlots)?new Set(err.libraryMiss.reusedSlots).size:0;
+          const missing=Array.isArray(err.libraryMiss?.missingSlots||err.missingSlots)?[...new Set(err.libraryMiss?.missingSlots||err.missingSlots)].filter(s=>typeof s==='string'&&/^[a-z][a-z0-9_-]{0,47}$/.test(s)):[];
+          const reuse=Array.isArray(err.libraryMiss?.reusedSlots||err.reusedSlots)?new Set(err.libraryMiss?.reusedSlots||err.reusedSlots).size:0;
           const details=(searched?' '+searched+' imported indexes searched; this is not proof that all raw archives were exhausted.':'')+(missing.length?' Qualified library pass: '+reuse+' reusable slots; '+missing.length+' missing ('+missing.join(', ').replaceAll('_',' ')+').':'');
           const prepared=previewConfig&&kind!=='safety'&&kind!=='invalid-request'?getPreparedCandidates(previewConfig,text):null;
           const review=prepared?.ready?.length?prepared:null;
@@ -997,7 +1003,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                 {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
                 {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setAutomaticNewArt(false);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
                 {!visualEngineLab&&freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&<section aria-label="Private library test" style={{margin:'12px 0',padding:12,border:'1px solid #786188',borderRadius:12}}><button type="button" className="pm-btn pm-btn-primary" disabled={isGenerating||needsMode||!selectedMode} onClick={e=>{gameAudio.prepare(e.nativeEvent);setAutomaticNewArt(false);launchAutomaticWorld();}}>Play instant library preview — no AI credits</button><small style={{display:'block',marginTop:8}}>Uses the selected mode and style, independently of the description below. Existing candidate artwork only; private test, not publishable.</small></section>}
-                {visualEngineLab&&<section aria-label="Visual Engine Lab" style={{margin:'12px 0',padding:12,border:'1px solid #65d8c6',borderRadius:12}}><strong>Visual Engine Lab · 0 AI credits</strong><p>Try Samurai in African City in Retro Enhanced, or choose another supported recipe. Existing animation atlases and compatible scene components are reused. Unsupported descriptions remain unresolved; no old game is substituted. Private artwork review.</p><div className="pm-route__actions">{offlineExamples.map((example,i)=><button type="button" key={i} className="pm-btn pm-btn-muted" disabled={isGenerating} onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></section>}
+                {visualEngineLab&&<section aria-label="Visual Engine Lab" style={{margin:'12px 0',padding:12,border:'1px solid #65d8c6',borderRadius:12}}><strong>Visual Engine Lab · 0 AI credits</strong><p>Enter any description. The engine first checks compatible recipes, then searches individual cached and library assets. Missing artwork is reported; no unrelated game is substituted. Private artwork review.</p><div className="pm-route__actions">{offlineExamples.map((example,i)=><button type="button" key={i} className="pm-btn pm-btn-muted" disabled={isGenerating} onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></section>}
                 <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
                 <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
                   disabled={isGenerating} placeholder={remixBase ? 'What should change?' : 'Optional: describe your world, or leave blank for an automatic game…'} />
@@ -1014,7 +1020,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
                 {!remixBase && !import.meta.env.PLAYMINT_FIXTURE_PREVIEW && demoMode && <div role="status" className="pm-route__actions"><span>Demo mode is on and uses more expensive artwork.</span><button type="button" className="pm-btn pm-btn-muted" onClick={toggleDemoMode}>Turn demo mode off</button></div>}
                 {import.meta.env.PLAYMINT_FIXTURE_PREVIEW && <AttachmentPreview disabled={isGenerating} surface={isHome ? 'home' : remixBase ? 'remix' : isOverlay ? 'overlay' : 'creator'} onInsertText={excerpt => setPrompt(previous => appendReferenceText(previous, excerpt))} />}
                 {freeCreator&&hybridEnabled&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&!prompt.trim()&&<label className="pm-route__actions"><input type="checkbox" checked={automaticNewArt} disabled={isGenerating} onChange={e=>setAutomaticNewArt(e.target.checked)}/> Invent new artwork with AI (experimental, uses credits)</label>}
-                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&!selectedMode)}><IconRemix /> {visualEngineLab?'Build compatible library game — 0 AI credits':freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW?(prompt.trim()||automaticNewArt?'Generate new artwork with AI (experimental)':'Generate'):'Generate'}</button>
+                <button type="submit" className="pm-btn pm-btn-primary" disabled={isGenerating || needsMode || (freeCreator&&!selectedMode)}><IconRemix /> {visualEngineLab?'Search cache and libraries — 0 AI credits':freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW?(prompt.trim()||automaticNewArt?'Generate new artwork with AI (experimental)':'Generate'):'Generate'}</button>
               </form>
               {isHome ? (
                 <>
