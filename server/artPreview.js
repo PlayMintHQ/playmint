@@ -1,6 +1,6 @@
 import process from 'node:process';
 export function isArtPreview(env) {
-  return env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'preview/advanced-world-art';
+  return env.VERCEL_ENV === 'preview' && ['preview/advanced-world-art','integration/playmint-unified-engine'].includes(env.VERCEL_GIT_COMMIT_REF);
 }
 export function blockArtPreview(req,res) {
   if (!isArtPreview(process.env)) return false;

@@ -83,5 +83,7 @@ for(const prompt of ['space forest','space with blue dragons','medieval underwat
 assert.ok(interpretArt('knight in space','shooter').missing.some(m=>m.role==='player'));
 const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/advanced-world-art'};
 assert.ok(isArtPreview(env));
+assert.ok(isArtPreview({...env,VERCEL_GIT_COMMIT_REF:'integration/playmint-unified-engine'}));
+assert.ok(!isArtPreview({...env,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'integration/playmint-unified-engine'}));
 assert.ok(!isArtPreview({...env,VERCEL_ENV:'production'}));
 console.log('Verified catalog hashes, mode/world combinations including English and French market prompts, named actors, ambiguity and preview isolation.');
