@@ -1,6 +1,8 @@
 // The same names drive Quick Edit, new-world briefs and both Phaser projections.
 export const enemyCatalog={
   robot:{label:'robots',terms:/robots?|mechs?|androids?|androides?|automates?/},
+  'skeletal-mage':{label:'skeletal mages',terms:/skeletal mages?|skeleton mages?|mages? squelettes?/},
+  'skeletal-rogue':{label:'skeletal rogues',terms:/skeletal rogues?|skeleton rogues?|voleurs? squelettes?/},
   spider:{label:'spiders',terms:/spiders?|araignees?/},
   alien:{label:'aliens',terms:/aliens?|extraterrestres?/},
   skeleton:{label:'skeletons',terms:/skeletons?|squelettes?/},

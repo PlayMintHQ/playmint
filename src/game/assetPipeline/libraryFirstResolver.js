@@ -1,0 +1,39 @@
+import {sourceSettings,sourceComponent} from './unifiedSourceLibrary.js';
+
+// Compose the preserved Advanced cast with registered native environment and
+// terrain components. A world request never chooses the hero or overwrites loot.
+export function planLibraryFirst(brief,advanced){
+  const world=brief.environment,side=brief.view==='side';
+  const restored=sourceSettings[world];
+  const slots={...advanced};
+  if(restored){
+    const component=role=>{
+      const id=sourceComponent(world,role,brief.view);
+      if(!id)throw Error('Missing compatible '+role+' in '+world);
+      return id;
+    };
+    if(side){
+      slots.background_far=component('side_background');
+      delete slots.background_mid;
+      delete slots.background_near;
+      if(world==='frostwood'){
+        slots.background_mid='ice-mid';
+        slots.background_near='ice-near';
+        slots.floor='ice-floor';slots.platform='ice-ledge';
+      }else{
+        slots.floor=component('floor');slots.platform=component('platform');
+      }
+      slots.obstacle=brief.mode==='runner'?slots.enemy:component('obstacle');
+    }else{
+      slots.background_far=component('arena_floor');
+      slots.cover=component('cover');slots.surround=component('surround');slots.rim=component('rim');
+      slots.obstacle=slots.cover;
+    }
+  }
+  if(brief.terrainOverride && side){
+    const {slot,world:material}=brief.terrainOverride;
+    slots[slot]=sourceSettings[material]?sourceComponent(material,slot,'side'):material+'-'+(slot==='platform'?'ledge':'floor');
+    if(!slots[slot])throw Error('Missing compatible '+material+' '+slot);
+  }
+  return slots;
+}

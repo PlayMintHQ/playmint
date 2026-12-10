@@ -51,7 +51,7 @@ function artOrSpeed(config, instruction) {
   return null;
 }
 
-const availableWorlds={forest:'Forest',ice:'Glacier',space:'Space',lava:'Volcanic world',sahel:'African city',rooftop:'Cyberpunk rooftop'};
+const availableWorlds={ruins:'Verdant ruins',dungeon:'Dungeon',neoncity:'Neon city',frostwood:'Snowy forest',forest:'Forest',ice:'Glacier',space:'Space',lava:'Volcanic world',sahel:'African city',rooftop:'Cyberpunk rooftop'};
 const restartFields=new Set(['levelCount','bossEnabled','quickBoss','runnerFormat','heartPickups','shieldPickups','weaponBoost','scoreBonus','worldWidth','difficulty','shooterManualAim']);
 const modeFields={
   platformer:{speed:'actionWalkSpeed',jump:'actionJumpHeight',gravity:'actionGravity',enemies:'actionEnemyCount'},

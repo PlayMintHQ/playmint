@@ -1,3 +1,5 @@
+import {sourceRequest,sourceSettings} from '../assetPipeline/unifiedSourceLibrary.js';
+import {explicitActorSubjects} from '../assetPipeline/sourceActorLibrary.js';
 import { catalogBossClause, planBoss } from '../bosses/profile.js';
 import { actorTerms as actors } from './actorLibrary.js';
 import { enemyTerms } from './enemyCatalog.js';
@@ -36,7 +38,7 @@ const modes = {
   shooter: {view:'top', layers:['background_far'], terrain:['cover']}
 };
 // Only framing words and engine mechanics with their own parser are removable.
-const grammar = /\b(?:a|an|the|of|and|in|on|with|as|at|through|my|create|make|game|worlds?|un|une|le|la|les|des|de|du|d|l|en|sur|dans|avec|et|au|aux|monde[s]?|jeu|hero|heroes|heros|player|joueur|enemies|enemy|ennemi[s]?|encounter|collect|collecter|ramasser|collecting|play|jouer|action quest|shooter arena|runner|platformer|levels?|niveaux?|hearts?|coeurs?|finite|endless|fast|slow|rapide|lent|two|three|one|deux|trois|\d+)\b/g;
+const grammar = /\b(?:a|an|the|of|and|in|on|with|as|at|through|my|create|make|game|worlds?|explores?|exploring|crosses|crossing|fights?|fighting|against|collects?|traverse|affronte|combattre|contre|ramasse|un|une|le|la|les|des|de|du|d|l|en|sur|dans|avec|et|au|aux|monde[s]?|jeu|hero|heroes|heros|player|joueur|enemies|enemy|ennemi[s]?|encounter|collect|collecter|ramasser|collecting|play|jouer|action quest|shooter arena|runner|platformer|levels?|niveaux?|hearts?|coeurs?|finite|endless|fast|slow|rapide|lent|two|three|one|deux|trois|\d+)\b/g;
 function extract(text, terms) {
   return Object.entries(terms).filter(([,pattern]) => text.search(pattern) >= 0).map(([key]) => key);
 }
@@ -45,26 +47,34 @@ export function interpretArt(prompt, mode) {
   const text = normalize(prompt);
   const boss = catalogBossClause(text);
   const castText = boss ? text.replace(boss.evidence,' ') : text;
-  const environments = extract(castText, worlds), items = extract(castText, objects);
+  const source=sourceRequest(castText);
+  const environments=[...source.settings,...extract(source.remainder,worlds)];
+  const items=extract(castText,objects);
+  const explicit=explicitActorSubjects(castText,mode);
   const world = environments.length === 1 ? environments[0] : null;
   const actorTerms = world === 'rooftop' ? rooftopActors : actors;
-  const cast = extract(castText, actorTerms);
+  const compound=/\b(?:skeletal (mage|rogue)s?|skeleton (mage|rogue)s?|mages? squelettes?|voleurs? squelettes?)\b/g;
+  const cast=extract(castText,actorTerms).filter(id=>id!=='skeleton'||castText.replace(compound,' ').search(actorTerms.skeleton)>=0);
   const format=modes[mode];
   const hero = cast.filter(x => ['astronaut','knight','ranger','traveler'].includes(x));
   const creatures = cast.filter(x => Object.hasOwn(enemyTerms,x) || x==='drone' || x==='tank');
   const night = /\b(night|nighttime|nuit|nocturne)\b/g;
   const missing = [];
+  if(source.conflict || source.terrain && (format.view==='top' || world==='rooftop'))
+    missing.push({role:'terrain',subject:'incompatible terrain request for this view'});
+  if(sourceSettings[world] && !sourceSettings[world].modes.includes(mode))
+    missing.push({role:'environment',subject:sourceSettings[world].label+' in '+format.view+' view'});
   if (world==='rooftop' && format.view!=='top') missing.push({role:'environment',subject:'cyberpunk rooftop in side view'});
   if (environments.length>1) missing.push({role:'environment',subject:environments.join(' + ')});
   const playerCue=/\b(?:play as|jouer|hero|heros|player|joueur)\s+(?:(?:an?|un|une)\s+)?([a-z]+)/.exec(text)?.[1];
   const beforeHero=/\b([a-z]+)\s+(?:hero|heros|player|joueur)\b/.exec(text)?.[1];
   const roleWords=[playerCue,beforeHero].filter(Boolean).join(' ');
-  const controlled=extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
+  const controlled=(Object.hasOwn(actorTerms,explicit.player)?explicit.player:null) || extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
   const opponentName=/\b(?:enemy|enemies|ennemi[s]?)\s+([a-z]+)|\b([a-z]+)\s+(?:enemy|enemies|ennemi[s]?)\b/.exec(text);
   const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actorTerms)[0];
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
   const rivals=creatures.filter(c=>c!==controlled);
-  const defaultPlayer={rooftop:'robot',sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
+  const defaultPlayer={ruins:format.view==='top'?'ranger':'knight',dungeon:'knight',neoncity:'robot',frostwood:'knight',rooftop:'robot',sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
   const player=controlled || hero[0] || defaultPlayer[world] || 'astronaut';
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
@@ -73,7 +83,7 @@ export function interpretArt(prompt, mode) {
     const verified=planBoss({gameType:mode,themeKey:world,sourcePrompt:text,progression:{levels:3}})?.verified;
     if (verified?.id!==boss.id) missing.push({role:'boss',subject:boss.label});
   }
-  let rest = castText;
+  let rest = source.remainder;
   if (mode === 'shooter') {
     // The director owns these mechanics. A named species or visual qualifier
     // after a mechanic still goes through the ordinary missing-art checks.
@@ -99,9 +109,11 @@ export function interpretArt(prompt, mode) {
     if(direction)direction.role='environment';
     else missing.unshift({role:'environment',subject:'unspecified'});
   }
-  const enemy=rivals[0] || defaultFoes[world];
+  const enemy=rivals[0] || sourceSettings[world]?.enemy || defaultFoes[world];
+  if(format.view==='top' && [player,enemy].some(id=>id==='skeletal-mage'||id==='skeletal-rogue'))
+    missing.push({role:'actor',subject:'skeletal mage and rogue are available in side view'});
   return {version:1, prompt, mode, view:format.view, environment:world, player, enemy,
-    terrain:format.terrain, layers:format.layers, obstacle:mode==='runner'?enemy:world+'-obstacle',
+    terrain:format.terrain,...(source.terrain?{terrainOverride:source.terrain}:{}), layers:format.layers, obstacle:mode==='runner'?enemy:world+'-obstacle',
     collectible:items[0] || 'coin', animations:['idle','run','walk','attack','jump','hurt'],
     atmosphere:text.search(night)>=0?'night':'ambient', missing};
 }

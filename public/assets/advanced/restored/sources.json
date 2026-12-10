@@ -1,0 +1,1274 @@
+{
+  "commit": "7d034b794eb71fa7d4b015a10eebaf0abe1488fe",
+  "records": {
+    "ruins-side_background": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "side_background.png",
+      "sha256": "2efe7263f7dfccf81709d9439f67994d3f5a6a3f0de0f04feede1f2f71d63283",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-arena_floor": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "arena_floor.png",
+      "sha256": "e022e685f196b1c6d48bfc0ad4f6b26cc3713c4ddc09581ebf37bdee645e0f16",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-floor": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "floor.png",
+      "sha256": "550516a888c2b583183c0f7a09cf5b03007b5e10694480afff05b8a5abe54e4c",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-platform": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "platform.png",
+      "sha256": "b1675d5f94b61738510765473d0341e268fa53d655b2715d08b984131a16dbb9",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-obstacle": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "obstacle.png",
+      "sha256": "8af4949ce31fe3dddd34011fc76f8c17e617286a2e0ce04e0fa8c916d1f9f8b1",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-cover": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "cover.png",
+      "sha256": "a43ab860092e445f63edc8e45d8c856949efbb23a49bac8c0db3a64681bee447",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-surround": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "surround.png",
+      "sha256": "fc10e025d5f4dc3fc01237f864a46372f56e0d09d45994e3256665e81b81f946",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "ruins-rim": {
+      "upstream": "public/assets/catalog-retro-ruins/world-assets.json",
+      "member": "rim.png",
+      "sha256": "22433ed16e85bb8293e6d1a94e6e62278c6c9cf9f5edd823c25770cf56051853",
+      "sources": [
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Mountain.png",
+          "sha256": "21072af97fab8b2e2c93b9f1596b5c7ca8b5e6aa120a687e3910d233b2ee34b5"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_stone.png",
+          "sha256": "009009b4d0a9ce16dda10ed6df8a81456d6992fa32fb834bd08d84b04be35f8c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 1.png",
+          "sha256": "a8aa349ba892e650e46ed307a7363cd5a2bff453d2d70ed05965aec8da3fede9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Jungle tree large 2.png",
+          "sha256": "fe9e25716740fd5cbe54ff507e55baa20a704c9a35eb40a730eb577ed2531794"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "nature-kit/Pine detailed 06.png",
+          "sha256": "7c4dd47f89e48ca5aad81c8c61e13139a605820482c2b16c11fd6c8121a639aa"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_grass.png",
+          "sha256": "03459af8c70868339f59c2c105266f3c7c52295bde693003fb4dc7f6e278a8c0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins.png",
+          "sha256": "4fe4ca6b64dc33519e4272562f4545ef35db820ab650301281fa9d02520b4557"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-1.png",
+          "sha256": "bbbcf50960a58f5bc8dfde5ad5112458ac92329e32f27f9e33d7f9a7b504c4aa"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-2.png",
+          "sha256": "6eddabd1d4b2befdd70571606dc1379da0bd8da09b74e1e64de746c084ce0f50"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Ruins-3.png",
+          "sha256": "4b9bc432391916f6df07e99c0ed3b9db3fdeac380b28ecf5710afd5881715cc9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 1.png",
+          "sha256": "2e768815b003251141ec11cc9ad05c44fb9c93487aba6ebad585640383ed0d06"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Pillar large 2.png",
+          "sha256": "05d59361e472ccb19e1aa5449e461ea43e2a5f6ed4cfee7bb94b7d076a3612d9"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Fern large.png",
+          "sha256": "6bf3a211c2398eac9ff099b77773887309fc724e05c9325010355b837bae406c"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock medium 12.png",
+          "sha256": "17add623f2b9b22c0cf2596cb8cfed8f6df62739ae605dca5fdeffacf7dc5e5e"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/wall_brick_stone_center.png",
+          "sha256": "8cef45b1e877ef261f5dac68a5bc09ba678cc764882d0645f5258617da29b200"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Rock formation.png",
+          "sha256": "b02e502dc4f5e0f7295f9b53d93587ad0a19d938d45ea5c4f04b9512cce890ab"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+          "sha256": "410849e18545bc24f77ab2c29e60070443191abd88b82d5c58bc8cf66f2918b1"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_dirt.png",
+          "sha256": "76e138b4a850dead179b70522c34957439439d0d06bbc2dd1aae1f40b0e30795"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Retro Textures Fantasy/floor_ground_water.png",
+          "sha256": "b8d13dc87f6dc196865fa5862e4e3881c8ac1e7a070608e22fe555fa04beb10f"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/coin_gold.png",
+          "sha256": "edc38726153392a10c0ddd73a72aeef91bf41baf9b697fd334eb43f9ed12b56c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/heart.png",
+          "sha256": "b46482f9749b10486ecea4cda7696076fc235da951c7f42343fedd0a67b43f8c"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/New Platformer Pack/Sprites/Tiles/gem_green.png",
+          "sha256": "069c7f79cded3c9396c46d5d759253719e48dc7d67b97ee21b96fb032c1eb941"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "ruins-kit/Arrows.png",
+          "sha256": "66b5a1129274a969960cb74023e01cc13a8a08bd25586e8b2087260bc0c288a0"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/ShieldPointedClub-Metal-V-M-Grass800@2x.png",
+          "sha256": "a486a7e776d3e89f5c2e04fbc531ef7fa30111d18795a872667e0af48fbcd516"
+        },
+        {
+          "archive": "Partie 2.zip",
+          "path": "medieval-kit/Sword-Metal-V-M-Slate500@2x.png",
+          "sha256": "ab7763a6dd4bcc79bb303c22faff4fd50ed94356bf229891610fa3e72c2c53b0"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "path": "kenney-main/2d/Platformer Assets Requests/laserGreenHorizontal.png",
+          "sha256": "2a29eb5e715d61d5de3797d0596b7040124970a6a320181fa5ac3e97112e19ba"
+        }
+      ]
+    },
+    "frostwood-side_background": {
+      "upstream": "public/assets/expanded-worlds/retro-winter.json",
+      "member": "side_background",
+      "sha256": "38026370246a98dcbaba6e33ab162cf5c95557412d167d1cd454739fbfce014d",
+      "sources": [
+        {
+          "archive": "kenney-main.zip",
+          "member": "kenney-main/2d/Pixel Platformer/Tiles/Backgrounds/tile_0008.png",
+          "sha256": "b0d1c5e5942648083526f54bd97b20ad4b6f12dba0cb0934d63394b18af5d280"
+        },
+        {
+          "archive": "kenney-main.zip",
+          "member": "kenney-main/2d/Pixel Platformer/Tiles/Backgrounds/tile_0011.png",
+          "sha256": "5d4bcec86326f8c24619a6c16dedb947baf9f89c48c21ddbdde4bd4e49139d0b"
+        }
+      ]
+    },
+    "frostwood-obstacle": {
+      "upstream": "public/assets/expanded-worlds/retro-winter.json",
+      "member": "obstacle",
+      "sha256": "0daa968300d467df05e002cbf87ab67d670a41f5fbf68e155916d45f11023bec",
+      "sources": [
+        {
+          "archive": "kenney-main.zip",
+          "member": "kenney-main/2d/Pixel Platformer/Tiles/tile_0153.png",
+          "sha256": "30e6f7ebb10c2a6ffe9c25bcd8cc0a5211562d2133e548fe66c87345639275e0"
+        }
+      ]
+    },
+    "dungeon-side_background": {
+      "upstream": "public/assets/expanded-worlds/illustrated-dungeon.json",
+      "member": "side_background",
+      "sha256": "76845ce88f9442cf5c1384839574ca82e0a19437b2d6566157b12d98bff34faa",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Ruin Wall 01@2x.png",
+          "sha256": "14fe23e76fcc463d132ec55fb612453ab4e3b251445b8dbb4c4a1e9885818897"
+        },
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Pillar 01@2x.png",
+          "sha256": "ea63625bf4a72827ba6d5d76be7e1036ae91ee35385a29b710d9178dacfe304e"
+        },
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Ruin Wall 03@2x.png",
+          "sha256": "eacc31ed71635e8b3a56636a3d45567a69a8e4825d65cd50d949e41eb88121c5"
+        },
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Mountain 1@2x.png",
+          "sha256": "a03deff037e0f35d7c5f99dccc0a29e7f716a3069f82e4fac9d8c07e68c47a3b"
+        }
+      ]
+    },
+    "dungeon-floor": {
+      "upstream": "public/assets/expanded-worlds/illustrated-dungeon.json",
+      "member": "floor",
+      "sha256": "e81e4c9eafa979a380a04c066c3b950b0d4dc0f7bae10b700be10fd81bea8b32",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Tile 01@2x.png",
+          "sha256": "699208ff542f6ec01ee09d05e820cf756c54ea91fff58c8307968e35bb4e8eb5"
+        }
+      ]
+    },
+    "dungeon-platform": {
+      "upstream": "public/assets/expanded-worlds/illustrated-dungeon.json",
+      "member": "platform",
+      "sha256": "bc0574e536b3624b42d2e6236cfe4393b8cb535509d2c5ab5623e8486162212a",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Tile 01@2x.png",
+          "sha256": "699208ff542f6ec01ee09d05e820cf756c54ea91fff58c8307968e35bb4e8eb5"
+        }
+      ]
+    },
+    "dungeon-obstacle": {
+      "upstream": "public/assets/expanded-worlds/illustrated-dungeon.json",
+      "member": "obstacle",
+      "sha256": "a8229521a7c182488b684b7348c45952cd2da91f73fdb16cb898139fddd1d84a",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "dungeon-kit/Rock Large 1@2x.png",
+          "sha256": "ead203f35801b527be2be57ff12fffbfe698449f03cfe09bbc9456a5d582516b"
+        }
+      ]
+    },
+    "neoncity-side_background": {
+      "upstream": "public/assets/expanded-worlds/cinematic-cybercity.json",
+      "member": "side_background",
+      "sha256": "f0c65f4a0dc15f90625e711bca5591e5b0a87a6cbacff0dc3360618934032ae7",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Building 1.png",
+          "sha256": "d61267783a3da89de711187b4fe49a0b5510eacbd6c0b122cc8f038caa37f798"
+        },
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Building 2.png",
+          "sha256": "09da8d801d71607fe7aa88defe899362014f7f290fd268df588e857459e78c62"
+        },
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Building 4.png",
+          "sha256": "4290693d197005f8393f01aff68ed671d09ad9bfd475defbf797f56c12558ed7"
+        },
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Building 3.png",
+          "sha256": "c29e1fc8ef1ce301095794fd85e8da4c3acf9727953eb4926582d77688cb339d"
+        }
+      ]
+    },
+    "neoncity-floor": {
+      "upstream": "public/assets/expanded-worlds/cinematic-cybercity.json",
+      "member": "floor",
+      "sha256": "60f9545a9aab91e0e337decc3e3bac6dc94bc91f0ca3887bbbd6378a2ef289a1",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Street tiles.png",
+          "sha256": "d14d4667e44042112ca39b6a8e9a65d7f7dd15beca56fb8c6e713e5f3582db08"
+        }
+      ]
+    },
+    "neoncity-platform": {
+      "upstream": "public/assets/expanded-worlds/cinematic-cybercity.json",
+      "member": "platform",
+      "sha256": "cd1753473a800483c06f5c90c4f7194fce3e982b5e2ee25583ab34903ece701e",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Street tiles.png",
+          "sha256": "d14d4667e44042112ca39b6a8e9a65d7f7dd15beca56fb8c6e713e5f3582db08"
+        }
+      ]
+    },
+    "neoncity-obstacle": {
+      "upstream": "public/assets/expanded-worlds/cinematic-cybercity.json",
+      "member": "obstacle",
+      "sha256": "e8dbe887bada0d2c1e99fa44fda07d9d02372518f36d440ca511001ddc5da0ac",
+      "sources": [
+        {
+          "archive": "Partie 1.zip",
+          "member": "cyberpunk-kit/Crate 1.png",
+          "sha256": "4a04c2f4f98005da5f1e4cc24db8f3aee106fa42fd3e68058a386a50268634dc"
+        }
+      ]
+    },
+    "skeletal-mage-side": {
+      "upstream": "public/assets/catalog-retro-ruins/side-assets.json",
+      "member": "quest-boss-retro.png",
+      "sha256": "f2f3bed4d05a8c910548dbaa06b64dd7e53dd849f354eb0c7d3e6d43ecfa721c",
+      "sources": [
+        "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+      ]
+    },
+    "skeletal-rogue-side": {
+      "upstream": "public/assets/catalog-retro-ruins/side-assets.json",
+      "member": "quest-ranged-retro.png",
+      "sha256": "25fa809621438d4e622e8fc9c7fedb7938ef60e75fbe335836440ed0176c3572",
+      "sources": [
+        "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Rogue.glb",
+        "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Crossbow.gltf"
+      ]
+    }
+  }
+}

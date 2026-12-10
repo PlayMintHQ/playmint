@@ -29,6 +29,46 @@
     "height": 28,
     "width": 28
   },
+  "dungeon-floor": {
+    "file": "restored/dungeon-floor.png",
+    "hash": "e81e4c9eafa979a380a04c066c3b950b0d4dc0f7bae10b700be10fd81bea8b32",
+    "height": 96,
+    "license": "CC0-1.0",
+    "slot": "floor",
+    "sourcePack": "dungeon",
+    "view": "side",
+    "width": 256
+  },
+  "dungeon-obstacle": {
+    "file": "restored/dungeon-obstacle.png",
+    "hash": "a8229521a7c182488b684b7348c45952cd2da91f73fdb16cb898139fddd1d84a",
+    "height": 128,
+    "license": "CC0-1.0",
+    "slot": "obstacle",
+    "sourcePack": "dungeon",
+    "view": "side",
+    "width": 128
+  },
+  "dungeon-platform": {
+    "file": "restored/dungeon-platform.png",
+    "hash": "bc0574e536b3624b42d2e6236cfe4393b8cb535509d2c5ab5623e8486162212a",
+    "height": 64,
+    "license": "CC0-1.0",
+    "slot": "platform",
+    "sourcePack": "dungeon",
+    "view": "side",
+    "width": 256
+  },
+  "dungeon-side_background": {
+    "file": "restored/dungeon-side_background.png",
+    "hash": "76845ce88f9442cf5c1384839574ca82e0a19437b2d6566157b12d98bff34faa",
+    "height": 384,
+    "license": "CC0-1.0",
+    "slot": "side_background",
+    "sourcePack": "dungeon",
+    "view": "side",
+    "width": 768
+  },
   "forest-arena": {
     "file": "forest-arena.webp",
     "hash": "006d8ceb1bffa6f41c3223b0ea64ee4d77f77fbe04c5a4168249fa5118535637",
@@ -70,6 +110,26 @@
     "hash": "cdeefe81763cf13b683b708e9b8da727aa5093f559100c14eead338385f2ac98",
     "height": 576,
     "width": 1024
+  },
+  "frostwood-obstacle": {
+    "file": "restored/frostwood-obstacle.png",
+    "hash": "0daa968300d467df05e002cbf87ab67d670a41f5fbf68e155916d45f11023bec",
+    "height": 64,
+    "license": "CC0-1.0",
+    "slot": "obstacle",
+    "sourcePack": "frostwood",
+    "view": "side",
+    "width": 64
+  },
+  "frostwood-side_background": {
+    "file": "restored/frostwood-side_background.png",
+    "hash": "38026370246a98dcbaba6e33ab162cf5c95557412d167d1cd454739fbfce014d",
+    "height": 256,
+    "license": "CC0-1.0",
+    "slot": "side_background",
+    "sourcePack": "frostwood",
+    "view": "side",
+    "width": 512
   },
   "gem": {
     "file": "gem.png",
@@ -235,6 +295,46 @@
     "hash": "ae06f6a409d87a6977859d5fbd190ba686746a97de5891fcc1b8955f0a5fd9d6",
     "height": 9,
     "width": 9
+  },
+  "neoncity-floor": {
+    "file": "restored/neoncity-floor.png",
+    "hash": "60f9545a9aab91e0e337decc3e3bac6dc94bc91f0ca3887bbbd6378a2ef289a1",
+    "height": 96,
+    "license": "CC0-1.0",
+    "slot": "floor",
+    "sourcePack": "neoncity",
+    "view": "side",
+    "width": 256
+  },
+  "neoncity-obstacle": {
+    "file": "restored/neoncity-obstacle.png",
+    "hash": "e8dbe887bada0d2c1e99fa44fda07d9d02372518f36d440ca511001ddc5da0ac",
+    "height": 128,
+    "license": "CC0-1.0",
+    "slot": "obstacle",
+    "sourcePack": "neoncity",
+    "view": "side",
+    "width": 128
+  },
+  "neoncity-platform": {
+    "file": "restored/neoncity-platform.png",
+    "hash": "cd1753473a800483c06f5c90c4f7194fce3e982b5e2ee25583ab34903ece701e",
+    "height": 64,
+    "license": "CC0-1.0",
+    "slot": "platform",
+    "sourcePack": "neoncity",
+    "view": "side",
+    "width": 256
+  },
+  "neoncity-side_background": {
+    "file": "restored/neoncity-side_background.png",
+    "hash": "f0c65f4a0dc15f90625e711bca5591e5b0a87a6cbacff0dc3360618934032ae7",
+    "height": 384,
+    "license": "CC0-1.0",
+    "slot": "side_background",
+    "sourcePack": "neoncity",
+    "view": "side",
+    "width": 768
   },
   "ninja-side": {
     "file": "ninja-side.png",
@@ -764,6 +864,86 @@
     "height": 192,
     "width": 192
   },
+  "ruins-arena_floor": {
+    "file": "restored/ruins-arena_floor.png",
+    "hash": "e022e685f196b1c6d48bfc0ad4f6b26cc3713c4ddc09581ebf37bdee645e0f16",
+    "height": 128,
+    "license": "CC0-1.0",
+    "slot": "arena_floor",
+    "sourcePack": "ruins",
+    "view": "top",
+    "width": 128
+  },
+  "ruins-cover": {
+    "file": "stone-cover.png",
+    "hash": "a43ab860092e445f63edc8e45d8c856949efbb23a49bac8c0db3a64681bee447",
+    "height": 128,
+    "license": "CC0-1.0",
+    "slot": "cover",
+    "sourcePack": "ruins",
+    "view": "top",
+    "width": 128
+  },
+  "ruins-floor": {
+    "file": "restored/ruins-floor.png",
+    "hash": "550516a888c2b583183c0f7a09cf5b03007b5e10694480afff05b8a5abe54e4c",
+    "height": 64,
+    "license": "CC0-1.0",
+    "slot": "floor",
+    "sourcePack": "ruins",
+    "view": "side",
+    "width": 128
+  },
+  "ruins-obstacle": {
+    "file": "restored/ruins-obstacle.png",
+    "hash": "8af4949ce31fe3dddd34011fc76f8c17e617286a2e0ce04e0fa8c916d1f9f8b1",
+    "height": 90,
+    "license": "CC0-1.0",
+    "slot": "obstacle",
+    "sourcePack": "ruins",
+    "view": "side",
+    "width": 90
+  },
+  "ruins-platform": {
+    "file": "restored/ruins-platform.png",
+    "hash": "b1675d5f94b61738510765473d0341e268fa53d655b2715d08b984131a16dbb9",
+    "height": 40,
+    "license": "CC0-1.0",
+    "slot": "platform",
+    "sourcePack": "ruins",
+    "view": "side",
+    "width": 128
+  },
+  "ruins-rim": {
+    "file": "restored/ruins-rim.png",
+    "hash": "22433ed16e85bb8293e6d1a94e6e62278c6c9cf9f5edd823c25770cf56051853",
+    "height": 24,
+    "license": "CC0-1.0",
+    "slot": "rim",
+    "sourcePack": "ruins",
+    "view": "top",
+    "width": 128
+  },
+  "ruins-side_background": {
+    "file": "restored/ruins-side_background.png",
+    "hash": "2efe7263f7dfccf81709d9439f67994d3f5a6a3f0de0f04feede1f2f71d63283",
+    "height": 640,
+    "license": "CC0-1.0",
+    "slot": "side_background",
+    "sourcePack": "ruins",
+    "view": "side",
+    "width": 1280
+  },
+  "ruins-surround": {
+    "file": "restored/ruins-surround.png",
+    "hash": "fc10e025d5f4dc3fc01237f864a46372f56e0d09d45994e3256665e81b81f946",
+    "height": 128,
+    "license": "CC0-1.0",
+    "slot": "surround",
+    "sourcePack": "ruins",
+    "view": "top",
+    "width": 128
+  },
   "sahel-arena": {
     "file": "sahel-arena.webp",
     "hash": "e0dde411509df32e810ce16ef2858804ae496cfc4727b6a06b2fa863016d4628",
@@ -811,6 +991,144 @@
     "hash": "e6872a4990affaf06ec8f04d9c90b02fcfa3571a86845beb8d0cc35b6d6d7e7e",
     "height": 300,
     "width": 480
+  },
+  "skeletal-mage-side": {
+    "file": "restored/skeletal-mage-side.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 136,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
+    "hash": "f2f3bed4d05a8c910548dbaa06b64dd7e53dd849f354eb0c7d3e6d43ecfa721c",
+    "height": 384,
+    "license": "CC0-1.0",
+    "slot": "actor",
+    "sourcePack": "skeletal-mage",
+    "view": "side",
+    "width": 952
+  },
+  "skeletal-rogue-side": {
+    "file": "restored/skeletal-rogue-side.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 120,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
+    "hash": "25fa809621438d4e622e8fc9c7fedb7938ef60e75fbe335836440ed0176c3572",
+    "height": 384,
+    "license": "CC0-1.0",
+    "slot": "actor",
+    "sourcePack": "skeletal-rogue",
+    "view": "side",
+    "width": 840
   },
   "skeleton-side": {
     "file": "skeleton-side.png",

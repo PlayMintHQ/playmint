@@ -1,3 +1,4 @@
+import {validateNativeActor} from '../assetPipeline/nativeAnimationLibrary.js';
 import records from './assets.json' with {type:'json'};
 import { enemySheetId, enemyTerms } from './enemyCatalog.js';
 
@@ -18,7 +19,7 @@ const cast48=new Set(['astronaut','alien','spider','traveler','kilnbeast','ninja
 export function framesFor(id){
   const entry=records[id];
   if(!entry)return null;
-  if(entry.frames)return entry.frames;
+  if(entry.frames)return entry.slot==='actor'?validateNativeActor(id,entry,entry.frames):entry.frames;
   if(entry.poseSet==='biped64')return robotFrames;
   return cast48.has(id.split('-')[0])?castFrames:null;
 }

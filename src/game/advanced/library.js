@@ -1,3 +1,6 @@
+import {planLibraryFirst} from '../assetPipeline/libraryFirstResolver.js';
+import {makeDecodedAssetCache} from '../assetPipeline/visualEngineLab.js';
+import {worldTheme,sourceSettings} from '../assetPipeline/unifiedSourceLibrary.js';
 import { actorSheetId,framesFor } from './actorLibrary.js';
 import { rooftopSlots, rooftopBriefSlots, rooftopMetadata } from './rooftop.js';
 import {readComponent} from './slotCache.js';
@@ -10,45 +13,34 @@ export function resolveArtSlots(b) {
   const w=b.environment;
   if (w==='rooftop' && b.view==='top') return rooftopBriefSlots(b);
   const enemy=actorSheetId(b.enemy,b.view,w,'enemy') || b.enemy+'-'+b.view;
-  return {
+  return planLibraryFirst(b,{
     background_far:b.view==='top'?w+'-arena':w+'-sky',
     ...(b.view==='top'?{cover:w==='sahel'?'sahel-cover':'stone-cover'}:{background_mid:w+'-mid',background_near:w+'-near',floor:w+'-floor',platform:w+'-ledge'}),
     player:actorSheetId(b.player,b.view,w,'player') || b.player+'-'+b.view, enemy,
     obstacle:b.mode==='runner'?enemy:w+'-obstacle',
     projectile:'pulse', collectible:b.collectible, mote:'mote'
-  };
+  });
 }
 
 // Content-addressed decoded-asset LRU from the Library First lab. Coalesce
 // concurrent slot reads (Runner enemy/obstacle) and retry a failed decode.
-const ready=new Map(), pending=new Map();
-let bytes=0;
-const budget=32*1024*1024;
-async function decode(record) {
-  const {src,source}=await readComponent(record,records);
-  const img=await loadImage(src);
-  if (img.naturalWidth!==record.width || img.naturalHeight!==record.height) throw Error('Invalid library texture: '+record.file);
-  const size=record.width*record.height*4;
-  if (size<=budget) {
-    while(ready.size && bytes+size>budget) {
-      const oldest=ready.keys().next().value;
-      bytes-=ready.get(oldest).size;
-      ready.delete(oldest);
-    }
-    ready.set(record.hash,{img,size}); bytes+=size;
-  }
-  return {image:img,source};
-}
+const decoded=makeDecodedAssetCache();
+const pending=new Map();
 async function resolveImage(record) {
-  const key=record.hash;
-  if (ready.has(key)) {
-    const row=ready.get(key); ready.delete(key);ready.set(key,row);
-    return {image:row.img,source:'cache'};
-  }
-  if (pending.has(key)) return {image:(await pending.get(key)).image,source:'in-flight'};
-  pending.set(key,decode(record));
-  try {return await pending.get(key);}
-  finally {pending.delete(key);}
+  const identity=record.hash;
+  if(pending.has(identity))return {image:(await pending.get(identity)).image,source:'in-flight'};
+  const load=async()=>{
+    let source='cache';
+    const image=await decoded.resolve(record,async()=>{
+      const result=await readComponent(record,records);
+      source=result.source;
+      return loadImage(result.src);
+    });
+    return {image,source};
+  };
+  pending.set(identity,load());
+  try{return await pending.get(identity);}
+  finally{pending.delete(identity);}
 }
 async function readLibrarySlots(ids,view,cancelToken) {
   const slots={},images={}, sources={cache:0,library:0,'in-flight':0};
@@ -59,7 +51,7 @@ async function readLibrarySlots(ids,view,cancelToken) {
     const animated=framesFor(id);
     images[slot]=image; sources[source]++;
     slots[slot]={id,hash:record.hash,width:record.width,height:record.height,source,
-      origin:CC0.has(id)?'external-cc0':'playmint',role:slot==='background_far'&&view==='top'?'ground':slot,
+      origin:CC0.has(id)||record.license==='CC0-1.0'?'external-cc0':'playmint',...(record.sourcePack?{sourcePack:record.sourcePack}: {}),role:slot==='background_far'&&view==='top'?'ground':slot,
       ...(animated?{frames:animated,facingVerified:true}:{})};
   }));
   return {slots,images,sources};
@@ -81,7 +73,7 @@ export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken
   const brief=await interpret(prompt,config.gameType);
   if(brief.missing.length) {
     const details=brief.missing.map(m=>m.role+' ('+m.subject+')').join(', ');
-    const compatible=Object.entries(resolveArtSlots(brief)).filter(([,id])=>Object.hasOwn(records,id));
+    const compatible=Object.entries(sourceSettings[brief.environment] && !sourceSettings[brief.environment].modes.includes(brief.mode)?{}:resolveArtSlots(brief)).filter(([,id])=>Object.hasOwn(records,id));
     throw Object.assign(Error('Missing compatible art: '+details+'. Your description is kept.'),{
       artMissing:true,jobs:missingArtJobs(brief),resolvedSlots:Object.fromEntries(compatible)
     });
@@ -91,11 +83,12 @@ export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken
   const art={revision:2,brief,sources};
   return {preloadedImages:images,assetMeta:{...(brief.environment==='rooftop'?rooftopMetadata:{}),advancedWorld:art,view:brief.view==='top'?'topdown':'side',
     artFamily:'pixel',tags:[brief.environment],visualProfile:'advanced',slots},
-    config:{...config,advancedLibraryRevision:2,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
+    config:{...config,advancedLibraryRevision:2,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:worldTheme(brief.environment),secondaryThemeKey:worldTheme(brief.environment),quickStartWorld:null}};
 }
 export function currentLibraryEntry(entry,brief) {
   const art=entry?.assetMeta?.advancedWorld;
   if (art?.revision!==2 || brief.missing.length || art.brief?.mode!==brief.mode) return false;
-  return Object.entries(resolveArtSlots(brief)).every(([slot,id])=>
+  const required=resolveArtSlots(brief);
+  return Object.keys(required).length===Object.keys(entry.assetMeta.slots || {}).length && Object.entries(required).every(([slot,id])=>
     entry.images?.[slot]?.size>0 && entry.assetMeta.slots?.[slot]?.hash===records[id]?.hash);
 }

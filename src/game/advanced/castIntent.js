@@ -31,7 +31,8 @@ function sourceRole(config,species){
 // remainder of a request or select another world.
 export function readCastInstruction(instruction,config){
   const text=normalize(instruction);
-  const entities=matches(text,vocabulary);
+  const mentions=matches(text,vocabulary);
+  const entities=mentions.filter(m=>!mentions.some(long=>long!==m && long.start<=m.start && long.end>=m.end && (long.start<m.start || long.end>m.end)));
   if(!entities.length || /\b(?:boss|world|monde|no|not|never|without|ne|pas|sans|sauf|except|instead of all)\b/.test(text))return null;
   const labels=matches(text,roles);
   const verbs=matches(text,{player:playerActions,enemy:enemyActions});
