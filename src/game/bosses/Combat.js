@@ -64,7 +64,7 @@ export default class ContextBossCombat {
 
   restoreTint() {
     if (!this.fighter.active) return;
-    if (this.phase === 'prepare') this.fighter.setTintFill(this.tuning.color);
+    if (this.phase === 'prepare' && !this.animatedCinderwing) this.fighter.setTintFill(this.tuning.color);
     else this.fighter.clearTint();
   }
 

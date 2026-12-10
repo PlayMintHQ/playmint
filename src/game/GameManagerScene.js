@@ -1,3 +1,4 @@
+import {preloadCinderwing} from './bosses/cinderwing.js';
 import {preloadEnemyEdit,applyEnemyEdit} from './advanced/enemyEdit.js';
 import { usesRooftopArt } from './advanced/rooftop.js';
 import { offlineArtPreview } from './advanced/environment.js';
@@ -40,6 +41,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // relative '#config=' replaceState.
     this.load.setPath('/');
     preloadEnemyEdit(this);
+    preloadCinderwing(this);
     const bossAsset=this.contextualBoss?.asset;
     if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossLoaderPath(bossAsset.url));
 
