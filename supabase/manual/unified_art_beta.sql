@@ -47,5 +47,45 @@ begin
 end $$;
 revoke all on function public.pm_art_hold(text,uuid,text,bigint,text,bigint,bigint),public.pm_art_settle(text,bigint) from public,anon,authenticated;
 grant execute on function public.pm_art_hold(text,uuid,text,bigint,text,bigint,bigint),public.pm_art_settle(text,bigint) to service_role;
+create table if not exists public.pm_art_lease (
+  id text primary key, owner uuid not null, expires timestamptz not null
+);
+alter table public.pm_art_lease enable row level security;
+revoke all on public.pm_art_lease from public,anon,authenticated;
+grant select,insert,update,delete on public.pm_art_lease to service_role;
+create or replace function public.pm_art_claim(k text, worker uuid)
+returns boolean language sql set search_path = '' as $$
+  with lease as (
+    insert into public.pm_art_lease(id,owner,expires) values(k,worker,now()+interval '6 minutes')
+    on conflict(id) do update set owner=excluded.owner,expires=excluded.expires
+      where public.pm_art_lease.expires<now() returning id
+  ) select exists(select from lease);
+$$;
+create or replace function public.pm_art_release(k text, worker uuid)
+returns void language sql set search_path = '' as $$
+  delete from public.pm_art_lease where id=k and owner=worker;
+$$;
+revoke all on function public.pm_art_claim(text,uuid),public.pm_art_release(text,uuid) from public,anon,authenticated;
+grant execute on function public.pm_art_claim(text,uuid),public.pm_art_release(text,uuid) to service_role;
+-- Search metadata only. Image bytes stay out of the planner and search index.
+create index if not exists pm_art_catalog_search on public.pm_art_catalog using gin
+ (to_tsvector('simple', coalesce(payload->>'subject','') || ' ' || coalesce(payload->>'world','') || ' ' || coalesce(payload->>'style','')))
+ where payload->>'origin'='generated';
+create or replace function public.pm_art_candidates(words text, game_mode text)
+returns table(asset jsonb) language sql stable set search_path = '' as $$
+  with query as (
+    select to_tsquery('simple',string_agg(quote_literal(t),' | ')) q
+    from unnest(tsvector_to_array(to_tsvector('simple',left(words,2400)))) t
+    where length(t)>2 and t not in ('with','the','and','une','avec','des','les','dans','edit')
+  ), candidates as (
+    select payload, to_tsvector('simple',coalesce(payload->>'subject','') || ' ' || coalesce(payload->>'world','') || ' ' || coalesce(payload->>'style','')) document
+    from public.pm_art_catalog where payload->>'origin'='generated' and payload->>'mode'=game_mode
+  )
+  select jsonb_build_object('id',payload->>'id','slot',payload->>'role','subject',payload->>'subject',
+    'world',payload->>'world','style',payload->>'style','mode',game_mode,'body',payload->>'body','rights',payload->'rights')
+  from candidates,query where document @@ q order by ts_rank(document,q) desc,payload->>'id' limit 12;
+$$;
+revoke all on function public.pm_art_candidates(text,text) from public,anon,authenticated;
+grant execute on function public.pm_art_candidates(text,text) to service_role;
 commit;
 

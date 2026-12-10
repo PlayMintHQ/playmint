@@ -123,21 +123,7 @@ export function interpretArt(prompt, mode) {
     atmosphere:text.search(night)>=0?'night':'ambient', missing};
 }
 
-// Handoff for a future explicitly approved targeted generation. All entries
-// are inert descriptions. The preview has no dispatch or billing credentials.
+// Provider choice is server-owned. Library consumers can report unresolved roles offline.
 export function missingArtJobs(brief) {
-  const jobs=[];
-  for(const {role,subject} of brief.missing) {
-    const base={role,subject,mode:brief.mode,view:brief.view,authorization:'required'};
-    if(role==='art-direction') {
-      jobs.push({...base,provider:'Gemini',action:'json',task:'interpret-brief',inputs:['prompt','semantic schema']});
-      continue;
-    }
-    const actor=role==='player'||role==='enemy';
-    jobs.push({...base,provider:'Cloudflare FLUX',action:'image',task:actor?'isolated actor reference':'missing '+role,
-      model:'@cf/black-forest-labs/flux-2-klein-4b',aspectRatio:role==='environment'?'16:9':'1:1',imageSize:'1K'});
-    if(actor) jobs.push({...base,provider:'PixelLab',task:'action clips',inputs:['approved reference','validated poses'],actions:brief.animations});
-    jobs.push({...base,provider:'Gemini',action:'json',task:'visual QA',inputs:['candidate image','expected brief']});
-  }
-  return jobs;
+  return brief.missing.map(({role,subject})=>({role,subject,mode:brief.mode,view:brief.view,authorization:'required'}));
 }

@@ -1,4 +1,4 @@
-import {offlineArtPreview} from '../game/advanced/environment.js';
+import {brokerEnabled,offlineArtPreview} from '../game/advanced/environment.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -142,7 +142,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
         </div>
 
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--pm-text-secondary)' }}>
-          {offlineArtPreview
+          {brokerEnabled ? 'Describe your edit. New artwork and changes to the world, boss or campaign restart the run.' : offlineArtPreview
             ? 'Describe a hero, enemy or gameplay change in your own words. Changing the world, boss or campaign restarts the run.'
             : 'Describe a change to the running game. Small changes apply live; bigger ones redraw or regenerate the world.'}
         </p>

@@ -1,8 +1,7 @@
-import {brokerEnabled} from './game/advanced/generatedArt.js';
 import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
-import {offlineArtPreview} from './game/advanced/environment.js';
+import {brokerEnabled,offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';

@@ -12,6 +12,9 @@ export function betaStorage(env) {
   }
   const rpc=(name,body)=>rest('rpc/'+name,{method:'POST',body:JSON.stringify(body)});
   return {
+    search:async(words,game_mode)=>(await rpc('pm_art_candidates',{words,game_mode})).map(row=>row.asset),
+    claim:(k,worker)=>rpc('pm_art_claim',{k,worker}),
+    release:(k,worker)=>rpc('pm_art_release',{k,worker}),
     get:async id=>(await rest('pm_art_catalog?id=eq.'+id+'&select=payload'))[0]?.payload,
     put:(id,payload)=>rest('pm_art_catalog?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,payload})}),
     reserve:async ({id,run,guest,ceiling,route})=>{

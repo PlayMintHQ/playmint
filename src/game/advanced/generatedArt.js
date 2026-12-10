@@ -6,7 +6,6 @@ import {worldTheme} from '../assetPipeline/unifiedSourceLibrary.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 import records from './assets.json' with {type:'json'};
 
-export const brokerEnabled=import.meta.env?.PLAYMINT_GENERATIVE_BETA===true;
 export const openArtKey=(mode,prompt)=>JSON.stringify(['generative-art',ART_REVISION,mode,prompt.trim().normalize('NFC')]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
 export function missingError(brief,message){
@@ -93,7 +92,14 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     for(const [index,job] of plan.assets.entries()){
       check(cancelToken);
       onProgress?.('[ART] Resolving and reviewing '+job.slot+'.',78+Math.round(index/plan.assets.length*17));
-      const {asset,source,calls:usage}=await request({action:'render',run,ticket:job.ticket},cancelToken);
+      const body={action:'render',run,ticket:job.ticket},deadline=Date.now()+360000;
+      let result=await request(body,cancelToken);
+      while(result.pending && Date.now()<deadline){
+        await new Promise(resolve=>setTimeout(resolve,2000));
+        check(cancelToken);result=await request(body,cancelToken);
+      }
+      if(result.pending)throw Error('Artwork is still being prepared by another creation.');
+      const {asset,source,calls:usage}=result;
       const {data,...meta}=asset,url='data:image/png;base64,'+data;
       if(!meta.rights?.length || !meta.qa?.usable || await blobHash(await (await fetch(url)).blob())!==meta.hash)throw Error('Artwork integrity check failed.');
       const image=await loadImage(url);

@@ -1,6 +1,7 @@
 // Adapt the contextual creator's exact-restore / per-slot / missing-art
 // routes to the Advanced runtime. Only the beta broker may dispatch providers.
-import {brokerEnabled,candidateSlots,composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
+import {brokerEnabled} from '../advanced/environment.js';
+import {candidateSlots,composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {resolveArtBrief} from '../advanced/semantics.js';
 import {resolveArtSlots,buildAdvancedLibrary,currentLibraryEntry} from '../advanced/library.js';
 import {worldTheme} from './unifiedSourceLibrary.js';
