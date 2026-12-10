@@ -1,5 +1,5 @@
 import { offlineArtPreview } from '../game/advanced/environment.js';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { normalizeRunnerPacing, generateProceduralLayout } from '../game/promptUtils';
 import { generateGameConfig } from '../game/geminiService';
@@ -176,6 +176,13 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const [terminalLogs, setTerminalLogs] = useState([]);
   const [progress, setProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState('');
+  const [artIssue,setArtIssue]=useState(null);
+  const issueRef=useRef(null);
+  const issueId=useId();
+  const visibleArtIssue=artIssue?.prompt===prompt && artIssue?.mode===selectedMode && visualProfile==='advanced' ? artIssue.message : '';
+  useEffect(()=>{
+    if(visibleArtIssue && transitionPhase==='idle')issueRef.current?.scrollIntoView({block:'nearest'});
+  },[visibleArtIssue,transitionPhase]);
   const [currentWorldIndex, setCurrentWorldIndex] = useState(0);
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('GEMINI_API_KEY') || '');
   // "Cache only" (persisted): hard no-image-spend mode — the cache ladder reuses
@@ -255,6 +262,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   // work again after abandoning a run instead of requiring a page refresh.
   const runTokenRef = useRef(null);
   const beginRun = () => {
+    setArtIssue(null);
     runTokenRef.current?.cancel();
     runTokenRef.current = createCancelToken();
     return runTokenRef.current;
@@ -320,6 +328,13 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3000);
+  };
+
+  const showCreationError = error => {
+    if(error.artMissing && offlineArtPreview && visualProfile==='advanced'){
+      setToastMessage('');
+      setArtIssue({prompt,mode:selectedMode,message:error.message});
+    }else showToast(error.message);
   };
 
   const getBackgroundStyle = (baseOpacity, depthScale, assetUrl) => {
@@ -506,7 +521,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
-        if (newConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showToast(err.artMissing ? err.message : 'Advanced artwork could not be loaded.');return;}
+        if (newConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showCreationError(err.artMissing ? err : new Error('Advanced artwork could not be loaded.'));return;}
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         setTransitionPhase('done');
         onGenerate('custom', toStaticThemeConfig(newConfig));
@@ -727,8 +742,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
-        if (err.artMissing || err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
-        if (overlayConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showToast(err.artMissing ? err.message : 'Advanced artwork could not be loaded.');return;}
+        if (err.artMissing || err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showCreationError(err); return; }
+        if (overlayConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showCreationError(err.artMissing ? err : new Error('Advanced artwork could not be loaded.'));return;}
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         if (overlayConfig) {
           failToStatic(
@@ -804,7 +819,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       });
     } catch (err) {
       metrics.mark('assets-failed');
-      if (err.artMissing || err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
+      if (err.artMissing || err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showCreationError(err); return; }
       console.error('[Compilation Error] Game generation or preloading failed:', err);
       if (generatedConfig?.visualProfile === 'advanced') {
         metrics.cancelRun();
@@ -1327,11 +1342,13 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                   {bootError && <p role="alert">{bootError}</p>}
                   <textarea
                     aria-label="Describe your game"
+                    aria-describedby={visibleArtIssue ? issueId : undefined}
                     rows={3}
                     value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
+                    onChange={(e) => {setArtIssue(null);setPrompt(e.target.value);}}
                     placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "e.g. 'city runner lava' or 'forest quest'"}
                   />
+                  {visibleArtIssue && <p ref={issueRef} id={issueId} role="alert" className="pm-art-issue">{visibleArtIssue}</p>}
                 {/* Game Mode Bubbles Selector */}
                 <div className="pm-screenzero-modes">
                   <div className="modes-header">
@@ -1682,6 +1699,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
           text-transform: uppercase;
         }
 
+        .pm-art-issue {margin:8px 0 0;padding:8px 12px;border-left:3px solid #ffc578;color:#ffdfaf;font-size:14px;line-height:1.45;overflow-wrap:anywhere;}
         .mode-bubbles-row {
           display: flex;
           gap: 6px;

@@ -9,8 +9,10 @@ import records from './assets.json' with {type:'json'};
 export const openArtKey=(mode,prompt)=>JSON.stringify(['generative-art',ART_REVISION,mode,prompt.trim().normalize('NFC')]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
 export function missingError(brief,message){
-  const subjects=brief.missing.map(m=>m.subject).join(', ').slice(0,200);
-  return Object.assign(Error('Missing compatible art'+(subjects?' for '+subjects:'')+'. '+message),{artMissing:true});
+  const requested=brief.missing.find(m=>!m.technical && m.subject!=='unspecified')?.subject || brief.prompt;
+  const subject=String(requested || '').trim();
+  const label=subject.length>72?subject.slice(0,69).trimEnd()+'…':subject;
+  return Object.assign(Error((label?'Missing compatible art: “'+label+'”. ':'Missing compatible art. ')+message),{artMissing:true});
 }
 export function candidateSlots(brief) {
   let ids;

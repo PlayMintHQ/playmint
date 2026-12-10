@@ -14,6 +14,7 @@ parser.add_argument("--chromium", default="/usr/bin/chromium")
 parser.add_argument("--mobile-only", action="store_true")
 parser.add_argument("--webgl", action="store_true")
 parser.add_argument("--market", action="store_true", help="Exercise the mobile city regression across modes and a warm paraphrase.")
+parser.add_argument("--cyborgs", action="store_true", help="Exercise cast-led guest prompts and unavailable art on mobile.")
 args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
 origin = args.url.rstrip("/")
@@ -35,6 +36,10 @@ if args.market:
     cases = []
     mobile = [(mode,city,"market-"+mode) for mode in ("runner","platformer","shooter")]
     mobile.append(("runner","Ville africaine avec des monstres","market-warm"))
+if args.cyborgs:
+    cases = []
+    mobile = [(mode,"Cyborg war","cyborg-"+mode) for mode in ("shooter","platformer","runner")]
+    mobile.append(("shooter","Guerre des cyborgs","cyborg-warm"))
 samples = []
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox"]+(["--enable-unsafe-swiftshader","--use-angle=swiftshader"] if args.webgl else ["--disable-webgl"]))
@@ -99,6 +104,17 @@ with sync_playwright() as pw:
                 assert row["enemyFrames"]>1 and row["playerFrames"]>1,row
                 if mode=="shooter":assert row["groundTexture"]=="dyn_bg_far",row
                 if name=="market-warm":assert row["run"]=="exact",row
+            if args.cyborgs:
+                view="top" if mode=="shooter" else "side"
+                assert row["slots"]["player"]=="cyborg-scout-"+view and row["slots"]["enemy"]=="cyborg-"+view,row
+                assert row["world"]==("rooftop" if mode=="shooter" else "neoncity"),row
+                assert row["foe"]==("dyn_obstacle" if mode=="runner" else "dyn_enemy"),row
+                assert row["enemyFrames"]>1 and row["playerFrames"]>1 and row["estUsd"]==0,row
+                if name=="cyborg-warm":assert row["run"]=="exact",row
+                if mode=="shooter":
+                    page.wait_for_function(f"{scene}.gameModeManager.activeMode.enemies.getChildren().some(e=>e.active && e.encounter?.weapon?.ranged)")
+                if name in ("cyborg-platformer","cyborg-shooter"):
+                    page.screenshot(path=str(args.out/(name+".jpg")),quality=89)
             if name in ("quest","runner","arena","forest","lava","market-platformer","market-shooter"):
                 # Capture a live frame before the unattended Runner reaches the player.
                 page.screenshot(path=str(args.out/(name+".jpg")),quality=89)
@@ -106,6 +122,22 @@ with sync_playwright() as pw:
             row.update(sample=name,touch=touch,bootMs=boot)
             samples.append(row)
             print(name,row["source"],boot,flush=True)
+        if args.cyborgs:
+            page.goto(origin+"/create?profile=advanced")
+            arena=page.locator(".mode-bubble.playable").filter(has_text="Shooter Arena")
+            if arena.get_attribute("aria-pressed")!="true":arena.tap()
+            prompt_box=page.get_by_role("textbox",name="Describe your game")
+            unavailable="Cyborg war in a submerged opal observatory"
+            prompt_box.fill(unavailable)
+            page.get_by_role("button",name="Generate",exact=True).tap()
+            issue=page.get_by_role("alert").filter(has_text="opal observatory")
+            issue.wait_for()
+            message=issue.inner_text()
+            assert "artwork" in message and "background_far" not in message and "compatible cover" not in message,message
+            assert prompt_box.input_value()==unavailable and not page.locator(".pm-toast").count()
+            assert prompt_box.get_attribute("aria-describedby")==issue.get_attribute("id")
+            prompt_box.fill("Cyborg war")
+            issue.wait_for(state="hidden")
         if not touch:
             page.goto(origin+"/create")
             page.locator(".mode-bubble.playable").filter(has_text="Action Quest").click()

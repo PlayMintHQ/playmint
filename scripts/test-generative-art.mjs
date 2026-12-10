@@ -21,6 +21,24 @@ const res={setHeader(){},status(code){this.code=code;return this;},json(v){this.
 await handler({method:'POST',headers:{},body:{}},res);assert.equal(res.code,403);
 for(const [text,gameMode] of [['Forest with spiders','runner'],['Ruines antiques avec des robots','shooter'],['A knight in a dungeon with crystals','platformer']])
   assert.ok(Object.values(candidateSlots(interpretArt(text,gameMode))).every(Boolean),text);
+for(const [text,gameMode,setting] of [
+  ['Cyborg war','shooter','rooftop'],['Guerre des cyborgs','platformer','neoncity'],
+  ['Cyborg war','runner','neoncity'],['Alien invasion','runner','space'],['Spider invasion','platformer','forest'],
+  ['Cyborg war in space','shooter','space']
+]){
+  const brief=interpretArt(text,gameMode),ids=candidateSlots(brief);
+  assert.deepEqual(brief.missing,[],text);
+  assert.equal(brief.environment,setting,text);
+  assert.ok(Object.values(ids).every(Boolean),text);
+  if(/cyborg/i.test(text)){
+    assert.equal(ids.player,'cyborg-scout-'+brief.view);assert.equal(ids.enemy,'cyborg-'+brief.view);
+  }
+}
+const openBrief=interpretArt('Cyborg war in a submerged opal observatory','shooter');
+assert.equal(openBrief.environment,null);
+assert.ok(openBrief.missing.some(m=>m.subject.includes('observatory')));
+const partial=candidateSlots(openBrief);
+assert.equal(partial.background_far,null);assert.equal(partial.player,'cyborg-scout-top');assert.equal(partial.enemy,'cyborg-top');
 assert.equal(acceptsLibraryArt('background_far',{hash:'ok',width:16,height:16},null,mode),false);
 const p=request(),dry=fixture({approved:false});
 await assert.rejects(dry.broker(p,guest),/budget/);assert.deepEqual(dry.log,[]);

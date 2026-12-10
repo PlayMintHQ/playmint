@@ -20,7 +20,7 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
   check();
   const ids=artEdit?{}:candidateSlots(brief);
   for(const [role,id] of Object.entries(ids)){
-    if(!id && !brief.missing.some(m=>m.role===role))brief.missing.push({role,subject:'compatible '+role+' artwork'});
+    if(!id && !brief.missing.some(m=>m.role===role))brief.missing.push({role,subject:'compatible '+role+' artwork',technical:true});
   }
   let key=hybridCacheKey(brief),game;
   if(!brief.missing.length){
@@ -36,7 +36,7 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
       }
       game.assetMeta.assetPlan={route:'library-composition',required,resolved:required.length,missing:[],imageCalls:0};
     }catch(error){
-      check();game=null;brief.missing.push({role:'quality',subject:error.message});
+      check();game=null;brief.missing.push({role:'quality',subject:error.message,technical:true});
     }
   }
   if(!game){
@@ -45,7 +45,7 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
     game=await restoreExact(key,brief,null,currentGeneratedEntry);
     if(game){check();return game;}
     if(!brokerEnabled || cacheOnly)throw missingError(brief,cacheOnly?'Cache only is enabled. Your description is kept.':
-      'New artwork requires provider authorization in this preview. Your description is kept.');
+      'New AI artwork is off in this preview. You can edit your description.');
     const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages,meta:config.assetMeta};
     game=await composeGenerated(config,brief,{onProgress,cancelToken,existing});
   }
