@@ -603,7 +603,7 @@ export default class PlatformerMode extends BaseMode {
       enemy.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => {
         // Red is the persistent "damaged" marker, not part of the flash.
-        if (enemy.active) enemy.setTint(0xff0000);
+        if (enemy.active) {if (this.scene.gameConfig.assetMeta?.advancedWorld) enemy.clearTint();else enemy.setTint(0xff0000);}
       });
     }
   }

@@ -207,3 +207,51 @@ def ground(world):
 if __name__=='__main__':
     for world in ('space','forest'):
         side(world);ground(world)
+
+def extremes(world):
+    ice=world=='ice'
+    rng=Random(81 if ice else 18)
+    yy,xx=np.mgrid[0:H,0:W]; y=yy/H;x=xx/W;n=noise(W,H,91)
+    top=np.array([9,30,62] if ice else [43,27,48])
+    bottom=np.array([146,205,213] if ice else [206,101,77])
+    rgb=top+(bottom-top)*y[:,:,None]**.85
+    if ice:
+        arc=.30+.15*np.sin(6*x+y)
+        ribbon=np.exp(-((y-arc)/.069)**2)*(.62+.32*np.sin(92*x+11*y))
+        rgb+=ribbon[:,:,None]*[46,121,73]
+    else:
+        smoke=np.exp(-((x-.65-.22*(.5-y))/.095)**2)*(n+.2)*np.minimum(1,y*4)
+        rgb+=smoke[:,:,None]*[86,44,32]
+    im=Image.fromarray(np.uint8(np.clip(rgb+(n[:,:,None]-.45)*22,0,255))).convert('RGBA');d=ImageDraw.Draw(im)
+    if ice:
+        d.ellipse((690,65,737,112),fill='#dce6d6')
+    else:
+        d.polygon([(431,371),(557,307),(629,205),(652,190),(681,199),(708,190),(765,264),(897,347)],fill='#674350')
+        for k in range(10):
+            x0=rng.randint(637,696);d.line([(x0,199),(x0-18,225),(x0-7,229),(x0-47,279)],fill='#dda07a',width=2)
+    ridge(d,rng,365,101,('#7893ae' if ice else '#854f54'),('#c4dce0' if ice else '#b3685c'))
+    ridge(d,rng,442,90,('#4b6986' if ice else '#593d4d'),('#889fb0' if ice else '#844d55'))
+    im.convert('RGB').save(ROOT/f'{world}-sky.webp',quality=93)
+    for layer in ('mid','near'):
+        im=Image.new('RGBA',(W,272));d=ImageDraw.Draw(im)
+        col=('#3e5873' if ice else '#503442') if layer=='mid' else ('#2e485b' if ice else '#322939')
+        lit=('#8cb2c3' if ice else '#80514f')
+        ridge(d,rng,227,39,col,lit)
+        for i in range(18):
+            spire(d,rng.randint(20,1002),235,rng.randint(22,109),col,lit)
+        im.save(ROOT/f'{world}-{layer}.png')
+    from PIL import ImageOps
+    for role in ('floor','ledge','obstacle','arena'):
+        ext='webp' if role=='arena' else 'png'
+        src=Image.open(ROOT/f'space-{role}.{ext}').convert('RGBA')
+        if role=='arena':
+            n=noise(768,768,333);yy,xx=np.mgrid[0:768,0:768]
+            fissure=np.abs(np.sin(xx/69+(n-.5)*8+yy/106))
+            stone=45+n*72+np.maximum(0,(.063-fissure)/.063)*64
+            src=Image.fromarray(np.uint8(stone)).convert('RGBA')
+        tone=ImageOps.colorize(src.convert('L'),black='#172e48' if ice else '#281f30',mid='#6997ac' if ice else '#874d4a',white='#efffff' if ice else '#ffba6f',midpoint=125)
+        tone.putalpha(src.getchannel('A'));tone.save(ROOT/f'{world}-{role}.{ext}')
+
+if __name__=='__main__':
+    for world in ('ice','lava'):
+        extremes(world)

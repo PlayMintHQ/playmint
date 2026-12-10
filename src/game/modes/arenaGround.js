@@ -64,7 +64,7 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    if (source === 'plate' && cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena'].includes(slots.background_far?.id)) {
+    if (source === 'plate' && cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena','ice-arena','lava-arena'].includes(slots.background_far?.id)) {
       // The offline plates contain only walkable material and flush markings.
       // Sample 64px for the cover palette and reuse the GPU texture at every stage.
       const src=scene.textures.get('dyn_bg_far').getSourceImage();

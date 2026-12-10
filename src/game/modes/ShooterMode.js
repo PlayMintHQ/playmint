@@ -804,6 +804,11 @@ export default class ShooterMode extends BaseMode {
       enemy._dying = true;
       if (enemy.body) enemy.body.enable = false;
 
+      if (scene.gameConfig.assetMeta?.advancedWorld && !isBoss && this.collectibles.countActive(true)<8) {
+        const pickup=this.collectibles.create(enemy.x,enemy.y,'dyn_collectible');
+        pickup.setScale(26/Math.max(1,pickup.height));
+        pickup.body.setAllowGravity(false);
+      }
       scene.fx?.enemyKilled(enemy, 100);
       scene.fx?.hitstop(60);
       if(isBoss)this.boss.finish();
@@ -816,7 +821,7 @@ export default class ShooterMode extends BaseMode {
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
-        if (enemy.active) enemy.setTint(0xff0000);
+        if (enemy.active) {if (scene.gameConfig.assetMeta?.advancedWorld) enemy.clearTint();else enemy.setTint(0xff0000);}
       });
     }
   }

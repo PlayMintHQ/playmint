@@ -6,7 +6,7 @@ const frames = {
   cols:6, rows:4, frameWidth:48, frameHeight:48, runFrameCount:6, idleFrameIndex:6, jumpFrameIndex:10,
   clips:{run:[0,1,2,3,4,5],idle:[6,7,8],jump:[9,10,11],attack:[12,13,14,15],walk:[16,17,18,19],hurt:[20,21]}
 };
-const CC0 = new Set(['knight-side','knight-top','coin','gem','stone-cover']);
+const CC0 = new Set(['knight-side','ranger-top','skeleton-side','skeleton-top','coin','gem','stone-cover']);
 export function resolveArtSlots(b) {
   const w=b.environment;
   return {
@@ -70,7 +70,7 @@ export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken
   const art={revision:1,brief,sources};
   return {preloadedImages:images,assetMeta:{advancedWorld:art,view:brief.view==='top'?'topdown':'side',
     artFamily:'pixel',tags:[brief.environment],visualProfile:'advanced',slots},
-    config:{...config,sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
+    config:{...config,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
 }
 export function currentLibraryEntry(entry,brief) {
   const art=entry?.assetMeta?.advancedWorld;

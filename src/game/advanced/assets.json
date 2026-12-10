@@ -2,265 +2,463 @@
   "alien-side": {
     "file": "alien-side.png",
     "hash": "b9cab59c84355e46b63c95f52d975c7249c9d7abfe77d6bed778f3540d4a3e73",
-    "width": 288,
-    "height": 192
+    "height": 192,
+    "width": 288
   },
   "alien-top": {
     "file": "alien-top.png",
     "hash": "30e9f16b6af931f9b629e92b671f12e65dc039ad3cd26ef86d444b09568ea953",
-    "width": 288,
-    "height": 192
+    "height": 192,
+    "width": 288
   },
   "astronaut-side": {
     "file": "astronaut-side.png",
     "hash": "529bf47ad4d7970c1860b22b3b4f6db463b510eae119e9ee512f2b35682ff42b",
-    "width": 288,
-    "height": 192
+    "height": 192,
+    "width": 288
   },
   "astronaut-top": {
     "file": "astronaut-top.png",
     "hash": "fdcbe1d72023d5315f161b8afc8df4f898c4c88fea8ec946bb146b285f97155d",
-    "width": 288,
-    "height": 192
+    "height": 192,
+    "width": 288
   },
   "coin": {
     "file": "coin.png",
     "hash": "44ab5236f26e2078d69d77ef83b49cab592884930fda1297eb705853b73c6542",
-    "width": 28,
-    "height": 28
+    "height": 28,
+    "width": 28
   },
   "forest-arena": {
     "file": "forest-arena.webp",
     "hash": "006d8ceb1bffa6f41c3223b0ea64ee4d77f77fbe04c5a4168249fa5118535637",
-    "width": 768,
-    "height": 768
+    "height": 768,
+    "width": 768
   },
   "forest-floor": {
     "file": "forest-floor.png",
     "hash": "915d874366cc93762da1610729f135eb5d130cc5571e8bdcf675924044a9cd29",
-    "width": 256,
-    "height": 80
+    "height": 80,
+    "width": 256
   },
   "forest-ledge": {
     "file": "forest-ledge.png",
     "hash": "79f9f3189b7749ddc7a7e37d404c0096b14d3d9827a144b023471b442478e54f",
-    "width": 256,
-    "height": 31
+    "height": 31,
+    "width": 256
   },
   "forest-mid": {
     "file": "forest-mid.png",
     "hash": "d3fcdbcc56aa525dd93b52de1b90323149c04bcf557e631c53fe058190becc46",
-    "width": 1024,
-    "height": 272
+    "height": 272,
+    "width": 1024
   },
   "forest-near": {
     "file": "forest-near.png",
     "hash": "e3ab3d2e943d882dd08fe90bcbfc948e1df169117ca135515e7722d206333bf5",
-    "width": 1024,
-    "height": 272
+    "height": 272,
+    "width": 1024
   },
   "forest-obstacle": {
     "file": "forest-obstacle.png",
     "hash": "2ce3976311523d782eb3f66705e0ed7e6f92d3d6327269e719b276a6df8e4501",
-    "width": 56,
-    "height": 48
+    "height": 48,
+    "width": 56
   },
   "forest-sky": {
     "file": "forest-sky.webp",
     "hash": "286662e9ede34c2a7c06baf2f4e4f51f7e779c0a9b6d24efe03b851166170e56",
-    "width": 1024,
-    "height": 576
+    "height": 576,
+    "width": 1024
   },
   "gem": {
     "file": "gem.png",
     "hash": "cacc4323f4e3dbf64274fa60ddefea4e6cf18338a2b74ba826d28190de04b5e0",
-    "width": 28,
-    "height": 28
+    "height": 28,
+    "width": 28
+  },
+  "ice-arena": {
+    "file": "ice-arena.webp",
+    "hash": "7334f1274b3522ac557bfc5d892ed9c4331b78d91f0d76e9088968179cd8236b",
+    "height": 768,
+    "width": 768
+  },
+  "ice-floor": {
+    "file": "ice-floor.png",
+    "hash": "a4c2a5f87e5881ff7e60a14bd3a992546a0c32817bf873b36f38c1f12760cfa9",
+    "height": 80,
+    "width": 256
+  },
+  "ice-ledge": {
+    "file": "ice-ledge.png",
+    "hash": "de267f4a2d2cb27c246ea372aeb00a366df471288cea42318ce3737a5098c5f5",
+    "height": 31,
+    "width": 256
+  },
+  "ice-mid": {
+    "file": "ice-mid.png",
+    "hash": "7fe84e4a22059a8a77ba3e68a3215d78b6420b09a0893325137992d013165234",
+    "height": 272,
+    "width": 1024
+  },
+  "ice-near": {
+    "file": "ice-near.png",
+    "hash": "b4935f160042e75247d43c8e8d67a8b8e026d51869127b1c0cf7db3d9f2cb45d",
+    "height": 272,
+    "width": 1024
+  },
+  "ice-obstacle": {
+    "file": "ice-obstacle.png",
+    "hash": "fae49ec8ccc378e4c593146e1ea715da9fadaa250093c6d7c48168d2f4d36d70",
+    "height": 48,
+    "width": 56
+  },
+  "ice-sky": {
+    "file": "ice-sky.webp",
+    "hash": "294dbd87019c228c3f5b8f7fde8c46cb4a554c48a2287f34739e9a5f84e0e7e0",
+    "height": 576,
+    "width": 1024
   },
   "knight-side": {
     "file": "knight-side.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 96,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
     "hash": "6c4ea93a20160923e5d7ffe3a120883989a0be9bd6134c3ca6842f35b2474cc3",
-    "width": 672,
     "height": 384,
-    "frames": {
-      "frameWidth": 96,
-      "frameHeight": 96,
-      "cols": 7,
-      "rows": 4,
-      "clips": {
-        "run": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5
-        ],
-        "idle": [
-          6,
-          7,
-          8
-        ],
-        "jump": [
-          9,
-          10,
-          11
-        ],
-        "attack": [
-          12,
-          13,
-          14,
-          15
-        ],
-        "walk": [
-          16,
-          17,
-          18
-        ],
-        "hurt": [
-          19,
-          20,
-          21
-        ],
-        "death": [
-          22,
-          23,
-          24,
-          25
-        ]
-      },
-      "runFrameCount": 6,
-      "idleFrameIndex": 6,
-      "jumpFrameIndex": 10
-    }
+    "width": 672
   },
-  "knight-top": {
-    "file": "knight-top.png",
-    "hash": "134a8149f8dcee3555c703cbecd3bac5410653d058f0f86c502c5b8dcff791c7",
-    "width": 672,
-    "height": 384,
-    "frames": {
-      "frameWidth": 96,
-      "frameHeight": 96,
-      "cols": 7,
-      "rows": 4,
-      "clips": {
-        "run": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5
-        ],
-        "idle": [
-          6,
-          7,
-          8
-        ],
-        "jump": [
-          9,
-          10,
-          11
-        ],
-        "attack": [
-          12,
-          13,
-          14,
-          15
-        ],
-        "walk": [
-          16,
-          17,
-          18
-        ],
-        "hurt": [
-          19,
-          20,
-          21
-        ],
-        "death": [
-          22,
-          23,
-          24,
-          25
-        ]
-      },
-      "runFrameCount": 6,
-      "idleFrameIndex": 6,
-      "jumpFrameIndex": 10
-    }
+  "lava-arena": {
+    "file": "lava-arena.webp",
+    "hash": "342966691dc32828625660ec43c54cce8d554652b4f49f25ffe3666a9d10f303",
+    "height": 768,
+    "width": 768
+  },
+  "lava-floor": {
+    "file": "lava-floor.png",
+    "hash": "4ce0107a9c048e0acf3445d0c9465655668f51fda43c651dc9acfb265c709d5c",
+    "height": 80,
+    "width": 256
+  },
+  "lava-ledge": {
+    "file": "lava-ledge.png",
+    "hash": "e1173a00bee5a717ed9eb80de292fa2ac79b267f427e325dcc3f023e2027ef42",
+    "height": 31,
+    "width": 256
+  },
+  "lava-mid": {
+    "file": "lava-mid.png",
+    "hash": "c9ba4a1b2ad371ace78b192edf66c2ab46c392ac2e33cd8169daf411ea3fa6ad",
+    "height": 272,
+    "width": 1024
+  },
+  "lava-near": {
+    "file": "lava-near.png",
+    "hash": "939ec2edda2186a33cb7860be5dc12fc7a59cdfe82e7344695e1fe108146bf0a",
+    "height": 272,
+    "width": 1024
+  },
+  "lava-obstacle": {
+    "file": "lava-obstacle.png",
+    "hash": "48403beef15067501a56e08dfd212b6c0bf29a760da7b4c79d56230e8d3946aa",
+    "height": 48,
+    "width": 56
+  },
+  "lava-sky": {
+    "file": "lava-sky.webp",
+    "hash": "15333a6a28bf42fd9c8c6e06ae2f5f5f5dd5c195fd382a161ed38aef12f0a09e",
+    "height": 576,
+    "width": 1024
   },
   "mote": {
     "file": "mote.png",
     "hash": "ae06f6a409d87a6977859d5fbd190ba686746a97de5891fcc1b8955f0a5fd9d6",
-    "width": 9,
-    "height": 9
+    "height": 9,
+    "width": 9
   },
   "pulse": {
     "file": "pulse.png",
     "hash": "4b79cb60c3f6968079181424e7bc3e3b81764f2aeb6ae5b3ee69d1e8f4049a0d",
-    "width": 34,
-    "height": 14
+    "height": 14,
+    "width": 34
+  },
+  "ranger-top": {
+    "file": "ranger-top.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 96,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
+    "hash": "134a8149f8dcee3555c703cbecd3bac5410653d058f0f86c502c5b8dcff791c7",
+    "height": 384,
+    "width": 672
+  },
+  "skeleton-side": {
+    "file": "skeleton-side.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 96,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
+    "hash": "f48db6ed75f6538e9574c5e46c1a02b77a6023a4ffca9458b1e01792f5ad3ae8",
+    "height": 384,
+    "width": 672
+  },
+  "skeleton-top": {
+    "file": "skeleton-top.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 96,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
+    "hash": "cb766e770782bf66ef666f822868b79c23e1ab9c8594b214a0de9f1a53abe7fb",
+    "height": 384,
+    "width": 672
   },
   "space-arena": {
     "file": "space-arena.webp",
     "hash": "70678d4e29bedb4a284e7b0e363c86cf5652848b02d8641be3bf790dc1f09eaa",
-    "width": 768,
-    "height": 768
+    "height": 768,
+    "width": 768
   },
   "space-floor": {
     "file": "space-floor.png",
     "hash": "1735506965ef93155f6f69a5fa5c33a3d2a725869d1b85a644912b8ecb5c7fbc",
-    "width": 256,
-    "height": 80
+    "height": 80,
+    "width": 256
   },
   "space-ledge": {
     "file": "space-ledge.png",
     "hash": "163ab621caa8b3b7b56f20de986c280e6d239eec9c63c61ed82b0da541cd0f27",
-    "width": 256,
-    "height": 31
+    "height": 31,
+    "width": 256
   },
   "space-mid": {
     "file": "space-mid.png",
     "hash": "b2665770eaec4fb10432ac8985004309dbe84e7b65b4c1484fe35d43706c3357",
-    "width": 1024,
-    "height": 272
+    "height": 272,
+    "width": 1024
   },
   "space-near": {
     "file": "space-near.png",
     "hash": "fc57f446b00ab729bfd65ef93082cd1e187f85a11546d0ecca35a92180ff2f6d",
-    "width": 1024,
-    "height": 272
+    "height": 272,
+    "width": 1024
   },
   "space-obstacle": {
     "file": "space-obstacle.png",
     "hash": "0f1948167a51aa583d59200dacfceea9ac1f0ea9c4fa29974b0592691a2d8780",
-    "width": 56,
-    "height": 48
+    "height": 48,
+    "width": 56
   },
   "space-sky": {
     "file": "space-sky.webp",
     "hash": "f472111247b9efab35cb96529562349b445e48b18031e7354e68c5c24d039d80",
-    "width": 1024,
-    "height": 576
+    "height": 576,
+    "width": 1024
   },
   "spider-side": {
     "file": "spider-side.png",
     "hash": "a4fa3f99aa65d53c30b4d6d85000cf48939889a0a69079da4014807651edef40",
-    "width": 288,
-    "height": 192
+    "height": 192,
+    "width": 288
   },
   "spider-top": {
     "file": "spider-top.png",
     "hash": "888d3f7c848a722bd53a4830498126d963311ce8ac7f1c870a5d87cb8b2acc6d",
-    "width": 288,
-    "height": 192
+    "height": 192,
+    "width": 288
   },
   "stone-cover": {
     "file": "stone-cover.png",
     "hash": "a43ab860092e445f63edc8e45d8c856949efbb23a49bac8c0db3a64681bee447",
-    "width": 128,
-    "height": 128
+    "height": 128,
+    "width": 128
   }
 }
