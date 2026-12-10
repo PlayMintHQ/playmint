@@ -4,6 +4,20 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Études graphiques 16 bits
+
+Depuis `58b93f8`, trois assemblages explorent les sprites natifs du catalogue expérimental `native-mist-forest-v1` en 256 × 224 pixels. Ce sont des études de direction artistique. Le jeu reste à la version jouable décrite ci-dessous. [Huit pièces sources](etudes-16bits/huit-extraits.png) · [Trois assemblages](etudes-16bits/trois-assemblages.png) · [Attaque animée](etudes-16bits/attaque-du-dragon.webp)
+
+Les couches forestières et les monstres viennent de *Sideview Fantasy Patreon Collection* d’Ansimuz. Les graphismes en vue de dessus viennent de *Tiny RPG Forest* du même auteur. Le samouraï est attribué à DezrasDragons et Jason-Em. Le coffre est un dessin de PlayMint. Ces ressources proviennent du catalogue natif de la branche graphique, distinct de la collection de 1,4 million de petits sprites. La prévisualisation d’archive a fourni 54 PNG dont les empreintes correspondent au manifeste. Les 17 retenus pour ces assemblages sont inclus avec leurs empreintes, leurs découpages et les crédits. [Sources retenues](etudes-16bits/sources.zip) · [Registre du dépôt](https://github.com/PlayMintHQ/playmint/blob/859b42a34d4cccf740a597bc82fc943f797747c8/scripts/import_native_pixel_sources.py)
+
+| Étude | Pièces du catalogue | Travail de composition |
+| --- | --- | --- |
+| [Le gué des brumes](etudes-16bits/gue-des-brumes.png) | Forêt à brume, terrain moussu, samouraï, lézard, serpent et gemmes | Pont suspendu, rives, reflets, placement des acteurs. |
+| [La porte des braises](etudes-16bits/porte-des-braises.png) | Route forestière, coffre, samouraï et dragon | Palette nocturne de la forêt, lune, porte de pierre et torches. Le souffle est présent dans les poses originales du dragon. |
+| [Le sanctuaire d’ambre](etudes-16bits/sanctuaire-ambre.png) | Sol ocre, stèle, arbres, rochers, souche et deux acteurs directionnels | Clairière, sentier, ruisseau et ordre d’affichage des sprites. |
+
+`python3 scripts/build-snes-studies.py` reproduit les images hors ligne avec Pillow et les polices DejaVu Sans. Le script vérifie les empreintes du ZIP avant composition. Les PNG individuels conservent chaque pixel de la scène en blocs de 3 × 3. La séquence animée montre neuf images composées à partir des poses d’attaque. Aucun appel IA. Pour retrouver le commit de livraison, utiliser `git log -1 -- scripts/build-snes-studies.py`.
+
 ## Diorama boréal jouable
 
 Ce lot repart de `03f362c`. Retrouver son commit avec `git log -1 -- docs/bogdan-optimisations/diorama-boreal.mp4`. La prévisualisation de branche ouvre directement le nouveau décor à `/#quest=boreal`. Depuis l’accueil, sélectionner **Action Quest**, choisir **Diorama boréal** dans **Décor d’Action Quest**, puis lancer **Generate**. Le choix manuel utilise les images embarquées et le prompt continue de définir le gameplay. Auto conserve le parcours habituel.
