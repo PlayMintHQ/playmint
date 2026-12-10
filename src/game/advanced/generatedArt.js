@@ -26,7 +26,9 @@ export function candidateSlots(brief) {
   if(brief.missing.some(m=>m.role==='environment') || !brief.environment){
     for(const slot of [...brief.layers,...brief.terrain,'obstacle'])slots[slot]=null;
     // Unspecified actors in a novel world need casting by the art director.
-    if(!brief.environment){slots.player=null;slots.enemy=null;}
+    if(!brief.environment){
+      for(const role of ['player','enemy'])if(!brief.namedCast?.[role])slots[role]=null;
+    }
   }
   for(const {role} of brief.missing){
     if(['player','enemy','collectible'].includes(role))slots[role]=null;

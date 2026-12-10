@@ -1,3 +1,5 @@
+import {actorSheetId} from './actorLibrary.js';
+
 // The built-in fallback for this authored Quick Start. An existing art entry
 // (including a shared one waiting for restore) owns its own textures.
 export function needsRooftopArt(config) {
@@ -21,7 +23,7 @@ export function rooftopBriefSlots(brief) {
   const named = {drone:slots.enemy,tank:heavy,robot:'rooftop-robot'};
   return {
     ...slots,
-    player:brief.player==='robot' ? slots.player : named[brief.player] || brief.player+'-top',
+    player:actorSheetId(brief.player,'top','rooftop','player') || named[brief.player] || brief.player+'-top',
     enemy:named[brief.enemy] || brief.enemy+'-top',
     collectible:brief.collectible, mote:'mote'
   };

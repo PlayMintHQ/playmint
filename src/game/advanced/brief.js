@@ -39,6 +39,27 @@ const modes = {
 };
 // Only framing words and engine mechanics with their own parser are removable.
 const grammar = /\b(?:a|an|the|of|and|in|on|with|as|at|through|my|create|make|game|worlds?|explores?|exploring|crosses|crossing|fights?|fighting|against|collects?|traverse|affronte|combattre|contre|ramasse|un|une|le|la|les|des|de|du|d|l|en|sur|dans|avec|et|au|aux|monde[s]?|jeu|hero|heroes|heros|player|joueur|enemies|enemy|ennemi[s]?|encounter|collect|collecter|ramasser|incarner|incarne|comme|collecting|play|jouer|action quest|shooter arena|runner|platformer|levels?|niveaux?|hearts?|coeurs?|finite|endless|fast|slow|rapide|lent|two|three|one|deux|trois|\d+)\b/g;
+// A cast-led prompt leaves the venue to the director. Use only a compatible
+// camera and retain every additional, unbound word for the generative route.
+const castingWorlds={
+  cyborg:['neoncity','rooftop'],robot:['neoncity','rooftop'],ninja:['neoncity','rooftop'],
+  alien:['space','space'],astronaut:['space','space'],knight:['ruins','ruins'],
+  skeleton:['ruins','ruins'],'skeletal-mage':['dungeon',null],'skeletal-rogue':['dungeon',null],
+  spider:['forest','forest'],ranger:['forest','forest'],traveler:['sahel','sahel'],kilnbeast:['sahel','sahel'],
+  drone:[null,'rooftop'],tank:[null,'rooftop']
+};
+const conflictWords=/\b(?:wars?|battles?|invasions?|uprisings?|guerres?|batailles?|soulevements?)\b/g;
+const night=/\b(?:night|nighttime|nuit|nocturne)\b/g;
+function settingForCast(text,mode){
+  const names=extract(text,rooftopActors);
+  if(!names.length)return null;
+  let remainder=text;
+  for(const pattern of [...Object.values(rooftopActors),...Object.values(objects),night,grammar,conflictWords,genericCreature])
+    remainder=remainder.replace(pattern,' ');
+  if(/[\p{L}\p{N}]/u.test(remainder))return null;
+  const settings=new Set(names.map(name=>castingWorlds[name]?.[mode==='shooter'?1:0]));
+  return settings.size===1?[...settings][0]:null;
+}
 function extract(text, terms) {
   return Object.entries(terms).filter(([,pattern]) => text.search(pattern) >= 0).map(([key]) => key);
 }
@@ -51,14 +72,17 @@ export function interpretArt(prompt, mode) {
   const environments=[...source.settings,...extract(source.remainder,worlds)];
   const items=extract(castText,objects);
   const explicit=explicitActorSubjects(castText,mode);
-  const world = environments.length === 1 ? environments[0] : null;
+  const inferredWorld=environments.length===0?settingForCast(source.remainder,mode):null;
+  const world = environments.length === 1 ? environments[0] : inferredWorld;
   const actorTerms = world === 'rooftop' ? rooftopActors : actors;
   const compound=/\b(?:skeletal (mage|rogue)s?|skeleton (mage|rogue)s?|mages? squelettes?|voleurs? squelettes?)\b/g;
   const cast=extract(castText,actorTerms).filter(id=>id!=='skeleton'||castText.replace(compound,' ').search(actorTerms.skeleton)>=0);
   const format=modes[mode];
   const hero = cast.filter(x => ['astronaut','knight','ranger','traveler'].includes(x));
   const creatures = cast.filter(x => Object.hasOwn(enemyTerms,x) || x==='drone' || x==='tank');
-  const night = /\b(night|nighttime|nuit|nocturne)\b/g;
+  const conflict=cast.length>0 && castText.search(conflictWords)>=0;
+  const cyborgFactions=conflict && cast.length===1 && cast[0]==='cyborg' &&
+    !/\b(?:enemy|enemies|against|contre|with|avec|ennemis?|as|comme|incarn(?:e|er))\b/.test(castText);
   const missing = [];
   if(source.scenery.length && format.view!=='side')missing.push({role:'scenery',subject:'pine trees from above'});
   if(source.exitConflict || source.exit && mode!=='platformer')missing.push({role:'exit',subject:'requested exit for '+mode});
@@ -79,7 +103,7 @@ export function interpretArt(prompt, mode) {
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
   const rivals=creatures.filter(c=>c!==controlled);
   const defaultPlayer={ruins:format.view==='top'?'ranger':'knight',dungeon:'knight',neoncity:'robot',frostwood:'knight',rooftop:'robot',sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
-  const player=controlled || hero[0] || defaultPlayer[world] || 'astronaut';
+  const player=controlled || hero[0] || (cyborgFactions?'cyborg':null) || defaultPlayer[world] || 'astronaut';
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
   if (items.length > 1) missing.push({role:'collectible',subject:items.join(' + ')});
@@ -87,7 +111,7 @@ export function interpretArt(prompt, mode) {
     const verified=planBoss({gameType:mode,themeKey:world,sourcePrompt:text,progression:{levels:3}})?.verified;
     if (verified?.id!==boss.id) missing.push({role:'boss',subject:boss.label});
   }
-  let rest = source.remainder;
+  let rest = conflict ? source.remainder.replace(conflictWords,' ') : source.remainder;
   if (mode === 'shooter') {
     // The director owns these mechanics. A named species or visual qualifier
     // after a mechanic still goes through the ordinary missing-art checks.
@@ -108,15 +132,16 @@ export function interpretArt(prompt, mode) {
       :unknownTerrain.test(subject)?'terrain':'art-direction';
     missing.push({role,subject});
   }
-  if (!environments.length && !missing.some(m=>m.role==='environment')) {
+  if (!world && !environments.length && !missing.some(m=>m.role==='environment')) {
     const direction=missing.find(m=>m.role==='art-direction');
     if(direction)direction.role='environment';
     else missing.unshift({role:'environment',subject:'unspecified'});
   }
-  const enemy=rivals[0] || sourceSettings[world]?.enemy || defaultFoes[world];
+  const enemy=rivals[0] || (cyborgFactions?'cyborg':null) || sourceSettings[world]?.enemy || defaultFoes[world];
   if(format.view==='top' && [player,enemy].some(id=>id==='skeletal-mage'||id==='skeletal-rogue'))
     missing.push({role:'actor',subject:'skeletal mage and rogue are available in side view'});
   return {version:1, prompt, mode, view:format.view, environment:world, player, enemy,
+    namedCast:{player:!!(controlled || hero[0] || cyborgFactions),enemy:!!(rivals[0] || cyborgFactions)},
     ...(source.scenery.length?{scenery:source.scenery}:{}),...(source.exit?{exit:source.exit}:{}),
     terrain:format.terrain,...(source.terrain?{terrainOverride:source.terrain}:{}), layers:format.layers, obstacle:mode==='runner'?enemy:world+'-obstacle',
     collectible:items[0] || 'coin', animations:['idle','run','walk','attack','jump','hurt'],

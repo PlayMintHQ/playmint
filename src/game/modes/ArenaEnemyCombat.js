@@ -36,7 +36,7 @@ export default class ArenaEnemyCombat {
 
   arm(enemy, asset, index) {
     const weapon = asset === 'rooftop-tank' ? tank
-      : ['rooftop-drone','rooftop-robot','alien-top'].includes(asset) ? drone : melee;
+      : ['rooftop-drone','rooftop-robot','alien-top','cyborg-top'].includes(asset) ? drone : melee;
     enemy.encounter = { weapon, wait:650 + index % 4 * 210, aim:null };
   }
 

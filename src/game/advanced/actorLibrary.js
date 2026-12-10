@@ -25,6 +25,7 @@ export function framesFor(id){
 }
 
 export function actorSheetId(species,view,world,role){
+  if(species==='cyborg' && role==='player')return 'cyborg-scout-'+view;
   if(view==='top' && world==='rooftop' && species==='robot' && role==='player')return 'rooftop-player';
   if(species==='drone' || species==='tank')return view==='top' && world==='rooftop'?'rooftop-'+species:null;
   if(!Object.hasOwn(actorTerms,species))return null;

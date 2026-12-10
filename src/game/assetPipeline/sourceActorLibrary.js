@@ -5,7 +5,7 @@ const aliases={
  dragon:['dragon'],adventurer:['gothic adventurer','aventurier gothique'],
  hound:['hell hound','hellhound','chien infernal'],ghost:['ghost','fantome'],
  demon:['demon'],cat:['cat','chat'],alien:['alien','extraterrestrial','extraterrestre'],
- robot:['robot','android','androide'],knight:['knight','chevalier'],mage:['mage','wizard','sorcier'],
+ cyborg:['cyborg','bionic soldier','soldat bionique'],robot:['robot','android','androide'],knight:['knight','chevalier'],mage:['mage','wizard','sorcier'],
  spider:['spider','araignee'],ninja:['ninja'],wolf:['wolf','loup'],pirate:['pirate']
 };
 const identify=text=>Object.keys(aliases).filter(k=>aliases[k].some(a=>new RegExp('(?:^| )'+a+'s?(?: |$)').test(norm(text))));

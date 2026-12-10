@@ -1,6 +1,7 @@
 """Paint articulated biped sentries for the side and overhead library slots."""
 import hashlib
 import json
+import sys
 from math import cos, sin, tau
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -20,14 +21,20 @@ PALETTES = {
     'lava': ('#8d7475','#584957','#c69b81','#a65244','#ffe083'),
     'neutral': ('#a2aeb3','#586577','#dfe1c8','#527985','#a4f6e1')
 }
+# Allied scouts wear a cyan field jacket; opposing breachers have a copper shoulder shroud.
+FACTIONS = {
+    'scout': ('#62888f','#324359','#d2ede6','#157a81','#8affeb'),
+    'breacher': ('#b46757','#593a46','#f7be96','#99434a','#ffb54d'),
+}
 CLIPS = [('run',6),('idle',3),('jump',3),('attack',4),('walk',4),('hurt',2)]
 SIZE = 64
 
 
-def paint(world, view, action, i, count):
+def paint(world, view, action, i, count, faction=None):
     im = Image.new('RGBA',(SIZE,SIZE))
     d = ImageDraw.Draw(im)
-    shell,shade,edge,enamel,lamp=PALETTES[world]
+    shell,shade,edge,enamel,lamp=FACTIONS[faction] if faction else PALETTES[world]
+    skin,lit,hair=('#b77655','#f1b58a','#242a3b') if faction=='scout' else ('#965d49','#dca57e','#462d39')
     t=i/count
     gait=sin(t*tau) if action in ('walk','run') else 0
     lift=cos(t*tau) if action in ('walk','run') else 0
@@ -35,6 +42,10 @@ def paint(world, view, action, i, count):
     extend=(-3,-5,9,4)[i] if action=='attack' else 0
     lean=-3 if action=='hurt' else round(extend*.36)
 
+    if faction and action=='hurt':
+        lean=-4+3*i
+    if faction and action=='jump':
+        bob-=2*i
     def line(points,color,width=1):
         d.line([(round(x),round(y)) for x,y in points],color,width,joint='curve')
     def plate(points,color,highlight=edge):
@@ -66,9 +77,23 @@ def paint(world, view, action, i, count):
         plate([(16,25),(22,24),(24,38),(18,39),(14,36)],enamel)
         for k in (0,3,6):line([(17,28+k),(21,27+k)],edge)
         x=32+lean
-        plate([(x-6,29),(x-4,25),(x+3,23),(x+9,27),(x+11,34),(x+6,38),(x-3,38),(x-7,35)],shell)
-        line([(x+7,27),(x+9,31),(x+9,35)],INK,3)
-        line([(x+8,29),(x+9,34)],lamp,2)
+        if faction:
+            # Exposed scalp, ear and nose, a unilateral implant, and an arm-mounted emitter.
+            h=32+round(gait)+bob
+            plate([(x-8,h-5),(x-4,h-9),(x+3,h-9),(x+8,h-5),(x+10,h),(x+8,h+5),(x+2,h+8),(x-6,h+6)],skin,lit)
+            plate([(x-9,h-4),(x-6,h-9),(x,h-11),(x+6,h-7),(x+1,h-4),(x-2,h+1),(x-7,h+3)],hair,shade)
+            plate([(x-5,h+2),(x+2,h+4),(x+7,h+2),(x+8,h+5),(x,h+8),(x-6,h+5)],STEEL)
+            line([(x-4,h+4),(x+1,h+6),(x+6,h+4)],lamp,2)
+            line([(x+7,h-3),(x+9,h-1)],lit,2)
+            reach=round(extend*.75+gait*2)
+            plate([(38+reach,44),(48+reach,44),(51+reach,47),(50+reach,50),(37+reach,50)],shade)
+            line([(42+reach,46),(49+reach,46)],lamp,2)
+            if faction=='breacher':
+                plate([(23,16),(25,9),(30,12),(37,10),(40,15),(35,18)],enamel)
+        else:
+            plate([(x-6,29),(x-4,25),(x+3,23),(x+9,27),(x+11,34),(x+6,38),(x-3,38),(x-7,35)],shell)
+            line([(x+7,27),(x+9,31),(x+9,35)],INK,3)
+            line([(x+8,29),(x+9,34)],lamp,2)
         if world=='sahel':
             plate([(27,22),(25,18),(20,13),(19,17),(22,23)],enamel)
             line([(20,15),(24,20)],edge)
@@ -113,15 +138,27 @@ def paint(world, view, action, i, count):
         for k in range(2):shape([(-9-k*4,25),(-12-k*4,15),(-8-k*4,19),(-6-k*4,24)],shade)
     # Distinct head, slot visor, ear bearing and neck piston.
     seam([(-1,18),(0,21)],JOINT,4)
-    # A rectangular sensor housing, a recessed optic and an exposed neck
-    # piston distinguish the head from a helmet even at patrol size.
-    shape([(-10,6),(-7,3),(7,3),(12,7),(12,15),(8,17),(-7,17),(-10,14)],shade)
-    shape([(-8,5),(6,4),(10,6),(10,8),(-7,9)],shell)
-    shape([(-4,8),(10,7),(12,9),(11,14),(7,16),(-4,15)],INK,STEEL)
-    seam([(0,10),(8,10),(9,12),(1,13)],enamel,4)
-    seam([(2,10),(8,10),(8,12),(2,12)],lamp,2)
-    pivot(x-7,y+11,3)
-    seam([(-4,17),(3,17)],STEEL,2)
+    if faction:
+        shape([(-7,9),(-5,5),(3,3),(8,5),(8,8),(11,11),(8,12),(7,16),(2,19),(-4,17)],skin,lit)
+        shape([(-8,12),(-10,7),(-7,2),(-2,1),(4,2),(8,5),(6,7),(0,6),(-3,10),(-3,14)],hair,shade)
+        seam([(4,8),(7,8)],INK,2)
+        seam([(7,12),(9,11)],lit)
+        shape([(-7,10),(-3,8),(0,10),(1,13),(6,15),(2,18),(-4,16),(-7,14)],STEEL)
+        seam([(-6,11),(-3,10),(0,12),(4,13)],lamp,2)
+        seam([(-6,15),(-7,20),(-11,23)],INK,2)
+        seam([(0,23),(3,25),(8,23)],lamp,2)
+        if faction=='breacher':
+            shape([(-12,23),(-14,18),(-8,19),(-5,15),(-1,21),(-5,25)],enamel)
+    else:
+        # A rectangular sensor housing, a recessed optic and an exposed neck
+        # piston distinguish the head from a helmet even at patrol size.
+        shape([(-10,6),(-7,3),(7,3),(12,7),(12,15),(8,17),(-7,17),(-10,14)],shade)
+        shape([(-8,5),(6,4),(10,6),(10,8),(-7,9)],shell)
+        shape([(-4,8),(10,7),(12,9),(11,14),(7,16),(-4,15)],INK,STEEL)
+        seam([(0,10),(8,10),(9,12),(1,13)],enamel,4)
+        seam([(2,10),(8,10),(8,12),(2,12)],lamp,2)
+        pivot(x-7,y+11,3)
+        seam([(-4,17),(3,17)],STEEL,2)
     if world=='sahel':
         # Brass dust intake with three dark slots. A turquoise signal mast
         # and a pale chest diode separate the sentry from the adobe backdrop.
@@ -140,20 +177,25 @@ def paint(world, view, action, i, count):
     seam([(-8,22),(-4,21),(-2,22)],enamel,2)
     plate([(hx-4,hy-3),(hx+2,hy-4),(hx+5,hy-2),(hx+5,hy+2),(hx+2,hy+4),(hx-4,hy+3)],shell)
     line([(hx+1,hy-1),(hx+4,hy-1)],lamp)
+    if faction:
+        plate([(hx-4,hy-3),(hx+7,hy-4),(hx+10,hy-2),(hx+10,hy+1),(hx-2,hy+3)],shade)
+        line([(hx+3,hy-2),(hx+9,hy-2)],lamp,2)
     return im
 
 
-def bake():
+def bake(cyborgs=False):
     path=ROOT/'src/game/advanced/assets.json'
     records=json.loads(path.read_text())
-    for world in PALETTES:
+    variants=[('neutral',f) for f in FACTIONS] if cyborgs else [(w,None) for w in PALETTES]
+    for world,faction in variants:
         for view in ('side','top'):
             key='robot-'+view if world=='neutral' else 'robot-'+world+'-'+view
+            if faction:key=('cyborg-scout-' if faction=='scout' else 'cyborg-')+view
             atlas=Image.new('RGBA',(SIZE*6,SIZE*4))
             n=0
             for action,count in CLIPS:
                 for i in range(count):
-                    atlas.paste(paint(world,view,action,i,count),((n%6)*SIZE,(n//6)*SIZE))
+                    atlas.paste(paint(world,view,action,i,count,faction),((n%6)*SIZE,(n//6)*SIZE))
                     n+=1
             output=ART/(key+'.webp')
             atlas.save(output,lossless=True,method=6)
@@ -163,4 +205,4 @@ def bake():
     path.write_text(json.dumps(records,indent=2,sort_keys=True,ensure_ascii=False)+'\n')
 
 if __name__=='__main__':
-    bake()
+    bake(cyborgs='--cyborgs' in sys.argv)

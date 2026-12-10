@@ -40,6 +40,34 @@
     "height": 28,
     "width": 28
   },
+  "cyborg-scout-side": {
+    "file": "cyborg-scout-side.webp",
+    "hash": "95cd477cce33e48cf8667d7b371d082388dd9b7a25fb1a64485a82f470d70d93",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "cyborg-scout-top": {
+    "file": "cyborg-scout-top.webp",
+    "hash": "acee086d20b9dab75cb6b595ab201dc391eb8595e9b2528e83484b5203c0b7df",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "cyborg-side": {
+    "file": "cyborg-side.webp",
+    "hash": "25b870c18ca889c50942f49711e6eda53e36a46bef970a3b455896ff9e38fcbd",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
+  "cyborg-top": {
+    "file": "cyborg-top.webp",
+    "hash": "cbeb3d5278c421bcb630fc7b3db3e4cef9c079c2c731160963c174294cc9a77a",
+    "height": 256,
+    "poseSet": "biped64",
+    "width": 384
+  },
   "dungeon-floor": {
     "file": "restored/dungeon-floor.png",
     "hash": "e81e4c9eafa979a380a04c066c3b950b0d4dc0f7bae10b700be10fd81bea8b32",
