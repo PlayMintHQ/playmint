@@ -1,5 +1,15 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Combat du toit cyberpunk et boss final
+
+Le parcours invité conserve le toit illustré. Les drones et les blindés utilisent de nouveau la visée verrouillée, les délais de réaction selon la difficulté et la réserve de projectiles de la branche historique `feat/intelligent-enemies` (commit `c13231a`). Un point d’exclamation et un trait précèdent le tir. Un déplacement permet de l’esquiver, un abri l’arrête et un impact enlève un cœur. Le moteur limite les visées simultanées à une ou deux selon la difficulté et les projectiles hostiles à douze. Les visées commencent à l’écran et les tirs restants disparaissent entre deux vagues.
+
+La campagne par défaut comprend trois niveaux, puis un combat contre le **District Command Tank**. Le HUD indique le niveau et la vague en cours. Quand la dernière vague du niveau 3 est terminée, le jeu annonce l’arrivée du boss puis affiche son nom et sa barre de vie. Les options explicites du créateur, notamment une campagne plus courte ou sans boss, restent prioritaires.
+
+![Visée d’un drone au niveau 1 et apparition du boss après le niveau 3](../../public/comparisons/rooftop-campaign.jpg)
+
+Le test reprend la partie du comparatif, avec sa graine `5w4uhexi` et deux vagues par niveau. En Chromium tactile émulé (390 × 844), il vérifie un tir ennemi et la perte d’un cœur en jeu, un impact de projectile sur un véritable abri, le tir tactile du joueur, les six vagues dans l’ordre, l’annonce de fin du niveau 3, le tir du boss et la victoire après sa défaite. Il accélère l’élimination des vagues et du boss via la fonction normale de dégâts. Il contrôle ensuite le bouton Generate en Standard avec le champ vide. La difficulté d’une partie complète jouée à la main sur téléphone physique reste à évaluer. Les attaques réutilisent les illustrations déjà présentes et ne font aucun appel à un fournisseur IA. Dépense IA de ces essais : 0 USD. [Test reproductible](../../scripts/test-rooftop-campaign.py)
+
 ## Shooter Arena en invité, bouton Generate sans description
 
 Sur l’ancienne préproduction (`1b877b5`), Standard choisissait le toit cyberpunk. Si ses images étaient absentes du cache de l’invité, Phaser dessinait des triangles et des caisses sur un dallage uniforme. Le correctif du démarrage avait rendu ce chemin accessible sans lui restituer les illustrations.
