@@ -5,7 +5,7 @@ import {runRequiredActorStages,runParallelActorStages,requiredActorStages,ensure
 import {fastActorPlan,atlasOrientationPlan,reusableVerifiedAtlas,verifiedMotionPack,verifiedRunnerCheckpoint,splitActorMotionPlan,mergeActorMotionGroups,actorReviewIssue,minorActionDeviationAllowed,motionRepairInstruction,sideActorReviewIssue,fastActorCheckpointKey,verifiedFastActorCheckpoint,overheadActorReviewIssue} from './fastActorAtlas.js';
 import {runClipBatch} from './clipBatch.js';
 import {recoveryContext,readRecovery,writeRecovery} from './requestRecovery.js';
-import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider} from './motionRoute.js';
+import {motionRoute,pixelAvailability,isPixelLabCreditRefusal,nativeRunnerPilot,nativeRunnerAtlas,nativeActorBaseProvider,nativeQuestPilot,nativeQuestClipPlan,nativeQuestAtlas} from './motionRoute.js';
 import {runWorldWorkers} from './worldWorkers.js';
 import {applyContextualArtBrief,requireQualifiedStyle} from './contextArtQuality.js';
 import { readPremiumLibrary,loadDirectLibraryRecords,loadLibraryReferences,premiumLibraryFamily } from './premiumLibrary.js';
@@ -766,6 +766,7 @@ async function generateAssetsInRun({
   const pixelActors=!!(import.meta.env.PLAYMINT_PIXELLAB_PREVIEW&&artFamily==='retro'&&anchorEnabled);
   const pixelState=pixelAvailability(pixelActors);
   const nativeRunner=nativeRunnerPilot({fastActors,pixelActors,mode:gameType,family:artFamily});
+  const nativeQuest=nativeQuestPilot({fastActors,pixelActors,mode:gameType,family:artFamily});
   const pixelRole=slot=>pixelState.active()&&['player','enemy','boss'].includes(slot);
   const animationRoute=()=>motionRoute({cloudflarePreview:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&anchorEnabled),pixelActors:pixelState.active()});
   const switchOnCreditRefusal=error=>{
@@ -2413,6 +2414,12 @@ async function generateAssetsInRun({
   const runFastActorAtlas=async slot=>{
     if(reusableVerifiedAtlas(meta[slot],gameType,slot,preloadedImages[slot]))return;
     ensureActive();
+    // Already verified compatible atlases are complete assets, not static references.
+    if(reusableVerifiedAtlas(meta[slot],gameType,slot,preloadedImages[slot])){
+      if(slot==='player'&&slots.includes('player_sheet'))doneCount++;
+      if(pendingActionMotion.delete(slot))doneCount++;
+      report('[CACHE] '+slot+': existing verified animation atlas retained.');return;
+    }
     // Defensive guard for callers with a sheet-only queue.
     const direct=directRigSlots.has(slot);
     if(!direct&&!preloadedImages[slot])await runSlot(slot);
@@ -2440,10 +2447,12 @@ async function generateAssetsInRun({
     const chroma=chromaFromPrompt(finalPrompts[slot])||'magenta';
     const frames=plan.frames;
     const spec={canvas:plan.canvas,frames,post:{fit:'stretch',keying:'flood',outline:false,pocketClean:true}};
-    const native=nativeRunner&&slot==='player'&&pixelState.active();
+    const nativeRun=nativeRunner&&slot==='player'&&pixelState.active();
+    const nativeAction=nativeQuest&&!direct&&pixelState.active();
+    const native=nativeRun||nativeAction;
     // Decide the strategy from the request and source BEFORE any motion call.
     // Never switch providers or animation routes after a provider refusal.
-    const route=fastActorMotionRoute(rigOptions(slot),{native});
+    const route=nativeAction?'native-quest-clips-v1':fastActorMotionRoute(rigOptions(slot),{native:nativeRun});
     const localRig=route==='source-rig-v1';
     report('[FAST] '+slot+': '+route);
     const t0=performance.now();
@@ -2461,7 +2470,7 @@ async function generateAssetsInRun({
     const validMotion=(cells,f)=>cells.length===f.cols*f.rows&&cells.every(c=>!!contentBoundsOf(c,{alphaMin:16}))&&moving(cells.slice(0,f.runFrameCount))&&(gameType==='runner'||(moving(f.clips.attack.map(i=>cells[i]))&&difference(cells[f.clips.hurt[0]],cells[f.clips.hurt[1]])>=.035));
     const markReady=()=>{if(slot==='player'&&slots.includes('player_sheet'))doneCount++;if(pendingActionMotion.delete(slot))doneCount++;};
     let atlasCheckpoint=null;
-    if(!native&&admission&&admission.authorization!==undefined&&source){
+    if(!nativeRun&&admission&&admission.authorization!==undefined&&source){
       try{
         const sourceData=drawToCanvas(source,{width:source.naturalWidth||source.width,height:source.naturalHeight||source.height,fit:'stretch'}).toDataURL('image/png');
         const payload=fastActorCheckpointKey({revision:ART_REV,mode:gameType,family:artFamily,role:slot,route,subject:actorSubject,source:sourceData,model:runState.modelOverrides[slot]||null});
@@ -2482,7 +2491,18 @@ async function generateAssetsInRun({
       if(minorActionDeviationAllowed(verdict,allowMinorActionDeviation))motionQualityWarnings.push('cosmetic-action-deviation');
       return {orientation,verdict};
     };
-    if(native){
+    if(nativeAction){
+      const clipPlan=nativeQuestClipPlan(slot);
+      if(!clipPlan)throw fail('Missing native Action Quest clip plan');
+      const delivered=await runClipBatch(clipPlan.map(({motion,frameCount})=>({name:motion,run:()=>animatePixelClip(source,{...pixelOptions,motion,frameCount,onProgress:text=>report('[MOTION] '+slot+': '+text)})})),{cancelled:pixelOptions.isCancelled,onBatch:names=>report('[MOTION] '+slot+': '+names.join(' + '))});
+      ensureActive();
+      const cells=nativeQuestAtlas(slot,Object.fromEntries(clipPlan.map(({motion},i)=>[motion,delivered[i]])),prepareHeroFrame(source));
+      if(!cells||cells.some(cell=>cell.pmBoxed||!contentBoundsOf(cell,{alphaMin:16})))throw fail('Incomplete native Action Quest clips','motion-contract');
+      processed={cells};
+      raw={provider:'pixellab',upstreamProvider:'pixellab',model:'animate-with-text-v3',attempts:clipPlan.length};
+      const verified=await reviewGroup(cells,plan,'qa:'+slot+'_motion',actorSubject);
+      transforms=verified.orientation;review=verified.verdict;
+    }else if(nativeRun){
       const [run,jump]=await runClipBatch([
         {name:'run',run:()=>animatePixelClip(source,{...pixelOptions,motion:'run',frameCount:8,onProgress:text=>report('[FAST] player: '+text)})},
         {name:'jump',run:()=>animatePixelClip(source,{...pixelOptions,motion:'jump',frameCount:4,onProgress:text=>report('[FAST] player: '+text)})}
@@ -2575,7 +2595,7 @@ async function generateAssetsInRun({
     preloadedImages[slot]=checked.image;
     meta[slot]={...old,provider:raw.provider,upstreamProvider:raw.upstreamProvider,model:raw.model,frames:f,sheet:true,animSource:native?'pixellab':localRig?'local-rig':'gemini',baseProvider:old.provider,baseModel:old.model,promptUsed:old.promptUsed||finalPrompts[slot],orientationVerified:true,facingVerified:true,motionVerified:true,requestedActorVerified:native&&review?.matchesRequestedActor===true,actionMotionVerified:gameType!=='runner',motionAttempts:raw.attempts,motionRoute:route,motionQualityWarnings:[...new Set(motionQualityWarnings)],motionView:plan.overhead?'topdown':'side',motionElapsedMs:Math.round(performance.now()-t0),orientationCorrections:transforms.filter(Boolean).length,visualQuality:checked.report};
     delete meta[slot].animationFailed;
-    if(native){
+    if(nativeRun){
       const checkpoint=await runnerCheckpoint(slot);
       if(checkpoint){
         try{
@@ -2746,7 +2766,7 @@ async function generateAssetsInRun({
     report(fastActors?'[FAST] Creating bounded actor atlases and scene artwork in parallel.':'[ASSETS] Creating character motion and independent scene artwork in parallel.');
     await runWorldWorkers({
       queue,actorSlots:requiredActorStages(runState.gameType).flatMap(stage=>stage.slots),
-      runActors:(actorQueue,stopped,fail)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:2,onFailure:fail}),
+      runActors:(actorQueue,stopped,fail)=>(fastActors?runParallelActorStages:runRequiredActorStages)({mode:runState.gameType,queue:actorQueue,runSlot:executeSlot,validate:validateActor,cancelled:stopped,concurrency:nativeQuest?1:2,onFailure:fail}),
       runScene:async item=>{if(pendingWorldReference)await pendingWorldReference;return executeSlot(item);},
       dependencies:slot=>slot==='loot_chest_open'?['loot_chest',...(activeGrid?.cellSlots?.includes('loot_chest')?['__props_grid__']:[])]:[],
       shouldStop:()=>!!cancelToken?.cancelled||!!runState.skipError,
