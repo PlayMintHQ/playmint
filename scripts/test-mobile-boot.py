@@ -94,6 +94,13 @@ with sync_playwright() as pw:
               return [s.gameConfig.assetMeta.artSet,s.arenaFloor.texture.key,s.player.texture.key,
                 m.enemies.getChildren().some(e=>e.texture.key==='dyn_heavy'),m.cover.getChildren()[0].texture.key]}""")
             assert art==["cyber-rooftop-v1","dyn_bg_far","dyn_player",True,"dyn_cover"],art
+            # A tap can finish within one Phaser frame on a busy phone.
+            page.evaluate("""() => {
+                for (const state of ['down','up']) {
+                    window.dispatchEvent(new CustomEvent('game-input', {detail:{action:'shoot',state}}));
+                }
+            }""")
+            page.wait_for_function(f"{scene}.gameModeManager.activeMode.projectiles.getChildren().length > 0")
         if mode=="Shooter Arena" and args.capture:
             page.screenshot(path=str(args.capture),quality=89)
         context.close()

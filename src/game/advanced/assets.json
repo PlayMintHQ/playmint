@@ -364,19 +364,19 @@
       "runFrameCount": 4,
       "view": "topdown"
     },
-    "hash": "b4dccbe6347503a6a5e99a7cd7b2b725b1f8cf089ce9676452e43194c52dfb09",
+    "hash": "365ad90f0813c1e36d89bc1e237658916a3eb489c429810342988d5d290377a4",
     "height": 768,
     "width": 768
   },
   "rooftop-deck": {
     "file": "rooftop-deck.webp",
-    "hash": "daf5d549802b6b0137fec814f2c2f41c30a01fa948fd28466091597324304904",
+    "hash": "cf7912b8916c5c2b106308cb970ff8d7552be4ccca4faaa4222920c4bb073ef1",
     "height": 1152,
     "width": 1536
   },
   "rooftop-district": {
     "file": "rooftop-district.webp",
-    "hash": "c029ce5f45d521c07625c434d1f4aa65b119167fe247c79913089b0b08ae53d1",
+    "hash": "71bd99f2a70dae1973c8d7d89afb010d81afbc5865eff0b26719d5e7964c1a02",
     "height": 576,
     "width": 768
   },
@@ -445,7 +445,7 @@
       "runFrameCount": 4,
       "view": "topdown"
     },
-    "hash": "81e836d46452904f6ca39c1fe011b049c03bb244e7b0fa580a2e51501231dfe9",
+    "hash": "5519667e9e1b488c9ae4f5ae12f081ba8ac0f720fd433ab32659a427beb5a2ba",
     "height": 768,
     "width": 768
   },
@@ -514,7 +514,7 @@
       "runFrameCount": 4,
       "view": "topdown"
     },
-    "hash": "84859fa44b63e3652941ec00c7b89acc6706588dcf33fbd2142a1247abf02dd5",
+    "hash": "d7110c9b0aebab9b60fcb329c68dd3d42317f300807dedf6c2bf49b068128be0",
     "height": 768,
     "width": 768
   },
@@ -658,7 +658,7 @@
       "runFrameCount": 4,
       "view": "topdown"
     },
-    "hash": "982cb5044293bf0430b1fce1605a6783e138761295fb210184b321768b7725ee",
+    "hash": "272875a763e41046cf381c92bc5e1b22ef0d336056680600b1acdb4517daa8ee",
     "height": 768,
     "width": 768
   },

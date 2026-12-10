@@ -61,7 +61,15 @@ def city():
         if i%4==0:
             lights.line((bx,by+2,bx,by+17),fill=ink,width=2)
             lights.line((bx+3,by+3,bx+3,by+13),fill=ink)
-    return ImageChops.screen(ImageChops.screen(im,luminous),luminous.filter(ImageFilter.GaussianBlur(5)))
+    # Advertisements fixed to street-facing facades give the distant district
+    # landmarks that are large enough to recognise through the glass bridges.
+    signs=[(560,154,'NOVA','#ff5093'),(912,206,'ION','#54e2dd'),
+           (635,961,'RAIL','#70d4fd'),(980,924,'K7','#ffac54')]
+    for xx,yy,word,ink in signs:
+        d.rounded_rectangle((xx-43,yy-15,xx+43,yy+15),4,fill='#162533')
+        lights.rounded_rectangle((xx-43,yy-15,xx+43,yy+15),4,outline=ink,width=2)
+        label(lights,(xx,yy),word,23,ink)
+    return ImageChops.screen(ImageChops.screen(im,luminous),luminous.filter(ImageFilter.GaussianBlur(7)))
 
 def octagon(x,y,rx,ry):
     return [(x+rx*cos(tau*(i+.5)/8),y+ry*sin(tau*(i+.5)/8)) for i in range(8)]
@@ -138,7 +146,28 @@ def deck(below):
     a*= (.80+.20*wave + r.normal(0,.022,(H,W)))[:,:,None]
     for ax,ay,sx,sy,tint in [(485,420,260,220,[-4,39,49]),(1050,730,270,205,[56,0,45]),(690,1010,370,140,[1,24,32]),(940,150,310,170,[42,12,25])]:
         a+=np.exp(-((X-ax)/sx)**2-((Y-ay)/sy)**2)[:,:,None]*(.40+1.23*wave[:,:,None])*tint
-    return Image.fromarray(np.uint8(np.clip(a,0,255)))
+    floor=Image.fromarray(np.uint8(np.clip(a,0,255)))
+    lamps=Image.new('RGB',(W,H))
+    emit=ImageDraw.Draw(lamps)
+    # Paired guide lights follow the service lanes. Their broken reflections
+    # on the wet metal point inward while the middle stays clear for combat.
+    for side,color in [(-1,'#58e1ec'),(1,'#ff77ac')]:
+        for offset in (0,376):
+            xx=x+side*213;yy=343+offset
+            emit.line((xx,yy,xx+side*34,yy+33,xx+side*34,yy+57),fill=color,width=5)
+            for dx in (0,14,28):
+                emit.line((xx-side*37+side*dx,yy,xx-side*32+side*dx,yy+5),fill='#ffd29a',width=3)
+            for k in range(28):
+                dist=rng.randint(3,55);sx=xx+side*rng.randrange(-12,39)
+                ink=(18,61,72) if side==-1 else (75,26,53)
+                emit.line((sx,yy+dist,sx+rng.randint(4,23),yy+dist),fill=ink,width=1)
+        for yy in (263,889):
+            for xx in range(x+side*205-51,x+side*205+52,37):
+                emit.line((xx,yy,xx+24,yy),fill=color,width=4)
+    for t in (tau/8,3*tau/8,5*tau/8,7*tau/8):
+        ax,ay=x+cos(t)*246,y+sin(t)*226
+        emit.ellipse((ax-4,ay-4,ax+4,ay+4),fill='#bdfff4')
+    return ImageChops.screen(ImageChops.screen(floor,lamps),lamps.filter(ImageFilter.GaussianBlur(9)))
 
 def machinery(fan):
     im=Image.new('RGBA',(192,192))
