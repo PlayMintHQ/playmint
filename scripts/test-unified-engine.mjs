@@ -56,3 +56,14 @@ await assert.rejects(cache.resolve({...record,hash:'c'.repeat(64)},async()=>({wi
 const effect=generateSoundSamples('effect','questShot',{theme:'ice',family:'retro'});
 assert.ok(effect.samples.some(n=>Math.abs(n)>.01));
 console.log('Verified source provenance, rights, native grids, cache identities, terrain, parallax, exits, retained edits and local audio.');
+for(const mode of ['runner','platformer']){
+  for(const [text,player] of [
+    ['A skeletal mage in a dungeon with ninjas','skeletal-mage'],
+    ['Un voleur squelette traverse le donjon avec des ninjas','skeletal-rogue'],
+  ]){
+    const brief=parse(text,mode);
+    assert.deepEqual(brief.missing,[]);
+    assert.deepEqual([brief.player,brief.enemy],[player,'ninja']);
+  }
+  assert.ok(parse('A translucent skeletal mage in a dungeon with ninjas',mode).missing.length);
+}

@@ -125,7 +125,11 @@ export function interpretArt(prompt, mode) {
   const roleWords=[playerCue,beforeHero].filter(Boolean).join(' ');
   const castAs=Object.entries(actorTerms).find(([,pattern])=>
     new RegExp('\\b(?:play as|jouer comme|incarner|incarne) (?:a |an |un |une |le |la )?(?:'+pattern.source+')').test(castText))?.[0];
-  const controlled=castAs || (Object.hasOwn(actorTerms,explicit.player)?explicit.player:null) || extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
+  // A singular protagonist followed by their location or action can use any
+  // registered sheet, including compound names from the animation library.
+  const lead=/^\s*(?:an?|un|une)\s+(.+?)\s+(?:in|dans|with|avec|against|contre|explores?|traverse|crosses|fights?|affronte)\b/.exec(castText);
+  const leadActor=lead && Object.entries(actorTerms).find(([,pattern])=>new RegExp('^(?:'+pattern.source+')$').test(lead[1]))?.[0];
+  const controlled=castAs || leadActor || (Object.hasOwn(actorTerms,explicit.player)?explicit.player:null) || extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
   const opponentName=/\b(?:enemy|enemies|ennemi[s]?)\s+([a-z]+)|\b([a-z]+)\s+(?:enemy|enemies|ennemi[s]?)\b/.exec(text);
   const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actorTerms)[0];
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
