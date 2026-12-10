@@ -1,0 +1,51 @@
+-- Install manually in an isolated preproduction database. Empty budget by default.
+begin;
+create table if not exists public.pm_art_wallet (
+  singleton boolean primary key default true check(singleton),
+  approved_micro bigint not null default 0 check(approved_micro between 0 and 5000000),
+  held_micro bigint not null default 0 check(held_micro>=0)
+);
+insert into public.pm_art_wallet(singleton) values(true) on conflict do nothing;
+create table if not exists public.pm_art_attempt (
+  id text primary key, run_id uuid not null, guest text not null,
+  created_at timestamptz not null default now(), ceiling bigint not null check(ceiling>0),
+  charged bigint check(charged>=0), provider_route text not null
+);
+create index if not exists pm_art_run on public.pm_art_attempt(run_id);
+create index if not exists pm_art_guest_day on public.pm_art_attempt(guest,created_at);
+create table if not exists public.pm_art_catalog (
+  id text primary key, payload jsonb not null, created_at timestamptz not null default now()
+);
+alter table public.pm_art_wallet enable row level security;
+alter table public.pm_art_attempt enable row level security;
+alter table public.pm_art_catalog enable row level security;
+revoke all on public.pm_art_wallet,public.pm_art_attempt,public.pm_art_catalog from public,anon,authenticated;
+grant select,insert,update on public.pm_art_wallet,public.pm_art_attempt,public.pm_art_catalog to service_role;
+create or replace function public.pm_art_hold(k text, run uuid, visitor text, amount bigint, route text, run_limit bigint, day_limit bigint)
+returns boolean language plpgsql set search_path = '' as $$
+declare wallet public.pm_art_wallet%rowtype;
+begin
+  select * into strict wallet from public.pm_art_wallet where singleton for update;
+  if amount<=0 or amount>run_limit or wallet.held_micro+amount>wallet.approved_micro then return false; end if;
+  if exists(select from public.pm_art_attempt where id=k) then return false; end if;
+  if amount+(select coalesce(sum(coalesce(charged,ceiling)),0) from public.pm_art_attempt where run_id=run)>run_limit then return false; end if;
+  if amount+(select coalesce(sum(coalesce(charged,ceiling)),0) from public.pm_art_attempt where guest=visitor and created_at>=now()-interval '24 hours')>day_limit then return false; end if;
+  insert into public.pm_art_attempt(id,run_id,guest,ceiling,provider_route) values(k,run,visitor,amount,route);
+  update public.pm_art_wallet set held_micro=held_micro+amount where singleton;
+  return true;
+end $$;
+create or replace function public.pm_art_settle(k text, actual bigint)
+returns boolean language plpgsql set search_path = '' as $$
+declare ceiling_micro bigint;
+begin
+  perform 1 from public.pm_art_wallet where singleton for update;
+  select ceiling into ceiling_micro from public.pm_art_attempt where id=k and charged is null for update;
+  if not found or actual is null or actual<0 or actual>ceiling_micro then return false; end if;
+  update public.pm_art_attempt set charged=actual where id=k;
+  update public.pm_art_wallet set held_micro=held_micro-(ceiling_micro-actual) where singleton;
+  return true;
+end $$;
+revoke all on function public.pm_art_hold(text,uuid,text,bigint,text,bigint,bigint),public.pm_art_settle(text,bigint) from public,anon,authenticated;
+grant execute on function public.pm_art_hold(text,uuid,text,bigint,text,bigint,bigint),public.pm_art_settle(text,bigint) to service_role;
+commit;
+

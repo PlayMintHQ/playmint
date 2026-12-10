@@ -1,0 +1,41 @@
+export const ART_REVISION = 1;
+export const modes = ['platformer', 'runner', 'shooter'];
+export const actorSlots = ['player', 'enemy', 'boss'];
+const cutouts = ['player','enemy','boss','obstacle','cover','platform','projectile','collectible','mote','exit_exit','background_near','background_mid'];
+const actorFrames = {
+  cols:4, rows:4, frameWidth:96, frameHeight:96, runFrameCount:4, idleFrameIndex:4, jumpFrameIndex:7,
+  clips:{run:[0,1,2,3],walk:[0,1,2,3],idle:[4,5],jump:[6,7],attack:[8,9,10,11],hurt:[12,13,14,15]}
+};
+export function slotContract(slot,mode) {
+  const view=mode==='shooter'?'top':'side';
+  const sizes={background_far:view==='top'?[768,768]:[768,432],background_mid:[768,288],background_near:[768,288],
+    floor:[256,80],platform:[256,64],cover:[96,96],obstacle:[96,96],projectile:[32,32],collectible:[32,32],mote:[16,16],
+    exit_exit:[96,128],surround:[512,512],rim:[128,32],scenery_pine_tree:[96,144]};
+  const actor=actorSlots.includes(slot);
+  const size=actor?[384,384]:sizes[slot];
+  if(!size || !modes.includes(mode))throw Error('Unsupported render slot.');
+  const placement=({
+    background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant seamless panorama. Leave the play area legible.',
+    background_mid:'Isolated mid-distance silhouettes with open sky above.',background_near:'Foreground silhouettes along the bottom edge.',
+    floor:'Seamless ground, walkable horizontal upper edge.',platform:'Isolated horizontal platform, walkable top edge.',
+    cover:'Isolated solid cover seen from directly above.',surround:'Non-walkable surrounding scenery viewed from above.',
+    exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'
+  })[slot] || 'One centered isolated game object.';
+  return {slot,view,width:size[0],height:size[1],cutout:cutouts.includes(slot)||slot.startsWith('scenery_'),
+    layout:actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement,
+    ...(actor?{frames:actorFrames}:{})};
+}
+
+export function acceptsLibraryArt(slot, record, frames, mode) {
+  if(!record?.hash || record.quality?.approved===false || record.qualification==='rejected')return false;
+  const {width,height}=slotContract(slot,mode);
+  // Authored pixel art has a smaller native grid than provider masters.
+  if(slot==='background_far')return record.width>=Math.min(width,320) && record.height>=128;
+  if(actorSlots.includes(slot) && mode!=='shooter')return !!frames && frames.cols*frames.rows>=4;
+  return record.width>=8 && record.height>=8;
+}
+export function normalizedSpec(job) {
+  return [ART_REVISION,job.mode,job.slot,job.world,job.style,job.subject,job.body || 'other']
+    .map(v=>String(v).normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase());
+}
+

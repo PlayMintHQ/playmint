@@ -1,0 +1,107 @@
+import {GoogleGenAI} from '@google/genai';
+import sharp from 'sharp';
+import {Buffer} from 'node:buffer';
+import {prepareCloudflareRequest,executeCloudflareRequest,CF_IMAGE_MODEL,CF_TEXT_MODEL} from './cloudflareAi.js';
+import {geminiBudgetProfile,geminiBudgetSettlement,PRICED_TEXT_MODEL} from './geminiBudgetPricing.js';
+import {buildRunSkeletons,RUN_SHEET_META} from '../src/game/assetPipeline/runCycle.js';
+import {optimizeArt} from './artQuality.js';
+
+const imageModel='gemini-3.1-flash-image';
+const unavailable=()=>Object.assign(Error('No authorized provider meets the artwork, rights and price requirements.'),{status:403});
+const noOutput=()=>Object.assign(Error('The provider returned unusable artwork.'),{status:422});
+const textCeiling=prepareCloudflareRequest({action:'json',prompt:'quote'}).ceiling;
+const supported=['flux','gemma','gemini','pixellab'];
+export function providerSettings(env) {
+  let policy={};
+  try{policy=JSON.parse(env.PM_ART_PROVIDERS || '{}') || {};}catch{/* disabled */}
+  const cf=/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID||'') && !!env.CLOUDFLARE_API_TOKEN;
+  const keys={flux:cf,gemma:cf,gemini:!!env.GEMINI_API_KEY,pixellab:!!env.PIXELLAB_API_KEY};
+  return Object.fromEntries(supported.filter(name=>keys[name] && policy[name]?.enabled===true &&
+    !/^(1|true)$/i.test(env['PLAYMINT_'+({flux:'CLOUDFLARE',gemma:'CLOUDFLARE',gemini:'GEMINI',pixellab:'PIXELLAB'})[name]+'_DISABLED']||'')).map(name=>[name,policy[name]]));
+}
+function rights(cfg){return typeof cfg?.reuseTerms==='string' && cfg.reuseTerms.trim().length>=4 && cfg.reuseTerms.length<=160;}
+export function selectRoute(settings,job,spec) {
+  const vision=settings.gemini?'gemini':settings.gemma?'gemma':null;
+  if(!vision)throw unavailable();
+  if(!job)return {steps:[settings.gemma?'gemma':'gemini'],kind:'plan'};
+  const flux=rights(settings.flux),gemini=rights(settings.gemini),pixel=settings.pixellab;
+  const pixelCeiling=pixel?.maxAnimationMicrousd;
+  if(spec.frames && job.mode==='runner' && job.slot==='player' && job.body==='biped' && rights(pixel) &&
+    Number.isSafeInteger(pixelCeiling) && pixelCeiling>0 && pixelCeiling<=5_000_000 && (flux||gemini))
+    return {kind:'skeleton',steps:[flux?'flux':'gemini','pixellab',vision]};
+  // Structured action sheets need layout control; use the cheaper FLUX for single layers and props.
+  const generator=spec.frames && gemini?'gemini':flux?'flux':gemini?'gemini':null;
+  if(!generator)throw unavailable();
+  return {kind:'image',steps:[generator,vision]};
+}
+function aspectRatio(spec){
+  if(spec.width===spec.height)return '1:1';
+  return spec.width>spec.height?'16:9':'3:4';
+}
+export function providerBackend(env,settings) {
+  const cf=async request=>{
+    const response=await executeCloudflareRequest(request,{env});
+    return {response,cost:response.usageMetadata?.cloudflareEstimatedMicrousd};
+  };
+  const ai=()=>new GoogleGenAI({apiKey:env.GEMINI_API_KEY,httpOptions:{timeout:60000,retryOptions:{attempts:1}}});
+  const gemini=async (model,parts,config,image)=>{
+    const response=await ai().models.generateContent({model,contents:[{parts}],config});
+    return {response,cost:geminiBudgetSettlement(response,model,image).p_estimate};
+  };
+  return {
+    ceiling(provider,operation,spec){
+      if(provider==='pixellab')return settings.pixellab.maxAnimationMicrousd;
+      if(provider==='gemma')return textCeiling;
+      if(provider==='gemini')return geminiBudgetProfile(operation==='image'?imageModel:PRICED_TEXT_MODEL).ceiling;
+      return prepareCloudflareRequest({action:'image',prompt:'quote',aspectRatio:aspectRatio(spec),imageSize:'1K'}).ceiling;
+    },
+    async json(provider,prompt,image){
+      const parts=[{text:prompt}];if(image)parts.push({inlineData:{mimeType:'image/png',data:image}});
+      const {response,cost}=provider==='gemma'
+        ?await cf(prepareCloudflareRequest({action:'json',prompt,...(image?{imageDataUrl:'data:image/png;base64,'+image}:{})}))
+        :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',maxOutputTokens:4096,thinkingConfig:{thinkingBudget:0}},false);
+      return {value:JSON.parse(response.text),cost,model:provider==='gemma'?CF_TEXT_MODEL:PRICED_TEXT_MODEL};
+    },
+    async image(provider,prompt,spec){
+      const aspect=aspectRatio(spec);
+      const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
+        await gemini(imageModel,[{text:prompt}],{responseModalities:['IMAGE'],imageConfig:{aspectRatio:aspect,imageSize:'1K'}},true);
+      const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
+      if(!data)throw noOutput();
+      return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:imageModel};
+    },
+    async animate(first,subject){
+      const call=async (path,body)=>{
+        const res=await fetch('https://api.pixellab.ai/v2/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+env.PIXELLAB_API_KEY,'Content-Type':'application/json'},
+          body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(15000)});
+        if(!res.ok)throw noOutput();return res.json();
+      };
+      const ref=await optimizeArt(first,{width:128,height:128,cutout:true});
+      const frame={type:'base64',format:'png',base64:ref.data};
+      const {keypoints}=await call('estimate-skeleton',{image:frame});
+      const poses=buildRunSkeletons(keypoints);
+      const {background_job_id:id}=await call('animate-with-skeleton-v3',{description:subject.slice(0,280),action:'run',direction:'east',view:'side',
+        first_frame:frame,first_frame_keypoints:keypoints,keypoints:poses,no_background:true,seed:0});
+      if(!/^[a-f0-9-]{20,64}$/i.test(id))throw noOutput();
+      for(let i=0;i<30;i++){
+        await new Promise(resolve=>setTimeout(resolve,2000));
+        const result=await call('background-jobs/'+id);
+        if(result.status==='failed')throw noOutput();
+        if(result.status!=='completed')continue;
+        const cells=result.last_response?.images;
+        if(!Array.isArray(cells)||cells.length!==poses.length)throw noOutput();
+        const layers=await Promise.all(cells.map(async (im,i)=>{
+          const cell=await optimizeArt(typeof im==='string'?im:im.base64,{width:96,height:96,cutout:true});
+          return {input:Buffer.from(cell.data,'base64'),left:96*i,top:0};
+        }));
+        const frames={...RUN_SHEET_META,frameWidth:96,frameHeight:96,clips:{run:[0,1,2,3,4,5,6,7],walk:[0,1,2,3,4,5,6,7],idle:[8],jump:[9]}};
+        const width=frames.cols*96,height=96;
+        const sheet=await sharp({create:{width,height,channels:4,background:'#00000000'}}).composite(layers).png().toBuffer();
+        // PixelLab returns generation units. Keep the approved ceiling until billing reconciliation.
+        return {value:sheet,cost:null,model:'animate-with-skeleton-v3',spec:{width,height,frames,cutout:true}};
+      }
+      throw Object.assign(Error('Animation timed out.'),{status:504});
+    }
+  };
+}
+

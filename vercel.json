@@ -5,6 +5,7 @@
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "functions": {
+    "api/art.js": { "maxDuration": 300 },
     "api/game-preview.js": {
       "includeFiles": "dist/index.html"
     }
