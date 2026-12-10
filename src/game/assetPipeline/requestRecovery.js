@@ -4,7 +4,8 @@
 export const RECOVERY_TTL=24*60*60*1000;
 // Exact successful review responses can be replayed in the preview only.
 export function recoverJsonRequest(label,imageDataUrl,preview=false){
- return (label==='design'&&!imageDataUrl)||!!(preview&&((label==='cache-match'&&!imageDataUrl)||(imageDataUrl&&typeof label==='string'&&label.startsWith('qa:'))));
+ // Both historical qa-actor and newer qa:actor labels are read-only visual reviews.
+ return (label==='design'&&!imageDataUrl)||!!(preview&&((label==='cache-match'&&!imageDataUrl)||(imageDataUrl&&typeof label==='string'&&/^qa[:-][a-z0-9][a-z0-9_:-]{0,80}$/i.test(label))));
 }
 const MAX_BYTES=48*1024*1024, MAX_ENTRIES=40, MAX_VALUE=8*1024*1024;
 export function recoveryEligible(row,run,now=Date.now()){
