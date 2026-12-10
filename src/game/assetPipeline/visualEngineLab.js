@@ -56,3 +56,14 @@ export async function buildLibraryLabGame({config,prompt,family,recipes,loaders,
 
 // Ignore load events from an old scene or the generic Phaser preloader.
 export function isMatchingLabReady(expected,detail){return typeof expected==='string'&&expected.length>0&&detail?.bootId===expected&&detail?.verified===true;}
+
+// Recipes are optimizations, not an admission gate for a new prompt.
+// Only an actual recipe miss opens the independent per-slot resolver.
+export async function resolveLibraryFirstCreation({config,prompt,family,recipes=[],loadRecipe,resolveSlots,cancelToken}){
+ const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};check();
+ const recipe=chooseLibraryRecipe({mode:config.gameType,family,prompt,recipes});
+ const game=recipe?await loadRecipe(recipe):await resolveSlots();
+ check();
+ if(!game?.dynamicAssetUrls||game.gameType!==config.gameType||game.artFamily!==family||game.sourcePrompt!==prompt||!game.preloadedImages?.background_far||!game.preloadedImages?.player)throw Error('No complete matching world; no substitute launched.');
+ return {...game,quickStartWorld:null,autoSaveExempt:true};
+}
