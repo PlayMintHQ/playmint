@@ -137,6 +137,8 @@ const HudHeader = ({
       {campaign?.levels>0&&(!campaign.boss||liveParams.gameType!=='shooter')&&<div role="status" className="hud-header__campaign">
         {liveParams.gameType==='shooter'?'Stage':'Level'} {campaign.stage}/{campaign.levels}
         {campaign.completed ? (campaign.stage===campaign.levels&&campaign.bossEnabled?' · Complete · Boss incoming':' · Complete')
+          : liveParams.gameType==='platformer' && !campaign.boss && campaign.questEnemies!=null
+            ? campaign.questEnemies ? ` · Enemies left: ${campaign.questEnemies}` : ' · Exit →'
           : campaign.wave && ` · Wave ${campaign.wave.number}/${campaign.wave.total}`}
       </div>}
       {campaign?.boss&&<div role="status" className="hud-header__campaign hud-header__boss">

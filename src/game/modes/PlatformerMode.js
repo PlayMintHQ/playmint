@@ -105,6 +105,7 @@ export default class PlatformerMode extends BaseMode {
     });
     this.meleeAttacks = this.scene.physics.add.group({
       classType: MeleeAttack,
+      allowGravity: false,
       maxSize: 5,
       runChildUpdate: false
     });
@@ -528,6 +529,13 @@ export default class PlatformerMode extends BaseMode {
         : 1;
     }
 
+    if (this.activeSwing?.active) {
+      // Moving through a swing is allowed. The pose and its collision face the
+      // direction chosen on press and share a clock that stops in the edit menu.
+      player.setFlipX(this.activeSwing.left);
+      this.scene.playActorMotion(player,'attack');
+      if (player._pmMotionEvent?.action==='attack') player._pmMotionEvent.at=this.scene.time.now-this.activeSwing.elapsed;
+    }
     if (touchingDown) {
       if (isMoving) {
         this.scene.playPlayerAnim('run');
@@ -540,35 +548,17 @@ export default class PlatformerMode extends BaseMode {
   }
 
   melee() {
-    if (this.scene.isGameOver) return;
-    if (this.meleeCooldown > 0) return;   // Respect cooldown
-
-    this.meleeCooldown = this.MELEE_COOLDOWN_MS;
-    this.scene.triggerActorMotion(this.scene.player,'attack');
-    this.scene.audio?.play('melee');
-
-    // Flash the player white to show an attack was registered
-    this.scene.player.setTintFill(0xffffff);
-    this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
-
-    // Retrieve an inactive MeleeAttack from the pool
-    const atk = this.meleeAttacks.get();
-    if (!atk) return;   // Pool exhausted – silently skip
-
-    const isFacingLeft = this.scene.player.flipX;
-    atk.weapon=this.scene.loot?.state.weapon;
-    atk.damage=atk.weapon==='melee'||this.scene.time.now<this.powerSwordUntil?2:1;
-    // Place the slash in front of the player. Use the body center — dynamic-asset
-    // players have origin (0.5, 1), so player.y is the FEET, not the torso.
-    const offsetX = isFacingLeft ? -72 : 72;
-    atk.swing(
-      this.scene.player.x + offsetX,
-      this.scene.player.body.center.y,
-      isFacingLeft
-    );
-    if(atk.weapon)atk.setTint(combatItems[atk.weapon].color);
-    else if(atk.damage>1)atk.setTint(0xffce65);
-    else atk.clearTint();
+    const scene=this.scene;
+    if (scene.isGameOver || scene.isGamePaused || scene.stageComplete || this.meleeCooldown>0) return;
+    const attack=this.meleeAttacks.get();
+    if (!attack) return;
+    this.meleeCooldown=this.MELEE_COOLDOWN_MS;
+    scene.triggerActorMotion(scene.player,'attack');
+    scene.audio?.play('melee');
+    attack.weapon=scene.loot?.state.weapon;
+    attack.damage=attack.weapon==='melee' || scene.time.now<this.powerSwordUntil ? 2 : 1;
+    this.activeSwing=attack;
+    attack.swingFrom(scene.player);
   }
 
   hitWithBlade(enemy,attack) {
@@ -668,6 +658,7 @@ export default class PlatformerMode extends BaseMode {
       if (enemy.scene) enemy.destroy();
 
       this.awardScore(100);
+      this.updateQuestObjective();
       if(wasBoss)this.scene.winGame();
     } else {
       // Damage flash. The tween this replaces listed no tweened property at all
@@ -734,6 +725,11 @@ export default class PlatformerMode extends BaseMode {
     if (!this.enemies||this.boss) return;
     this.enemies.clear(true, true);
     this.spawnEnemiesForPlatforms();
+  }
+
+  updateQuestObjective() {
+    this.remainingQuestEnemies=this.enemies.countActive(true);
+    this.scene.publishCampaign();
   }
 
   spawnEnemiesForPlatforms() {
@@ -813,6 +809,7 @@ export default class PlatformerMode extends BaseMode {
 
     enemySpots.forEach(spawnOnBlock);
     fallbackSpots.forEach(spawnOnBlock);
+    this.updateQuestObjective();
   }
 
   cleanup() {

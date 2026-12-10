@@ -89,6 +89,8 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.svg('fireball', 'assets/fireball.svg', { width: 32, height: 32 });
     this.load.svg('laser', 'assets/laser.svg', { width: 48, height: 16 });
     // Melee slash animation frames
+    if (this.gameConfig.gameType==='platformer' && !this.textures.exists('quest-blades'))
+      this.load.spritesheet('quest-blades','assets/advanced/quest-blades.png',{frameWidth:176,frameHeight:142});
     this.load.svg('slash_f0', 'assets/slash_f0.svg', { width: 128, height: 128 });
     this.load.svg('slash_f1', 'assets/slash_f1.svg', { width: 128, height: 128 });
     this.load.svg('slash_f2', 'assets/slash_f2.svg', { width: 128, height: 128 });
@@ -1177,7 +1179,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
-  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals,wave:this.stageWave,weapon:this.loot?.hud};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
+  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals,wave:this.stageWave,questEnemies:this.gameModeManager?.activeMode?.remainingQuestEnemies,weapon:this.loot?.hud};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
   setBossHealth(name,hearts,max,notice=null){
     if (usesRooftopArt(this.gameConfig) && this.contextualBoss?.requested?.origin==='inferred')
       name=this.gameConfig.assetMeta.bossDesign?.name || name;

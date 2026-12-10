@@ -1,79 +1,49 @@
 import Phaser from 'phaser';
 
-/**
- * MeleeAttack — animated energy-slash hitbox, pooled identically to Projectile.
- *
- * Animation key: 'slash_anim'  (registered once in GameManagerScene.create)
- * The animation cycles through 6 SVG frames:
- *   slash_f0 → slash_f1 → slash_f2 → slash_f3 → slash_f4 → slash_f5
- *
- * Usage:
- *   const atk = meleeGroup.get();
- *   if (atk) atk.swing(playerX, playerY, isFacingLeft);
- */
-export default class MeleeAttack extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y) {
-    // Start with frame 0 texture until the animation takes over
-    super(scene, x, y, 'slash_f0');
+// The chest anchors the drawing and the physical swing, even during a jump.
+// Six 55 ms poses fit inside the existing 400 ms attack cooldown.
+const reach=[0,0,45,63,52,0];
+const heights=[0,0,-12,0,12,0];
+const bladeRow={melee:1,ember:2,arc:3};
 
+export default class MeleeAttack extends Phaser.Physics.Arcade.Sprite {
+  constructor(scene,x,y) {
+    super(scene,x,y,'quest-blades',0);
     scene.add.existing(this);
     scene.physics.add.existing(this);
-
-    if (this.body) {
-      this.body.setAllowGravity(false);
-      // Hit-box is smaller than the full 128×128 visual to feel fair
-      this.body.setSize(80, 80);
-      this.body.enable = false;
-    }
-
-    // Flag so PlatformerMode can tell whether we've already hit something this swing
-    this.hasHit = false;
+    this.body.setAllowGravity(false);
   }
 
-  /**
-   * Activates and plays the slash animation at the given world position.
-   * @param {number} x        - World X (offset to appear in front of the player)
-   * @param {number} y        - World Y (player center)
-   * @param {boolean} facingLeft - Mirror the slash if the player faces left
-   */
-  swing(x, y, facingLeft) {
-    this.setActive(true);
-    this.setVisible(true);
-    this.setPosition(x, y);
-    this.setFlipX(facingLeft);
-    this.hasHit = false;
-    this.setAlpha(1);
-    // Scale up so it looks substantial in the world
-    this.setScale(1.4);
-
-    if (this.body) {
-      this.body.enable = true;
-      this.body.reset(x, y);
-      this.body.setVelocity(0, 0);
-      // Re-centre the hit-box
-      this.body.setOffset(
-        (this.width - 80) / 2,
-        (this.height - 80) / 2
-      );
-    }
-
-    // Play the animation; auto-deactivate on completion
-    this.play('slash_anim', true);
-    this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-      this.deactivate();
-    });
+  swingFrom(player) {
+    this.wielder=player;
+    this.left=player.flipX;
+    this.elapsed=0;
+    this.hasHit=false;
+    this.row=bladeRow[this.weapon] || 0;
+    this.setActive(true).setVisible(true).setFlipX(this.left).setDepth(player.depth+1);
+    this.pose();
   }
 
-  /**
-   * Returns the sprite to the pool.
-   */
-  deactivate() {
-    this.setActive(false);
-    this.setVisible(false);
-    this.stop();           // Stop the animation
-    if (this.body) {
-      this.body.enable = false;
-      this.body.stop();
+  pose() {
+    const frame=Math.min(5,Math.floor(this.elapsed/55));
+    const {x,y}=this.wielder.body.center;
+    this.setFrame(this.row*6+frame).setPosition(x,y);
+    this.body.enable=reach[frame]>0 && !this.hasHit;
+    if (!this.body.enable) return;
+    // Keep visual world coordinates and the Arcade body on the same actor.
+    this.body.setSize(55,46,false);
+    this.body.setOffset(this.width/2-27.5+(this.left?-1:1)*reach[frame],this.height/2-23+heights[frame]);
+    this.body.updateFromGameObject();
+  }
+
+  preUpdate(time,delta) {
+    super.preUpdate(time,delta);
+    if (!this.active || !this.wielder || this.scene.isGamePaused) return;
+    if (this.scene.isGameOver || this.scene.stageComplete || !this.wielder.active || (this.elapsed+=delta)>=330) {
+      this.disableBody(true,true);
+      this.wielder=null;
+      return;
     }
+    this.pose();
   }
 }
