@@ -1,4 +1,4 @@
-import {cinderwingTexture,updateCinderwing} from '../bosses/cinderwing.js';
+import {BossMotion,bossMotionTexture} from '../bosses/motion.js';
 import {applyEnemyEdit} from '../advanced/enemyEdit.js';
 import { createLevelMarker } from './levelMarker.js';
 import { bossProfile } from '../progression.js';
@@ -15,6 +15,8 @@ import { getCornerMargins } from '../uiZones';
 import { healthLimit, questAttackStep, planQuestRewards } from '../gameDirector.js';
 import { lootSkin, pickupTexture } from '../loot/art.js';
 import { ACTION_PLATFORM_TILE_W, ACTION_PLATFORM_TILE_H, ACTION_WALK_SPEED_DEFAULT, questProjectilesEnabled } from '../../gameConfig';
+
+const guardianPhases={approach:'move',windup:'prepare',charge:'attack',recover:'recover'};
 
 export default class PlatformerMode extends BaseMode {
   init() {
@@ -352,19 +354,32 @@ export default class PlatformerMode extends BaseMode {
       if(scene.time.now>(this.exitHintAt||0)){this.exitHintAt=scene.time.now+1600;scene.fx?.popText(this.winZone.x,this.winZone.y-35,'Defeat remaining enemies','#ffdfac');}return;
     }
     if(!p.bossEnabled||p.stage<p.levels){scene.completeStage();return;}
-    const profile=scene.contextualBoss,contextual=compatibleBossTexture(scene,profile);
-    const animated=contextual && cinderwingTexture(scene,profile);
-    const key=contextual?(animated || profile.asset.key):(scene.textures.exists('dyn_enemy')&&scene.gameConfig.dynamicAssetUrls?'dyn_enemy':scene.activeTheme?.enemyTexture||'dude');
+    const profile=scene.contextualBoss;
+    const animated=bossMotionTexture(scene);
+    const contextual=compatibleBossTexture(scene,profile) || (profile?.verified && animated);
+    const enemyKey=scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy')
+      ? 'dyn_enemy' : scene.activeTheme?.enemyTexture || 'dude';
+    const key=animated || (contextual ? profile.asset.key : enemyKey);
     const fighter=this.enemies.create(this.winZone.x,scene.floor.body.top-100,key,animated?0:undefined);
-    if(contextual){fighter.body.setSize(profile.collision.width,profile.collision.height,true);this.bossTuning=bossTuning(profile,scene.gameConfig.difficulty);}
-    else{fighter.setScale(86/Math.max(1,fighter.height));fighter.body.setSize(fighter.width,fighter.height);fighter.setTint(0xe38cff);this.bossTuning=bossProfile('platformer',scene.gameConfig.difficulty);}
+    if (contextual) {
+      fighter.body.setSize(profile.collision.width,profile.collision.height,true);
+      this.bossTuning=bossTuning(profile,scene.gameConfig.difficulty);
+    } else {
+      fighter.setScale(86/Math.max(1,fighter.height));
+      const original=animated && scene.textures.getFrame(enemyKey);
+      const width=original ? 86*original.realWidth/original.realHeight : fighter.width;
+      fighter.body.setSize(width,fighter.height,true);
+      if (!animated) fighter.setTint(0xe38cff);
+      this.bossTuning=bossProfile('platformer',scene.gameConfig.difficulty);
+    }
     fighter.health=this.bossTuning.health;fighter.setGravityY(this.gravity).setCollideWorldBounds(true);
     const solids=this.platforms.getChildren().map(b=>b.body);const support=scene.floor.body;
     let lane=placeEnemy(fighter,support,solids,Math.max(100,this.winZone.x-220));
     if(!lane)lane=placeEnemy(fighter,this.exitPlatform.body,solids,this.winZone.x+45);
     if(!lane){fighter.destroy();scene.fx?.popText(this.winZone.x,this.winZone.y-35,'Boss arena unavailable','#ffad8b');return;}
     this.boss=fighter;this.bossLane=lane;this.bossPhase='approach';this.bossAt=scene.time.now+1000;
-    if(contextual){this.contextBoss=new ContextBossCombat(scene,fighter,profile,this.bossTuning,{lane,solids:()=>solids,collisionTargets:[this.platforms,scene.floor]});this.contextBoss.animatedCinderwing=!!animated;this.contextBoss.publish();}
+    this.bossMotion=animated ? new BossMotion(fighter) : null;
+    if(contextual){this.contextBoss=new ContextBossCombat(scene,fighter,profile,this.bossTuning,{lane,solids:()=>solids,collisionTargets:[this.platforms,scene.floor]});this.contextBoss.motion=this.bossMotion;this.contextBoss.publish();}
     else scene.setBossHealth('Guardian',fighter.health,this.bossTuning.health,bossNotice(profile));
     this.exitMarker?.destroy();scene.audio?.play('waveComplete');
   }
@@ -373,13 +388,18 @@ export default class PlatformerMode extends BaseMode {
     const dir=Math.sign(s.player.x-b.x)||1,dist=Math.abs(s.player.x-b.x),lane=this.bossLane;
     const move=(speed,direction=dir)=>b.setVelocityX(direction*Phaser.Math.Clamp(((direction>0?lane.right-b.x:b.x-lane.left)-3)*8,0,speed));
     if(this.contextBoss){this.contextBoss.update(delta,d=>{if(d>145)move(120);else if(d<115&&this.contextBoss.profile.movement==='ground-retreat')move(75,-dir);else b.setVelocityX(0);});
-      if (this.contextBoss.animatedCinderwing) updateCinderwing(this.contextBoss,delta);
+      this.bossMotion?.updateCombat(this.contextBoss,delta);
       return;}
-    b.setFlipX(dir<0);
-    if(this.bossPhase==='approach'){if(dist>145)move(125);else{b.setVelocityX(0);if(time>=this.bossAt){this.bossPhase='windup';this.bossAt=time+this.bossTuning.windup;this.bossDirection=dir;b.setTintFill(0xffce69);s.fx?.popText(b.x,b.y-50,'Charge!','#ffdd99');}}}
+    b.setFlipX((this.bossMotion && ['windup','charge'].includes(this.bossPhase) ? this.bossDirection : dir)<0);
+    if(this.bossPhase==='approach'){if(dist>145)move(125);else{b.setVelocityX(0);if(time>=this.bossAt){this.bossPhase='windup';this.bossAt=time+this.bossTuning.windup;this.bossDirection=dir;if(!this.bossMotion)b.setTintFill(0xffce69);s.fx?.popText(b.x,b.y-50,'Charge!','#ffdd99');}}}
     else if(this.bossPhase==='windup'&&time>=this.bossAt){this.bossPhase='charge';this.bossAt=time+400;b.clearTint();b.setVelocityX(this.bossDirection*280);s.audio?.play('melee');}
     else if(this.bossPhase==='charge'&&(time>=this.bossAt||b.x<=lane.left||b.x>=lane.right)){this.bossPhase='recover';this.bossAt=time+this.bossTuning.cooldown;b.setVelocityX(0);}
     else if(this.bossPhase==='recover'&&time>=this.bossAt)this.bossPhase='approach';
+    if (this.bossMotion) {
+      const phase=guardianPhases[this.bossPhase];
+      const duration=phase==='prepare'?this.bossTuning.windup:phase==='attack'?400:this.bossTuning.cooldown;
+      this.bossMotion.update(delta,phase,duration-(this.bossAt-time),duration);
+    }
   }
   jump() {
     if (this.scene.isGameOver||this.scene.stageComplete) return;

@@ -1,4 +1,4 @@
-import {preloadCinderwing} from './bosses/cinderwing.js';
+import {preloadBossMotion} from './bosses/motion.js';
 import {preloadEnemyEdit,applyEnemyEdit} from './advanced/enemyEdit.js';
 import { usesRooftopArt } from './advanced/rooftop.js';
 import { offlineArtPreview } from './advanced/environment.js';
@@ -41,7 +41,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // relative '#config=' replaceState.
     this.load.setPath('/');
     preloadEnemyEdit(this);
-    preloadCinderwing(this);
+    preloadBossMotion(this);
     const bossAsset=this.contextualBoss?.asset;
     if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossLoaderPath(bossAsset.url));
 
@@ -54,7 +54,7 @@ export default class GameManagerScene extends Phaser.Scene {
       console.error('[Phaser Preloader Error]', errorMsg);
       // dyn_* failures are recoverable — create() detects the missing textures and
       // downgrades to built-in theme art, so don't raise the fatal error dialog.
-      if (!String(fileObj.key).startsWith('dyn_') && !String(fileObj.key).startsWith('context-boss-')) {
+      if (!String(fileObj.key).startsWith('dyn_') && !String(fileObj.key).startsWith('context-boss-') && !String(fileObj.url).includes('assets/bosses/')) {
         window.dispatchEvent(new CustomEvent('playmint-error', { detail: { message: errorMsg } }));
       }
     });

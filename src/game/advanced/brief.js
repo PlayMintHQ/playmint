@@ -1,3 +1,4 @@
+import { catalogBossClause, planBoss } from '../bosses/profile.js';
 import { enemyTerms } from './enemyCatalog.js';
 import { localRequests } from '../gameDirector.js';
 
@@ -48,10 +49,12 @@ function extract(text, terms) {
 export function interpretArt(prompt, mode) {
   if (!Object.hasOwn(modes, mode)) throw Error('Select a playable mode.');
   const text = normalize(prompt);
-  const environments = extract(text, worlds), items = extract(text, objects);
+  const boss = catalogBossClause(text);
+  const castText = boss ? text.replace(boss.evidence,' ') : text;
+  const environments = extract(castText, worlds), items = extract(castText, objects);
   const world = environments.length === 1 ? environments[0] : null;
   const actorTerms = world === 'rooftop' ? rooftopActors : actors;
-  const cast = extract(text, actorTerms);
+  const cast = extract(castText, actorTerms);
   const format=modes[mode];
   const hero = cast.filter(x => ['astronaut','knight','ranger','traveler'].includes(x));
   const creatures = cast.filter(x => Object.hasOwn(enemyTerms,x) || x==='drone' || x==='tank');
@@ -72,7 +75,11 @@ export function interpretArt(prompt, mode) {
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
   if (items.length > 1) missing.push({role:'collectible',subject:items.join(' + ')});
-  let rest = text;
+  if (boss) {
+    const verified=planBoss({gameType:mode,themeKey:world,sourcePrompt:text,progression:{levels:3}})?.verified;
+    if (verified?.id!==boss.id) missing.push({role:'boss',subject:boss.label});
+  }
+  let rest = castText;
   if (mode === 'shooter') {
     // The director owns these mechanics. A named species or visual qualifier
     // after a mechanic still goes through the ordinary missing-art checks.

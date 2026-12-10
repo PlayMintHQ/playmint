@@ -35,9 +35,9 @@ const catalog = {
 };
 
 const identities = {
-  dragon: /\bdragon\b/i,
-  robot: /\b(?:robot|automaton|mech|robotic sentinel|war machine|automate|robot de combat)\b/i,
-  sorcerer: /\b(?:sorcerer|sorceress|warlock|witch|magus|wizard|spellcaster|sorcier|sorciere|mage)\b/i,
+  dragon: /\b(?:dragon|cinderwing|fire dragon|dragon de feu)\b/i,
+  robot: /\b(?:siege automaton|district command tank|robot de combat|combat robot|robotic sentinel|war machine|robot|automaton|mech|automate)\b/i,
+  sorcerer: /\b(?:hollow magus|sorcerer|sorceress|warlock|witch|magus|wizard|spellcaster|sorcier|sorciere|mage)\b/i,
   champion: /\b(?:armored champion|armoured champion|armored knight|armoured knight|armored guard|iron warden|chevalier en armure|guerrier en armure)\b/i,
 };
 
@@ -51,10 +51,22 @@ const environmentPatterns = {
   desert: /\b(?:desert|dunes)\b/i,
 };
 
-const themeKeys = { lava: 'volcanic', city: 'cyberpunk', space: 'space', forest: 'forest', ice: 'snow', desert: 'desert' };
+const themeKeys = { rooftop:'cyberpunk', medieval:'medieval', lava: 'volcanic', city: 'cyberpunk', space: 'space', forest: 'forest', ice: 'snow', desert: 'desert' };
 const identify = (value) => Object.keys(identities).find((id) => identities[id].test(value));
 const universe = (value) => Object.keys(environmentPatterns).find((id) => environmentPatterns[id].test(value));
 const cleanIdentity = (str) => str?.replace(/[^\p{L}\p{N}\s’'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 76);
+
+// Only remove a whole catalogued subject from the art brief. A qualifier like
+// 'ice dragon' or 'flying robot' must remain visible as missing art.
+const actorNames = Object.values(identities).map(pattern=>pattern.source).join('|');
+const namedClause = new RegExp(
+  String.raw`\b(?:final boss|boss final|boss)\s*(?:(?:is|est|sera|named|called)\s+|[:=]\s*)?(?:(?:an?|the|un|une|le|la)\s+)?(${actorNames})(?=$|[.,;!?]|\s+(?:and|et|with|avec)\b)`, 'i'
+);
+
+export function catalogBossClause(prompt) {
+  const match=namedClause.exec(prompt);
+  return match && {evidence:match[0],label:match[1],id:identify(match[1])};
+}
 
 function explicitBoss(prompt) {
   // Scope named entities to a final encounter or a singular opponent. Ordinary
@@ -62,6 +74,8 @@ function explicitBoss(prompt) {
   if (/\b(?:without (?:a |any )?|no |disable (?:the )?)(?:final )?boss(?:es)?\b/i.test(prompt)) return null;
   prompt=prompt.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   if(/\b(?:sans|pas de)\s+(?:boss|boss final)\b/i.test(prompt))return null;
+  const known=catalogBossClause(prompt);
+  if (known) return {id:known.id,label:known.label,origin:'explicit'};
   const french=prompt.match(/\b(?:boss final|boss)\s*(?::|est|sera)\s*(?:un |une |le |la )?([^.!?;\n]+)/i)?.[1];
   const named = french || prompt.match(/\b(?:final boss(?:\s+(?:is|should be|called|named)|\s*[:=])?|boss(?:\s+(?:is|should be|called|named)|\s*[:=]))\s+(?:an? |the )?([^.!?;\n]+)/i)?.[1];
   const titled = prompt.match(/\b(?:an? |the )?([\p{L}][\p{L} '-]{1,48}) boss\b/iu)?.[1];
@@ -109,14 +123,16 @@ function bindBoss(config, requested, artDirection) {
   const request = requested.label || '';
   const divergent = (requested.id === 'dragon' && /\b(?:ice|frost|undead|skeletal|robotic|mechanical|water|poison)\b/i.test(request))
     || (requested.id === 'robot' && /\b(?:humanoid|spider|flying|aerial|steampunk)\b/i.test(request));
-  const compatible = !divergent && entry?.mode === gameType && entry.themes.includes(theme)
+  const district = /^district command tank$/i.test(request);
+  const rooftop = assetMeta?.advancedWorld?.brief?.environment === 'rooftop' || assetMeta?.artSet === 'cyber-rooftop-v1' || config.themeKey === 'rooftop';
+  const compatible = (!district || rooftop) && !divergent && entry?.mode === gameType && entry.themes.includes(theme)
     && style === STYLE && perspective === (gameType === arena ? 'topdown' : 'side')
     && (!assetMeta?.view || assetMeta.view === perspective);
   const base = { version: VERSION, gameType, requested, artDirection, fallback: { name: fallback, behavior: 'classic' } };
   if (!compatible) return { ...base, verified: null };
   const profile = {
     ...base,
-    verified: { id: requested.id, name: entry.name, source: 'local-fixture', assetVersion: 1 },
+    verified: { id: requested.id, name: district ? 'District Command Tank' : entry.name, source: 'local-fixture', assetVersion: 1 },
     category: entry.category,
     movement: entry.movement,
     attacks: entry.attacks,

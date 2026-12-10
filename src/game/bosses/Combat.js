@@ -48,8 +48,6 @@ export default class ContextBossCombat {
     this.scene.setBossHealth(this.profile.verified.name, this.fighter.health, this.tuning.health, bossNotice(this.profile, true));
   }
 
-  // The animation states are usable with static fixtures today. A future
-  // sprite-sheet binding can consume this event, including the locked aim.
   setPhase(phase) {
     if (this.phase === phase) return;
     this.phase = phase;
@@ -64,7 +62,7 @@ export default class ContextBossCombat {
 
   restoreTint() {
     if (!this.fighter.active) return;
-    if (this.phase === 'prepare' && !this.animatedCinderwing) this.fighter.setTintFill(this.tuning.color);
+    if (this.phase === 'prepare' && !this.motion) this.fighter.setTintFill(this.tuning.color);
     else this.fighter.clearTint();
   }
 
