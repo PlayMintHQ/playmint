@@ -3,7 +3,8 @@ import {requireQualifiedStyle,qualifiedStyleIssues} from './contextArtQuality.js
 import {analyzeUniversalPrompt,canComposePrompt,canPreparePrompt} from './universalPrompt.js';
 import {attachGenreQuality} from '../modes/genreQuality.js';
 import {composePromptWorld,resolveOpenPrompt} from './modularPromptWorld.js';
-import {attachAtlasVariants,readAtlasSceneryIndex} from './fullPixelAtlas.js';
+import {attachAtlasVariants,readAtlasSceneryIndex,resolveAtlasActorCandidates} from './fullPixelAtlas.js';
+import {explicitActorSubjects} from './sourceActorLibrary.js';
 import {attachContextualVariants} from './contextualVariants.js';
 import {refineExpandedMode} from './modePreviewRefinement.js';
 import {planLibraryFirst,partialVisualSlots,preserveLibraryAssets} from './libraryFirstResolver.js';
@@ -193,7 +194,8 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    let staticActors=[];
    try{
     const m=await readAtlasIndex();
-    staticActors=semantic.namedCast.filter(s=>m.index?.[s]).map(s=>({subject:s,count:m.index[s].count,animated:false}));
+    const subjects=[...new Set([...semantic.namedCast,...Object.values(explicitActorSubjects(prompt))])];
+    staticActors=await Promise.all(subjects.map(async subject=>{try{return await resolveAtlasActorCandidates(subject,{cancelToken,limit:3});}catch(e){if(e?.cancelled)throw e;return {subject,count:m.index?.[subject]?.count??null,items:[]};}}));
    }catch{/* Index unavailable: do not invent candidate counts. */}
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
    const report={environment:partial.environment,environmentInferred:!!partial.environmentInferred,action:partial.action,ready:partial.ready,missing:partial.missing,staticActors,commerciallyApproved:false};
@@ -201,13 +203,13 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    // prefer that pack; otherwise retain the decoded source candidates.
    if(typeof resolveLibraryOnly==='function'){
     try{
-     const gen=await resolveLibraryOnly({config:{...config,artFamily:semantic.family},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true});
+     const gen=await resolveLibraryOnly({config:{...config,artFamily:semantic.family},userPrompt:prompt,onProgress,cancelToken,libraryOnly:true,cacheOnlyOverride:true,preparedCandidates:partial});
      if(gen?.config?.gameType===config.gameType&&gen?.config?.artFamily===semantic.family&&gen?.assetMeta?.visualQuality?.coherence?.complete&&hasPremiumCoreImages(gen.preloadedImages,semantic.family,config.gameType)&&gen.preloadedImages?.loot_chest&&gen.preloadedImages?.loot_chest_open){
       const result=applyNewGameSettings({...gen.config,dynamicAssetUrls:true,sourcePrompt:prompt,preloadedImages:gen.preloadedImages,assetMeta:gen.assetMeta,loot:{...gen.config.loot,version:1,chests:true}},overrides);
       const coverage=await plan(result,prompt);
       return {...result,assetMeta:{...result.assetMeta,assetPlan:{...coverage,route:'library-cache-slots'}}};
      }
-    }catch(e){if(e?.cancelled)throw e;report.qualifiedReusedSlots=e.reusedSlots||[];}
+    }catch(e){if(e?.cancelled)throw e;report.qualifiedReusedSlots=e.reusedSlots||[];report.ready=[...new Set([...report.ready,...report.qualifiedReusedSlots])];report.missing=(e.missingSlots||report.missing).filter(s=>!report.qualifiedReusedSlots.includes(s));}
    }
    const e=Object.assign(Error('Library preparation: '+report.ready.length+' source slots ready for review; '+report.missing.length+' still need compatible artwork ('+report.missing.map(s=>s.replaceAll('_',' ')).join(', ')+'). No Gemini calls. The requested character will not be replaced silently.'),{kind:'library-partial',partialReport:report,missingSlots:report.missing,reusedSlots:report.ready});
    throw e;
