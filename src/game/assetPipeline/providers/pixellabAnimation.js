@@ -194,10 +194,13 @@ export async function createPixelSprite({description,view,admission,isCancelled=
  const dataUrl='data:image/png;base64,'+r.image.replace(/^data:image\/png;base64,/,'');
  const img=await loadImage(dataUrl,{timeoutMs:10000});
  if(img.naturalWidth!==128||img.naturalHeight!==128)throw new PixelLabError('Unexpected sprite dimensions','bad-output');
- if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+ // A sibling may have failed while this already accepted request was in flight.
+ // Retain only the successfully decoded response in its existing private scope;
+ // never schedule new work or deliver an asset to the stopped run.
  const result={image:r.image,dataUrl,provider:'pixellab',upstreamProvider:'pixellab',model:'create-image-pixflux',attempts:1};
  await writeRecovery(checkpoint,body,result);
  recordExternalCall({kind:'image',label:'pixel-sprite',model:result.model,estUsd:r.usage?.type==='usd'?r.usage.usd:null});
+ if(isCancelled())throw new PixelLabError('cancelled','cancelled');
  return result;
 }
 export async function animatePixelClip(source,{motion,frameCount=4,admission,isCancelled=()=>false,onProgress=()=>{}}){
@@ -227,9 +230,11 @@ export async function animatePixelClip(source,{motion,frameCount=4,admission,isC
   const rgba=canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
   const cells=normalizeTextAnimationFrames(decoded,frameCount,first,(a,b)=>a.width===b.width&&a.height===b.height&&sameVisibleRgba(rgba(a),rgba(b)));
   if(!cells)throw new PixelLabError('Animation reference frame did not match the input','bad-output');
-  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
+  // A delivered, decoded clip is recoverable even if a sibling failed during
+  // the poll. The stopped creation still cannot consume or publish the clip.
   await writeRecovery(checkpoint,body,{images:r.images.slice(r.images.length-frameCount)});
   recordExternalCall({kind:'animation',label:'pixel-motion:'+motion,model:'animate-with-text-v3',estUsd:r.usage?.type==='usd'?r.usage.usd:null});
+  if(isCancelled())throw new PixelLabError('cancelled','cancelled');
   return cells;
  }
  throw new PixelLabError('Animation job timed out','timeout');
