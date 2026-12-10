@@ -269,7 +269,8 @@ export default class GameManagerScene extends Phaser.Scene {
     this.secondaryTheme = this.gameConfig.secondaryThemeKey ? getTheme(this.gameConfig.secondaryThemeKey) : null;
     const usesGeneratedArt = !!this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_bg_far');
     const track = selectMusic(this.gameConfig, usesGeneratedArt);
-    this.audio = gameAudio.begin(track, !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING), null, effectProfile(this.gameConfig.gameType,track));
+    this.audio = gameAudio.begin(track, !!(window.__PM_SHOULD_PAUSE || window.__GAME_IS_TRANSITIONING), null, effectProfile(this.gameConfig.gameType,track),
+      this.gameConfig.assetMeta?.advancedWorld ? {theme:this.gameConfig.themeKey,mode:this.gameConfig.gameType,family:'retro',seed:this.gameConfig.sourcePrompt} : null);
     const onAudioTransitionEnd = () => this.audio?.setPaused(this.isGamePaused);
     if (window.__GAME_IS_TRANSITIONING) window.addEventListener('transition-complete', onAudioTransitionEnd, {once:true});
 

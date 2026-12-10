@@ -1,3 +1,4 @@
+import { canSynthesizeCue,renderGeneratedAudio } from './proceduralFallback.js';
 import { resolveEffectCue } from './effectProfile.js';
 const PREFS_KEY = 'playmint-audio-v1';
 const DEFAULTS = { music: 0.35, effects: 0.65, muted: false };
@@ -54,7 +55,7 @@ export class AudioManager {
       !(this.scope.AudioContext || this.scope.webkitAudioContext) || this.context?.state === 'running';
   }
 
-  begin(track, paused = false, previous = null, profile = 'default') {
+  begin(track, paused = false, previous = null, profile = 'default', soundContext = null) {
     track = this.tracks[track] ? track : 'neutral';
     if (previous && this.session?.handle === previous && this.session.track === track && this.session.profile === profile && !this.session.ended) {
       this.scope.clearTimeout(this.session.retireTimer);
@@ -67,7 +68,7 @@ export class AudioManager {
       this.effectLoad = null;
       this.effectLoadFailed = false;
     }
-    const session = { track, profile, paused, offset: 0, lastCue: new Map() };
+    const session = { track, profile, paused, offset: 0, lastCue: new Map(), soundContext, synthesized: new Map() };
     this.session = session;
     GESTURES.forEach((type) => this.scope.addEventListener(type, this.unlock, true));
     this.scope.document.addEventListener('visibilitychange', this.sync);
@@ -282,14 +283,26 @@ export class AudioManager {
   play(session, cue, ending = false, startAt = 0) {
     const mapped=resolveEffectCue(cue,session.profile);
     const clip = this.clips[mapped.cue];
-    if (!clip || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
+    if ((!clip && !(session.soundContext && canSynthesizeCue(cue))) || !this.context || !this.prefs.effects || !this.canPlay(session) || !!session.ended !== ending) return;
     const now = this.scope.performance.now();
     if (now - (session.lastCue.get(cue) ?? -Infinity) < CUE_INTERVAL) return;
     session.lastCue.set(cue, now);
+    const fallback=()=>{
+      if(!session.soundContext || !canSynthesizeCue(cue))return;
+      let buffer=session.synthesized.get(cue);
+      if(!buffer){
+        buffer=renderGeneratedAudio(this.context,'effect',cue,session.soundContext,0);
+        if(buffer)session.synthesized.set(cue,buffer);
+      }
+      if(buffer)this.playClip(buffer,[0,buffer.duration],startAt,1);
+    };
+    if(!clip || this.effectLoadFailed){fallback();return;}
     if (this.effectBuffer) this.playClip(this.effectBuffer, clip, startAt, mapped.rate);
     else this.loadEffects().then((buffer) => {
-      if (buffer && this.scope.performance.now() - now <= COLD_CUE_LIMIT &&
-          this.prefs.effects && this.canPlay(session) && !!session.ended === ending) this.playClip(buffer, clip, startAt, mapped.rate);
+      if (this.scope.performance.now()-now>COLD_CUE_LIMIT || !this.prefs.effects ||
+          !this.canPlay(session) || !!session.ended!==ending)return;
+      if(buffer)this.playClip(buffer,clip,startAt,mapped.rate);
+      else fallback();
     });
   }
 

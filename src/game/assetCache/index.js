@@ -764,34 +764,35 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
   if (offlineArtPreview && config?.visualProfile === 'advanced') {
-    const { buildAdvancedLibrary,currentLibraryEntry } = await import('../advanced/library.js');
-    const { resolveArtBrief } = await import('../advanced/semantics.js');
-    const brief = await resolveArtBrief(userPrompt,config.gameType);
-    // Library First keys are shared across paraphrases only after every requested
-    // element resolved. Gameplay and the original description stay per creation.
-    const key = JSON.stringify(['advanced-world-v2',brief.mode,brief.environment,brief.player,brief.enemy,brief.collectible,brief.atmosphere]);
-    const entry = brief.missing.length ? null : await backend.findByPromptKey(key);
-    if (entry?.schemaVersion === SCHEMA_VERSION && currentLibraryEntry(entry,brief)) {
-      try {
-        const preloadedImages = await rehydrateEntry(entry,cancelToken);
-        assertMotion(config,preloadedImages,entry.assetMeta);
-        const slots = Object.fromEntries(Object.entries(entry.assetMeta.slots).map(([name,meta])=>[name,{...meta,source:'cache'}]));
-        const assetMeta = {...entry.assetMeta,slots,cost:zeroCost(),advancedWorld:{...entry.assetMeta.advancedWorld,brief,
-          sources:{cache:Object.keys(slots).length,library:0,'in-flight':0}},
-          run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
-        backend.touch(entry.id);
-        bumpStats('exact');
-        return {config:{...config,advancedLibraryRevision:2,artFamily:'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
-      } catch (error) {if(error.cancelled)throw error;}
-    }
-    const game = await buildAdvancedLibrary(config,userPrompt,{onProgress,cancelToken,interpret:()=>brief});
-    const id = newGameId();
-    game.config.gameId = id;
-    game.assetMeta.cost = zeroCost();
-    game.assetMeta.run = runInfo('library',t0,{reusedSlots:Object.keys(game.preloadedImages),generatedSlots:[],estUsd:0});
-    assertMotion(game.config,game.preloadedImages,game.assetMeta);
-    await persistRun({id,promptKey:key,sourcePrompt:userPrompt,...game},{localOnly:true});
-    return {...game,fromCache:false};
+    const {generateHybridCreator}=await import('../assetPipeline/hybridCreator.js');
+    return generateHybridCreator(config,userPrompt,{
+      onProgress,cancelToken,
+      restoreExact:async(key,brief,theme,validate)=>{
+        const entry=await backend.findByPromptKey(key);
+        if (entry?.schemaVersion === SCHEMA_VERSION && validate(entry,brief)) {
+          try {
+            const preloadedImages = await rehydrateEntry(entry,cancelToken);
+            assertMotion(config,preloadedImages,entry.assetMeta);
+            const slots = Object.fromEntries(Object.entries(entry.assetMeta.slots).map(([name,meta])=>[name,{...meta,source:'cache'}]));
+            const assetMeta = {...entry.assetMeta,slots,cost:zeroCost(),advancedWorld:{...entry.assetMeta.advancedWorld,brief,
+              sources:{cache:Object.keys(slots).length,library:0,'in-flight':0}},
+              run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
+            backend.touch(entry.id);
+            bumpStats('exact');
+            return {config:{...config,advancedLibraryRevision:2,artFamily:'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+          } catch (error) {if(error.cancelled)throw error;}
+        }
+        return null;
+      },
+      save:async(key,game)=>{
+        const id=newGameId();
+        game.config.gameId=id;
+        game.assetMeta.cost=zeroCost();
+        game.assetMeta.run=runInfo('library',t0,{reusedSlots:Object.keys(game.preloadedImages),generatedSlots:[],estUsd:0});
+        assertMotion(game.config,game.preloadedImages,game.assetMeta);
+        await persistRun({id,promptKey:key,sourcePrompt:userPrompt,...game},{localOnly:true});
+      },
+    });
   }
   if(config?.actionMotionPilot===true){
     if(config.visualProfile!=='advanced'||config.gameType!=='platformer')throw Error('Action animation pilot supports Advanced Action Quest only.');
