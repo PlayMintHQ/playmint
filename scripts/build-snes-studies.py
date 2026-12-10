@@ -107,7 +107,7 @@ def mist():
     return img
 
 
-def dusk_background():
+def dusk_background(moon=True):
     original = ART['side_road_background'].crop((16,0,272,224))
     # Keep every foliage cluster; change its palette from greens to blue dusk.
     table={}
@@ -126,7 +126,7 @@ def dusk_background():
     for y in range(78):
         for x in range(256):
             if original.getpixel((x,y))!=sky: continue
-            r=(x-197)**2+(y-28)**2
+            r=(x-197)**2+(y-28)**2 if moon else math.inf
             color=('#f5d894' if r<13**2 else '#a59695' if r<15**2 else
                    '#585776' if r<25**2 else '#464b69' if y<22 else '#545b78')
             if r<13**2 and (x-202)**2+(y-23)**2<7**2: color='#d7bd88'

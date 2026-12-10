@@ -1,4 +1,4 @@
-import { QUEST_LOOKS } from '../game/questLooks';
+import { QUEST_LOOKS, questEncounterFor } from '../game/questLooks';
 import { gameAudio } from '../game/audio';
 import { beginGenerationRequest, cacheOnlyBuild } from '../game/assetPipeline/providers/generationGuard.js';
 import React, { useState, useRef, useEffect } from 'react';
@@ -637,7 +637,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     }
     options.onProgress?.('[ASSETS] ' + selectedLook.label + ' · décor embarqué', 90);
     // Keep the freshly parsed layout, physics and source prompt. This art lives in the bundle.
-    return buildStaticBoot({ ...options.config, gameId: null, secondaryThemeKey: null, questLook: lookChoice }, 'ice');
+    return buildStaticBoot({ ...options.config, gameId: null, secondaryThemeKey: null, questLook: lookChoice, questEncounter: questEncounterFor(lookChoice) }, 'ice');
   };
 
   const processPrompt = async (input) => {

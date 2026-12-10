@@ -981,15 +981,18 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playPlayerAnim(animName) {
-    if (this.player.texture.key === 'quest_boreal_hero') {
+    if (['quest_boreal_hero', 'ember_samurai'].includes(this.player.texture.key)) {
+      const ember = this.player.texture.key === 'ember_samurai';
+      const prefix = ember ? 'ember' : 'quest_boreal';
       const current = this.player.anims;
-      if (current.isPlaying && current.currentAnim?.key === 'quest_boreal_swing') return;
+      if (current.isPlaying && current.currentAnim?.key === prefix + '_swing') return;
       if (animName === 'jump') {
         current.stop();
         const vy = this.player.body.velocity.y;
-        this.player.setFrame(vy < -100 ? 9 : vy > 100 ? 11 : 10);
+        const jumpStart = ember ? 16 : 9;
+        this.player.setFrame(jumpStart + (vy < -100 ? 0 : vy > 100 ? 2 : 1));
       } else {
-        this.player.play(animName === 'run' ? 'quest_boreal_run' : 'quest_boreal_idle', true);
+        this.player.play(prefix + (animName === 'run' ? '_run' : '_idle'), true);
       }
       return;
     }

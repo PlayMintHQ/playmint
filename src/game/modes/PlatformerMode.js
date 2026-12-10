@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { questLook } from '../questLooks';
 import { spawnPickup } from '../pickups';
+import EmberDragon from './EmberDragon';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import MeleeAttack from '../objects/MeleeAttack';
@@ -138,10 +140,17 @@ export default class PlatformerMode extends BaseMode {
       }
     });
 
+    const config = this.scene.gameConfig;
+    if (this.winZone && config.questEncounter === 'ember-dragon' && questLook(config) &&
+        config.bossEnabled !== false && config.progression?.bossEnabled !== false &&
+        this.scene.textures.exists('ember_dragon') && this.scene.cache.json.exists('ember_fire')) {
+      this.dragonEncounter = new EmberDragon(this);
+    }
+
     // Player reaches Win Zone
     if (this.winZone) {
       this.scene.physics.add.overlap(this.scene.player, this.winZone, () => {
-        if (this.scene.winGame) this.scene.winGame();
+        if (!this.dragonEncounter || this.dragonEncounter.defeated) this.scene.winGame?.();
       });
     }
 
@@ -339,6 +348,7 @@ export default class PlatformerMode extends BaseMode {
     if (this.scene.isGameOver || this.scene.isGamePaused) return;
 
     const { player } = this.scene;
+    this.dragonEncounter?.update(delta);
     let isMoving = false;
 
     // Movement Logic with organic acceleration and friction deceleration
@@ -450,8 +460,9 @@ export default class PlatformerMode extends BaseMode {
 
     this.meleeCooldown = this.MELEE_COOLDOWN_MS;
 
-    // The diorama knight has a dedicated sword clip. Other heroes keep the hit flash.
-    if (this.scene.player.texture.key === 'quest_boreal_hero') {
+    if (this.scene.player.texture.key === 'ember_samurai') {
+      this.scene.player.play('ember_swing');
+    } else if (this.scene.player.texture.key === 'quest_boreal_hero') {
       this.scene.player.play('quest_boreal_swing');
     } else {
       this.scene.player.setTintFill(0xffffff);
@@ -674,6 +685,8 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.dragonEncounter?.destroy();
+    this.dragonEncounter = null;
     if (this.resizeTimeout) {
       clearTimeout(this.resizeTimeout);
     }
