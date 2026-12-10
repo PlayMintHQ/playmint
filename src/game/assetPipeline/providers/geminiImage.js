@@ -1,3 +1,4 @@
+import { offlineArtPreview } from '../../advanced/environment.js';
 /**
  * Gemini image + text provider (@google/genai, browser build).
  *
@@ -57,6 +58,7 @@ async function getAuthHeader() {
 }
 
 export function isGeminiConfigured() {
+  if (offlineArtPreview) return false;
   if (isProduction()) {
     // In production, serverGenerateAvailable is the sole determinant of whether Gemini is active.
     return typeof window !== 'undefined' && serverGenerateAvailable !== false;

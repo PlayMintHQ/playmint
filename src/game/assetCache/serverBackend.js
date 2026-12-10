@@ -1,3 +1,4 @@
+import { offlineArtPreview } from '../advanced/environment.js';
 // Server half of the asset cache: Vercel Blob behind the same backend interface
 // as idbBackend.js (added 2026-08-13). Reads are plain fetches against the public
 // store (deterministic paths: games/<id>/meta.json + games/<id>/<slot>.png);
@@ -30,6 +31,7 @@ const warnOnce = (err) => {
 const ENV_BASE = (import.meta.env.VITE_BLOB_BASE_URL || '').replace(/\/+$/, '');
 let basePromise = null;
 const resolveBase = () => {
+  if (offlineArtPreview) return Promise.resolve('');
   if (ENV_BASE) return Promise.resolve(ENV_BASE);
   if (!basePromise) {
     timeMark('blob-base-discovery-start');

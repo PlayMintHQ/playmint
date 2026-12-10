@@ -1,3 +1,4 @@
+import {addSceneryStrip,addWorldAtmosphere} from './advanced/presentation.js';
 import { createRunProgress, stageRandom } from './progression.js';
 import { generateProceduralLayout } from './promptUtils.js';
 import { planBoss } from './bosses/profile.js';
@@ -317,7 +318,8 @@ export default class GameManagerScene extends Phaser.Scene {
       const textureObj = this.textures.get(floorTexture);
       const frame = textureObj?.get(floorFrameIndex);
 
-      if (frame && frame.width && frame.height) {
+      this.floorSegments = null;
+      if (frame && frame.width && frame.height && !(this.gameConfig.assetMeta?.advancedWorld && this.gameConfig.gameType === 'runner')) {
         const tileWidth = frame.width;
         const tileHeight = frame.height;
         const scaleY = floorHeight / tileHeight;
@@ -339,7 +341,7 @@ export default class GameManagerScene extends Phaser.Scene {
         this.floor = this.add.tileSprite(0, this.LOGICAL_FLOOR_Y, floorWidth, floorHeight, floorTexture, floorFrameIndex).setOrigin(0, 0);
         const themeTileScale = this.secondaryTheme?.floorTileScale || this.activeTheme.floorTileScale || 0.15;
         this.floor.tileScaleX = this.gameConfig.dynamicAssetUrls ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
-        this.floor.tileScaleY = this.gameConfig.dynamicAssetUrls ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
+        this.floor.tileScaleY = this.gameConfig.assetMeta?.advancedWorld && frame ? floorHeight/frame.height : this.gameConfig.dynamicAssetUrls ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
 
         this.createFloorFill(floorWidth, floorHeight, floorTexture, floorFrameIndex);
       }
@@ -577,6 +579,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // Core game mode handling
     this.gameModeManager.setMode(this.gameConfig.gameType);
     this.gameModeManager.create();
+    if (this.gameConfig.assetMeta?.advancedWorld) addWorldAtmosphere(this,this.gameConfig.assetMeta.advancedWorld.brief);
 
     // DOM-level keyboard handling — bypasses Phaser KeyboardPlugin entirely
     this.keyStates = {};
@@ -885,6 +888,10 @@ export default class GameManagerScene extends Phaser.Scene {
       const textureWidth = source?.width || width;
       const textureHeight = source?.height || height;
 
+      if (layer.tile && this.gameConfig.assetMeta?.advancedWorld) {
+        this.bgLayers.push(addSceneryStrip(this,layer.key,layer.heightFrac,layer.speed,-5+this.bgLayers.length));
+        return;
+      }
       if (layer.tile) {
         // Strip footprint = exactly one texture-height (no vertical wrap), with its
         // BOTTOM anchored at the ground line so shapes stand on the horizon (for
@@ -952,6 +959,7 @@ export default class GameManagerScene extends Phaser.Scene {
       this.drawBackground(width, height);
       if (this.bgLayers && this.bgLayers.length) {
         this.bgLayers.forEach((layer) => {
+          if (layer.fit) {layer.fit(width/zoomFactor,height/zoomFactor);return;}
           const texture = this.textures.get(layer.texture.key);
           const source = texture.getSourceImage();
           const textureWidth = source?.width || width;
@@ -1235,14 +1243,16 @@ export default class GameManagerScene extends Phaser.Scene {
       const screenWidth = this.scale.width;
       const groundY = this.LOGICAL_FLOOR_Y - (this.cameras?.main?.scrollY || 0);
       this.bgLayers.forEach((layer) => {
-        if (layer.__isParallaxTile) {
+        if (layer.fit) {
+          layer.setPosition(-((scrollX*layer.speed % layer.period + layer.period) % layer.period),groundY);
+        } else if (layer.__isParallaxTile) {
           // Wrapping scroll for generated layers — works in BOTH modes (runner uses
           // virtualScrollX, so its background finally moves). tilePosition is in
           // pre-scale texture pixels, hence the tileScale division. Bottom stays pinned
           // to the ground line so the strips are visible ABOVE the floor.
           layer.tilePositionX = (scrollX * (layer.__scrollSpeed || 0.1)) / (layer.tileScaleX || 1);
           layer.y = groundY;
-        } else if (this.gameConfig.gameType === 'runner') {
+        } else if (this.gameConfig.gameType === 'runner' || this.gameConfig.assetMeta?.advancedWorld) {
           layer.x = screenWidth / 2;
         } else {
           layer.x = (screenWidth / 2) - (scrollX * (layer.__scrollSpeed || 0.1));

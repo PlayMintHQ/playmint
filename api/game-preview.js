@@ -1,3 +1,4 @@
+import { blockArtPreview } from '../server/artPreview.js';
 // Social Crawler & Meta Tag Preview Endpoint for Public Games (October 2026 Milestone §2C).
 // Serves server-populated Open Graph & Twitter meta tags for /g/:id so shared links on
 // Discord, Twitter, WhatsApp, iMessage, and Facebook render rich rich preview cards.
@@ -41,6 +42,7 @@ const publicBaseUrl = () => {
 };
 
 export default async function handler(req, res) {
+  if (blockArtPreview(req,res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).send('Method not allowed');
     return;

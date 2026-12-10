@@ -1,3 +1,4 @@
+import { blockArtPreview } from '../server/artPreview.js';
 // Server-Side Generation & Usage Protection Endpoint (October 2026 Milestone)
 //
 // WHAT THIS DOES:
@@ -162,6 +163,7 @@ async function generateWithOptionalFallback(ai, params, stripPaths) {
 }
 
 export default async function handler(req, res) {
+  if (blockArtPreview(req,res)) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

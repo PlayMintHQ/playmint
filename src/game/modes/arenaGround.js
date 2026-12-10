@@ -64,7 +64,13 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    if (source === 'plate') {
+    if (source === 'plate' && cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena'].includes(slots.background_far?.id)) {
+      // The offline plates contain only walkable material and flush markings.
+      // Sample 64px for the cover palette and reuse the GPU texture at every stage.
+      const src=scene.textures.get('dyn_bg_far').getSourceImage();
+      palette=paletteOfCenter(src) || DEFAULT_PALETTE;
+      image=scene.add.image(0,0,'dyn_bg_far').setOrigin(0).setDisplaySize(width,height).setDepth(-1);
+    } else if (source === 'plate') {
       // A gate-approved ground picture (role 'ground'), cover-cropped to the arena and baked through
       // the CALM pass (arenaArt.js): the picture's broad shape and colour stay, the detail that reads
       // as objects (pipes, grates, conduits: none of it collides) is pulled down.

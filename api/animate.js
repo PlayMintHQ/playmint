@@ -1,3 +1,4 @@
+import { blockArtPreview } from '../server/artPreview.js';
 // Server-side animation proxy (November 2026): PixelLab skeleton animation for Runner heroes.
 //
 // WHY: the Gemini image models cannot control near/far limb swaps in a side view, so a
@@ -113,6 +114,7 @@ function upstreamError(res, status, data) {
 }
 
 export default async function handler(req, res) {
+  if (blockArtPreview(req,res)) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

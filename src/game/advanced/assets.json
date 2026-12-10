@@ -1,0 +1,266 @@
+{
+  "alien-side": {
+    "file": "alien-side.png",
+    "hash": "b9cab59c84355e46b63c95f52d975c7249c9d7abfe77d6bed778f3540d4a3e73",
+    "width": 288,
+    "height": 192
+  },
+  "alien-top": {
+    "file": "alien-top.png",
+    "hash": "30e9f16b6af931f9b629e92b671f12e65dc039ad3cd26ef86d444b09568ea953",
+    "width": 288,
+    "height": 192
+  },
+  "astronaut-side": {
+    "file": "astronaut-side.png",
+    "hash": "529bf47ad4d7970c1860b22b3b4f6db463b510eae119e9ee512f2b35682ff42b",
+    "width": 288,
+    "height": 192
+  },
+  "astronaut-top": {
+    "file": "astronaut-top.png",
+    "hash": "fdcbe1d72023d5315f161b8afc8df4f898c4c88fea8ec946bb146b285f97155d",
+    "width": 288,
+    "height": 192
+  },
+  "coin": {
+    "file": "coin.png",
+    "hash": "44ab5236f26e2078d69d77ef83b49cab592884930fda1297eb705853b73c6542",
+    "width": 28,
+    "height": 28
+  },
+  "forest-arena": {
+    "file": "forest-arena.webp",
+    "hash": "006d8ceb1bffa6f41c3223b0ea64ee4d77f77fbe04c5a4168249fa5118535637",
+    "width": 768,
+    "height": 768
+  },
+  "forest-floor": {
+    "file": "forest-floor.png",
+    "hash": "915d874366cc93762da1610729f135eb5d130cc5571e8bdcf675924044a9cd29",
+    "width": 256,
+    "height": 80
+  },
+  "forest-ledge": {
+    "file": "forest-ledge.png",
+    "hash": "79f9f3189b7749ddc7a7e37d404c0096b14d3d9827a144b023471b442478e54f",
+    "width": 256,
+    "height": 31
+  },
+  "forest-mid": {
+    "file": "forest-mid.png",
+    "hash": "d3fcdbcc56aa525dd93b52de1b90323149c04bcf557e631c53fe058190becc46",
+    "width": 1024,
+    "height": 272
+  },
+  "forest-near": {
+    "file": "forest-near.png",
+    "hash": "e3ab3d2e943d882dd08fe90bcbfc948e1df169117ca135515e7722d206333bf5",
+    "width": 1024,
+    "height": 272
+  },
+  "forest-obstacle": {
+    "file": "forest-obstacle.png",
+    "hash": "2ce3976311523d782eb3f66705e0ed7e6f92d3d6327269e719b276a6df8e4501",
+    "width": 56,
+    "height": 48
+  },
+  "forest-sky": {
+    "file": "forest-sky.webp",
+    "hash": "286662e9ede34c2a7c06baf2f4e4f51f7e779c0a9b6d24efe03b851166170e56",
+    "width": 1024,
+    "height": 576
+  },
+  "gem": {
+    "file": "gem.png",
+    "hash": "cacc4323f4e3dbf64274fa60ddefea4e6cf18338a2b74ba826d28190de04b5e0",
+    "width": 28,
+    "height": 28
+  },
+  "knight-side": {
+    "file": "knight-side.png",
+    "hash": "6c4ea93a20160923e5d7ffe3a120883989a0be9bd6134c3ca6842f35b2474cc3",
+    "width": 672,
+    "height": 384,
+    "frames": {
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10
+    }
+  },
+  "knight-top": {
+    "file": "knight-top.png",
+    "hash": "134a8149f8dcee3555c703cbecd3bac5410653d058f0f86c502c5b8dcff791c7",
+    "width": 672,
+    "height": 384,
+    "frames": {
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "cols": 7,
+      "rows": 4,
+      "clips": {
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "runFrameCount": 6,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10
+    }
+  },
+  "mote": {
+    "file": "mote.png",
+    "hash": "ae06f6a409d87a6977859d5fbd190ba686746a97de5891fcc1b8955f0a5fd9d6",
+    "width": 9,
+    "height": 9
+  },
+  "pulse": {
+    "file": "pulse.png",
+    "hash": "4b79cb60c3f6968079181424e7bc3e3b81764f2aeb6ae5b3ee69d1e8f4049a0d",
+    "width": 34,
+    "height": 14
+  },
+  "space-arena": {
+    "file": "space-arena.webp",
+    "hash": "70678d4e29bedb4a284e7b0e363c86cf5652848b02d8641be3bf790dc1f09eaa",
+    "width": 768,
+    "height": 768
+  },
+  "space-floor": {
+    "file": "space-floor.png",
+    "hash": "1735506965ef93155f6f69a5fa5c33a3d2a725869d1b85a644912b8ecb5c7fbc",
+    "width": 256,
+    "height": 80
+  },
+  "space-ledge": {
+    "file": "space-ledge.png",
+    "hash": "163ab621caa8b3b7b56f20de986c280e6d239eec9c63c61ed82b0da541cd0f27",
+    "width": 256,
+    "height": 31
+  },
+  "space-mid": {
+    "file": "space-mid.png",
+    "hash": "b2665770eaec4fb10432ac8985004309dbe84e7b65b4c1484fe35d43706c3357",
+    "width": 1024,
+    "height": 272
+  },
+  "space-near": {
+    "file": "space-near.png",
+    "hash": "fc57f446b00ab729bfd65ef93082cd1e187f85a11546d0ecca35a92180ff2f6d",
+    "width": 1024,
+    "height": 272
+  },
+  "space-obstacle": {
+    "file": "space-obstacle.png",
+    "hash": "0f1948167a51aa583d59200dacfceea9ac1f0ea9c4fa29974b0592691a2d8780",
+    "width": 56,
+    "height": 48
+  },
+  "space-sky": {
+    "file": "space-sky.webp",
+    "hash": "f472111247b9efab35cb96529562349b445e48b18031e7354e68c5c24d039d80",
+    "width": 1024,
+    "height": 576
+  },
+  "spider-side": {
+    "file": "spider-side.png",
+    "hash": "a4fa3f99aa65d53c30b4d6d85000cf48939889a0a69079da4014807651edef40",
+    "width": 288,
+    "height": 192
+  },
+  "spider-top": {
+    "file": "spider-top.png",
+    "hash": "888d3f7c848a722bd53a4830498126d963311ce8ac7f1c870a5d87cb8b2acc6d",
+    "width": 288,
+    "height": 192
+  },
+  "stone-cover": {
+    "file": "stone-cover.png",
+    "hash": "a43ab860092e445f63edc8e45d8c856949efbb23a49bac8c0db3a64681bee447",
+    "width": 128,
+    "height": 128
+  }
+}

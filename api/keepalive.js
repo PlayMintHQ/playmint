@@ -1,3 +1,4 @@
+import { blockArtPreview } from '../server/artPreview.js';
 // Supabase keep-alive (2026-09-27, contract §3 "daily keep-alive").
 //
 // A free-tier Supabase project PAUSES after a week of inactivity and, on the
@@ -22,6 +23,7 @@ const json = (res, status, body) => {
 };
 
 export default async function handler(req, res) {
+  if (blockArtPreview(req,res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     json(res, 405, { error: 'Method not allowed' });
     return;

@@ -131,7 +131,7 @@ const HudHeader = ({
 
       <div style={{display:'flex', alignItems:'center', justifyContent:'flex-end', gap:8, padding:'2px 8px', pointerEvents:'auto'}}>
         {['platformer','shooter'].includes(liveParams.gameType) && health && <span role="status" aria-label={health.hearts+' of '+health.max+' hearts'} style={{color:'#ff688e',fontSize:12,marginRight:'auto'}}>{Array.from({length:Math.min(health.max,10)},(_,i)=>i<health.hearts?'♥':'♡').join('')} {health.hearts}/{health.max}{health.shield?' ◇':''}</span>}
-        {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>{liveParams.assetMeta?.visualRevision === 'adv3' ? 'Advanced · HD' : 'Advanced · legacy'}</span>}
+        {liveParams.visualProfile === 'advanced' && <span style={{fontSize:11,color:'#c4b5fd'}}>{liveParams.assetMeta?.advancedWorld ? 'Advanced · Library' : liveParams.assetMeta?.visualRevision === 'adv3' ? 'Advanced · HD' : 'Advanced · legacy'}</span>}
         {onEditPrompt && <button type="button" className="pm-btn pm-btn-outline" style={{fontSize:12,padding:'4px 10px',minHeight:32}} onClick={onEditPrompt}><IconEdit /> Quick Edit</button>}
       </div>
       {campaign?.levels>0&&<div role="status" style={{fontSize:12,padding:'2px 8px',color:'#b8e4d8'}}>{liveParams.gameType==='shooter'?'Stage':'Level'} {campaign.stage}/{campaign.levels}{campaign.completed?' · Complete':''}</div>}

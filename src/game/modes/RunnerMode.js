@@ -1,3 +1,4 @@
+import {applyActorMotion} from '../actorMotion.js';
 import { createLevelMarker } from './levelMarker.js';
 import { runnerFinishDistance } from '../progression.js';
 import Phaser from 'phaser';
@@ -355,6 +356,9 @@ export default class RunnerMode extends BaseMode {
     // Cleanup off-screen obstacles
     if (this.obstacles && this.obstacles.children) {
       this.obstacles.children.iterate((obstacle) => {
+        if (obstacle?.active && this.scene.gameConfig.assetMeta?.advancedWorld) {
+          applyActorMotion(obstacle,this.scene.gameConfig.assetMeta.slots.obstacle.frames,'walk',time);
+        }
         if (obstacle && obstacle.x < -50) {
           obstacle.destroy();
         }

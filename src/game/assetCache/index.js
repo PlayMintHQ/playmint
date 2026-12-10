@@ -1,3 +1,4 @@
+import { offlineArtPreview } from '../advanced/environment.js';
 import { requiresMotion, hasRunSheet, assertMotion } from '../motionContract.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
 //
@@ -150,7 +151,7 @@ const newGameId = () =>
 // (HTMLImageElements) and assetMeta are stripped from the persisted config — they
 // are not structured-clonable. The bulk runner passes awaitServer so the Blob
 // upload completes BEFORE the local LRU (12 entries) can evict the entry.
-const persistRun = async ({ id, promptKey, sourcePrompt, createdAt, config, preloadedImages, assetMeta }, { awaitServer = false } = {}) => {
+const persistRun = async ({ id, promptKey, sourcePrompt, createdAt, config, preloadedImages, assetMeta }, { awaitServer = false, localOnly = false } = {}) => {
   try {
     const images = {};
     for (const [slot, img] of Object.entries(preloadedImages || {})) {
@@ -179,6 +180,7 @@ const persistRun = async ({ id, promptKey, sourcePrompt, createdAt, config, prel
       images
     };
     await backend.putGame(entry);
+    if (localOnly) return;
     // Write-through to the server cache (Vercel Blob) so the game's URL works
     // cross-device. Fire-and-forget normally; awaited for bulk population.
     const upload = server.putGame(entry);
@@ -761,6 +763,36 @@ async function generateActionMotionPilot({config,userPrompt,onProgress,cancelTok
 export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
+  if (offlineArtPreview && config?.visualProfile === 'advanced') {
+    const { buildAdvancedLibrary,currentLibraryEntry } = await import('../advanced/library.js');
+    const { resolveArtBrief } = await import('../advanced/semantics.js');
+    const brief = await resolveArtBrief(userPrompt,config.gameType);
+    // Library First keys are shared across paraphrases only after every requested
+    // element resolved. Gameplay and the original description stay per creation.
+    const key = JSON.stringify(['advanced-world-v1',brief.mode,brief.environment,brief.player,brief.enemy,brief.collectible,brief.atmosphere]);
+    const entry = brief.missing.length ? null : await backend.findByPromptKey(key);
+    if (entry?.schemaVersion === SCHEMA_VERSION && currentLibraryEntry(entry,brief)) {
+      try {
+        const preloadedImages = await rehydrateEntry(entry,cancelToken);
+        assertMotion(config,preloadedImages,entry.assetMeta);
+        const slots = Object.fromEntries(Object.entries(entry.assetMeta.slots).map(([name,meta])=>[name,{...meta,source:'cache'}]));
+        const assetMeta = {...entry.assetMeta,slots,cost:zeroCost(),advancedWorld:{...entry.assetMeta.advancedWorld,brief,
+          sources:{cache:Object.keys(slots).length,library:0,'in-flight':0}},
+          run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
+        backend.touch(entry.id);
+        bumpStats('exact');
+        return {config:{...config,gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+      } catch (error) {if(error.cancelled)throw error;}
+    }
+    const game = await buildAdvancedLibrary(config,userPrompt,{onProgress,cancelToken,interpret:()=>brief});
+    const id = newGameId();
+    game.config.gameId = id;
+    game.assetMeta.cost = zeroCost();
+    game.assetMeta.run = runInfo('library',t0,{reusedSlots:Object.keys(game.preloadedImages),generatedSlots:[],estUsd:0});
+    assertMotion(game.config,game.preloadedImages,game.assetMeta);
+    await persistRun({id,promptKey:key,sourcePrompt:userPrompt,...game},{localOnly:true});
+    return {...game,fromCache:false};
+  }
   if(config?.actionMotionPilot===true){
     if(config.visualProfile!=='advanced'||config.gameType!=='platformer')throw Error('Action animation pilot supports Advanced Action Quest only.');
     return generateActionMotionPilot({config,userPrompt,onProgress,cancelToken,t0,cacheOnly});

@@ -1,3 +1,4 @@
+import { offlineArtPreview } from '../game/advanced/environment.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { normalizeRunnerPacing, generateProceduralLayout } from '../game/promptUtils';
@@ -149,7 +150,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [visualProfile, setVisualProfile] = useState("standard");
+  const [visualProfile, setVisualProfile] = useState(() => isOverlay && currentConfig?.visualProfile === "advanced" ? "advanced" : "standard");
   const [campaignLevels,setCampaignLevels]=useState("");
   const [runnerFormat,setRunnerFormat]=useState("");
   const [bossChoice,setBossChoice]=useState("");
@@ -358,6 +359,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     if (e) e.preventDefault();
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
+    if (offlineArtPreview && visualProfile === 'advanced' && !selectedMode) {showToast('Choose a game mode.');return;}
     if (visualProfile === 'advanced' && !prompt.trim()) { showToast('Enter a description to test Advanced.'); return; }
     processPrompt(prompt).catch(console.error);
   };
@@ -497,6 +499,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
+        if (overlayConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showToast(err.artMissing ? err.message : 'Advanced artwork could not be loaded.');return;}
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         setTransitionPhase('done');
         onGenerate('custom', toStaticThemeConfig(newConfig));
@@ -688,12 +691,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
         }, { mode: selectedMode, ...campaignOptions });
-        overlayConfig = result.config;
+        overlayConfig = offlineArtPreview && visualProfile === 'advanced' ? {...result.config,visualProfile} : result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
         setProgress(75);
         const gen = await generateOrRestoreAssets({
-          config: result.config,
+          config: overlayConfig,
           userPrompt: text,
           promptKey: makePromptKey(text, result.config.gameType),
           onProgress: assetProgressHandler,
@@ -713,7 +716,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
-        if (err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
+        if (err.artMissing || err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
+        if (overlayConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showToast(err.artMissing ? err.message : 'Advanced artwork could not be loaded.');return;}
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         if (overlayConfig) {
           failToStatic(
@@ -789,7 +793,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       });
     } catch (err) {
       metrics.mark('assets-failed');
-      if (err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
+      if (err.artMissing || err.directorBlocked || err.animationBlocked) { metrics.cancelRun(); resetToPrompt(); showToast(err.message); return; }
       console.error('[Compilation Error] Game generation or preloading failed:', err);
       if (generatedConfig?.visualProfile === 'advanced') {
         metrics.cancelRun();
@@ -1382,7 +1386,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                           </button>
                         ))}
                       </div>
-                      <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>Try “Space world aliens” or “Forest with spiders”. Add a knight, an astronaut, crystals or night lighting. AI spend is off.</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button
