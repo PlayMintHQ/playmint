@@ -107,15 +107,55 @@ function courtyard() {
     for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]) diamond(a+dx*radius*.35,b+dy*radius*.35,radius*.14,'#968071');
     diamond(a,b,radius*.16,'#c49b78');
   }
+  // Indigo and ochre fragments form a sunburst mosaic in the plaza.
+  // Light and shadow are baked once; nothing here suggests a solid wall.
+  const center=384;
+  for(let i=0;i<16;i++) {
+    const angle=i*Math.PI/8, cs=Math.cos(angle), sn=Math.sin(angle);
+    const point=(r,w)=>[center+r*cs-w*sn,center+r*sn+w*cs];
+    const radius=i%2?54:69;
+    poly(x,i%2?'#a46756':'#557679',[point(17,0),point(radius*.66,-5),point(radius,0),point(radius*.66,5)]);
+    poly(x,'#c29b70',[point(27,0),point(radius*.66,-2),point(radius-4,0)]);
+  }
+  for(const [r,ink] of [[15,'#847365'],[11,'#cc9b68'],[6,'#688482']])diamond(center,center,r,ink);
+  for(const [cx,cy] of [[164,384],[604,384],[384,164],[384,604]]) {
+    for(let i=-5;i<=5;i++) {
+      const px=cx+i*7;
+      diamond(px,cy,5,i%2?'#af886b':'#897b71');
+    }
+  }
+  const light=x.createLinearGradient(0,0,size,size);
+  for(const [position,color] of [[0,'#4c465b30'],[.32,'#edc58621'],[.59,'#ffdea500'],[1,'#674d6133']])light.addColorStop(position,color);
+  x.fillStyle=light;x.fillRect(0,0,size,size);
+  // Translucent frond shadows enter only at the rim of the courtyard.
+  for(const [a,b,rotation] of [[-14,126,-.5],[size+8,511,2.4],[80,size+11,-1.7]]) {
+    x.save();x.translate(a,b);x.rotate(rotation);x.fillStyle='#534a5930';
+    for(let j=0;j<7;j++){
+      x.save();x.rotate(-.8+j*.25);x.beginPath();x.moveTo(0,0);
+      x.quadraticCurveTo(55,-16,100,16);x.quadraticCurveTo(53,-7,0,3);x.fill();
+      for(let k=1;k<=8;k++) {
+        const xx=k*10,yy=k*k*.22-4;
+        poly(x,'#534a5929',[[xx,yy],[xx+12,yy-14],[xx+5,yy+1],[xx+9,yy+13]]);
+      }
+      x.restore();
+    }
+    x.restore();
+  }
   return c;
 }
 function coverTile() {
   const {c,x}=surface(64,64);
-  rect(x,'#8e604d',0,0,64,64);
-  for(let y=0;y<64;y+=16)for(let a=(y%32?-16:0);a<64;a+=32) {
-    rect(x,'#b27b58',a+1,y+1,30,14);
-    rect(x,'#c5956a',a+2,y+2,28,2);
-    rect(x,'#a16c53',a+4,y+11,21,2);
+  // Straight-down striped awning. The engine clips this material to
+  // each collidable cover block and supplies its outline and contact shadow.
+  rect(x,'#316e70',0,0,64,64);
+  for(let a=0;a<64;a+=16) {
+    rect(x,'#d7ad75',a,0,7,64);
+    rect(x,'#ad7557',a+6,0,2,64);
+    rect(x,'#498982',a+9,0,2,64);
+  }
+  for(const y of [16,45]) {
+    rect(x,'#394e54',0,y,64,3);
+    for(let a=0;a<64;a+=8)poly(x,'#e3bf8a',[[a,y+1],[a+3,y-2],[a+6,y+1],[a+3,y+4]]);
   }
   return c;
 }

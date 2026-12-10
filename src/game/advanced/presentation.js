@@ -6,7 +6,11 @@ export function addSceneryStrip(scene, key, heightFraction, speed, depth) {
   const tiles=[0,1].map(()=>scene.add.image(0,0,key).setOrigin(0,1).setScrollFactor(0));
   strip.add(tiles);
   strip.fit=(width,height)=>{
-    const scale=Math.max(width/texture.width,height*heightFraction/texture.height);
+    // The market strips share a 480px street grid. Keep buildings, stalls
+    // and palms at the same scale on tall screens.
+    const market=scene.gameConfig?.assetMeta?.advancedWorld?.brief?.environment==='sahel';
+    const heightScale=market?height/380:height*heightFraction/texture.height;
+    const scale=Math.max(width/texture.width,heightScale);
     strip.period=Math.ceil(texture.width*scale);
     tiles.forEach((tile,i)=>tile.setDisplaySize(strip.period,Math.ceil(texture.height*scale)).setX(i*strip.period));
   };

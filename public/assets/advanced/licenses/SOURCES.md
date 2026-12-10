@@ -10,4 +10,4 @@ The coin and gem come from the Kenney New Platformer Pack. The stone cover mater
 - https://kenney.nl/assets/retro-textures-fantasy
 - https://creativecommons.org/publicdomain/zero/1.0/
 
-The Sahel-inspired market reuses PlayMint's original architectural drawing routines from Library First commit 2022b8f. Only the original scenery routines were imported. The courtyard mosaic, woven stall details, masonry cover, traveler and fictional kiln beast are original PlayMint artwork. Their editable sources and offline baker are in scripts/art.
+The Sahel-inspired market reuses PlayMint's original architectural drawing routines from Library First commit 2022b8f. Only the original scenery routines were imported. The courtyard mosaic, woven stall details, striped cover canopy, traveler and fictional kiln beast are original PlayMint artwork. Their editable sources and offline baker are in scripts/art.
