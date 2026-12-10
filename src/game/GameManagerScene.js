@@ -252,6 +252,15 @@ export default class GameManagerScene extends Phaser.Scene {
     this.anims.resumeAll();
     this._createTime = this.time.now;
     console.log(`[BOOT#${this._bootId}] GameManagerScene.create() — START`);
+    if(import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB&&this.gameConfig.visualEngineLabBootId){
+      const mode=this.gameConfig.gameType;
+      const required=['dyn_bg_far','dyn_player','dyn_floor',...(mode==='shooter'?['dyn_enemy','dyn_boss','dyn_cover','dyn_rim','dyn_surround']:['dyn_platform','dyn_obstacle',...(mode==='platformer'?['dyn_enemy','dyn_boss']:[])])];
+      if(this.gameConfig.assetMeta?.localComposition)required.push('dyn_bg_mid','dyn_bg_near');
+      const missing=required.filter(key=>!this.textures.exists(key));
+      if(!this.catalogWorldPreview||!this.gameConfig.dynamicAssetUrls||missing.length){
+        this._creating=false;window.dispatchEvent(new CustomEvent('playmint-error',{detail:{message:'Requested library world failed its actual texture checks. No substitute world was launched. '+missing.join(', ')}}));return;
+      }
+    }
 
     // Boots without preloadedImages (share links / presets) have no dyn_* textures
     // at all, and dynamicAssetUrls truthiness routes EVERY texture pick to dyn_*
@@ -852,6 +861,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.events.once('shutdown', cleanupScene);
     this.events.once('destroy', cleanupScene);
     this._creating = false;
+    if(import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB&&this.gameConfig.visualEngineLabBootId&&this.catalogWorldPreview&&this.gameConfig.dynamicAssetUrls){window.dispatchEvent(new CustomEvent('phaser-lab-ready',{detail:{bootId:this.gameConfig.visualEngineLabBootId,verified:true}}));}
   }
 
   drawWorldAtmosphere(){
