@@ -1,4 +1,6 @@
-import {buildLibraryLabGame} from '../game/assetPipeline/visualEngineLab.js';
+import {buildLibraryLabGame,isMatchingLabReady} from '../game/assetPipeline/visualEngineLab.js';
+import {composeLocalCity,LOCAL_CITY_RECIPES} from '../game/assetPipeline/localCityComposer.js';
+import {isCatalogWorldPreview as isValidatedLabPack} from '../game/assetPipeline/catalogWorldPreview.js';
 import {generateCatalogCreator as labNative} from '../game/assetPipeline/catalogCreator.js';
 import {generateOfflinePremium as labPainted} from '../game/assetPipeline/offlinePremiumCreator.js';
 import {generateExpandedWorld as labExpanded} from '../game/assetPipeline/expandedWorlds.js';
@@ -82,7 +84,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   const [partialReport,setPartialReport]=useState(null);
   const chooseNativeExample=example=>{setPrompt(example.prompt);setModeChoice(example.mode);setNeedsMode(false);setArtFamilyChoice(example.family||'retro');setCatalogError('');setPartialReport(null);};
   const [artFamilyChoice, setArtFamilyChoice] = useState(useNativeCatalog?(currentConfig?.artFamilyChoice||(['retro','illustrated','cinematic'].includes(new URLSearchParams(location.search).get('style'))?new URLSearchParams(location.search).get('style'):'retro')):currentConfig?.artFamilyChoice || 'auto');
-  const offlineExamples=[...NATIVE_CREATOR_EXAMPLES.map(e=>({...e,family:'retro'})),...OFFLINE_PREMIUM_EXAMPLES,...EXPANDED_WORLD_EXAMPLES].filter(e=>artFamilyChoice==='auto'||e.family===artFamilyChoice);
+  const offlineExamples=[...NATIVE_CREATOR_EXAMPLES.map(e=>({...e,family:'retro'})),...OFFLINE_PREMIUM_EXAMPLES,...EXPANDED_WORLD_EXAMPLES,...(visualEngineLab?LOCAL_CITY_RECIPES:[])].filter(e=>artFamilyChoice==='auto'||e.family===artFamilyChoice);
   const [handoff] = useState(() => {
     if (isOverlay || currentConfig?.remixParentTitle || window.location.hash) return null;
     const params = new URLSearchParams(window.location.search);
@@ -181,10 +183,12 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
   // previous one, and unmounting (✕ Close, successful boot, logo re-open cycle)
   // cancels whatever is still running — this is what makes the Generate button
   // work again after abandoning a run instead of requiring a page refresh.
+  const labBootRef=useRef(null);
   const runTokenRef = useRef(null);
   const creationProgressRef = useRef(null);
   const beginRun = () => {
     runTokenRef.current?.cancel();
+    labBootRef.current=null;
     runTokenRef.current = createCancelToken();
     creationProgressRef.current = null;
     return runTokenRef.current;
@@ -197,15 +201,19 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       setTerminalLogs(prev => [...prev, `[Asset Loader] Loaded asset texture: ${key}...`]);
     };
     const handleLoadComplete = () => {
+      if(visualEngineLab)return;
       setTerminalLogs(prev => [...prev, `[ENGINE] WebGL dynamic textures bound successfully.`]);
       setPhaserLoaded(true);
     };
     
     window.addEventListener('phaser-file-complete', handleFileComplete);
+    const handleLabReady=e=>{if(visualEngineLab&&isMatchingLabReady(labBootRef.current,e.detail)){setTerminalLogs(prev=>[...prev,'[ENGINE] Requested world textures verified.']);setPhaserLoaded(true);}};
+    window.addEventListener('phaser-lab-ready',handleLabReady);
     window.addEventListener('phaser-load-complete', handleLoadComplete);
     
     return () => {
       window.removeEventListener('phaser-file-complete', handleFileComplete);
+      window.removeEventListener('phaser-lab-ready',handleLabReady);
       window.removeEventListener('phaser-load-complete', handleLoadComplete);
     };
   }, []);
@@ -286,6 +294,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     setFallbackChoice({ reason, kind:classifyGenerationError(generationFailureCause(err)), config, retry, boot, themeKey: THEME_KEYS.includes(config?.themeKey) ? config.themeKey : pickRandomTheme(), guestLimit: isGuestLimit(err?.fallbackReason || err) });
   };
   const resetToPrompt = () => {
+    labBootRef.current=null;
     setFallbackChoice(null);
     setIsGenerating(false);
     setTransitionPhase('idle');
@@ -564,6 +573,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
     if(freeCreator && !findGameMode(selectedMode)?.playable){showToast('Select the game mode you want first.');return;}
     const creation=freeCreator?resolveCreationInput(input,{mode:selectedMode,style:artFamilyChoice,useNativeCatalog,aiEnabled:hybridEnabled,cacheOnly:readCacheOnlyFlag(),preferLibrary:!!import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&!automaticNewArt}):{text:input.trim(),automatic:null,route:'prompt'};
     const text=creation.text;
+    if(visualEngineLab&&!text){setCatalogError('Choose an explicit library recipe or enter a supported description. No previous game will be launched.');return;}
     if(freeCreator&&creation.route==='library'){await launchAutomaticWorld();return;}
     if(freeCreator&&creation.route==='legacy'){await generateRandom();return;}
     // A pasted link is not a game description.
@@ -585,7 +595,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
       try{
         const result=await generateGameConfig(text,assetProgressHandler,modeOptions);
         previewConfig={...result.config,artFamilyChoice,sourcePrompt:text,autoSaveExempt:true};
-        let config=visualEngineLab?await buildLibraryLabGame({config:previewConfig,prompt:text,family:resolveFamily(artFamilyChoice,text),recipes:offlineExamples,loaders:{native:labNative,painted:labPainted,expanded:labExpanded},overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token}):await withGameAdmission(undefined,async admission=>{
+        let config=visualEngineLab?await buildLibraryLabGame({config:previewConfig,prompt:text,family:resolveFamily(artFamilyChoice,text),recipes:offlineExamples,loaders:{native:labNative,painted:labPainted,expanded:labExpanded,compose:composeLocalCity},overrides:creationOverrides,onProgress:assetProgressHandler,cancelToken:token}):await withGameAdmission(undefined,async admission=>{
           const aiEnabled=hybridEnabled&&!readCacheOnlyFlag();
           const interpretation=freeCreator&&aiEnabled?await prepareCreationDesign({admission,config:result.config,prompt:text,family:resolveFamily(artFamilyChoice,text),design:designAssetPrompts,resetUsage:resetUsageTally,readUsage:getUsageTally,cancelToken:token,onProgress:assetProgressHandler}):null;
           const resolveAssets=options=>generateOrRestoreAssets({...options,admission,promptKey:makePromptKey(text,result.config.gameType)});
@@ -599,7 +609,7 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
         creationProgressRef.current={phase:'ready',percent:95};setProgress(95);
         if(creation.automatic)config={...config,layoutSeed:Math.floor(Math.random()*0x100000000).toString(36)+'-'+Date.now().toString(36),assetMeta:{...config.assetMeta,automaticCreation:{source:'hybrid',world:creation.automatic,mode:config.gameType,family:config.artFamily}}};
         if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)config=withProjectilePowers(config);
-        if(visualEngineLab&&config.assetMeta?.visualEngineLab){const stats=config.assetMeta.visualEngineLab;showToast('Library recipe ready — 0 AI credits. '+stats.decodedCacheHits+' cached image/atlas hits. Private artwork review.');}
+        if(visualEngineLab){if(!isValidatedLabPack(config)||!config.assetMeta?.visualEngineLab)throw Error('Incomplete library assets. No substitute launched.');const bootId=crypto.randomUUID();labBootRef.current=bootId;config={...config,quickStartWorld:null,visualEngineLabBootId:bootId};setPhaserLoaded(false);const stats=config.assetMeta.visualEngineLab;showToast('Library art ready — 0 AI credits. '+stats.decodedCacheHits+' cached image/atlas hits. Private review.');}
         if(config.assetMeta?.nativeCastPreview)showToast('Native library preview: Gothic adventurer'+(config.gameType==='platformer'?', hell hounds, ghosts and demon':'')+'. Some motion clips remain unverified. Not saved or published.');
         if(config.assetMeta?.unifiedLibrary?.reviewOnly)showToast('Staging artwork review: compatible source assets reused. This test game is not saved or published automatically.');
         const missing=config.assetMeta?.assetPlan?.pendingSlots||[];
@@ -986,8 +996,8 @@ const ScreenZero = ({ onPlaySaved, onGenerate, onClose, isOverlay, onStartTransi
               <form className="pm-beta-prompt" onSubmit={handleGenerate}>
                 {currentConfig?.remixParentTitle && <p className="pm-beta-remix-label"><IconRemix /> Remixing {currentConfig.remixParentTitle}</p>}
                 {!remixBase && <ArtFamilySelect value={artFamilyChoice} onChange={value=>{setArtFamilyChoice(value);setAutomaticNewArt(false);setCatalogError('');setPartialReport(null);}} disabled={isGenerating} nativePreview={useNativeCatalog&&!hybridEnabled} hybridPreview={hybridEnabled} />}
-                {freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&<section aria-label="Private library test" style={{margin:'12px 0',padding:12,border:'1px solid #786188',borderRadius:12}}><button type="button" className="pm-btn pm-btn-primary" disabled={isGenerating||needsMode||!selectedMode} onClick={e=>{gameAudio.prepare(e.nativeEvent);setAutomaticNewArt(false);launchAutomaticWorld();}}>Play instant library preview — no AI credits</button><small style={{display:'block',marginTop:8}}>Uses the selected mode and style, independently of the description below. Existing candidate artwork only; private test, not publishable.</small></section>}
-                {visualEngineLab&&<section aria-label="Visual Engine Lab" style={{margin:'12px 0',padding:12,border:'1px solid #65d8c6',borderRadius:12}}><strong>Visual Engine Lab · 0 AI credits</strong><p>Choose an exact library recipe below. The selected style, mode and description must match. These are private artwork reviews, not commercially approved games. Unsupported descriptions stay unresolved.</p><div className="pm-route__actions">{offlineExamples.map((example,i)=><button type="button" key={i} className="pm-btn pm-btn-muted" disabled={isGenerating} onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></section>}
+                {!visualEngineLab&&freeCreator&&useNativeCatalog&&import.meta.env.PLAYMINT_FIXTURE_PREVIEW&&<section aria-label="Private library test" style={{margin:'12px 0',padding:12,border:'1px solid #786188',borderRadius:12}}><button type="button" className="pm-btn pm-btn-primary" disabled={isGenerating||needsMode||!selectedMode} onClick={e=>{gameAudio.prepare(e.nativeEvent);setAutomaticNewArt(false);launchAutomaticWorld();}}>Play instant library preview — no AI credits</button><small style={{display:'block',marginTop:8}}>Uses the selected mode and style, independently of the description below. Existing candidate artwork only; private test, not publishable.</small></section>}
+                {visualEngineLab&&<section aria-label="Visual Engine Lab" style={{margin:'12px 0',padding:12,border:'1px solid #65d8c6',borderRadius:12}}><strong>Visual Engine Lab · 0 AI credits</strong><p>Try Samurai in African City in Retro Enhanced, or choose another supported recipe. Existing animation atlases and compatible scene components are reused. Unsupported descriptions remain unresolved; no old game is substituted. Private artwork review.</p><div className="pm-route__actions">{offlineExamples.map((example,i)=><button type="button" key={i} className="pm-btn pm-btn-muted" disabled={isGenerating} onClick={()=>chooseNativeExample(example)}>{example.label}</button>)}</div></section>}
                 <label className="pm-srOnly" htmlFor="pm-beta-prompt">Describe your game</label>
                 <textarea id="pm-beta-prompt" name="gamePrompt" value={prompt} onChange={(e) => {setPrompt(e.target.value);setCatalogError('');setPartialReport(null);}}
                   disabled={isGenerating} placeholder={remixBase ? 'What should change?' : 'Optional: describe your world, or leave blank for an automatic game…'} />
