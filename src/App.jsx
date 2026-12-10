@@ -10,6 +10,7 @@ import { generateGameConfig } from './game/geminiService';
 import { regenerateAssetSlots, createCancelToken, isGeminiConfigured } from './game/assetPipeline';
 import { generateOrRestoreAssets, forkGameArt, makePromptKey, getGameById, THEME_KEYS, isGuestLimit } from './game/assetCache';
 import { frameImageFromSheet } from './game/assetPipeline/postprocess';
+import { comparisonScene, questLook } from './game/questLooks';
 import { encodeShareConfig, decodeShareConfig, hydrateAssetMetaLite, stripForShare } from './game/shareLink';
 import { generateTitle } from './game/promptUtils';
 import { interpretEditPrompt, resolveAssetTargets } from './game/gameEditor';
@@ -126,6 +127,10 @@ const fullscreenElement = () =>
 const getInitialState = () => {
   if (typeof window !== 'undefined') {
     const hash = window.location.hash;
+    if (hash.startsWith('#quest=')) {
+      const scene = comparisonScene(hash.slice('#quest='.length));
+      if (scene) return { presetKey: 'custom', liveParams: { ...scene, autoSaveExempt: true }, isImported: true };
+    }
     if (hash && hash.startsWith('#config=')) {
       try {
         const importedConfig = hydrateAssetMetaLite(decodeShareConfig(hash.replace('#config=', '')));
@@ -324,7 +329,7 @@ function App() {
       window.history.replaceState(null, '', '#config=' + encodeShareConfig(liveParams));
     } catch { /* URL/history quirks must never break the game */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameKey, hasStarted]);
+  }, [gameKey, hasStarted, liveParams.questLook]);
 
   // Right before a full-page OAuth redirect the sign-in dialog asks for the
   // FRESHEST config in the hash (the effect above is deliberately not keyed on
@@ -1520,6 +1525,7 @@ function App() {
             pointerEvents: 'none'
           }}>
             <HudHeader
+              onQuestLook={questLook(liveParams) ? key => setLiveParams(prev => ({ ...prev, questLook: key })) : null}
               liveParams={liveParams}
               score={score}
               isFullscreen={isFullscreen}

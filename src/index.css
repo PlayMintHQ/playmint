@@ -1060,3 +1060,31 @@ body.pm-capture .pm-auth-toast { display: none !important; }
 @media (max-width: 420px) {
   .pm-library__grid { grid-template-columns: 1fr; }
 }
+
+.quest-looks {
+  align-self: center;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #687077;
+  border-radius: 18px;
+  background: #171d28ed;
+  pointer-events: auto;
+}
+.quest-looks button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #e6e5e0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quest-looks button[aria-pressed="true"] { background: #eee8d7; color: #242628; }
+.quest-looks button:focus-visible { outline: 2px solid #43dcc2; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .quest-looks button { min-height: 44px; }
+}

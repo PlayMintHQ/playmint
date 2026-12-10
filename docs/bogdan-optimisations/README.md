@@ -4,6 +4,14 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Comparer le village enneigé et la forêt à l’encre
+
+Sur la prévisualisation de la branche, ouvrir `/#quest=village` ou `/#quest=encre`. Les deux boutons en haut de l’écran habillent la partie en cours. Les quatre plateformes du parcours de référence, les trois patrouilles, la vitesse de marche de 240, le saut de 600 et la gravité de 1500 sont communs. F5 reprend le rendu sélectionné et redémarre la partie. [Captures au même instant de jeu](action-quest-comparaison.webp)
+
+Le village réutilise le ciel, les montagnes, la neige, le chalet et les sapins du dépôt. La forêt utilise les plans Sunny Land, un papier ivoire et des hachures calculées sur les textures. Les poses du héros et les animations des ennemis gardent leurs dimensions d’origine. Les images sont servies avec le jeu. Aucun appel de génération, aucun identifiant de jeu distant et aucune entrée de cache à préparer.
+
+Depuis `4d780ca`, la révision du comparateur se retrouve avec `git log -1 -- docs/bogdan-optimisations/action-quest-comparaison.webp`. Pour reconstruire les textures, utiliser `python3 scripts/build-quest-looks.py` avec Pillow. Pour vérifier le bundle, lancer `VITE_PM_CACHE_ONLY=1 npm run build`, puis `npm run preview -- --host 127.0.0.1 --port 4175 --strictPort`. Avec Python Playwright et Chromium, `python3 scripts/test-quest-looks.py --origin http://127.0.0.1:4175 --captures /tmp/quest-looks` contrôle les deux liens, les poses, la permutation sans déplacement, les commandes et F5, sur ordinateur et en émulation tactile 390 × 844.
+
 ## Reprendre la vérification des sauvegardes
 
 Dans une scène Action Quest locale, un cache de schéma 1 contient la planche `dude.png` du dépôt et le lien partagé porte son découpage. Avant correction, Phaser affichait les neuf poses sur un seul sprite de 288 × 48 pixels. Le sol portait la texture d'erreur et le décor restait vide. Après correction, le héros affiche une pose de 32 × 48, court et saute au clavier. Le sol et les trois couches d'hiver du thème complètent le cache. F5 conserve l'animation et la vitesse demandée de 240. Les deux captures utilisent le même cache initial, le même lien, la même graine et le personnage à l'arrêt au sol sous Chromium 1024 × 640. [Avant](avant-reouverture.png) · [Après](apres-reouverture.png)

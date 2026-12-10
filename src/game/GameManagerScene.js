@@ -9,6 +9,7 @@ import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
 import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
+import { questLook, preloadQuestLooks, questTheme, createQuestAnimations, setQuestActors, switchQuestLook } from './questLooks';
 
 
 export default class GameManagerScene extends Phaser.Scene {
@@ -79,6 +80,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.svg('slash_f4', 'assets/slash_f4.svg', { width: 128, height: 128 });
     this.load.svg('slash_f5', 'assets/slash_f5.svg', { width: 128, height: 128 });
     this.load.image('stone_tile', 'assets/stone_tile.png');
+    if (questLook(this.gameConfig)) preloadQuestLooks(this);
     const theme = getTheme(this.gameConfig.themeKey);
     const floorTheme = getTheme(this.gameConfig.secondaryThemeKey || theme.key);
     const needed = new Set([
@@ -202,7 +204,13 @@ export default class GameManagerScene extends Phaser.Scene {
     window.dispatchEvent(new CustomEvent('game-reset'));
     this.score = 0;
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
-    this.activeTheme = getTheme(this.gameConfig.themeKey);
+    const liveConfig = window.__GAME_LIVE_CONFIG;
+    if (questLook(this.gameConfig) && questLook(liveConfig) && liveConfig.saveRunId === this.gameConfig.saveRunId) {
+      this.gameConfig.questLook = liveConfig.questLook;
+    }
+    const look = questLook(this.gameConfig);
+    const baseTheme = getTheme(this.gameConfig.themeKey);
+    this.activeTheme = look ? questTheme(baseTheme, look) : baseTheme;
     this.secondaryTheme = this.gameConfig.secondaryThemeKey ? getTheme(this.gameConfig.secondaryThemeKey) : null;
 
     // Enable multitouch for mobile controls (movement + jumping)
@@ -501,8 +509,10 @@ export default class GameManagerScene extends Phaser.Scene {
     this.cameraManager.setMode(cameraMode, this.player);
 
     // Core game mode handling
+    if (look) createQuestAnimations(this);
     this.gameModeManager.setMode(this.gameConfig.gameType);
     this.gameModeManager.create();
+    if (look) setQuestActors(this, look);
 
     // DOM-level keyboard handling — bypasses Phaser KeyboardPlugin entirely
     this.keyStates = {};
@@ -579,6 +589,10 @@ export default class GameManagerScene extends Phaser.Scene {
         `hasPlayer: ${!!this.player}`);
 
       this.gameConfig = { ...this.gameConfig, ...newConfig };
+      const nextLook = questLook(this.gameConfig);
+      if (questLook(oldConfig) && nextLook && oldConfig.questLook !== this.gameConfig.questLook) {
+        switchQuestLook(this, getTheme(this.gameConfig.themeKey), nextLook);
+      }
       if (this.time.now < this._bootGraceUntil) return;
 
       if (newConfig.gameType !== oldConfig.gameType) {
@@ -847,6 +861,7 @@ export default class GameManagerScene extends Phaser.Scene {
       }
 
       sprite.__scrollSpeed = layer.speed || 0.1;
+      sprite.__keepCovered = layer.keepCovered;
       this.bgLayers.push(sprite);
     });
   }
@@ -1001,10 +1016,10 @@ export default class GameManagerScene extends Phaser.Scene {
     } else {
       // dude
       if (animName === 'run') {
-        this.player.play('run', true);
+        this.player.play(this.player.texture.key === 'quest_ink_hero' ? 'quest_ink_run' : 'run', true);
       } else if (animName === 'idle') {
         this.player.anims.stop();
-        this.player.setFrame(5);
+        this.player.setFrame(questLook(this.gameConfig) ? 4 : 5);
       } else if (animName === 'jump') {
         this.player.anims.stop();
         this.player.setFrame(6);
@@ -1125,7 +1140,9 @@ export default class GameManagerScene extends Phaser.Scene {
         } else if (this.gameConfig.gameType === 'runner') {
           layer.x = screenWidth / 2;
         } else {
-          layer.x = (screenWidth / 2) - (scrollX * (layer.__scrollSpeed || 0.1));
+          const offset = scrollX * (layer.__scrollSpeed || 0.1);
+          const margin = Math.max(0, (layer.displayWidth - screenWidth) / 2);
+          layer.x = screenWidth / 2 - (layer.__keepCovered ? Phaser.Math.Clamp(offset, -margin, margin) : offset);
         }
       });
     }

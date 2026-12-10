@@ -1,5 +1,6 @@
 import React from 'react';
 import { IconFullscreen, IconFullscreenExit, IconMenu, IconSave, IconRemix, IconEdit } from './Icons';
+import { QUEST_LOOKS } from '../game/questLooks';
 import AccountButton from '../auth/AccountButton';
 
 const HudHeader = ({
@@ -18,6 +19,7 @@ const HudHeader = ({
   playerAnimState,
   onRemix,
   onEditPrompt,
+  onQuestLook,
 }) => {
   return (
     <div className="hud-header" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
@@ -130,6 +132,17 @@ const HudHeader = ({
               by {liveParams.creatorName}
             </span>
           )}
+        </div>
+      )}
+
+      {onQuestLook && (
+        <div className="quest-looks" role="group" aria-label="Rendu de la scène">
+          {Object.entries(QUEST_LOOKS).map(([key, look]) => (
+            <button type="button" key={key} aria-pressed={liveParams.questLook === key}
+              onClick={e => { onQuestLook(key); if (e.detail) e.currentTarget.blur(); }}>
+              {look.label}
+            </button>
+          ))}
         </div>
       )}
 
