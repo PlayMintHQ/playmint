@@ -1,9 +1,10 @@
+import { enemySheetId, enemyCatalog } from './enemyCatalog.js';
 import records from './assets.json' with {type:'json'};
 
 function skinRecord(config) {
   const view=config.gameType==='shooter'?'top':'side';
-  if (!['robot','alien','spider','skeleton'].includes(config.quickEnemy)) return null;
-  const id=config.quickEnemy==='robot' && view==='top'?'rooftop-robot':config.quickEnemy+'-'+view;
+  const id=enemySheetId(config.quickEnemy,view);
+  if (!id) return null;
   return {id,key:'edit-'+id,record:records[id]};
 }
 
@@ -38,4 +39,14 @@ export function applyEnemyEdit(scene,enemy) {
   body.setSize(size[0]*enemy.width,size[1]*enemy.height,false);
   body.setOffset(offset[0]*enemy.width,offset[1]*enemy.height);
   enemy._editFrames=record.frames || {cols:6,rows:4,clips:{run:[0,1,2,3,4,5],idle:[6,7,8],attack:[12,13,14,15],walk:[16,17,18,19],hurt:[20,21]}};
+}
+
+export function enemyEditNotice(scene,species) {
+  const mode=scene.gameModeManager.activeMode;
+  if (scene.gameConfig.gameType!=='platformer' || mode.remainingQuestEnemies>0 && !mode.boss) return '';
+  const label=enemyCatalog[species].label;
+  const name=label[0].toUpperCase()+label.slice(1);
+  return scene.progress.stage<scene.progress.levels
+    ? name+' appear in the next level. Follow the exit →'
+    : name+' are saved for your next playthrough.';
 }

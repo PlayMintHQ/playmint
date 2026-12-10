@@ -1,3 +1,4 @@
+import { enemySheetId } from './enemyCatalog.js';
 import { rooftopSlots, rooftopBriefSlots, rooftopMetadata } from './rooftop.js';
 import {readComponent} from './slotCache.js';
 import records from './assets.json' with {type:'json'};
@@ -15,7 +16,7 @@ export function resolveArtSlots(b) {
   return {
     background_far:b.view==='top'?w+'-arena':w+'-sky',
     ...(b.view==='top'?{cover:w==='sahel'?'sahel-cover':'stone-cover'}:{background_mid:w+'-mid',background_near:w+'-near',floor:w+'-floor',platform:w+'-ledge'}),
-    player:b.player+'-'+b.view, enemy:b.enemy+'-'+b.view,
+    player:enemySheetId(b.player,b.view) || b.player+'-'+b.view, enemy:enemySheetId(b.enemy,b.view) || b.enemy+'-'+b.view,
     obstacle:b.mode==='runner'?b.enemy+'-side':w+'-obstacle',
     projectile:'pulse', collectible:b.collectible, mote:'mote'
   };
@@ -58,7 +59,7 @@ async function readLibrarySlots(ids,view,cancelToken) {
     const record=records[id];if(!record)throw Error('Missing library asset: '+id);
     const {image,source}=await resolveImage(record);
     if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
-    const animated=record.frames||(['astronaut','alien','spider','traveler','kilnbeast'].includes(id.split('-')[0])?frames:null);
+    const animated=record.frames||(['astronaut','alien','spider','traveler','kilnbeast','ninja'].includes(id.split('-')[0])?frames:null);
     images[slot]=image; sources[source]++;
     slots[slot]={id,hash:record.hash,width:record.width,height:record.height,source,
       origin:CC0.has(id)?'external-cc0':'playmint',role:slot==='background_far'&&view==='top'?'ground':slot,

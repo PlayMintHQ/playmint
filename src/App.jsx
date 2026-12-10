@@ -1,5 +1,5 @@
 import {previewQuickEdit} from './game/advanced/quickEdits.js';
-import {prepareEnemyEdit} from './game/advanced/enemyEdit.js';
+import {prepareEnemyEdit,enemyEditNotice} from './game/advanced/enemyEdit.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
 import {offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -1362,14 +1362,16 @@ function App() {
         if (request?.error) return {applied:false,summary:request.error};
         if (request?.changes || request?.enemy) {
           const changes=request.changes || {quickEnemy:request.enemy};
+          let notice='';
           if (request.enemy) {
             const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
             if (!scene?.player?.body) return {applied:false,summary:'Wait until the level is ready.'};
             await prepareEnemyEdit(scene,request.enemy);
+            notice=enemyEditNotice(scene,request.enemy);
           }
           if (liveParamsRef.current.saveRunId!==base.saveRunId) return {applied:false,summary:'The game has changed.'};
           applyLiveEdit(changes);
-          return {applied:true,summary:'Applied to this game.'};
+          return {applied:true,summary:notice || 'Applied to this game.',notice};
         }
         if (request?.world) {
           const token=beginEdit();

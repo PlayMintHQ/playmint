@@ -236,6 +236,18 @@
     "height": 9,
     "width": 9
   },
+  "ninja-side": {
+    "file": "ninja-side.png",
+    "hash": "7c0af766e7d0405f1375d57d3d3bc45a7e11767836020ca38197748ca3f6de4f",
+    "height": 192,
+    "width": 288
+  },
+  "ninja-top": {
+    "file": "ninja-top.png",
+    "hash": "2cf83e76e067177f65650d6dc0f9d1711c64e3ef5f624db0421cc77c1bafc77e",
+    "height": 192,
+    "width": 288
+  },
   "pulse": {
     "file": "pulse.png",
     "hash": "4b79cb60c3f6968079181424e7bc3e3b81764f2aeb6ae5b3ee69d1e8f4049a0d",

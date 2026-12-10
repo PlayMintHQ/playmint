@@ -12,6 +12,15 @@ for(const [id,asset] of Object.entries(catalog)){
   assert.equal(createHash('sha256').update(content).digest('hex'),asset.hash,id);
   if(asset.frames)assert.equal(asset.frames.frameWidth*asset.frames.cols,asset.width,id);
 }
+for (const mode of modes) {
+  for (const prompt of ['Volcanic world with ninjas','Monde volcanique avec des ninjas']) {
+    const brief=interpretArt(prompt,mode);
+    assert.deepEqual(brief.missing,[]);
+    const id=resolveArtSlots(brief).enemy;
+    assert.equal(id,'ninja-'+brief.view);
+    assert.ok(catalog[id]);
+  }
+}
 for(const mode of modes){
   for(const world of ['space','forest','ice','lava']){
     const b=interpretArt(world+' world aliens with crystals at night',mode);

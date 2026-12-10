@@ -1,3 +1,4 @@
+import { enemyCatalog, findEnemy, enemyTerms } from './enemyCatalog.js';
 import { interpretArt } from './brief.js';
 
 // Closed phrases make edits atomic: an unknown qualifier cannot silently disappear.
@@ -8,8 +9,6 @@ const worlds = {
   forest:'Forest',foret:'Forest',space:'Space',spatial:'Space',ice:'Glacier',glace:'Glacier',
   'african city':'African city','ville africaine':'African city','cyberpunk rooftop':'Cyberpunk rooftop'
 };
-const enemies = {robot:'robot',robots:'robot',alien:'alien',aliens:'alien',extraterrestres:'alien',
-  spiders:'spider',spider:'spider',araignees:'spider',squelettes:'skeleton',skeletons:'skeleton'};
 const speeds = {shooter:['shooterMoveSpeed',260,100,500],platformer:['actionWalkSpeed',420,200,600],runner:['runSpeed',350,150,800]};
 
 export function previewQuickEdit(config, instruction) {
@@ -28,7 +27,10 @@ export function previewQuickEdit(config, instruction) {
     return current===value?{error:'This speed limit has already been reached.'}:{changes:{[field]:value}};
   }
   const enemy=/^(?:(?:replace|change|swap) (?:the )?enem(?:y|ies) (?:with|to|for)|(?:remplace[rz]?|change[rz]?) (?:les )?ennemis (?:par|en)) (?:des |les |some )?(.+)$/.exec(text);
-  if (enemy) return Object.hasOwn(enemies,enemy[1])?{enemy:enemies[enemy[1]]}:{error:'Available enemies: robots, spiders, aliens and skeletons.'};
+  if (enemy) {
+    const species=findEnemy(enemy[1]);
+    return species ? {enemy:species} : {error:'Available enemies: '+Object.values(enemyCatalog).map(e=>e.label).join(', ')+'.'};
+  }
   const world=/^(?:(?:change|turn|transform) (?:this|it|the world) (?:into|to) (?:a |an )?|(?:change[rz]?|transforme[rz]?|passe[rz]?) (?:le |ce )?(?:monde |jeu )?(?:en |dans )?(?:un monde |un |une )?(?:de )?)(.+?)(?: world)?$/.exec(text);
   if (world && Object.hasOwn(worlds,world[1])) return {world:worlds[world[1]]};
   // Keep the whole subject when the user describes a world and its cast.
@@ -36,7 +38,7 @@ export function previewQuickEdit(config, instruction) {
   if (Object.hasOwn(speeds,config.gameType)) {
     const brief=interpretArt(subject,config.gameType);
     if (brief.environment && !brief.missing.length) {
-      return {world:subject, explicitCast:/\b(?:spiders?|araignees?|aliens?|extraterrestres?|skeletons?|squelettes?|drones?|tanks?|robots?|monsters?|monstres?)\b/.test(subject)};
+      return {world:subject, explicitCast:Object.values(enemyTerms).some(term=>subject.search(term)>=0) || /\b(?:drones?|tanks?|monsters?|monstres?)\b/.test(subject)};
     }
     if (world && /\b(?:world|monde|biome|into)\b/.test(text)) return {error:'Available worlds include forest, space, glacier, volcanic and African city. Use a matching cast from the library.'};
   }

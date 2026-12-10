@@ -10,6 +10,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  */
 const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
   const [text, setText] = useState('');
+  const [notice,setNotice] = useState('');
+  useEffect(()=>{
+    if (!notice) return;
+    const timer=setTimeout(()=>setNotice(''),5500);
+    return ()=>clearTimeout(timer);
+  },[notice]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const inputRef = useRef(null);
@@ -17,6 +23,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
   useEffect(() => {
     if (!isOpen) return undefined;
     setText('');
+    setNotice('');
     setMessage(null);
     setBusy(false);
     const timer = setTimeout(() => inputRef.current?.focus(), 30);
@@ -35,6 +42,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
         setBusy(false);
         return;
       }
+      if (result?.notice) setNotice(result.notice);
       onClose?.();
     } catch (err) {
       setMessage({ ok: false, text: err?.message || 'Could not apply that change.' });
@@ -70,7 +78,10 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen) return notice ? <div role="status" className="pm-card" style={{
+    position:'fixed',bottom:'24%',left:'50%',transform:'translateX(-50%)',zIndex:11000,
+    width:'max-content',maxWidth:'88vw',padding:'8px 14px',pointerEvents:'none'
+  }}>{notice}</div> : null;
 
   return (
     <div

@@ -1,3 +1,4 @@
+import { enemyTerms } from './enemyCatalog.js';
 import { localRequests } from '../gameDirector.js';
 
 // Role-bound library search. Unknown words remain missing work, including
@@ -12,14 +13,11 @@ const worlds = {
   forest: /\b(?:forest[s]?|foret[s]?|woodland[s]?|wooded)\b/g
 };
 const actors = {
+  ...enemyTerms,
   traveler: /\b(?:travel(?:l)?ers?|voyageurs?|voyageuses?)\b/g,
-  kilnbeast: /\b(?:kiln\s*beasts?|betes?\s+du\s+four)\b/g,
   astronaut: /\b(?:astronauts?|astronautes?|cosmonautes?|cosmonauts?)\b/g,
   ranger: /\b(?:rangers?|rodeurs?)\b/g,
-  skeleton: /\b(?:skeletons?|squelettes?)\b/g,
   knight: /\b(?:knights?|chevaliers?|chevalieres?)\b/g,
-  alien: /\b(?:aliens?|extraterrestres?)\b/g,
-  spider: /\b(?:spiders?|araignees?)\b/g
 };
 // A generic creature asks for an enemy role. Its species comes from the
 // resolved setting, while explicitly named species keep priority.
@@ -30,7 +28,6 @@ const unknownPlace = /\b(?:castle|temple|pyramid|chateau|city|cities|ville|villa
 const unknownTerrain = /\b(?:bridge|cliff|pont|platform|ledge)\b/;
 const rooftopActors = {
   ...actors,
-  robot: /\b(?:robots?|mechs?)\b/g,
   drone: /\bdrones?\b/g,
   tank: /\b(?:tanks?|chars?)\b/g
 };
@@ -57,7 +54,7 @@ export function interpretArt(prompt, mode) {
   const cast = extract(text, actorTerms);
   const format=modes[mode];
   const hero = cast.filter(x => ['astronaut','knight','ranger','traveler'].includes(x));
-  const creatures = cast.filter(x => ['alien','spider','skeleton','kilnbeast','robot','drone','tank'].includes(x));
+  const creatures = cast.filter(x => Object.hasOwn(enemyTerms,x) || x==='drone' || x==='tank');
   const night = /\b(night|nighttime|nuit|nocturne)\b/g;
   const missing = [];
   if (world==='rooftop' && format.view!=='top') missing.push({role:'environment',subject:'cyberpunk rooftop in side view'});
