@@ -1,4 +1,6 @@
 import { usesRooftopArt } from './advanced/rooftop.js';
+import { offlineArtPreview } from './advanced/environment.js';
+import CombatLoot from './loot/CombatLoot.js';
 import {addSceneryStrip,addWorldAtmosphere} from './advanced/presentation.js';
 import { createRunProgress, stageRandom } from './progression.js';
 import { generateProceduralLayout } from './promptUtils.js';
@@ -250,6 +252,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.deathCause = null;
     window.dispatchEvent(new CustomEvent('game-reset'));
     this.score = this.campaignContinuation?.score??0;
+    const carriedLoot = this.campaignContinuation?.loot;
     this.campaignContinuation=null;
     this.publishCampaign();
     window.dispatchEvent(new CustomEvent('update-score', { detail: this.score }));
@@ -585,7 +588,11 @@ export default class GameManagerScene extends Phaser.Scene {
 
     // Core game mode handling
     this.gameModeManager.setMode(this.gameConfig.gameType);
+    if (this.combatHealth && (offlineArtPreview || this.gameConfig.loot?.version===1)) {
+      this.loot = new CombatLoot(this,carriedLoot);
+    }
     this.gameModeManager.create();
+    if (carriedLoot) this.publishCampaign();
     const worldBrief = this.gameConfig.assetMeta?.advancedWorld?.brief;
     if (worldBrief || usesRooftopArt(this.gameConfig)) {
       addWorldAtmosphere(this, worldBrief || {mode:'shooter',environment:'rooftop'});
@@ -749,6 +756,8 @@ export default class GameManagerScene extends Phaser.Scene {
       window.removeEventListener('transition-complete', onAudioTransitionEnd);
       this.audio?.dispose();
       this.audio = null;
+      this.loot?.destroy();
+      this.loot = null;
       if (this.player) { this.player.destroy(); this.player = null; }
       if (this.floor) { this.floor.destroy(); this.floor = null; }
       window.removeEventListener('keydown', this.domKeyDown);
@@ -1154,7 +1163,7 @@ export default class GameManagerScene extends Phaser.Scene {
     }));
   }
 
-  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals,wave:this.stageWave};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
+  publishCampaign(){const detail={...this.progress,completed:!!this.stageComplete,boss:this.bossVitals,wave:this.stageWave,weapon:this.loot?.hud};window.__PM_CAMPAIGN=detail;window.dispatchEvent(new CustomEvent('pm-campaign',{detail}));}
   setBossHealth(name,hearts,max,notice=null){
     if (usesRooftopArt(this.gameConfig) && this.contextualBoss?.requested?.origin==='inferred')
       name=this.gameConfig.assetMeta.bossDesign?.name || name;
@@ -1173,7 +1182,7 @@ export default class GameManagerScene extends Phaser.Scene {
         if(!this.isGamePaused)this.physics.resume();
         continueInScene();this.publishCampaign();
       }else{
-        this.pendingCampaign={progress:{...this.progress},score:this.score,health:this.combatHealth};
+        this.pendingCampaign={progress:{...this.progress},score:this.score,health:this.combatHealth,loot:this.loot?.state};
         this.scene.restart();
       }
     });
@@ -1285,6 +1294,7 @@ export default class GameManagerScene extends Phaser.Scene {
       });
     }
 
+    this.loot?.tick(delta);
     this.gameModeManager.update(time, delta);
   }
 }

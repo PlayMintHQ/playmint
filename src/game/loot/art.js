@@ -1,4 +1,9 @@
+import { combatItems } from './combatDrops.js';
+
 const icons = {
+  energy: ['..3333..','..2223..','.23332..','.233333.','...233..','..233...','..23....','..3.....'],
+  ember: ['....3...','...32...','..322.3.','.322232.','.223322.','.223322.','..2332..','...22...'],
+  arc: ['.....33.','....33..','...32...','..32333.','....32..','...32...','..32....','.3......'],
   heart: ['.22..22.', '23322332', '23333332', '.233332.', '..2332..', '...22...'],
   shield: ['..2222..', '.233332.', '.231132.', '.231132.', '..2332..', '...22...'],
   melee: ['.....32.', '....332.', '...332..', '.2332...', '..321...', '.32.2...', '22......'],
@@ -19,12 +24,39 @@ const skins = {
 };
 
 export function lootSkin(config) {
-  const tags = config.dynamicAssetUrls ? new Set(config.assetMeta?.tags || []) : new Set([config.themeKey]);
+  const tags = new Set([config.themeKey,...(config.assetMeta?.tags || [])]);
   if (['city', 'space', 'cyberpunk', 'futuristic', 'space station'].some((key) => tags.has(key))) return 'future';
   if (['lava', 'volcanic', 'volcano'].some((key) => tags.has(key))) return 'embers';
   if (['forest', 'jungle', 'rainforest'].some((key) => tags.has(key))) return 'forest';
   if (['medieval', 'fantasy', 'feudal japan', 'desert'].some((key) => tags.has(key))) return 'relic';
   return 'neutral';
+}
+
+export function combatPickupTexture(scene, skin, type) {
+  const key = `drop-${skin}-${type}`;
+  if (scene.textures.exists(key)) return key;
+  const texture=scene.textures.createCanvas(key,64,64), ctx=texture.context;
+  const color='#'+combatItems[type].color.toString(16).padStart(6,'0');
+  const glow=ctx.createRadialGradient(32,32,14,32,32,32);
+  glow.addColorStop(0,color+'a0'); glow.addColorStop(1,color+'00');
+  ctx.fillStyle=glow; ctx.fillRect(0,0,64,64);
+  const cell=type==='energy';
+  const points=cell ? [[22,6],[42,6],[50,15],[50,48],[42,57],[22,57],[14,48],[14,15]]
+    : [[32,4],[53,15],[57,36],[44,54],[21,56],[8,40],[9,17]];
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+  const enamel=ctx.createLinearGradient(10,8,50,59);
+  enamel.addColorStop(0,skins[skin].ward);enamel.addColorStop(.15,'#2c4156');enamel.addColorStop(.7,'#102031');enamel.addColorStop(1,'#36516b');
+  ctx.fillStyle=enamel;ctx.fill();ctx.strokeStyle='#101626';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#edfff5';ctx.fillRect(25,8,12,2);
+  const rows=icons[type];
+  rows.forEach((row,y)=>[...row].forEach((value,x)=>{
+    if(value==='.')return;
+    ctx.fillStyle=value==='3'?'#fffae7':color;
+    ctx.fillRect(16+x*4,32-rows.length*2+y*4,4,4);
+  }));
+  texture.refresh();return key;
 }
 
 export function pickupTexture(scene, skin, type) {

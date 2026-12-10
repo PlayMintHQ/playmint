@@ -5,7 +5,8 @@ import { arenaWaveCount, stageWaveLimit } from '../progression.js';
 import Phaser from 'phaser';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
-import { buildNavGrid, computeFlowField, cellOf, steerPoint } from './arenaNav';
+import { buildNavGrid, computeFlowField, cellOf, segmentClear, steerPoint } from './arenaNav';
+import { combatItems } from '../loot/combatDrops.js';
 import { COVER_BLOCK_PX, layoutArenaCover, resolveArenaRules, layoutArenaHazards, surfaceAt, navBlockRects, spawnRimPoints, SURFACE, isLethalSurface, arenaSurfaceKind, isStarryWorld } from './arenaHazards';
 import { drawArenaSurface, getArenaArtPlan } from './arenaSurface';
 import { planArenaArt, paintCoverSlab, tonemapCover, relLum, proceduralCoverMaterial } from '../assetPipeline/arenaArt';
@@ -159,8 +160,14 @@ export default class ShooterMode extends BaseMode {
     scene.physics.add.overlap(player, this.enemies, this.handlePlayerEnemyCollision, null, this);
 
     scene.physics.add.overlap(this.projectiles, this.enemies, (proj, enemy) => {
+      if (!proj.active || !enemy.active || enemy._dying || proj.hitTargets?.has(enemy)) return;
+      if (proj.volley && enemy===this.boss?.fighter) {
+        if (proj.volley.hitBoss) { proj.deactivate(); return; }
+        proj.volley.hitBoss=true;
+      }
       scene.fx?.projectileImpact(proj.x, proj.y);
-      if (proj.deactivate) proj.deactivate();
+      proj.hitTargets?.add(enemy);
+      if (!proj.hitTargets || proj.hitTargets.size>=3) proj.deactivate();
       this.damageEnemy(enemy);
     });
 
@@ -424,6 +431,7 @@ export default class ShooterMode extends BaseMode {
   // An enemy pushed onto a lethal surface is lost to it (the player scores).
   environmentKill(enemy, surface) {
     const { scene } = this;
+    if (scene.loot) scene.loot.drop(this.lootLanding(enemy));
     enemy._dying = true;
     if (enemy.body) enemy.body.enable = false;
     const fall = SURFACE[surface]?.kind === 'fall';
@@ -734,7 +742,7 @@ export default class ShooterMode extends BaseMode {
         if (target) this.fireAt(target);
         else this.fireInDirection(player.rotation);
       }
-      this.fireCooldown = this.fireRate;
+      this.fireCooldown = scene.loot?.state.weapon==='rapid' ? Math.max(90,this.fireRate*.6) : this.fireRate;
     }
     if (scene.keyStates) scene.keyStates._shootTrigger = false;
     this.fireTrigger = false;
@@ -837,15 +845,27 @@ export default class ShooterMode extends BaseMode {
   spawnProjectileToward(targetX, targetY) {
     const { scene } = this;
     const player = scene.player;
-    const projectile = this.projectiles.get();
-    if (!projectile) return;
-
     const useDynamic = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_projectile');
     const textureKey = useDynamic ? 'dyn_projectile' : 'projectile';
-    projectile.setTexture(textureKey);
-    projectile.setScale(useDynamic ? 32 / projectile.frame.width : 1);
-
-    projectile.fireAt(player.x, player.y, targetX, targetY, this.projectileSpeed);
+    const weapon = scene.loot?.state.weapon;
+    const volley = weapon==='triple' ? {hitBoss:false} : null;
+    const aim = Math.atan2(targetY-player.y,targetX-player.x);
+    let fired=false;
+    for (const offset of volley ? [0,-.17,.17] : [0]) {
+      const projectile = this.projectiles.get();
+      if (!projectile) break;
+      projectile.setTexture(textureKey).setScale(useDynamic ? 32/projectile.frame.width : 1);
+      projectile.clearTint();
+      if (weapon) projectile.setTint(combatItems[weapon].color);
+      projectile.volley=volley;
+      projectile.hitTargets=weapon==='pierce' ? new Set() : null;
+      projectile.fireAt(player.x,player.y,player.x+Math.cos(aim+offset)*100,player.y+Math.sin(aim+offset)*100,this.projectileSpeed);
+      // Sync a reused body to its muzzle before its first collision step.
+      projectile.body.updateFromGameObject();
+      for (const key of ['prev','prevFrame','autoFrame']) projectile.body[key].copy(projectile.body.position);
+      fired=true;
+    }
+    if (!fired) return;
     scene.triggerActorMotion(player,'attack');
     this.scene.audio?.play('arenaShot');
     // No rotation write here: facing belongs to update() alone (the rate-limited
@@ -869,6 +889,7 @@ export default class ShooterMode extends BaseMode {
 
     if (enemy.health <= 0) {
       enemy._dying = true;
+      if (scene.loot && !isBoss) scene.loot.drop(this.lootLanding(enemy));
       if (enemy.body) enemy.body.enable = false;
 
       if (scene.gameConfig.assetMeta?.advancedWorld && !isBoss && this.collectibles.countActive(true)<8) {
@@ -891,6 +912,27 @@ export default class ShooterMode extends BaseMode {
         if (enemy.active) {if (scene.gameConfig.assetMeta?.advancedWorld || usesRooftopArt(scene.gameConfig)) enemy.clearTint();else enemy.setTint(0xff0000);}
       });
     }
+  }
+
+  lootLanding(enemy) {
+    const { x, y } = enemy.body.center;
+    const safe = (px,py) => px>=22 && py>=22 && px<=this.worldWidth-22 && py<=this.worldHeight-22 &&
+      !(this.arena && surfaceAt(this.arena,px,py,-20)) &&
+      segmentClear(px,py,px,py,this.walkRects,20) &&
+      (!this.navDist || Number.isFinite(this.navDist[cellOf(this.navGrid,px,py)]));
+    for (const [dx,dy] of [[0,0],[32,0],[-32,0],[0,32],[0,-32],[60,0],[-60,0],[0,60],[0,-60]]) {
+      if (safe(x+dx,y+dy)) return {x:x+dx,y:y+dy};
+    }
+    // A kill in a pit or beyond the roof edge lands on its nearest reachable tile.
+    let best=null, nearest=Infinity;
+    const grid=this.navGrid;
+    if (grid) for (let i=0;i<grid.blocked.length;i++) {
+      if (grid.blocked[i]) continue;
+      const px=(i%grid.cols+.5)*grid.cell, py=(Math.floor(i/grid.cols)+.5)*grid.cell;
+      const distance=(x-px)**2+(y-py)**2;
+      if (distance<nearest && safe(px,py)) {nearest=distance; best={x:px,y:py};}
+    }
+    return best;
   }
 
   handlePlayerEnemyCollision(player, enemy) {

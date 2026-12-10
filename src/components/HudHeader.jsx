@@ -145,6 +145,9 @@ const HudHeader = ({
         <progress aria-label={campaign.boss.name} value={Math.max(0,campaign.boss.hearts)} max={campaign.boss.max}/>
         {campaign.boss.notice&&campaign.boss.notice!=='Local boss artwork'&&<small>{campaign.boss.notice}</small>}
       </div>}
+      {campaign?.weapon&&<div className="hud-header__campaign" aria-label="Equipped weapon">
+        {campaign.weapon.label} · {campaign.weapon.seconds}s
+      </div>}
       {/* Mobile title row: shown below the icon bar on small screens */}
       {liveParams.gameName && (
         <div className="hud-header__title hud-header__title--mobile">
