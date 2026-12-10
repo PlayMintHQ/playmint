@@ -119,6 +119,18 @@
     "height": 576,
     "width": 1024
   },
+  "kilnbeast-side": {
+    "file": "kilnbeast-side.png",
+    "hash": "96d90b8e88385e3aee16ee1dbefbdaf745e65bfdbe69a35451505e86499c866d",
+    "height": 192,
+    "width": 288
+  },
+  "kilnbeast-top": {
+    "file": "kilnbeast-top.png",
+    "hash": "5cbac4a43b857be680bddd24e695c7de565c83a0a48aae16fc92776007877839",
+    "height": 192,
+    "width": 288
+  },
   "knight-side": {
     "file": "knight-side.png",
     "frames": {
@@ -286,6 +298,54 @@
     "hash": "134a8149f8dcee3555c703cbecd3bac5410653d058f0f86c502c5b8dcff791c7",
     "height": 384,
     "width": 672
+  },
+  "sahel-arena": {
+    "file": "sahel-arena.webp",
+    "hash": "31c65382185c2000e87342e67b05cd6879102e991efd7609fe892c422b1ccb1a",
+    "height": 768,
+    "width": 768
+  },
+  "sahel-cover": {
+    "file": "sahel-cover.png",
+    "hash": "7796492ba10fdb0266432c4e8b6b08cb691e0b6c6b86747efb5cf7d1714f1757",
+    "height": 64,
+    "width": 64
+  },
+  "sahel-floor": {
+    "file": "sahel-floor.png",
+    "hash": "3875e64a19efeea8181ab00588ddbb3498b70eb1bb93c9c2857e89644cbd3fca",
+    "height": 64,
+    "width": 128
+  },
+  "sahel-ledge": {
+    "file": "sahel-ledge.png",
+    "hash": "b6948192eca9fc47791208e1cd51421171eaf430c43fef192a5f1e711e679c1e",
+    "height": 24,
+    "width": 128
+  },
+  "sahel-mid": {
+    "file": "sahel-mid.png",
+    "hash": "9690a28f327208f0a9093816b656cf2980e1f132f54e4767234c336016322fd8",
+    "height": 188,
+    "width": 480
+  },
+  "sahel-near": {
+    "file": "sahel-near.png",
+    "hash": "aebb6737c3868932aeb7beb42ccea8f3cf757a92004a46d98193a3142bb762ad",
+    "height": 112,
+    "width": 480
+  },
+  "sahel-obstacle": {
+    "file": "sahel-obstacle.png",
+    "hash": "ae02ac3c11f22b4ab7ea0d9081b611dceca3d71918eac233f4314c5169f5ad58",
+    "height": 48,
+    "width": 48
+  },
+  "sahel-sky": {
+    "file": "sahel-sky.webp",
+    "hash": "e6872a4990affaf06ec8f04d9c90b02fcfa3571a86845beb8d0cc35b6d6d7e7e",
+    "height": 300,
+    "width": 480
   },
   "skeleton-side": {
     "file": "skeleton-side.png",
@@ -460,5 +520,17 @@
     "hash": "a43ab860092e445f63edc8e45d8c856949efbb23a49bac8c0db3a64681bee447",
     "height": 128,
     "width": 128
+  },
+  "traveler-side": {
+    "file": "traveler-side.png",
+    "hash": "9bfe2717651000516c98927facd49f455fa8c6eb5be764f6b38506e51bbbf3b9",
+    "height": 192,
+    "width": 288
+  },
+  "traveler-top": {
+    "file": "traveler-top.png",
+    "hash": "ce589c038ce9a45a5b506534f17133b840de673f3dcfa98faced0784f604a84d",
+    "height": 192,
+    "width": 288
   }
 }

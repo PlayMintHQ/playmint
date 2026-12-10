@@ -83,12 +83,13 @@ def creature(d,action,phase,top,spider):
     for j in range(2):
         x=34+j*4+lunge;d.line([(x,y+6),(x+1,y+11),(x+4,y+8)],fill=edge,width=2)
 
+CLIPS=[('run',6),('idle',3),('jump',3),('attack',4),('walk',4),('hurt',2)]
+
 def actors():
-    clips=[('run',6),('idle',3),('jump',3),('attack',4),('walk',4),('hurt',2)]
     for actor in ('astronaut','alien','spider'):
         for view in ('side','top'):
             atlas=Image.new('RGBA',(48*6,48*4));i=0
-            for action,count in clips:
+            for action,count in CLIPS:
                 for k in range(count):
                     cell=Image.new('RGBA',(48,48));d=ImageDraw.Draw(cell);phase=k/count
                     if actor=='astronaut':astronaut(d,action,phase,view=='top')
