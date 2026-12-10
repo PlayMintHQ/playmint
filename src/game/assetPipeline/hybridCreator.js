@@ -194,7 +194,7 @@ async function generateHybridCreatorCore(config,prompt,{native=true,aiEnabled=fa
    let staticActors=[];
    try{
     const m=await readAtlasIndex();
-    const subjects=[...new Set([...semantic.namedCast,...Object.values(explicitActorSubjects(prompt))])];
+    const subjects=[...new Set([...semantic.namedCast,...Object.values(explicitActorSubjects(prompt,config.gameType))])];
     staticActors=await Promise.all(subjects.map(async subject=>{try{return await resolveAtlasActorCandidates(subject,{cancelToken,limit:3});}catch(e){if(e?.cancelled)throw e;return {subject,count:m.index?.[subject]?.count??null,items:[]};}}));
    }catch{/* Index unavailable: do not invent candidate counts. */}
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
