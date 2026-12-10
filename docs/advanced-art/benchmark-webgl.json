@@ -1,0 +1,56 @@
+[
+  {
+    "mode": "runner",
+    "prompt": "Glacier with spiders",
+    "profile": "advanced",
+    "substitution": null,
+    "id": "4a04a6b3-4a5a-4793-b7ef-b4a1dfc9e941",
+    "world": "ice",
+    "source": {
+      "cache": 0,
+      "library": 10,
+      "in-flight": 1
+    },
+    "run": "library",
+    "artMs": 134,
+    "estUsd": 0,
+    "calls": 0,
+    "renderer": 2,
+    "player": "dyn_player",
+    "foe": "dyn_obstacle",
+    "playerFrames": 6,
+    "enemyFrames": 4,
+    "p50Ms": 47.90000000037253,
+    "p95Ms": 146.7999999988824,
+    "sample": "ice",
+    "touch": true,
+    "bootMs": 2582
+  },
+  {
+    "mode": "shooter",
+    "prompt": "Volcanic world with skeletons",
+    "profile": "advanced",
+    "substitution": null,
+    "id": "fdb8a633-b568-4efb-be93-17eca6b0e388",
+    "world": "lava",
+    "source": {
+      "cache": 3,
+      "library": 5,
+      "in-flight": 0
+    },
+    "run": "library",
+    "artMs": 97,
+    "estUsd": 0,
+    "calls": 0,
+    "renderer": 2,
+    "player": "dyn_player",
+    "foe": "dyn_enemy",
+    "playerFrames": 3,
+    "enemyFrames": 6,
+    "p50Ms": 34.70000000111759,
+    "p95Ms": 70.79999999888241,
+    "sample": "lava",
+    "touch": true,
+    "bootMs": 1486
+  }
+]

@@ -1,0 +1,71 @@
+# PlayMint Advanced · Qualification de préproduction
+
+Le créateur invité assemble quatre environnements jouables en Advanced. Pour reproduire le cas principal, ouvrir `/create`, choisir Action Quest, Runner ou Shooter Arena, choisir Advanced, saisir « Space world aliens », puis Generate. Pour tester une composition différente, saisir « Forest with spiders at night » ou « Volcanic world with skeletons ».
+
+## Comparaison visuelle
+
+Les trois comparaisons emploient le même prompt « Space world aliens », le même mode, un navigateur invité de 1 280 × 800 et un budget IA nul. La branche historique Advanced s’arrête au créateur à froid. Sa capture apparaît dans la première comparaison. Les trois planches de gameplay utilisent donc le véritable parcours Standard de la même révision historique comme témoin jouable. Cette distinction permet de comparer les images tout en gardant visible le résultat réel du test Advanced d’origine.
+
+| Comparaison | Résultat observé |
+|---|---|
+| [Advanced historique et actuel, cache vide](advanced-cold.jpg) | Le message d’échec laisse place au premier niveau jouable. |
+| [Action Quest](quest.jpg) | Astronaute animé, extraterrestres sur les plateformes, relief et station d’observation. |
+| [Runner](runner.jpg) | Un extraterrestre animé occupe le véritable emplacement de collision. Les plans de la station défilent à des vitesses distinctes. |
+| [Shooter Arena](arena.jpg) | Pont orbital en vue plongeante, marquages affleurants, abris avec collision et ennemis orientés selon leur déplacement. |
+| [Forêt nocturne](forest.jpg) | Personnage médiéval, araignées, végétation, spores et éclairage de nuit. |
+| [Captures mobiles WebGL](mobile.jpg) | Saut tactile au-dessus d’une araignée dans un glacier et arène volcanique avec squelettes. |
+
+## Architecture livrée
+
+- Base Git `develop/bogdan-baseline-ux` au commit `2dfbdae`. Elle contient le sélecteur Standard/Advanced, les campagnes, le gameplay Phaser et les contrôles historiques. La branche de travail est `preview/advanced-world-art`.
+- Cause principale du blocage initial : Advanced cherchait un monde exact dans IndexedDB, puis demandait une génération ou un redessin. L’absence de clé ou le mode cache seul interrompait le parcours avant toute recherche dans les bibliothèques. Le stock spatial Standard associait par ailleurs le héros à un renard en vue latérale.
+- Le plan artistique distingue environnement, personnage contrôlé, ennemi, vue, matières du terrain, obstacle, objet, mouvements et ambiance. La vue dépend du mode sélectionné. Les mots ou rôles non couverts sont conservés dans le diagnostic. Les combinaisons admises incluent des paraphrases françaises et anglaises.
+- Les mondes complets réutilisent IndexedDB. Les éléments individuels disposent d’un cache persistant adressé par SHA-256, d’un cache de décodage limité à 32 Mio et d’une mutualisation des lectures simultanées. La réutilisation d’une composition conserve les nouveaux réglages de gameplay et le texte du joueur. Sur F5 et dans un nouveau navigateur invité, la scène attend ses propres images.
+- La bibliothèque associe les créations PlayMint aux ressources CC0 de Kenney, KayKit et Quaternius déjà importées dans Hybrid Creator. Les fichiers externes sont servis depuis le déploiement. Les composants sont choisis selon le rôle et la perspective. Par exemple, le chevalier et le rôdeur possèdent des atlas de perspectives différentes. [Provenance et licences](../../public/assets/advanced/licenses/SOURCES.md)
+- Les panoramas, matières, acteurs et accessoires composés représentent **563 313 octets** de fichiers images pour l’ensemble du catalogue. Un monde ne charge que ses éléments. Les sources graphiques éditables produisent les textures en amont du jeu.
+- Le rendu latéral superpose trois plans. Les plans mobiles bouclent horizontalement et suivent le sol. Les clips servent aux déplacements, sauts, attaques et réactions selon le rôle. La caméra fait une courte transition à l’entrée. Les particules sont plafonnées à 22 et respectent le réglage de réduction des animations. Le mode Arena réutilise la texture préparée du sol, sans la recalculer au lancement. Les objets des ennemis abattus tombent dans le groupe de collecte et de collision existant.
+- Le chemin Advanced isolé et les routes serveur de préproduction bloquent les appels payants et les écritures vers les services partagés. Standard reste le choix initial. Le lancement Standard d’Action Quest a conservé le même thème, le même prompt et la même texture de personnage sur le témoin et sur la branche.
+- Gemma peut traduire des synonymes non résolus via une installation **locale** d’Ollama explicitement activée en développement. La préproduction utilise le dictionnaire local. Pour les éléments manquants, le moteur prépare les rôles et dépendances pour FLUX, PixelLab et Gemini. La préparation Cloudflare reprend le code Hybrid Creator. Le devis reste incomplet si le prix d’une étape est inconnu.
+
+## Coûts et performances
+
+**Dépense IA de ces essais : 0 USD. Appels aux fournisseurs : 0. Nouvel abonnement : 0.** Le coût IA marginal mesuré est de 0 € sur les créations couvertes. Le chiffre exclut hébergement, trafic, stockage et temps de développement. Une moyenne commerciale sur des prompts inconnus reste à mesurer.
+
+Le banc principal a effectué huit créations sur ordinateur, puis deux sur un profil mobile distinct. Chaque profil commençait vide. Chaque création a rechargé le créateur. Les mots, les rôles, le monde et le mode de chaque cas sont conservés dans les relevés. Les lectures simultanées mutualisées sont exclues des succès de cache.
+
+| Échantillon Canvas | Réutilisation des éléments en cache | Du clic à la scène Phaser, médiane | Intervalle entre images, p95 par essai |
+|---|---:|---:|---:|
+| 8 créations ordinateur | 56 / 82, soit 68,3 % | 593 ms | 16,9 à 19,0 ms |
+| 7 créations ordinateur après amorçage | 56 / 71, soit 78,9 % | 582 ms | 16,9 à 19,0 ms |
+| 2 créations mobile émulé, second profil | 3 / 19, soit 15,8 % | 736 ms | 23,3 à 41,7 ms |
+| Ensemble des 10 créations | **59 / 101, soit 58,4 %** | **593 ms** | 16,9 à 41,7 ms |
+
+La cible de 75 à 90 % est atteinte sur le profil ordinateur déjà amorcé. Le total inclut 38 résolutions en bibliothèque et 4 lectures simultanées mutualisées. Deux créations ont réutilisé le monde complet. Les dix ont démarré dans le mode demandé.
+
+Les mesures locales incluent le chargement du créateur uniquement à partir du clic Generate et s’arrêtent quand le joueur et son corps physique sont disponibles. La transition visuelle vers le jeu suit. Chaque échantillon de fluidité contient 40 intervalles entre événements Phaser `poststep`. Sur les deux parcours WebGL utilisant SwiftShader, les médianes par image étaient de 47,9 et 34,7 ms. Ces mesures décrivent un rendu logiciel sur la machine de test. Elles ne qualifient pas un GPU de téléphone physique.
+
+[Mesures Canvas](benchmark-canvas.json) · [Mesures WebGL](benchmark-webgl.json)
+
+## Vérification et limites
+
+Les tests de gameplay historiques du build passent. Le contrôle de catalogue vérifie les empreintes des fichiers, les douze combinaisons environnement/mode, le refus des conflits et la perspective des acteurs. Dans Chromium, les dix créations Canvas ont vérifié le prompt, le profil, le mode et les textures dynamiques. Des changements de frame joueur et ennemi ont été observés dans chaque essai. Les deux parcours WebGL ont exercé les contrôles tactiles. Une demande de dragons bleus non couverte a laissé le joueur dans le créateur. Deux ouvertures du lien de jeu, dont une sans cache, ont démarré directement avec les textures Advanced.
+
+Le catalogue reconnaît quatre environnements, un vocabulaire borné et des combinaisons de rôles compatibles. Une demande contenant une contrainte graphique inconnue s’arrête avec le détail manquant. Les sorties de fournisseurs payants, les temps de réponse de Gemma réel et les performances d’un appareil physique restent non mesurés. Les quotas, le stockage et la facturation Vercel ne sont pas inclus dans le coût IA.
+
+Pour reproduire les contrôles depuis la branche :
+
+```sh
+PM_ART_PREVIEW=1 npm run build
+node scripts/test-advanced-library.mjs
+npm run preview -- --host 127.0.0.1 --port 4216
+```
+
+Dans un autre terminal :
+
+```sh
+python scripts/test-advanced-browser.py --url http://127.0.0.1:4216 --out /tmp/pm-advanced-canvas
+python scripts/test-advanced-browser.py --url http://127.0.0.1:4216 --out /tmp/pm-advanced-webgl --mobile-only --webgl
+node scripts/quote-advanced-art.mjs platformer "Space with dragons"
+```
+
+Le devis hors ligne indique le fournisseur, le rôle et les montants calculables selon les tarifs inscrits dans le dépôt. Le plafond autorisé de cette branche est zéro. Une dépense ultérieure nécessite un montant estimé complet, le bénéfice attendu et l’autorisation explicite du propriétaire, dans sa limite de 5 USD.
