@@ -8,6 +8,7 @@ from score import grade
 
 parser=argparse.ArgumentParser()
 parser.add_argument('out',type=Path)
+parser.add_argument('--check',action='store_true',help='Exit nonzero if any guest journey fails')
 parser.add_argument('--open-worlds',action='store_true')
 parser.add_argument('--url',default='http://127.0.0.1:4262')
 args=parser.parse_args()
@@ -30,6 +31,7 @@ enemySheet:g.quickEnemy?s.gameModeManager.activeMode?.enemies?.getChildren()?.fi
 args.out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chromium',
         args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']) as browser, (args.out/'mobile.jsonl').open('w') as stream:
+    failures=0
     for c in (c for c in cases if c['ui']):
         ctx=browser.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block')
         calls=[]; errors=[]
@@ -75,7 +77,10 @@ with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chrom
             issue=grade(c,result)
         except Exception as e:
             result=dict(state='error',reason=str(e)[:250]);issue=result['reason']
-        if c['ui']:
-            page.screenshot(path=str(args.out/(c['id']+'.jpg')),quality=72,timeout=12000)
+        failures+=bool(issue)
+        page.screenshot(path=str(args.out/(c['id']+'.jpg')),quality=72,timeout=12000)
         stream.write(json.dumps(dict(id=c['id'],state=result['state'],issue=issue,reason=result.get('reason','')),ensure_ascii=False)+'\n')
         stream.flush();ctx.close()
+
+print(f'{sum(c["ui"] for c in cases)} mobile journeys; {failures} mismatches')
+if args.check and failures:raise SystemExit(1)

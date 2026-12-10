@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 from corpus import cases
 parser=argparse.ArgumentParser()
 parser.add_argument('out',type=Path)
+parser.add_argument('--check',action='store_true',help='Exit nonzero if any case differs from its expectation')
 parser.add_argument('--url',default='http://127.0.0.1:4274')
 args=parser.parse_args()
 assert urlparse(args.url).hostname in ('127.0.0.1','localhost')
@@ -24,6 +25,7 @@ with sync_playwright() as pw:
         p=ctx.new_page()
         p.route(args.url+'/__coherence',lambda route:route.fulfill(content_type='text/html',body='<title>Offline QA</title>'))
         p.goto(args.url+'/__coherence')
+        failures=0
         with args.out.open('w') as stream:
             for i in range(0,len(cases),40):
                 batch=cases[i:i+40]
@@ -31,8 +33,12 @@ with sync_playwright() as pw:
                 for c,r in zip(batch,rows,strict=True):
                     assert c['id']==r['id']
                     issue=grade(c,r)
+                    failures+=bool(issue)
                     fields=r.get('fields',{})
                     actual={k:fields[k] for k in (*c['expected'],'world','playerSheet','enemySheet') if k in fields}
                     stream.write(json.dumps({**c,'actual':actual,'state':r['state'],'issue':issue,
                                 'reason':r.get('reason',''),'ms':r['ms']},ensure_ascii=False)+'\n')
         assert not calls,calls
+
+print(f'{len(cases)-failures}/{len(cases)} expected decisions; {failures} mismatches')
+if args.check and failures:raise SystemExit(1)

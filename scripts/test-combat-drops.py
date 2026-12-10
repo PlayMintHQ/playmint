@@ -86,10 +86,18 @@ def check_weapon(page,mode,weapon):
           const targets=Array.from({length:3},(_,i)=>m.enemies.create(x+i*50,y,'dyn_enemy',0));
           targets.forEach(e=>{e.setScale(.5);e.body.setAllowGravity(false);e.body.moves=false;e.health=10;e.body.updateFromGameObject()});
           m.hitWithBlade(targets[0],a);window.bladeTargets=targets;
+          if(weapon==='ember'){
+            window.burnHealth=null;
+            // Burns use Phaser delta. Sample after both 600 ms ticks on
+            // that same clock, including on slow software-rendered devices.
+            s.time.delayedCall(1500,()=>{window.burnHealth=targets[0].health});
+          }
           return targets.map(e=>e.health);
         }""",weapon)
         assert result==({'arc':[9,9,9],'melee':[8,10,10],'ember':[9,10,10]}[weapon]),result
-        if weapon=='ember':page.wait_for_function("bladeTargets[0].health===7",timeout=4500)
+        if weapon=='ember':
+            page.wait_for_function("burnHealth!==null",timeout=20000)
+            assert page.evaluate("burnHealth")==7
         page.evaluate("bladeTargets.forEach(e=>e.destroy())")
 
 with sync_playwright() as pw:
