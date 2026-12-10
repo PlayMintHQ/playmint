@@ -1,5 +1,17 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Cinderwing dans le volcan et ninjas en Quick Edit
+
+Dans la version `7c8b574`, Cinderwing avançait, préparait son souffle et attaquait avec la même image. La nouvelle version utilise huit poses de marche qui alternent les appuis selon la distance parcourue. À l’approche du souffle, le boss relève les ailes, sa gorge s’éclaire puis sa mâchoire s’ouvre. Les écailles reprennent les tons du basalte et des braises du niveau. Le jeu charge la palette volcanique ou cuivrée au dernier niveau selon le monde.
+
+![Cinderwing en jeu avant et après le correctif, pendant la marche, la préparation et le souffle](../../public/comparisons/cinderwing-walk.webp)
+
+Les deux captures utilisent le même prompt « Volcanic world », la même carte et la même difficulté. Le test accélère les deux premiers niveaux avec les fonctions de progression du jeu. La caméra suit le boss pendant son véritable cycle de combat Phaser. L’essai tactile vérifie aussi qu’un projectile du joueur lui retire de la vie. [Test de la rencontre](../../scripts/test-cinderwing-encounter.py)
+
+La création et Quick Edit partagent le même catalogue d’ennemis en français et en anglais. La commande « Replace enemies with ninjas » remplace les adversaires présents et se conserve au rechargement en invité. Sur un niveau déjà vidé, le message indique où retrouver les ninjas et la sortie reste ouverte. Le lien invité « Volcanic world with ninjas » démarre directement au premier niveau, avec six ninjas actifs. [Quête volcanique](../../public/examples/volcanic-ninjas.html)
+
+Le nouvel atlas volcanique pèse 33,4 ko. Le JavaScript principal compressé passe de 504,91 à 505,53 ko, soit +0,62 ko. Les dessins sont produits hors ligne et réutilisés depuis la bibliothèque. Dépense IA des essais : **0 USD**. La vérification utilise Chromium tactile émulé en 390 × 844. La cadence sur téléphone physique et le taux de cache sur les prompts des joueurs restent à mesurer.
+
 ## Quick Edit, tir à distance et coups d’Action Quest
 
 Le lien invité de la forêt omettait `actionProjectileEnabled`. La génération de la quête activait le tir, mais le HUD et Phaser interprétaient cette omission comme une désactivation. Le créateur, la partie et les anciens liens utilisent désormais le même défaut. Une désactivation explicite garde la priorité. Le projectile réutilisé repart de la main à plat vers la gauche ou la droite. Il touche les ennemis et se brise sur les plateformes.
