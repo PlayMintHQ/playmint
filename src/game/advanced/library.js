@@ -67,6 +67,9 @@ async function readLibrarySlots(ids,view,cancelToken) {
   return {slots,images,sources};
 }
 
+export function loadEnemySheet(id) {
+  return readLibrarySlots({enemy:id},null);
+}
 export async function loadRooftopArt() {
   const {slots,images,sources}=await readLibrarySlots(rooftopSlots,'top');
   return {

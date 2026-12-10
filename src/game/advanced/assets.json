@@ -299,6 +299,54 @@
     "height": 384,
     "width": 672
   },
+  "robot-side": {
+    "file": "robot-side.png",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "hurt": [
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "cols": 6,
+      "frameHeight": 78,
+      "frameWidth": 78,
+      "rows": 4
+    },
+    "hash": "0962bb99e3998fd13fed41dea43daf7ddfc28549e9839277dd79586b1ce78362",
+    "height": 312,
+    "width": 468
+  },
   "rooftop-boss": {
     "file": "rooftop-boss.webp",
     "frames": {

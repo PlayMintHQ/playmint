@@ -1,3 +1,4 @@
+import {applyEnemyEdit} from '../advanced/enemyEdit.js';
 import {applyActorMotion} from '../actorMotion.js';
 import { createLevelMarker } from './levelMarker.js';
 import { runnerFinishDistance } from '../progression.js';
@@ -287,6 +288,7 @@ export default class RunnerMode extends BaseMode {
     obstacle.body.setGravityY(this.scene.gameConfig.gravity || (theme.gravity || 1800));
     obstacle.body.setVelocityX(-this.runSpeed);
 
+    applyEnemyEdit(this.scene,obstacle);
     this.spawnCoinArc(spawnX);
   }
 
@@ -337,6 +339,9 @@ export default class RunnerMode extends BaseMode {
     this.wasGrounded = grounded;
     this.lastVy = player.body.velocity.y;
 
+    if (this.scene.gameConfig.quickEnemy) {
+      for (const enemy of this.obstacles.getChildren()) this.scene.playActorMotion(enemy,'run');
+    }
     // Scroll floor
     if (this.scene.floorSegments) {
       this.scene.floorSegments.forEach((tile) => {

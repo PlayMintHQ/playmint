@@ -1,3 +1,4 @@
+import {offlineArtPreview} from '../game/advanced/environment.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -125,7 +126,9 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit }) => {
         </div>
 
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--pm-text-secondary)' }}>
-          Describe a change to the running game. Small changes apply live; bigger ones redraw or regenerate the world.
+          {offlineArtPreview
+            ? 'Lighting, enemies and speed change during play. Changing worlds restarts the campaign.'
+            : 'Describe a change to the running game. Small changes apply live; bigger ones redraw or regenerate the world.'}
         </p>
 
         <input

@@ -1,7 +1,8 @@
+import {preloadEnemyEdit,applyEnemyEdit} from './advanced/enemyEdit.js';
 import { usesRooftopArt } from './advanced/rooftop.js';
 import { offlineArtPreview } from './advanced/environment.js';
 import CombatLoot from './loot/CombatLoot.js';
-import {addSceneryStrip,addWorldAtmosphere} from './advanced/presentation.js';
+import {addSceneryStrip,addWorldAtmosphere,setWorldLighting} from './advanced/presentation.js';
 import { createRunProgress, stageRandom } from './progression.js';
 import { generateProceduralLayout } from './promptUtils.js';
 import { planBoss } from './bosses/profile.js';
@@ -38,6 +39,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // unaffected. Do NOT use <base href> instead: it would retarget App's
     // relative '#config=' replaceState.
     this.load.setPath('/');
+    preloadEnemyEdit(this);
     const bossAsset=this.contextualBoss?.asset;
     if(bossAsset&&!this.textures.exists(bossAsset.key))this.load.image(bossAsset.key,bossLoaderPath(bossAsset.url));
 
@@ -597,6 +599,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.gameModeManager.create();
     if (carriedLoot) this.publishCampaign();
     const worldBrief = this.gameConfig.assetMeta?.advancedWorld?.brief;
+    setWorldLighting(this,this.gameConfig.quickLighting || worldBrief?.atmosphere);
     if (worldBrief || usesRooftopArt(this.gameConfig)) {
       addWorldAtmosphere(this, worldBrief || {mode:'shooter',environment:'rooftop'});
     }
@@ -677,7 +680,15 @@ export default class GameManagerScene extends Phaser.Scene {
 
       this.gameConfig = { ...this.gameConfig, ...newConfig };
       if (!this.isGameOver && this.combatHealth && newConfig.playerHearts !== oldConfig.playerHearts) { this.combatHealth = adjustHealth(this.combatHealth,newConfig.playerHearts); this.publishHealth(); }
-      if (this.time.now < this._bootGraceUntil) return;
+      if (newConfig.quickLighting !== oldConfig.quickLighting)
+        setWorldLighting(this,newConfig.quickLighting || newConfig.assetMeta?.advancedWorld?.brief?.atmosphere);
+      if (newConfig.quickEnemy && newConfig.quickEnemy !== oldConfig.quickEnemy) {
+        const mode=this.gameModeManager.activeMode;
+        for (const actor of (mode.enemies || mode.obstacles)?.getChildren() || [])
+          if (actor!==mode.boss && actor!==mode.boss?.fighter) applyEnemyEdit(this,actor);
+      }
+      // Ignore the identical mount sync, but accept an actual early edit.
+      if (this.time.now < this._bootGraceUntil && Object.keys(newConfig).every(k=>newConfig[k]===oldConfig[k])) return;
 
       if (newConfig.gameType !== oldConfig.gameType) {
         // Instant Restart for UX Gap
@@ -1060,7 +1071,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
   playActorMotion(actor,requested) {
     const slot={dyn_player:'player',dyn_enemy:'enemy',dyn_heavy:'heavy',dyn_boss:'boss'}[actor?.texture?.key];
-    const frames=slot&&this.gameConfig.assetMeta?.slots?.[slot]?.frames;
+    const frames=actor?._editFrames || (slot && this.gameConfig.assetMeta?.slots?.[slot]?.frames);
     return applyActorMotion(actor,frames,requested,this.time.now);
   }
   triggerActorMotion(actor,action) { triggerActorMotion(actor,action,this.time.now); }

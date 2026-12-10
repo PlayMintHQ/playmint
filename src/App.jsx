@@ -1,3 +1,5 @@
+import {previewQuickEdit} from './game/advanced/quickEdits.js';
+import {prepareEnemyEdit} from './game/advanced/enemyEdit.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
 import {offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -304,10 +306,10 @@ function App() {
     if (!id) return;
     let stale = false;
     const original=initialConfig.liveParams;
-    const libraryLink=offlineArtPreview && original.visualProfile==='advanced' && original.advancedLibraryRevision===2;
+    const libraryLink=offlineArtPreview && original.advancedLibraryRevision===2;
     const token={cancelled:false};
     const restore=libraryLink
-      ? generateOrRestoreAssets({config:original,userPrompt:original.sourcePrompt,cancelToken:token})
+      ? generateOrRestoreAssets({config:{...original,visualProfile:'advanced'},userPrompt:original.sourcePrompt,cancelToken:token})
       : getGameById(id);
     restore.then((cached) => {
       if (stale) return;
@@ -1345,6 +1347,41 @@ function App() {
     // (no asset generation, no reboot) via the existing update-game-config channel;
     // restyles redraw ONLY the targeted slots and keep everything else.
     if (hasStarted) {
+      if (offlineArtPreview) {
+        const base=liveParamsRef.current;
+        const request=previewQuickEdit(base,raw);
+        if (request?.error) return {applied:false,summary:request.error};
+        if (request?.changes || request?.enemy) {
+          const changes=request.changes || {quickEnemy:request.enemy};
+          if (request.enemy) {
+            const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
+            if (!scene?.player?.body) return {applied:false,summary:'Wait until the level is ready.'};
+            await prepareEnemyEdit(scene,request.enemy);
+          }
+          if (liveParamsRef.current.saveRunId!==base.saveRunId) return {applied:false,summary:'The game has changed.'};
+          setLiveParams(prev=>({...prev,...changes}));
+          setPresetKey('custom');
+          return {applied:true,summary:'Applied to this game.'};
+        }
+        if (request?.world) {
+          const token=beginEdit();
+          try {
+            const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},
+              userPrompt:request.world,cancelToken:token});
+            if (token.cancelled || liveParamsRef.current.saveRunId!==base.saveRunId)
+              return {applied:false,summary:'Edit cancelled.'};
+            const next={...base,...art.config,visualProfile:base.visualProfile,
+              preloadedImages:art.preloadedImages,assetMeta:art.assetMeta};
+            setLiveParams(next);
+            setGameKey(k=>k+1);
+            setPresetKey('custom');
+            setIsGameOver(false);
+            setGameOverData(null);
+            updateOwnRowAfterEdit(base.saveRunId,Promise.resolve());
+            return {applied:true,summary:'World changed.'};
+          } finally { endEdit(token); }
+        }
+      }
       const plan = compileDirector(raw,liveParams.gameType);
       if (plan.unsupported.length) return {applied:false,summary:'Not supported yet: '+plan.unsupported.join(', ')+'. Your game was kept.'};
       if (Object.keys(plan.changes).length) {
@@ -1365,6 +1402,7 @@ function App() {
         setPresetKey('custom');
         return { applied: true, summary: edit.summary };
       }
+      if (offlineArtPreview) return {applied:false,summary:'This edit is unavailable in the local library. Try a suggested change, a supported enemy or a gameplay setting.'};
       // Cherry-pick regeneration: only possible when we still hold the previous
       // run's preloaded images (preset/share-link games only have raw URLs — those
       // fall through to the full pipeline so every slot exists afterwards).

@@ -1,3 +1,4 @@
+import {applyEnemyEdit} from '../advanced/enemyEdit.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import ArenaEnemyCombat from './ArenaEnemyCombat';
 import ArenaBoss from './ArenaBoss.js';
@@ -550,6 +551,7 @@ export default class ShooterMode extends BaseMode {
         enemy.body.setSize(20, 42);
         enemy.body.setOffset(6, 6);
       }
+      applyEnemyEdit(this.scene,enemy);
       enemy.rotation = -Math.PI / 2;
     }
 

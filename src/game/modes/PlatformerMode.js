@@ -1,3 +1,4 @@
+import {applyEnemyEdit} from '../advanced/enemyEdit.js';
 import { createLevelMarker } from './levelMarker.js';
 import { bossProfile } from '../progression.js';
 import { bossNotice,bossTuning } from '../bosses/profile.js';
@@ -803,6 +804,7 @@ export default class PlatformerMode extends BaseMode {
       }
       
       enemy.setVelocityX(50);
+      applyEnemyEdit(this.scene,enemy);
       enemy.setBounceX(1);
       enemy.setCollideWorldBounds(true);
       enemy.patrolPlatform = block;
