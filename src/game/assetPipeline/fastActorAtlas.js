@@ -126,7 +126,7 @@ export function motionRepairInstruction(issue){
 // authored identity, art family, runtime mode and motion strategy.
 // No cache hit may change the user's requested character or camera.
 export function fastActorCheckpointKey({revision,mode,family,role,route,subject,source,model=null}={}){
- if(!Number.isSafeInteger(revision)||!fastActorPlan(mode,role)||!['retro','illustrated','cinematic'].includes(family)||!['split-atlas-v2','source-rig-v1'].includes(route)||typeof subject!=='string'||!subject.trim()||typeof source!=='string'||!source.startsWith('data:image/png;base64,'))return null;
+ if(!Number.isSafeInteger(revision)||!fastActorPlan(mode,role)||!['retro','illustrated','cinematic'].includes(family)||!['split-atlas-v2','source-rig-v1','native-quest-clips-v1'].includes(route)||typeof subject!=='string'||!subject.trim()||typeof source!=='string'||!source.startsWith('data:image/png;base64,'))return null;
  return ['verified-fast-actor-v1',revision,mode,family,role,route,subject,source,model];
 }
 export function verifiedFastActorCheckpoint(saved,image,{revision,mode,role,route}){
