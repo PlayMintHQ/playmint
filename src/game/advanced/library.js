@@ -1,3 +1,4 @@
+import {regionalCities} from './regionalCities.js';
 import {planLibraryFirst} from '../assetPipeline/libraryFirstResolver.js';
 import {makeDecodedAssetCache} from '../assetPipeline/visualEngineLab.js';
 import {worldTheme,sourceSettings} from '../assetPipeline/unifiedSourceLibrary.js';
@@ -15,9 +16,9 @@ export function resolveArtSlots(b) {
   const enemy=actorSheetId(b.enemy,b.view,w,'enemy') || b.enemy+'-'+b.view;
   return planLibraryFirst(b,{
     background_far:b.view==='top'?w+'-arena':w+'-sky',
-    ...(b.view==='top'?{cover:w==='sahel'?'sahel-cover':'stone-cover'}:{background_mid:w+'-mid',background_near:w+'-near',floor:w+'-floor',platform:w+'-ledge'}),
+    ...(b.view==='top'?{cover:regionalCities[w]?.cover || 'stone-cover'}:{background_mid:w+'-mid',background_near:w+'-near',floor:w+'-floor',platform:w+'-ledge'}),
     player:actorSheetId(b.player,b.view,w,'player') || b.player+'-'+b.view, enemy,
-    obstacle:b.mode==='runner'?enemy:w+'-obstacle',
+    obstacle:b.mode==='runner'?enemy:(b.view==='top' && regionalCities[w]?.arenaObstacle) || w+'-obstacle',
     projectile:'pulse', collectible:b.collectible, mote:'mote'
   });
 }

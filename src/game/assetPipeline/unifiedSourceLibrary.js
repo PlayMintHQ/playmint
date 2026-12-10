@@ -35,7 +35,7 @@ export const sourceWorldTerms={
   neoncity:/\b(?:cyberpunk cit(?:y|ies)|neon cit(?:y|ies)|futuristic cit(?:y|ies)|ville futuriste|ville cyberpunk)\b/g,
   ruins:/\b(?:verdant ruins|overgrown ruins|ancient ruins|ruins|ruines(?: antiques| verdoyantes)?)\b/g,
 };
-const material={ice:'ice',icy:'ice',frozen:'ice',glace:'ice',glacees:'ice',lava:'lava',volcanic:'lava',lave:'lava',volcaniques:'lava',
+const material={japan:'japan',japanese:'japan',japonaises:'japan',japonais:'japan',ice:'ice',icy:'ice',frozen:'ice',glace:'ice',glacees:'ice',lava:'lava',volcanic:'lava',lave:'lava',volcaniques:'lava',
   forest:'forest',forestieres:'forest',ruins:'ruins',ruines:'ruins',orbital:'space',orbitales:'space'};
 const materials=Object.keys(material).join('|');
 const terrainPattern=new RegExp('\\b(?:('+materials+') (platforms?|terrain|floor|ground)|(?:des |les )?(plateformes?|sol|terrain) (?:de |en )?('+materials+'))\\b','g');

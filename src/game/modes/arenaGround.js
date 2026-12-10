@@ -65,7 +65,7 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    const libraryPlate = cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena','ice-arena','lava-arena','sahel-arena'].includes(slots.background_far?.id);
+    const libraryPlate = cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena','ice-arena','lava-arena','sahel-arena','japan-arena'].includes(slots.background_far?.id);
     if(source==='plate' && slots.background_far?.sourcePack && slots.background_far?.id.endsWith('-arena_floor')){
       const texture=scene.textures.get('dyn_bg_far').getSourceImage();
       palette=paletteOfCenter(texture) || DEFAULT_PALETTE;

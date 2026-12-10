@@ -1,3 +1,4 @@
+import {regionalCities,regionalCityTerms} from './regionalCities.js';
 import {sourceRequest,sourceSettings} from '../assetPipeline/unifiedSourceLibrary.js';
 import {explicitActorSubjects} from '../assetPipeline/sourceActorLibrary.js';
 import { catalogBossClause, planBoss } from '../bosses/profile.js';
@@ -9,7 +10,7 @@ import { localRequests, normalize } from '../gameDirector.js';
 // qualifiers of otherwise supported worlds. Never discard an explicit subject.
 const worlds = {
   rooftop: /\b(?:cyberpunk\s+(?:rooftops?|roofs?)|toits?(?:-terrasses?)?\s+cyberpunk)\b/g,
-  sahel: /\b(?:(?:(?:west[ -])?african|sahelian)\s+(?:cit(?:y|ies)|towns?|markets?)|(?:cit(?:y|ies)|towns?|markets?)\s+in\s+(?:west\s+)?africa|(?:villes?|cites?|marches?)\s+(?:africain(?:e)?s?|sahelien(?:ne)?s?|du\s+sahel|d['’ ]afrique|en\s+afrique))\b/g,
+  ...regionalCityTerms,
   space: /\b(?:space|outer space|espace|spatial\w*|cosmic|cosmique|orbital\w*|lunar|lunaire)\b/g,
   ice: /\b(?:ice|icy|arctic|glaciers?|glace|glaciaire|arctique|snow|neige|winter|hiver)\b/g,
   lava: /\b(?:volcanic|volcaniqu\w*|volcano(?:es)?|volcans?|lava|lave)\b/g,
@@ -18,7 +19,7 @@ const worlds = {
 // A generic creature asks for an enemy role. Its species comes from the
 // resolved setting, while explicitly named species keep priority.
 const genericCreature = /\b(?:monsters?|monstres?|creatures?)\b/g;
-const defaultFoes = {rooftop:'drone', sahel:'kilnbeast', forest:'spider', space:'alien', ice:'spider', lava:'skeleton'};
+const defaultFoes = {rooftop:'drone', sahel:'kilnbeast', japan:'skeleton', forest:'spider', space:'alien', ice:'spider', lava:'skeleton'};
 const unknownEnemy = /\b(?:dragons?|robots?|zombies?|goblins?|wolf|wolves|loups?|slimes?)\b/;
 const unknownPlace = /\b(?:castle|temple|pyramid|chateau|city|cities|ville|village|desert|ocean|underwater)\b/;
 const unknownTerrain = /\b(?:bridge|cliff|pont|platform|ledge)\b/;
@@ -135,8 +136,8 @@ export function interpretArt(prompt, mode) {
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
   const opponents=explicitOpponents(castText,actorTerms);
   const rivals=creatures.filter(c=>c!==controlled || opponents.has(c));
-  const defaultPlayer={ruins:format.view==='top'?'ranger':'knight',dungeon:'knight',neoncity:'robot',frostwood:'knight',rooftop:'robot',sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
-  const player=controlled || hero[0] || (cyborgFactions?'cyborg':null) || defaultPlayer[world] || 'astronaut';
+  const defaultPlayer={ruins:format.view==='top'?'ranger':'knight',dungeon:'knight',neoncity:'robot',frostwood:'knight',rooftop:'robot',forest:format.view==='top'?'ranger':'knight'};
+  const player=controlled || hero[0] || (cyborgFactions?'cyborg':null) || regionalCities[world]?.player || defaultPlayer[world] || 'astronaut';
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
   if (items.length > 1) missing.push({role:'collectible',subject:items.join(' + ')});
@@ -163,7 +164,8 @@ export function interpretArt(prompt, mode) {
     if(direction)direction.role='environment';
     else missing.unshift({role:'environment',subject:'unspecified'});
   }
-  const enemy=rivals[0] || (cyborgFactions?'cyborg':null) || sourceSettings[world]?.enemy || defaultFoes[world];
+  const genericFoe=text.search(genericCreature)>=0 && defaultFoes[world];
+  const enemy=rivals[0] || (cyborgFactions?'cyborg':null) || genericFoe || regionalCities[world]?.enemy || sourceSettings[world]?.enemy || defaultFoes[world];
   if(format.view==='top' && [player,enemy].some(id=>id==='skeletal-mage'||id==='skeletal-rogue'))
     missing.push({role:'actor',subject:'skeletal mage and rogue are available in side view'});
   return {version:1, prompt, mode, view:format.view, environment:world, player, enemy,
