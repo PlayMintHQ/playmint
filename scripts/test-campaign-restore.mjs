@@ -16,6 +16,13 @@ const layoutFor=s=>generateProceduralLayout('forest','action_quest',4000,5,{walk
 assert.deepEqual(layoutFor(2),layoutFor(2));assert.notDeepEqual(layoutFor(2),layoutFor(3));assert.equal(applyCampaignOptions(compileDirector('forest','runner'),{levelCount:2}).changes.runnerFormat,'finite');assert(applyCampaignOptions(compileDirector('three levels','platformer'),{levelCount:2}).unsupported.length);assert.equal(applyCampaignOptions(compileDirector('forest','platformer'),{bossEnabled:false}).changes.bossEnabled,false);console.log('Campaign settings and reproducible stage layouts passed');
 
 import {bossLoaderPath} from '../src/game/bosses/loaderPath.js';
+const rooftop={gameType:'shooter',shooterWaveCount:1,assetMeta:{artSet:'cyber-rooftop-v1'}};
+assert.equal(createRunProgress(rooftop).levels,3);
+assert.equal(createRunProgress({...rooftop,progression:{levels:2}}).levels,2);
+assert.equal(createRunProgress({...rooftop,progression:{levels:3,bossEnabled:false}}).bossEnabled,false);
+const firing=compileDirector('Toit cyberpunk, les ennemis peuvent aussi attaquer, trois niveaux et un boss final','shooter');
+assert.deepEqual(firing.unsupported,[]);
+assert.deepEqual(firing.changes,{enemyAttacks:true,levelCount:3,bossEnabled:true});
 for(const id of ['dragon','sorcerer','champion','robot']){const url='/assets/bosses/'+id+'.png';const queued='/'+bossLoaderPath(url);assert.equal(queued,url);assert.equal(new URL(queued,'https://playmint.example/g/test').origin,'https://playmint.example');}
 assert.throws(()=>bossLoaderPath('//assets/bosses/dragon.png'));assert.throws(()=>bossLoaderPath('https://other.example/dragon.png'));
 const sceneSource=await readFile(new URL('../src/game/GameManagerScene.js',import.meta.url),'utf8');assert(sceneSource.includes("this.load.setPath('/')"));assert(sceneSource.includes('this.load.image(bossAsset.key,bossLoaderPath(bossAsset.url))'));console.log('Boss preload URL regression passed for all four assets');

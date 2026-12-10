@@ -79,7 +79,7 @@ export function interpretArt(prompt, mode) {
   if (mode === 'shooter') {
     // The director owns these mechanics. A named species or visual qualifier
     // after a mechanic still goes through the ordinary missing-art checks.
-    rest = rest.replace(/\b(?:before (?:the |a )?(?:final )?boss|avant (?:l.affrontement (?:du |avec le )?|le |un )?boss(?: final)?|sans boss|without (?:a )?boss)\b/g, ' ');
+    rest = rest.replace(/\b(?:before (?:the |a )?(?:final )?boss|avant (?:(?:l.)?affrontement (?:du |avec le )?|le |un )?boss(?: final)?|sans boss|without (?:a )?boss)\b/g, ' ');
     for (const request of localRequests(text)) {
       if (['enemyAttacks','boss','levels'].includes(request.kind)) rest = rest.replace(request.evidence,' ');
     }

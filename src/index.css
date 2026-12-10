@@ -260,6 +260,29 @@ canvas {
   gap: 4px;
 }
 
+.hud-header__campaign {
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 9px;
+  border-left: 3px solid #65dfd0;
+  border-radius: 0 5px 5px 0;
+  background: rgba(10, 22, 32, .94);
+  color: #e6fbf7;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hud-header__boss {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 14px;
+  border-color: #ffb264;
+  color: #ffe2bd;
+}
+.hud-header__boss progress, .hud-header__boss small { grid-column: 1 / -1; }
+.hud-header__boss progress { width: 100%; height: 6px; accent-color: #ffab62; }
+
 .hud-header__row {
   display: flex;
   justify-content: space-between;

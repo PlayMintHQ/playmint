@@ -51,6 +51,8 @@ for(const prompt of ['modern African city with monsters','African city without m
 for (const [description,enemy] of [
   ['Cyberpunk rooftop with robots','rooftop-robot'],
   ['Toit cyberpunk avec des drones','rooftop-drone'],
+  ['Toit cyberpunk avec des drones qui attaquent, trois niveaux avant le boss final','rooftop-drone'],
+  ['Cyberpunk rooftop with tanks that can also attack, three stages before the final boss','rooftop-tank'],
   ['Cyberpunk rooftop with tanks','rooftop-tank']
 ]) {
   const b=interpretArt(description,'shooter');

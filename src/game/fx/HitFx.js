@@ -75,7 +75,7 @@ export default class HitFx {
     world.pause();
     this.scene.time.delayedCall(ms, () => {
       // Never un-pause a run that ended (or was paused by the menu) meanwhile.
-      if (this.scene.isGameOver || this.scene.isGamePaused) return;
+      if (this.scene.isGameOver || this.scene.isGamePaused || this.scene.stageComplete) return;
       this.scene.physics.world.resume();
     });
   }

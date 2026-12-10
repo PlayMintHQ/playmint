@@ -38,7 +38,7 @@ export function localRequests(prompt){
  if(ec)set('enemyCount',count(ec[1]),ec[0]);
  if(/\b(no enemies|without enemies|sans ennemis|aucun ennemi)\b/.test(p))set('enemyCount',0,'no enemies');
  const flags=[
- ['enemyAttacks',/\b(?:no enemy attacks|enemies do not attack|ennemis n.attaquent pas|sans attaques ennemies)\b/,/\b(?:enemies (?:that |who )?attack|attacking enemies|ennemis qui attaquent|ennemis attaquent|attaques ennemies)\b/],
+ ['enemyAttacks',/\b(?:no enemy attacks|enemies do not attack|ennemis n.attaquent pas|sans attaques ennemies)\b/,/\b(?:(?:enemies|drones|robots|tanks) (?:(?:that |who )?(?:can )?(?:also )?)attack|attacking enemies|(?:ennemis|drones|robots|chars) (?:qui )?(?:attaquent|peuvent (?:aussi )?attaquer)|attaques ennemies)\b/],
  ['heartPickups',/\b(?:no healing|no heart pickups|sans soins|sans coeurs a ramasser)\b/,/\b(?:heal(?:ing)? pickups?|health pickups?|heart pickups?|collect hearts|pick up hearts|coeurs? a (?:ramasser|recuperer|collecter)|ramasser des coeurs|recuperer des coeurs)\b/],
  ['shieldPickups',/\b(?:no shields?|sans boucliers?)\b/,/\b(?:shield pickups?|collect shields?|boucliers? a (?:ramasser|recuperer))\b/],
  ['weaponBoost',/\b(?:no weapon upgrades|sans ameliorations? d.armes?)\b/,/\b(?:power sword|weapon upgrades?|upgrade weapons?|double damage|ameliorations? d.armes?|epee de puissance|degats doubles)\b/],
