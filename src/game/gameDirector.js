@@ -8,7 +8,7 @@ const specs={
  playerHearts:{min:1,max:10,modes:combat,label:'player hearts'},
  enemyHearts:{min:1,max:10,modes:quest,label:'enemy hearts'},
  enemyCount:{min:0,max:20,modes:quest,label:'enemy count'},
- enemyAttacks:{bool:true,modes:quest,label:'enemy melee attacks'},
+ enemyAttacks:{bool:true,modes:combat,label:'enemy attacks'},
  heartPickups:{bool:true,modes:quest,label:'healing hearts'},
  shieldPickups:{bool:true,modes:quest,label:'shield pickups'},
  weaponBoost:{bool:true,modes:quest,label:'temporary power sword'},

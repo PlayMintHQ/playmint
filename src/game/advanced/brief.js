@@ -1,3 +1,5 @@
+import { localRequests } from '../gameDirector.js';
+
 // Role-bound library search. Unknown words remain missing work, including
 // qualifiers of otherwise supported worlds. Never discard an explicit subject.
 const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -74,6 +76,14 @@ export function interpretArt(prompt, mode) {
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
   if (items.length > 1) missing.push({role:'collectible',subject:items.join(' + ')});
   let rest = text;
+  if (mode === 'shooter') {
+    // The director owns these mechanics. A named species or visual qualifier
+    // after a mechanic still goes through the ordinary missing-art checks.
+    rest = rest.replace(/\b(?:before (?:the |a )?(?:final )?boss|avant (?:l.affrontement (?:du |avec le )?|le |un )?boss(?: final)?|sans boss|without (?:a )?boss)\b/g, ' ');
+    for (const request of localRequests(text)) {
+      if (['enemyAttacks','boss','levels'].includes(request.kind)) rest = rest.replace(request.evidence,' ');
+    }
+  }
   for (const pattern of [...Object.values(worlds),...Object.values(actorTerms),...Object.values(objects),genericCreature,night]) {
     rest=rest.replace(pattern,' ');
   }

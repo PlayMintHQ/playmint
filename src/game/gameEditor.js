@@ -27,7 +27,7 @@ import { parsePromptKeywords } from './promptUtils';
 const EDITABLE_FIELDS = {
   playerHearts:{min:1,max:10,int:true,label:'player hearts (combat modes)'},
   enemyHearts:{min:1,max:10,int:true,label:'Action Quest enemy hearts'},
-  enemyAttacks:{bool:true,label:'Action Quest enemy attacks enabled'},
+  enemyAttacks:{bool:true,label:'Action Quest or Shooter Arena enemy attacks enabled'},
   runSpeed: { min: 150, max: 800, label: 'runner scroll speed (px/s)' },
   jumpForce: { min: 400, max: 1000, label: 'runner jump impulse' },
   gravity: { min: 600, max: 2600, label: 'runner gravity' },

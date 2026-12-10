@@ -1,4 +1,5 @@
 import { usesRooftopArt } from '../advanced/rooftop.js';
+import ArenaEnemyCombat from './ArenaEnemyCombat';
 import ArenaBoss from './ArenaBoss.js';
 import { stageWaveLimit } from '../progression.js';
 import Phaser from 'phaser';
@@ -141,6 +142,7 @@ export default class ShooterMode extends BaseMode {
     this.buildArena();
     this.buildCover();
     this.buildNav();
+    this.configureEnemyCombat();
     // Dev builds only: the no-spend arena harness (arenaDebug.js).
     if (import.meta.env.DEV) this.removeArenaDebug = installArenaDebug(this);
     if (this.cover) {
@@ -466,6 +468,26 @@ export default class ShooterMode extends BaseMode {
   }
 
   createEnemy(x,y){const scene=this.scene;const key=scene.gameConfig.dynamicAssetUrls&&scene.textures.exists('dyn_enemy')?'dyn_enemy':scene.textures.exists('topdown_enemy')?'topdown_enemy':'dude';const e=this.enemies.create(x,y,key);e.setScale(50/Math.max(1,e.height));e.body.setAllowGravity(false).setSize(e.width,e.height);e.health=3;return e;}
+  configureEnemyCombat() {
+    const cfg = this.scene.gameConfig;
+    const enabled = cfg.enemyAttacks !== false && (usesRooftopArt(cfg) || cfg.assetMeta?.advancedWorld || cfg.enemyAttacks === true);
+    if (enabled && !this.enemyCombat) {
+      this.enemyCombat = new ArenaEnemyCombat(this);
+      this.enemies.getChildren().forEach((enemy, index) => {
+        if (enemy !== this.boss?.fighter) this.armEnemy(enemy, index);
+      });
+    } else if (!enabled && this.enemyCombat) {
+      this.enemyCombat.destroy();
+      this.enemyCombat = null;
+      this.enemies.getChildren().forEach(enemy => { delete enemy.encounter; });
+    }
+  }
+
+  armEnemy(enemy,index) {
+    const slot = enemy.texture.key === 'dyn_heavy' ? 'heavy' : 'enemy';
+    this.enemyCombat?.arm(enemy,this.scene.gameConfig.assetMeta?.slots?.[slot]?.id,index);
+  }
+
   // Places enemies at randomized points on the arena perimeter, clear of the
   // camera's current framing, clamped inside the world bounds.
   spawnWave() {
@@ -498,6 +520,7 @@ export default class ShooterMode extends BaseMode {
       const enemy = this.enemies.create(x, y, key);
       enemy.health = 3;
       enemy.body.setAllowGravity(false);
+      this.armEnemy(enemy,i);
 
       if (scene.gameConfig.dynamicAssetUrls) {
         const textureObj = scene.textures.get(key);
@@ -522,6 +545,7 @@ export default class ShooterMode extends BaseMode {
     }
 
     this.currentWave += 1;
+    scene.publishCampaign();
   }
 
   update(time, delta) {
@@ -596,6 +620,7 @@ export default class ShooterMode extends BaseMode {
     // each other, and one that has not moved for a moment gets a sideways nudge.
     this.refreshNav(player, time);
     const enemies = this.enemies.getChildren().filter((e) => e && e.active && !e._dying);
+    this.enemyCombat?.beginFrame(enemies);
     for (const enemy of enemies) {
       if(enemy===this.boss?.fighter){this.boss.update(time,delta);continue;}
       const b = enemy.body;
@@ -639,7 +664,10 @@ export default class ShooterMode extends BaseMode {
         this.environmentKill(enemy, enemySurface);
         continue;
       }
-      const enemySpeed = this.enemySpeed * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
+      const armed = enemy.encounter;
+      if (armed && this.enemyCombat.update(enemy, delta)) continue;
+      const pace = armed ? enemy.encounter.weapon.speedScale : 1;
+      const enemySpeed = this.enemySpeed * pace * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
       enemy.rotation = heading;
       scene.playActorMotion(enemy,'run');
@@ -702,6 +730,7 @@ export default class ShooterMode extends BaseMode {
 
     // Wave clear / win condition.
     if (this.enemies.countActive(true) === 0) {
+      this.enemyCombat?.clear();
       if(this.boss){scene.winGame();return;}
       const p=scene.progress;
       if(p.levels&&p.stage<p.levels&&this.currentWave>=stageWaveLimit(p.stage,p.levels,this.waveCount)){scene.completeStage(()=>this.spawnWave());}
@@ -849,6 +878,7 @@ export default class ShooterMode extends BaseMode {
   }
 
   onConfigUpdate(newConfig) {
+    this.configureEnemyCombat();
     const nextRules = resolveArenaRules(newConfig);
     if (this.arena && (nextRules.edge !== this.rules.edge || nextRules.hazard !== this.rules.hazard || nextRules.count !== this.rules.count)) {
       this.rules = nextRules;
@@ -874,6 +904,8 @@ export default class ShooterMode extends BaseMode {
   }
 
   cleanup() {
+    this.enemyCombat?.destroy();
+    this.enemyCombat = null;
     if (this.removeArenaDebug) { this.removeArenaDebug(); this.removeArenaDebug = null; }
     if (this.resizeTimeout) clearTimeout(this.resizeTimeout);
     if (this.resizeListener) this.scene.scale.off('resize', this.resizeListener, this);
