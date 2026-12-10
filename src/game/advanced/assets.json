@@ -299,6 +299,306 @@
     "height": 384,
     "width": 672
   },
+  "rooftop-boss": {
+    "file": "rooftop-boss.webp",
+    "frames": {
+      "attackFrameIndex": 6,
+      "clips": {
+        "attack": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "death": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "fire": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "hurt": [
+          10,
+          11
+        ],
+        "idle": [
+          4,
+          5
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "walk": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "cols": 4,
+      "frameHeight": 192,
+      "frameWidth": 192,
+      "hurtFrameIndex": 10,
+      "idleBox": {
+        "bottom": 158,
+        "left": 24,
+        "right": 174,
+        "top": 34
+      },
+      "idleFrameIndex": 4,
+      "rows": 4,
+      "runFrameCount": 4,
+      "view": "topdown"
+    },
+    "hash": "8a58f6694cd6132a4df7c387f5b1c42cd10cd376dec2ce05c11ce4f29906ff54",
+    "height": 768,
+    "width": 768
+  },
+  "rooftop-deck": {
+    "file": "rooftop-deck.webp",
+    "hash": "aafb27b26b11bef4fdae811cd3db498384cd087e96568cbffe11631f1e35b7f8",
+    "height": 1152,
+    "width": 1536
+  },
+  "rooftop-district": {
+    "file": "rooftop-district.webp",
+    "hash": "7eb7cec66604f9f64b505e296bd2332c97e800b5b4d86e0469b3fbbeb52e10a8",
+    "height": 576,
+    "width": 768
+  },
+  "rooftop-drone": {
+    "file": "rooftop-drone.webp",
+    "frames": {
+      "attackFrameIndex": 6,
+      "clips": {
+        "attack": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "death": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "fire": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "hurt": [
+          10,
+          11
+        ],
+        "idle": [
+          4,
+          5
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "walk": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "cols": 4,
+      "frameHeight": 192,
+      "frameWidth": 192,
+      "hurtFrameIndex": 10,
+      "idleBox": {
+        "bottom": 158,
+        "left": 24,
+        "right": 174,
+        "top": 34
+      },
+      "idleFrameIndex": 4,
+      "rows": 4,
+      "runFrameCount": 4,
+      "view": "topdown"
+    },
+    "hash": "bd8342a0484e51e063571119bdb07fd62095b1a8018d16bb51b4564d058305f3",
+    "height": 768,
+    "width": 768
+  },
+  "rooftop-player": {
+    "file": "rooftop-player.webp",
+    "frames": {
+      "attackFrameIndex": 6,
+      "clips": {
+        "attack": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "death": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "fire": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "hurt": [
+          10,
+          11
+        ],
+        "idle": [
+          4,
+          5
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "walk": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "cols": 4,
+      "frameHeight": 192,
+      "frameWidth": 192,
+      "hurtFrameIndex": 10,
+      "idleBox": {
+        "bottom": 158,
+        "left": 24,
+        "right": 174,
+        "top": 34
+      },
+      "idleFrameIndex": 4,
+      "rows": 4,
+      "runFrameCount": 4,
+      "view": "topdown"
+    },
+    "hash": "9ecdb0f14fd016b6204e67a4a923e66af24fc50db3491885c61daf7d396c93f1",
+    "height": 768,
+    "width": 768
+  },
+  "rooftop-relay": {
+    "file": "rooftop-relay.webp",
+    "hash": "0f545af4fe0accd5c2e4064f32d0cbb0b2fdd897e4991a3017b8e7e00d41e26b",
+    "height": 192,
+    "width": 192
+  },
+  "rooftop-tank": {
+    "file": "rooftop-tank.webp",
+    "frames": {
+      "attackFrameIndex": 6,
+      "clips": {
+        "attack": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "death": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "fire": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "hurt": [
+          10,
+          11
+        ],
+        "idle": [
+          4,
+          5
+        ],
+        "move": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "walk": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "cols": 4,
+      "frameHeight": 192,
+      "frameWidth": 192,
+      "hurtFrameIndex": 10,
+      "idleBox": {
+        "bottom": 158,
+        "left": 24,
+        "right": 174,
+        "top": 34
+      },
+      "idleFrameIndex": 4,
+      "rows": 4,
+      "runFrameCount": 4,
+      "view": "topdown"
+    },
+    "hash": "66c0a42d90350512202c0c469a99c1eae55a7975b3d043c5622df82a4fb90458",
+    "height": 768,
+    "width": 768
+  },
+  "rooftop-turbine": {
+    "file": "rooftop-turbine.webp",
+    "hash": "84610b7b734028b6ba4e633bcf7f260ecedc28c2472c31133c3428e07e6e701f",
+    "height": 192,
+    "width": 192
+  },
   "sahel-arena": {
     "file": "sahel-arena.webp",
     "hash": "e0dde411509df32e810ce16ef2858804ae496cfc4727b6a06b2fa863016d4628",
