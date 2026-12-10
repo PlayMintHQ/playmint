@@ -287,7 +287,7 @@ def bake():
                     else:overhead(p,q,actor=='robot',biome)
                     atlas.paste(p.image,((number%8)*w,(number//8)*h))
                     number+=1
-            atlas.save(ROOT/'bosses'/f'{actor}-{biome}.png',optimize=True)
+            atlas.save(ROOT/'bosses'/f'{actor}-{biome}.webp',lossless=True,exact=True,method=6)
 
 
 if __name__=='__main__':

@@ -37,7 +37,8 @@ export function bossSheetFor(config, profile, progress) {
     actor = arena ? 'arena' : 'guardian';
   }
   const [frameWidth,frameHeight] = dimensions[actor];
-  return {key:actor+'-'+biome, frameWidth, frameHeight};
+  const key=actor+'-'+biome;
+  return {key,url:'/assets/bosses/'+key+(actor==='cinderwing'?'.png':'.webp'),frameWidth,frameHeight};
 }
 
 export function preloadBossMotion(scene) {
@@ -47,7 +48,7 @@ export function preloadBossMotion(scene) {
   if (gameConfig.gameType !== 'shooter' && progress.stage !== progress.levels) return;
   const sheet = bossSheetFor(gameConfig,contextualBoss,progress);
   if (!sheet || scene.textures.exists(sheet.key)) return;
-  scene.load.spritesheet(sheet.key,bossLoaderPath('/assets/bosses/'+sheet.key+'.png'),
+  scene.load.spritesheet(sheet.key,bossLoaderPath(sheet.url),
     {frameWidth:sheet.frameWidth,frameHeight:sheet.frameHeight});
 }
 
