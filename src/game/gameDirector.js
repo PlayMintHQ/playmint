@@ -36,7 +36,8 @@ export function localRequests(prompt){
  if(hp)set('playerHearts',count(hp[1]),hp[0]);
  const ec=new RegExp('\\b'+num+'\\s*(?:enemies|ennemis|adversaires)\\b').exec(p);
  if(ec)set('enemyCount',count(ec[1]),ec[0]);
- if(/\b(no enemies|without enemies|sans ennemis|aucun ennemi)\b/.test(p))set('enemyCount',0,'no enemies');
+ const noEnemies=p.match(/\b(?:no enemies|without enemies|sans ennemis|aucun ennemi)\b/);
+ if(noEnemies)set('enemyCount',0,noEnemies[0]);
  const flags=[
  ['enemyAttacks',/\b(?:no enemy attacks|enemies do not attack|ennemis n.attaquent pas|sans attaques ennemies)\b/,/\b(?:(?:enemies|drones|robots|tanks) (?:(?:that |who )?(?:can )?(?:also )?)attack|attacking enemies|(?:ennemis|drones|robots|chars) (?:qui )?(?:attaquent|peuvent (?:aussi )?attaquer)|attaques ennemies)\b/],
  ['heartPickups',/\b(?:no healing|no heart pickups|sans soins|sans coeurs a ramasser)\b/,/\b(?:heal(?:ing)? pickups?|health pickups?|heart pickups?|collect hearts|pick up hearts|coeurs? a (?:ramasser|recuperer|collecter)|ramasser des coeurs|recuperer des coeurs)\b/],
@@ -45,9 +46,12 @@ export function localRequests(prompt){
  ['scoreBonus',/\b(?:no score bonus|sans bonus de score)\b/,/\b(?:score bonus|bonus de score|collect gems|gem pickups?|gemmes? a (?:ramasser|recuperer)|bonus de points)\b/]
  ];
  for(const [kind,no,yes] of flags){const neg=p.match(no),pos=p.match(yes);if(neg)set(kind,false,neg[0]);else if(pos)set(kind,true,pos[0]);}
- if(/\b(?:no boss|without (?:a )?boss|sans boss|pas de boss)\b/.test(p))set('boss',false,'no boss');
- if(/\b(?:endless|infinite runner|runner infini|sans fin)\b/.test(p))set('finiteRunner',false,'endless');
- else if(/\b(?:finite runner|runner terminable|runner fini|runner finite)\b/.test(p))set('finiteRunner',true,'finite runner');
+ const noBoss=p.match(/\b(?:no boss|without (?:a )?boss|sans boss|pas de boss|aucun boss)\b/);
+ if(noBoss)set('boss',false,noBoss[0]);
+ const endless=p.match(/\b(?:endless|infinite runner|runner infini|sans fin)\b/);
+ const finite=p.match(/\b(?:finite runner|runner terminable|runner fini|runner finite)\b/);
+ if(endless)set('finiteRunner',false,endless[0]);
+ else if(finite)set('finiteRunner',true,finite[0]);
  const lv=new RegExp('\\b'+num+'\\s*(?:levels?|niveaux?|stages?)\\b').exec(p);if(lv)set('levels',count(lv[1]),lv[0]);
  for(const [kind,re] of [
  ['boss',/\b(?:boss(?: final)?|final boss|boss battle|combat de boss)\b/],

@@ -3,11 +3,10 @@ import {explicitActorSubjects} from '../assetPipeline/sourceActorLibrary.js';
 import { catalogBossClause, planBoss } from '../bosses/profile.js';
 import { actorTerms as actors } from './actorLibrary.js';
 import { enemyTerms } from './enemyCatalog.js';
-import { localRequests } from '../gameDirector.js';
+import { localRequests, normalize } from '../gameDirector.js';
 
 // Role-bound library search. Unknown words remain missing work, including
 // qualifiers of otherwise supported worlds. Never discard an explicit subject.
-const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const worlds = {
   rooftop: /\b(?:cyberpunk\s+(?:rooftops?|roofs?)|toits?(?:-terrasses?)?\s+cyberpunk)\b/g,
   sahel: /\b(?:(?:(?:west[ -])?african|sahelian)\s+(?:cit(?:y|ies)|towns?|markets?)|(?:cit(?:y|ies)|towns?|markets?)\s+in\s+(?:west\s+)?africa|(?:villes?|cites?|marches?)\s+(?:africain(?:e)?s?|sahelien(?:ne)?s?|du\s+sahel|d['’ ]afrique|en\s+afrique))\b/g,
@@ -63,12 +62,41 @@ function settingForCast(text,mode){
 function extract(text, terms) {
   return Object.entries(terms).filter(([,pattern]) => text.search(pattern) >= 0).map(([key]) => key);
 }
+// Remove complete speech frames only. Subjects, negations and modifiers still
+// have to bind to a role or remain on the missing-art route.
+const requestFrame=/\b(?:i(?: would|['’]d) like(?: to)?|i want(?: to)?|let me|je (?:voudrais|veux|souhaite)|j['’]aimerais|(?:can|could) you|s['’]il (?:te|vous) plait|please)\b/g;
+const narrator=/\b(?:j['’](?=incarne)|i (?=(?:play|fight|face|control)\b)|je (?=(?:joue|combats|controle)\b))/g;
+const opponentCue=/\b(?:against|facing|face(?:s)?(?: a)?|fighting|fights?|contre|affront(?:e|er|ant)|combattre)\s+(?:(?:the|a|an|other|les|des|un|une|d.autres)\s+)?/g;
+const artMechanics=new Set(['enemyAttacks','enemyCount','enemyHearts','playerHearts','levels','boss',
+  'finiteRunner','heartPickups','shieldPickups','weaponBoost','scoreBonus']);
+function artDescription(text) {
+  let art=text.replace(requestFrame,' ').replace(narrator,' ');
+  // The director independently validates mode support and bounds. Remove its
+  // exact evidence, leaving adjacent visual requests available to the catalog.
+  art=art.replace(/\b(?:before (?:the |a )?(?:final )?boss|avant (?:(?:l.)?affrontement (?:du |avec le )?|le |un )?boss(?: final)?)\b/g,' ');
+  for(const request of localRequests(text)){
+    if(!artMechanics.has(request.kind))continue;
+    const named=Object.values(rooftopActors).flatMap(pattern=>request.evidence.match(pattern) || []);
+    art=art.replace(request.evidence,' '+named.join(' ')+' ');
+  }
+  return art;
+}
+function explicitOpponents(text,terms) {
+  const found=new Set();
+  for(const cue of text.matchAll(opponentCue)){
+    const target=text.slice(cue.index+cue[0].length);
+    for(const [id,pattern] of Object.entries(terms)){
+      if(target.search(pattern)===0)found.add(id);
+    }
+  }
+  return found;
+}
 export function interpretArt(prompt, mode) {
   if (!Object.hasOwn(modes, mode)) throw Error('Select a playable mode.');
   const text = normalize(prompt);
   const boss = catalogBossClause(text);
   const castText = boss ? text.replace(boss.evidence,' ') : text;
-  const source=sourceRequest(castText);
+  const source=sourceRequest(artDescription(castText));
   const environments=[...source.settings,...extract(source.remainder,worlds)];
   const items=extract(castText,objects);
   const explicit=explicitActorSubjects(castText,mode);
@@ -101,7 +129,8 @@ export function interpretArt(prompt, mode) {
   const opponentName=/\b(?:enemy|enemies|ennemi[s]?)\s+([a-z]+)|\b([a-z]+)\s+(?:enemy|enemies|ennemi[s]?)\b/.exec(text);
   const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actorTerms)[0];
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
-  const rivals=creatures.filter(c=>c!==controlled);
+  const opponents=explicitOpponents(castText,actorTerms);
+  const rivals=creatures.filter(c=>c!==controlled || opponents.has(c));
   const defaultPlayer={ruins:format.view==='top'?'ranger':'knight',dungeon:'knight',neoncity:'robot',frostwood:'knight',rooftop:'robot',sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
   const player=controlled || hero[0] || (cyborgFactions?'cyborg':null) || defaultPlayer[world] || 'astronaut';
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
@@ -112,14 +141,7 @@ export function interpretArt(prompt, mode) {
     if (verified?.id!==boss.id) missing.push({role:'boss',subject:boss.label});
   }
   let rest = conflict ? source.remainder.replace(conflictWords,' ') : source.remainder;
-  if (mode === 'shooter') {
-    // The director owns these mechanics. A named species or visual qualifier
-    // after a mechanic still goes through the ordinary missing-art checks.
-    rest = rest.replace(/\b(?:before (?:the |a )?(?:final )?boss|avant (?:(?:l.)?affrontement (?:du |avec le )?|le |un )?boss(?: final)?|sans boss|without (?:a )?boss)\b/g, ' ');
-    for (const request of localRequests(text)) {
-      if (['enemyAttacks','boss','levels'].includes(request.kind)) rest = rest.replace(request.evidence,' ');
-    }
-  }
+  rest=rest.replace(opponentCue,' ');
   for (const pattern of [...Object.values(worlds),...Object.values(actorTerms),...Object.values(objects),genericCreature,night]) {
     rest=rest.replace(pattern,' ');
   }
