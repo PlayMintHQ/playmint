@@ -5,6 +5,7 @@ import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {worldQualityProfile,modeLootSlots} from '../visualQuality/worldQuality.js';
 import {catalogSlotSpecs,NATIVE_WORLD_KEY,OFFLINE_WORLD_KEYS} from './catalogWorldPreview.js';
 import {resolveAtlasPickupSource} from './fullPixelAtlas.js';
+import {resolveNativeActorSlots} from './sourceActorLibrary.js';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const hashOk=s=>/^[a-f0-9]{64}$/.test(s||'');
 const checkCancel=t=>{if(t?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
@@ -108,6 +109,15 @@ export async function resolveUnifiedSourceSlots({config,direction,prompt,request
   selected.push({slot,id:record.id||record.path,source:source.index});
  };
  const safe=async(work)=>{try{await work();}catch(e){if(e?.cancelled||cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});}};
+ // Animated actors have a separate source contract. The static add() guard
+ // remains appropriate for props but must not exclude original animation sheets.
+ if(family==='retro'&&direction.view==='side')await safe(async()=>{
+  const cast=await resolveNativeActorSlots({config:{...config,artFamily:family},prompt,requested,occupied:[...occupied,...Object.keys(images)],fetcher,cancelToken});
+  for(const [role,image] of Object.entries(cast.images)){
+   if(!missing.has(role)||images[role])continue;
+   images[role]=image;meta[role]={...cast.meta[role],world};selected.push(cast.selected.find(r=>r.slot===role));
+  }
+ });
  // Use actual static slots from a compatible existing source pack, not its
  // unrelated environment or cast. Do not fetch/decode any unused actor.
  {
