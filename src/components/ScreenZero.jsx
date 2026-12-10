@@ -1390,7 +1390,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                           </button>
                         ))}
                       </div>
-                      {offlineArtPreview && visualProfile==='advanced' ? <p>Try “Space world aliens” or “Forest with spiders”. Glaciers and volcanic worlds are also available. Add crystals or night lighting. AI spend is off.</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>Try “African city and monsters”, “Space world aliens” or “Forest with spiders”. Add crystals or night lighting. AI spend is off.</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button

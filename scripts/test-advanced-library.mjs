@@ -25,6 +25,29 @@ for(const mode of modes){
     assert.deepEqual(missingArtJobs(b),[]);
   }
 }
+for (const mode of modes) {
+  for (const prompt of ['African city and monsters','monsters in an African city','Ville africaine avec des monstres','Cité du Sahel avec des créatures']) {
+    const brief=interpretArt(prompt,mode);
+    assert.deepEqual(brief.missing,[],prompt);
+    assert.equal(brief.environment,'sahel');
+    assert.equal(brief.player,'traveler');
+    assert.equal(brief.enemy,'kilnbeast');
+    const slots=resolveArtSlots(brief);
+    assert.equal(slots.enemy,'kilnbeast-'+brief.view);
+    assert.equal(slots.background_far,mode==='shooter'?'sahel-arena':'sahel-sky');
+    if(mode==='shooter') assert.equal(slots.cover,'sahel-cover');
+    if(mode==='runner') assert.equal(slots.obstacle,slots.enemy);
+    for(const id of Object.values(slots))assert.ok(catalog[id],id);
+  }
+  assert.equal(interpretArt('African city with spiders',mode).enemy,'spider');
+  assert.equal(interpretArt('Forest with monsters',mode).enemy,'spider');
+}
+assert.deepEqual(interpretArt('underwater city and blue dragons','runner').missing,[
+  {role:'environment',subject:'underwater city'},{role:'enemy',subject:'blue dragons'}]);
+assert.deepEqual(interpretArt('African city with blue dragons','shooter').missing,[{role:'enemy',subject:'blue dragons'}]);
+for(const prompt of ['modern African city with monsters','African city without monsters','African city and space with monsters','African city of Lagos']){
+  assert.ok(interpretArt(prompt,'runner').missing.length,prompt);
+}
 assert.equal(interpretArt('Monde spatial avec des extraterrestres','runner').enemy,'alien');
 for(const prompt of ['space forest','space with blue dragons','medieval underwater castle','space with no aliens']){
   const b=interpretArt(prompt,'runner');
@@ -35,4 +58,4 @@ assert.ok(interpretArt('knight in space','shooter').missing.some(m=>m.role==='pl
 const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/advanced-world-art'};
 assert.ok(isArtPreview(env));
 assert.ok(!isArtPreview({...env,VERCEL_ENV:'production'}));
-console.log('Verified catalog hashes, twelve mode/world combinations, named actors, ambiguity and preview isolation.');
+console.log('Verified catalog hashes, mode/world combinations including English and French market prompts, named actors, ambiguity and preview isolation.');
