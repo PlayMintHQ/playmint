@@ -1,5 +1,25 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Butin des ennemis dans Shooter Arena et Action Quest
+
+Sur le toit illustré, un drone vaincu rapportait des points. Dans la forêt, la plupart des récompenses étaient posées d’avance sur les plateformes. Avec les réglages par défaut, chaque ennemi ordinaire vaincu laisse désormais une capsule à ramasser en marchant dessus, dès qu’un emplacement praticable est disponible. La capsule affiche son nom à proximité. Une arme ramassée remplace l’arme de butin en cours et l’interface affiche sa durée restante. Le réglage du créateur permet toujours de désactiver les armes ou les soins.
+
+| Récompense | Effet en jeu |
+|---|---|
+| Cellule d’énergie, deux modes | Rend un cœur. À pleine santé, accorde un bouclier pour le prochain coup si cette option est activée. Si les deux réserves sont pleines, accorde 25 points. |
+| Tir triple, arène | Trois projectiles en éventail pendant 12 s. |
+| Tir rapide, arène | Réduit de 40 % le délai entre deux tirs pendant 15 s, avec un minimum de 90 ms. |
+| Tir perforant, arène | Un projectile peut toucher jusqu’à trois ennemis distincts pendant 10 s. Un abri l’arrête. |
+| Épée de force, quête | Double les dégâts du coup d’épée pendant 15 s. |
+| Lame de braise, quête | Ajoute deux dégâts de brûlure en deux temps à chaque ennemi frappé. Les coups suivants renouvellent la brûlure. Arme active 15 s. |
+| Lame électrique, quête | À chaque coup, un arc peut toucher jusqu’à deux autres ennemis proches, si aucune plateforme ne coupe sa trajectoire. Arme active 15 s. |
+
+![Même combat et même position avant et après le rétablissement du butin](../../public/comparisons/combat-loot.jpg)
+
+Les captures comparent le commit précédent `04cc603` à cette révision. Chaque paire utilise la même configuration, la même position d’ennemi et le même bouton tactile. Deux profils invités vierges ont également ouvert les liens jouables du toit et de la forêt. Dans chaque partie, un adversaire placé à portée avec un point de vie a laissé sa première arme après un appui sur le bouton d’attaque. La vérification des six armes accélère ensuite les éliminations avec la fonction de dégâts du jeu et passe par les collisions Phaser pour le ramassage. Elle couvre le soin, le bouclier, les effets d’attaque, la pause, l’expiration et le passage au niveau suivant dans la quête. [Test reproductible](../../scripts/test-combat-drops.py)
+
+Le moteur dessine les icônes à partir des motifs locaux et garde chaque texture en mémoire. La scène réutilise dix objets physiques et une seule étiquette de proximité. Le butin au sol expire après 14 secondes de jeu. Le fichier JavaScript principal du build passe de 499,52 à 502,43 ko compressés avec gzip, soit +2,91 ko. Aucun appel de génération et **0 USD de dépense IA** pour ces essais. Les vérifications utilisent Chromium tactile en 390 × 844 avec WebGL logiciel. La cadence et l’équilibrage sur téléphone physique restent à mesurer.
+
 ## Combat du toit cyberpunk et boss final
 
 Le parcours invité conserve le toit illustré. Les drones et les blindés utilisent de nouveau la visée verrouillée, les délais de réaction selon la difficulté et la réserve de projectiles de la branche historique `feat/intelligent-enemies` (commit `c13231a`). Un point d’exclamation et un trait précèdent le tir. Un déplacement permet de l’esquiver, un abri l’arrête et un impact enlève un cœur. Le moteur limite les visées simultanées à une ou deux selon la difficulté et les projectiles hostiles à douze. Les visées commencent à l’écran et les tirs restants disparaissent entre deux vagues.
