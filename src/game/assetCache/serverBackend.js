@@ -222,6 +222,7 @@ export const publicUrl = async (path) => {
 // Matcher candidate cards for the WHOLE shared population (entry-shaped, no
 // images) via /api/games/list. [] on any failure — reads as "no candidates".
 export const listGames = async () => {
+  if (offlineArtPreview) return [];
   try {
     const res = await fetch('/api/games/list');
     if (!res.ok) return [];

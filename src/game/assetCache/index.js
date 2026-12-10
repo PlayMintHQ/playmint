@@ -769,7 +769,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
     const brief = await resolveArtBrief(userPrompt,config.gameType);
     // Library First keys are shared across paraphrases only after every requested
     // element resolved. Gameplay and the original description stay per creation.
-    const key = JSON.stringify(['advanced-world-v1',brief.mode,brief.environment,brief.player,brief.enemy,brief.collectible,brief.atmosphere]);
+    const key = JSON.stringify(['advanced-world-v2',brief.mode,brief.environment,brief.player,brief.enemy,brief.collectible,brief.atmosphere]);
     const entry = brief.missing.length ? null : await backend.findByPromptKey(key);
     if (entry?.schemaVersion === SCHEMA_VERSION && currentLibraryEntry(entry,brief)) {
       try {
@@ -781,7 +781,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
           run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
         backend.touch(entry.id);
         bumpStats('exact');
-        return {config:{...config,gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+        return {config:{...config,artFamily:'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
       } catch (error) {if(error.cancelled)throw error;}
     }
     const game = await buildAdvancedLibrary(config,userPrompt,{onProgress,cancelToken,interpret:()=>brief});

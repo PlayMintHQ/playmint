@@ -147,7 +147,10 @@ def side(world):
             if i%49==0:d.line((x-2,y,x+2,y),fill=(156,148,185));d.line((x,y-2,x,y+2),fill=(135,136,172))
         im=planet(im);d=ImageDraw.Draw(im)
     else:
-        for i in range(70):pine(d,rng.randrange(W),rng.randint(289,401),rng.randint(40,158),(69,113,112))
+        for i in range(70):
+            x0=rng.randrange(W);y0=rng.randint(307,388);height=rng.randint(40,158)
+            pine(d,x0,y0,height,(69,113,112))
+            d.line((x0,y0-4,x0,450),fill=(69,113,112),width=max(2,int(height*.026)))
     ridge(d,rng,359,73,(83,112,111) if forest else (100,81,117),(111,142,126) if forest else (158,110,139))
     ridge(d,rng,411,61,(56,87,86) if forest else (74,61,97),(81,111,101) if forest else (115,80,113))
     im.convert('RGB').save(ROOT/f'{world}-sky.webp',quality=93)
@@ -168,7 +171,10 @@ def side(world):
                     d.line((x,base-height*.62,x,base-height*.45),fill='#a4949b',width=2)
         if not forest:
             for a,k in ([(212,.76),(835,.52)] if near else [(128,.50),(696,.88)]):
-                observatory(d,a,base+3,k)
+                # A foundation meets the ridge even where its silhouette dips.
+                platform_y=base+3
+                d.polygon([(a-86*k,platform_y-3),(a+97*k,platform_y-3),(a+115*k,272),(a-104*k,272)],col)
+                observatory(d,a,platform_y,k)
         layer.save(ROOT/f'{world}-{"near" if near else "mid"}.png')
 
 def ground(world):

@@ -19,10 +19,15 @@ export function addWorldAtmosphere(scene,brief) {
   const night=brief.atmosphere==='night';
   if(night) {
     // Grade only the scenery, preserving contrast on actors, pickups and hazards.
-    if(scene.arenaFloor)scene.arenaFloor.setTint(0x9ca5c5);
-    for(const layer of scene.bgLayers) {
-      if(layer.list)layer.list.forEach(tile=>tile.setTint(0x9ba7c0));
-      else layer.setTint(0x929ec8);
+    const isArena=brief.mode==='shooter';
+    const shade=scene.add.rectangle(0,0,1,1,0x151d47,isArena?.28:.34)
+      .setOrigin(0).setDepth(isArena?-.99:-1.9);
+    if(isArena)shade.setSize(scene.gameConfig.worldWidth,scene.gameConfig.worldHeight);
+    else {
+      shade.setScrollFactor(0);
+      const fit=()=>shade.setSize(scene.scale.width,scene.scale.height);
+      fit();scene.scale.on('resize',fit);
+      shade.once('destroy',()=>scene.scale.off('resize',fit));
     }
   }
   if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;

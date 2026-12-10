@@ -1,3 +1,4 @@
+import {readComponent} from './slotCache.js';
 import records from './assets.json' with {type:'json'};
 import { interpretArt, missingArtJobs } from './brief.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
@@ -24,7 +25,7 @@ const ready=new Map(), pending=new Map();
 let bytes=0;
 const budget=32*1024*1024;
 async function decode(record) {
-  const src='/assets/advanced/'+record.file+'?v='+record.hash.slice(0,16);
+  const {src,source}=await readComponent(record,records);
   const img=await loadImage(src);
   if (img.naturalWidth!==record.width || img.naturalHeight!==record.height) throw Error('Invalid library texture: '+record.file);
   const size=record.width*record.height*4;
@@ -36,7 +37,7 @@ async function decode(record) {
     }
     ready.set(record.hash,{img,size}); bytes+=size;
   }
-  return img;
+  return {image:img,source};
 }
 async function resolveImage(record) {
   const key=record.hash;
@@ -44,16 +45,19 @@ async function resolveImage(record) {
     const row=ready.get(key); ready.delete(key);ready.set(key,row);
     return {image:row.img,source:'cache'};
   }
-  if (pending.has(key)) return {image:await pending.get(key),source:'in-flight'};
+  if (pending.has(key)) return {image:(await pending.get(key)).image,source:'in-flight'};
   pending.set(key,decode(record));
-  try {return {image:await pending.get(key),source:'library'};}
+  try {return await pending.get(key);}
   finally {pending.delete(key);}
 }
 export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken,interpret=interpretArt}={}) {
   const brief=await interpret(prompt,config.gameType);
   if(brief.missing.length) {
     const details=brief.missing.map(m=>m.role+' ('+m.subject+')').join(', ');
-    throw Object.assign(Error('Missing compatible art: '+details+'. Your description is kept.'),{artMissing:true,jobs:missingArtJobs(brief)});
+    const compatible=Object.entries(resolveArtSlots(brief)).filter(([,id])=>Object.hasOwn(records,id));
+    throw Object.assign(Error('Missing compatible art: '+details+'. Your description is kept.'),{
+      artMissing:true,jobs:missingArtJobs(brief),resolvedSlots:Object.fromEntries(compatible)
+    });
   }
   const slots={},images={}, sources={cache:0,library:0,'in-flight':0};
   onProgress?.('[ART] Resolving scenery, cast, terrain and props from local libraries.',78);
@@ -67,14 +71,14 @@ export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken
       origin:CC0.has(id)?'external-cc0':'playmint',role:slot==='background_far'&&brief.view==='top'?'ground':slot,
       ...(animated?{frames:animated,facingVerified:true}:{})};
   }));
-  const art={revision:1,brief,sources};
+  const art={revision:2,brief,sources};
   return {preloadedImages:images,assetMeta:{advancedWorld:art,view:brief.view==='top'?'topdown':'side',
     artFamily:'pixel',tags:[brief.environment],visualProfile:'advanced',slots},
     config:{...config,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
 }
 export function currentLibraryEntry(entry,brief) {
   const art=entry?.assetMeta?.advancedWorld;
-  if (art?.revision!==1 || brief.missing.length || art.brief?.mode!==brief.mode) return false;
+  if (art?.revision!==2 || brief.missing.length || art.brief?.mode!==brief.mode) return false;
   return Object.entries(resolveArtSlots(brief)).every(([slot,id])=>
     entry.images?.[slot]?.size>0 && entry.assetMeta.slots?.[slot]?.hash===records[id]?.hash);
 }

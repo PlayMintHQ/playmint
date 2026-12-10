@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {interpretArt,missingArtJobs} from '../src/game/advanced/brief.js';
+import {resolveArtSlots} from '../src/game/advanced/library.js';
+import {isArtPreview} from '../server/artPreview.js';
+import catalog from '../src/game/advanced/assets.json' with {type:'json'};
+
+const modes=['platformer','runner','shooter'];
+for(const [id,asset] of Object.entries(catalog)){
+  const content=await readFile(new URL('../public/assets/advanced/'+asset.file,import.meta.url));
+  assert.equal(createHash('sha256').update(content).digest('hex'),asset.hash,id);
+  if(asset.frames)assert.equal(asset.frames.frameWidth*asset.frames.cols,asset.width,id);
+}
+for(const mode of modes){
+  for(const world of ['space','forest','ice','lava']){
+    const b=interpretArt(world+' world aliens with crystals at night',mode);
+    assert.deepEqual(b.missing,[]);
+    const slots=resolveArtSlots(b);
+    assert.equal(slots.enemy,'alien-'+b.view);
+    assert.equal(slots.collectible,'gem');
+    assert.equal(b.atmosphere,'night');
+    if(mode==='runner')assert.equal(slots.obstacle,slots.enemy);
+    for(const id of Object.values(slots))assert.ok(catalog[id],id);
+    assert.deepEqual(missingArtJobs(b),[]);
+  }
+}
+assert.equal(interpretArt('Monde spatial avec des extraterrestres','runner').enemy,'alien');
+for(const prompt of ['space forest','space with blue dragons','medieval underwater castle','space with no aliens']){
+  const b=interpretArt(prompt,'runner');
+  assert.ok(b.missing.length,prompt);
+  assert.ok(missingArtJobs(b).every(j=>j.authorization==='required'));
+}
+assert.ok(interpretArt('knight in space','shooter').missing.some(m=>m.role==='player'));
+const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/advanced-world-art'};
+assert.ok(isArtPreview(env));
+assert.ok(!isArtPreview({...env,VERCEL_ENV:'production'}));
+console.log('Verified catalog hashes, twelve mode/world combinations, named actors, ambiguity and preview isolation.');

@@ -43,6 +43,9 @@ export function interpretArt(prompt, mode) {
   const playerCue=/\b(?:play as|jouer|hero|heros|player|joueur)\s+(?:(?:an?|un|une)\s+)?([a-z]+)/.exec(text)?.[1];
   const beforeHero=/\b([a-z]+)\s+(?:hero|heros|player|joueur)\b/.exec(text)?.[1];
   const controlled=extract([playerCue,beforeHero].filter(Boolean).join(' '),actors)[0];
+  const opponentName=/\b(?:enemy|enemies|ennemi[s]?)\s+([a-z]+)|\b([a-z]+)\s+(?:enemy|enemies|ennemi[s]?)\b/.exec(text);
+  const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actors)[0];
+  if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
   const rivals=creatures.filter(c=>c!==controlled);
   const player=controlled||hero[0]||(world==='forest'?(format.view==='top'?'ranger':'knight'):'astronaut');
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
@@ -51,7 +54,13 @@ export function interpretArt(prompt, mode) {
   let rest = text;
   for (const pattern of [...Object.values(worlds),...Object.values(actors),...Object.values(objects),night,grammar]) rest=rest.replace(pattern,' ');
   const unknown=rest.match(/[\p{L}\p{N}]+/gu);
-  if (unknown) missing.push({role:'art-direction',subject:unknown.join(' ')});
+  if (unknown) {
+    const subject=unknown.join(' ');
+    const role=/\b(?:dragon|robot|zombie|goblin|wolf|wolves|loup|slime)s?\b/.test(subject)?'enemy'
+      : /\b(?:castle|temple|pyramid|chateau|city|village|desert|ocean)\b/.test(subject)?'environment'
+      : /\b(?:bridge|cliff|pont|platform|ledge)\b/.test(subject)?'terrain':'art-direction';
+    missing.push({role,subject});
+  }
   const enemy=rivals[0] || ({forest:'spider',space:'alien',ice:'spider',lava:'skeleton'}[world]);
   return {version:1, prompt, mode, view:format.view, environment:world, player, enemy,
     terrain:format.terrain, layers:format.layers, obstacle:mode==='runner'?enemy:world+'-obstacle',
@@ -62,7 +71,18 @@ export function interpretArt(prompt, mode) {
 // Handoff for a future explicitly approved targeted generation. All entries
 // are inert descriptions. The preview has no dispatch or billing credentials.
 export function missingArtJobs(brief) {
-  return brief.missing.map(({role,subject}) => ({role,subject,mode:brief.mode,view:brief.view,
-    provider:role==='player'||role==='enemy'?'PixelLab':role==='art-direction'?'Gemini':'Cloudflare FLUX',
-    authorization:'required'}));
+  const jobs=[];
+  for(const {role,subject} of brief.missing) {
+    const base={role,subject,mode:brief.mode,view:brief.view,authorization:'required'};
+    if(role==='art-direction') {
+      jobs.push({...base,provider:'Gemini',action:'json',task:'interpret-brief',inputs:['prompt','semantic schema']});
+      continue;
+    }
+    const actor=role==='player'||role==='enemy';
+    jobs.push({...base,provider:'Cloudflare FLUX',action:'image',task:actor?'isolated actor reference':'missing '+role,
+      model:'@cf/black-forest-labs/flux-2-klein-4b',aspectRatio:role==='environment'?'16:9':'1:1',imageSize:'1K'});
+    if(actor) jobs.push({...base,provider:'PixelLab',task:'action clips',inputs:['approved reference','validated poses'],actions:brief.animations});
+    jobs.push({...base,provider:'Gemini',action:'json',task:'visual QA',inputs:['candidate image','expected brief']});
+  }
+  return jobs;
 }

@@ -1,3 +1,4 @@
+import process from 'node:process';
 export function isArtPreview(env) {
   return env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'preview/advanced-world-art';
 }

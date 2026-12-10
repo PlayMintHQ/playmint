@@ -499,7 +499,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
           return; // cancelled ≠ failed — no static boot
         }
         metrics.mark('assets-failed');
-        if (overlayConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showToast(err.artMissing ? err.message : 'Advanced artwork could not be loaded.');return;}
+        if (newConfig?.visualProfile === 'advanced') {metrics.cancelRun();resetToPrompt();showToast(err.artMissing ? err.message : 'Advanced artwork could not be loaded.');return;}
         console.error('[Compilation Error] Overlay generation failed, using static theme:', err);
         setTransitionPhase('done');
         onGenerate('custom', toStaticThemeConfig(newConfig));
@@ -642,6 +642,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
 
   const processPrompt = async (input) => {
     const text = input.trim();
+    if (offlineArtPreview && visualProfile==='advanced' && (!text || !selectedMode)) {
+      showToast(!selectedMode?'Choose a game mode.':'Enter a game description.');
+      return;
+    }
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
