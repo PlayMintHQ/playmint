@@ -92,6 +92,12 @@ def sorcerer(p,q):
     p.line([(15+hem,72),(20,70),(26,74),(31,68),(40,71)],p.trim,2)
     p.face([(20,29+b),(28,22+b),(40,27+b),(42,38+b),(32,44+b),(24,38+b)],p.mid)
     p.line([(21,33+b),(31,41+b),(40,32+b)],p.trim,2)
+    p.line([(19,48+b),(16,61),(12+hem,69)],'#96788c',2)
+    p.line([(27,48+b),(23,59),(26,65)],'#ab8399',2)
+    for x,y in [(15,66),(19,69),(29,65),(33,68)]:
+        p.line([(x-2,y),(x,y-2),(x+2,y)],p.trim)
+    p.face([(24,48+b),(37,46+b),(37,50+b),(23,52+b)],p.trim)
+    p.face([(24,51+b),(29,50+b),(29,56+b),(24,57+b)],p.dark,p.trim)
     p.jewel(31,40+b,3)
     p.face([(18,26+b),(21,15+b),(30,7+b),(36,9+b),(43,19+b),(43,27+b),(36,32+b),(25,32+b)],'#55405e','#c194a5')
     p.face([(24,24+b),(29,15+b),(36,14+b),(41,22+b),(36,28+b),(28,28+b)],INK,'#ad8098')
@@ -141,6 +147,9 @@ def champion(p,q):
     shield=[(8,33),(21,27),(34,31),(32,49),(25,59),(19,64),(9,53),(5,42)]
     p.face([(x+sx,y+b) for x,y in shield],p.trim,p.hot)
     p.face([(x+sx,y+b) for x,y in [(10,36),(21,30),(30,33),(28,48),(20,59),(12,51)]],p.dark,p.edge)
+    p.line([(13+sx,38+b),(16+sx,33+b),(24+sx,32+b)],p.edge)
+    p.line([(14+sx,47+b),(20+sx,54+b),(26+sx,44+b)],p.trim,2)
+    p.line([(16+sx,47+b),(20+sx,51+b),(23+sx,46+b)],p.edge)
     p.jewel(20+sx,43+b,5)
     for x,y in [(10,37),(29,34),(19,56)]:p.draw.point((x+sx,y+b),p.hot)
 
@@ -161,7 +170,12 @@ def guardian(p,q,biome):
         p.face([(x-1,30+b),(x-6,y+5+b),(x-4,y+b),(x+5,y+5+b),(x+8,26+b)],p.dark,p.edge)
         p.line([(x-4,y+2+b),(x+2,y+8+b),(x+4,18+b)],p.trim,2)
     p.face([(33,15+b),(45,11+b),(54,17+b),(55,26+b),(48,31+b),(37,28+b)],p.mid)
+    p.face([(36,18+b),(44,13+b),(51,17+b),(46,18+b),(39,21+b)],p.dark)
     p.line([(40,23+b),(51,20+b)],p.glow,3)
+    p.line([(43,27+b),(48,25+b),(50,26+b)],p.trim)
+    for x,y in [(28,29),(34,48),(50,38)]:
+        p.line([(x,y+b),(x+3,y+1+b),(x+1,y+4+b),(x+4,y+6+b)],p.trim)
+        p.line([(x+3,y+1+b),(x+5,y+b)],p.edge)
     for side in (-1,1):
         x=37+side*17
         hand=(x+(side*q.step*6)+q.hit*11,51+b-9*q.tension-5*q.hit)
@@ -171,7 +185,7 @@ def guardian(p,q,biome):
         p.line([(hx-4,hy-3),(hx+2,hy-5),(hx+6,hy-2)],p.glow)
 
 
-def overhead(p,q,tracked):
+def overhead(p,q,tracked,biome):
     cy=p.image.height//2
     for side in (-1,1):
         def hull(points,color,edge=None):
@@ -193,6 +207,26 @@ def overhead(p,q,tracked):
         for x in (23,28,33):p.line([(x,cy+side*10),(x+2,cy+side*13)],p.dark,2)
     recoil=round(5*q.hit-2*q.tension)
     p.face([(12,cy-5),(20,cy-14),(40,cy-16),(54,cy-8),(57,cy),(51,cy+10),(33,cy+15),(21,cy+12),(12,cy+5)],p.mid)
+    for side in (-1,1):
+        def panel(points,fill):
+            p.face([(x,cy+side*y) for x,y in points],fill)
+        panel([(19,8),(25,11),(36,12),(32,7),(23,5)],p.dark)
+        panel([(48,9),(54,6),(59,8),(55,12),(49,13)],p.trim)
+        p.line([(23,cy+side*9),(28,cy+side*10)],p.edge)
+        if tracked:
+            for x in (11,45,51):
+                p.line([(x,cy+side*20),(x+1,cy+side*19)],p.edge,2)
+            p.line([(13,cy+side*16),(22,cy+side*16)],p.glow,2)
+        elif biome in ('ice','lava'):
+            panel([(10,25),(8,19),(5,15),(14,18),(20,21)],p.mid)
+            p.line([(9,cy+side*18),(15,cy+side*21)],p.glow)
+        elif biome=='forest':
+            panel([(13,26),(10,22),(11,14),(15,18),(18,23)],p.mid)
+            p.line([(12,cy+side*17),(15,cy+side*24)],p.trim)
+        elif biome in ('sahel','medieval'):
+            for j in range(3):
+                x=13+j*3
+                p.line([(x,cy+side*25),(x+3,cy+side*20)],p.trim)
     for j in range(3):
         x=16+j*4
         p.line([(x,cy-5),(x,cy+5)],p.dark,2)
@@ -250,7 +284,7 @@ def bake():
                     elif actor=='sorcerer':sorcerer(p,q)
                     elif actor=='guardian':guardian(p,q,biome)
                     elif actor=='district':p.image=district(q,source)
-                    else:overhead(p,q,actor=='robot')
+                    else:overhead(p,q,actor=='robot',biome)
                     atlas.paste(p.image,((number%8)*w,(number//8)*h))
                     number+=1
             atlas.save(ROOT/'bosses'/f'{actor}-{biome}.png',optimize=True)
