@@ -17,7 +17,7 @@ export const isStagingAuthPreview = (env = process.env) =>
  ['engine/universal-assets-v2-current','feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF) &&
  env.PLAYMINT_STAGING_AUTH_ENABLED === '1';
 export const isVisualFixturePreview = (env = process.env) =>
-  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current', 'feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF);
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && ['experiment/visual-engine-library-first','feat/game-modes-visual-foundation', 'feat/creator-commercial-prep', 'release/guarded-beta-candidate', 'feat/premium-art-coherence', 'feat/quest-world-polish', 'feat/premium-world-v2', 'feat/quest-animation-and-props', 'feat/shared-world-quality', 'feat/cost-recovery', 'feat/universal-asset-library', 'engine/universal-assets-v2-current', 'feat/contextual-world-details'].includes(env.VERCEL_GIT_COMMIT_REF);
 
 export const isIsolatedEnvironment = (env = process.env) =>
   env.VERCEL !== '1' || env.VERCEL_ENV !== 'production' || foundationBranches.has(env.VERCEL_GIT_COMMIT_REF);
