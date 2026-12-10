@@ -225,3 +225,25 @@ export async function resolveAtlasPickupSource(prompt,{fetcher=globalThis.fetch,
  const png=image.src.split(',')[1],bytes=Uint8Array.from(atob(png),x=>x.charCodeAt(0));
  return {record:{id:'atlas:'+row.id,width:64,height:64,medium:'native-pixel-2d',sha256:await digest(bytes)},encoded:png,source:{index:'full-pixel-atlas/manifest.json',view:'neutral',subject:need.subject,caption:row.caption,archiveSha256:SHA,rangeSha256:m.index[need.subject].sha256,reviewOnly:true}};
 }
+
+// Static character discovery is separate from runtime animated sheets.
+// Return actual decoded pixels with immutable source provenance for review or
+// future compatible rig preparation. Never claim these are animated assets.
+export async function resolveAtlasActorCandidates(subject,{fetcher=globalThis.fetch,cancelToken,limit=3}={}){
+ const m=await manifest(fetcher),wanted=singular(translate(subject));
+ if(!wanted)return {subject,count:0,items:[]};
+ const labels=Object.keys(m.index).filter(s=>singular(s)===wanted);
+ const count=labels.reduce((n,s)=>n+m.index[s].count,0),items=[];
+ for(const label of labels){
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  const rows=await loadAtlasSubject(m,label,fetcher);
+  const candidates=rankSceneryRows(rows,label,subject).slice(0,Math.max(0,Math.min(6,limit-items.length)));
+  for(const row of candidates){
+   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+   const image=await decodeImage(row,await palette(m,fetcher),64,64);
+   const png=image.src.split(',')[1],bytes=Uint8Array.from(atob(png),x=>x.charCodeAt(0));
+   items.push({id:'atlas:'+row.id,subject:label,caption:row.caption,png,sha256:await digest(bytes),sourceArchiveSha256:SHA,rangeSha256:m.index[label].sha256,nativeSize:16,width:64,height:64,animated:false,qualification:'preview-candidate-not-commercially-approved'});
+  }
+ }
+ return {subject,count,items};
+}
