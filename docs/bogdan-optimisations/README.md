@@ -1,8 +1,18 @@
 # Reprise PlayMint du 10 décembre 2026
 
-**Branche de travail** `codex/bogdan-optimisations` dans [PlayMintHQ/playmint](https://github.com/PlayMintHQ/playmint). Le lot de code et ses tests sont à `9a1267034dd3278de57b2ac8b23ee0221c41afec`. Le commit de suivi ajoute cette page. Pour retrouver sa révision publiée, exécuter `git rev-parse origin/codex/bogdan-optimisations` après un fetch.
+**Branche de travail** `codex/bogdan-optimisations` dans [PlayMintHQ/playmint](https://github.com/PlayMintHQ/playmint). Le premier lot et ses preuves sont à `294a5e06d2b3f90fa0b63fbbdcd7acf5ae1113d4`. Pour retrouver la livraison suivante en local, utiliser `git log -1 -- docs/bogdan-optimisations/apres-reouverture.png`.
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
+
+## Reprendre la vérification des sauvegardes
+
+Dans une scène Action Quest locale, un cache de schéma 1 contient la planche `dude.png` du dépôt et le lien partagé porte son découpage. Avant correction, Phaser affichait les neuf poses sur un seul sprite de 288 × 48 pixels. Le sol portait la texture d'erreur et le décor restait vide. Après correction, le héros affiche une pose de 32 × 48, court et saute au clavier. Le sol et les trois couches d'hiver du thème complètent le cache. F5 conserve l'animation et la vitesse demandée de 240. Les deux captures utilisent le même cache initial, le même lien, la même graine et le personnage à l'arrêt au sol sous Chromium 1024 × 640. [Avant](avant-reouverture.png) · [Après](apres-reouverture.png)
+
+Le découpage complémentaire provient du lien ou de la ligne sauvegardée. La restauration vérifie les dimensions de l'image et les indices avant l'audit des poses. Un découpage déjà présent dans le cache reste prioritaire. Le contrôle utilise une copie en mémoire. Si toute l'illustration est inaccessible, le jeu partagé affiche une explication et ouvre son thème intégré. Pour rejouer la comparaison, lancer Vite sur le port 4173, puis `python3 scripts/test-bogdan-browser.py --saved-sheet --captures /tmp/reouverture`. Pour la capture avant, servir le commit `294a5e0` et exécuter le même script avec `--baseline`.
+
+**Partage invité.** Dans Chromium, un invité a généré une Action Quest avec les assets intégrés, puis utilisé « Copy Link » dans le Creator Panel et confirmé le partage. Un second profil vierge a ouvert le lien, retrouvé le titre et le mode, puis sauté au clavier. Le partage d'une ligne publique `/g/…` après connexion reste à vérifier sur staging.
+
+**Snowfall Chronicle.** Le catalogue Blob énumère deux entrées Action Quest sur le thème glace, chacune avec neuf emplacements d'images. La version de schéma 1 porte l'identifiant `a08cafae-7166-45d7-b773-867a2c866dc9`. La version de schéma 2, `ee206e67-9bb5-4271-8192-74d7eb446ce0`, indique la première comme origine. La recherche de ces identifiants ou du titre parmi les jeux publics de PlayMint-Staging renvoie zéro ligne. Le proxy Cloud a refusé la connexion aux PNG de `mj5sigghqbu2wbaw.public.blob.vercel-storage.com` et au domaine d'authentification `fcvohqfyoxdwunqdsthc.supabase.co` (HTTP 403). La comparaison ci-dessus porte sur la scène locale. La vérification visuelle de Snowfall et le parcours connecté de staging restent ouverts. Pour poursuivre, il faut l'accès aux hôtes ou un export des images pour Snowfall, et une session de test autorisée pour la sauvegarde et le partage public.
 
 ## Comparer dans le jeu
 

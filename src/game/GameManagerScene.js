@@ -264,8 +264,10 @@ export default class GameManagerScene extends Phaser.Scene {
       const floorWidth = this.gameConfig.gameType === 'platformer'
         ? (this.gameConfig.worldWidth || 4000)
         : Math.max(width * 2, 4000);
-      const floorTexture = this.gameConfig.dynamicAssetUrls ? 'dyn_floor' : (this.secondaryTheme?.floorTexture || this.activeTheme.floorTexture || 'ground');
-      const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (this.secondaryTheme?.floorFrame !== undefined ? this.secondaryTheme.floorFrame : (this.activeTheme.floorFrame !== undefined ? this.activeTheme.floorFrame : 0));
+      const floorTheme = this.secondaryTheme || this.activeTheme;
+      const hasDynamicFloor = this.gameConfig.dynamicAssetUrls && this.textures.exists('dyn_floor');
+      const floorTexture = hasDynamicFloor ? 'dyn_floor' : (floorTheme.floorTexture || 'ground');
+      const floorFrameIndex = hasDynamicFloor ? 0 : (floorTheme.floorFrame ?? 0);
       const textureObj = this.textures.get(floorTexture);
       const frame = textureObj?.get(floorFrameIndex);
 
@@ -290,8 +292,8 @@ export default class GameManagerScene extends Phaser.Scene {
       } else {
         this.floor = this.add.tileSprite(0, this.LOGICAL_FLOOR_Y, floorWidth, floorHeight, floorTexture, floorFrameIndex).setOrigin(0, 0);
         const themeTileScale = this.secondaryTheme?.floorTileScale || this.activeTheme.floorTileScale || 0.15;
-        this.floor.tileScaleX = this.gameConfig.dynamicAssetUrls ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
-        this.floor.tileScaleY = this.gameConfig.dynamicAssetUrls ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
+        this.floor.tileScaleX = hasDynamicFloor ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
+        this.floor.tileScaleY = hasDynamicFloor ? 1.0 : (this.gameConfig.floorTileScale || themeTileScale);
 
         this.createFloorFill(floorWidth, floorHeight, floorTexture, floorFrameIndex);
       }
@@ -786,14 +788,16 @@ export default class GameManagerScene extends Phaser.Scene {
       // seams). mid/near: bottom-anchored keyed strips that wrap as tileSprites —
       // heightFrac controls how much of the screen they occupy. Optional layers may
       // have been dropped by the pipeline.
-      layers = [
+      const dynamicLayers = [
         { key: 'dyn_bg_far', speed: 0.02, scale: 1 },
         { key: 'dyn_bg_mid', speed: 0.08, tile: true, heightFrac: 0.55 },
         { key: 'dyn_bg_near', speed: 0.18, tile: true, heightFrac: 0.35 }
-      ].filter((layer) => this.textures.exists(layer.key))
-        // The shooter has no parallax: its `dyn_bg_far` is the GROUND picture, drawn (or not) by
-        // buildArenaGround. A pinned copy here would show a legacy scene plate behind the arena.
-        .filter(() => this.gameConfig.gameType !== 'shooter');
+      ].filter(layer => this.textures.exists(layer.key));
+      if (this.gameConfig.gameType === 'shooter') {
+        layers = []; // buildArenaGround owns the top-down material.
+      } else if (dynamicLayers.length) {
+        layers = this.textures.exists('dyn_bg_far') ? dynamicLayers : [...layers.slice(0, 1), ...dynamicLayers];
+      }
     }
 
     layers.forEach((layer) => {
@@ -902,10 +906,9 @@ export default class GameManagerScene extends Phaser.Scene {
           : Math.max(width * 4, 1600);
         const floorTheme = this.secondaryTheme || this.activeTheme;
         const floorHeight = floorTheme.floorHeight || this.gameConfig.floorHeight || 100;
-        const floorTexture = this.gameConfig.dynamicAssetUrls ? 'dyn_floor' : (floorTheme.floorTexture || 'ground');
-        const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (floorTheme.floorFrame ?? 0);
-        const textureObj = this.textures.get(floorTexture);
-        const frame = textureObj?.get(floorFrameIndex);
+        const { texture, frame } = this.floorSegments[0];
+        const floorTexture = texture.key;
+        const floorFrameIndex = frame.name;
 
         if (frame && frame.width && frame.height) {
           const tileWidth = frame.width;

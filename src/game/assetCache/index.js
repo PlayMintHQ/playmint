@@ -1042,11 +1042,28 @@ export function forkGameArt({ baseId = null, config, preloadedImages, assetMeta,
   return { gameId, persisted };
 }
 
+// A saved link or library row can retain the sheet layout that an old art entry
+// omitted. Accept only a bounded layout matching the decoded image exactly,
+// before auditing cells so that a saved hint cannot undo an audit decision.
+function savedPlayerFrames(image, hint) {
+  if (!image || !hint) return null;
+  const { cols, rows = 1, frameWidth, frameHeight, idleFrameIndex, jumpFrameIndex } = hint;
+  if (![cols, rows, frameWidth, frameHeight].every(n => Number.isSafeInteger(n) && n > 0)) return null;
+  const count = cols * rows;
+  const runFrameCount = hint.runFrameCount ?? count;
+  // Generated sheets currently use at most 16 cells. Cap untrusted link input
+  // before the per-cell canvas audit, allowing room for older layouts.
+  if (count < 2 || count > 64 || !Number.isSafeInteger(runFrameCount) || runFrameCount < 1 || runFrameCount > count ||
+      cols * frameWidth !== image.naturalWidth || rows * frameHeight !== image.naturalHeight) return null;
+  if (![idleFrameIndex, jumpFrameIndex].every(n => n == null || (Number.isSafeInteger(n) && n >= 0 && n < count))) return null;
+  return { cols, rows, frameWidth, frameHeight, runFrameCount, idleFrameIndex, jumpFrameIndex };
+}
+
 // Share-link / F5 restore path: id → rehydrated game, or null (miss/corrupt).
 // Local first; on a local miss the server cache (Vercel Blob) is tried, and a
 // server hit is written back into IndexedDB so the next open on this device is
 // instant and free.
-export async function getGameById(id) {
+export async function getGameById(id, playerFrameHint) {
   const t0 = performance.now();
   let entry = await backend.getGame(id);
   timeMark('cache-lookup');
@@ -1067,7 +1084,13 @@ export async function getGameById(id) {
     bumpStats('restored');
     // Saved / shared / Community plays show the STORED art — through today's
     // sheet gates, for free (bad idle and stained frames dropped).
-    const audited = await auditRestoredArt(preloadedImages, restoredMeta(entry));
+    const meta = restoredMeta(entry);
+    const player = meta.slots.player;
+    if (meta.view !== 'topdown' && entry.config?.gameType !== 'shooter' && player && !player.frames && !player.animationFailed) {
+      const frames = savedPlayerFrames(preloadedImages.player, playerFrameHint);
+      if (frames) player.frames = frames;
+    }
+    const audited = await auditRestoredArt(preloadedImages, meta);
     return {
       config: { ...artOnlyConfig(entry.config), gameId: entry.id, dynamicAssetUrls: true },
       preloadedImages: audited.preloadedImages,

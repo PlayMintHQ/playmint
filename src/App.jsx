@@ -59,6 +59,8 @@ const newRunId = () => {
   return `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 };
 
+const missingArtNotice = "This game's artwork could not be loaded right now — playing it in its built-in world.";
+
 /** Stamp a fresh per-boot identity on a config that is becoming the live game. */
 const withRunId = (config) => ({ ...(config || {}), saveRunId: newRunId() });
 // A game the user GENERATED in this session (prompt, Quick Start, remix, an
@@ -174,6 +176,8 @@ function App() {
     // so it is never persisted and never crosses a link.
     saveRunId: initialConfig.liveParams?.saveRunId || newRunId()
   }));
+  const liveParamsRef = useRef(liveParams);
+  liveParamsRef.current = liveParams;
   const [hasStarted, setHasStarted] = useState(initialConfig.isImported);
   const [regenState, setRegenState] = useState(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -280,37 +284,31 @@ function App() {
     };
   }, []);
 
-  // Share-link / F5 art restore: when the imported link names a game cached in
-  // THIS browser, upgrade the static boot to the cached AI art (one remount).
-  // A miss changes nothing — the static boot IS the fallback.
+  // The link supplies gameplay. Restore its artwork independently and ignore a
+  // late lookup if the player has already started another game.
   useEffect(() => {
     const id = initialConfig.pendingRestoreId;
     if (!id) return;
     let stale = false;
-    getGameById(id).then((cached) => {
-      if (stale) return;
+    const runId = liveParamsRef.current.saveRunId;
+    const showRestore = cached => {
+      if (stale || liveParamsRef.current.saveRunId !== runId) return;
       if (!cached) {
-        // No cached art anywhere: the static boot already on screen IS the final
-        // state, so the run can close on the boot it already recorded.
-        metrics.releaseRun();
+        setLiveParams(prev => prev.saveRunId === runId ? { ...prev, staticNotice: missingArtNotice } : prev);
         return;
       }
-      setLiveParams(prev => ({
-        ...prev, // the link's config wins (it may carry post-generation tweaks)
+      setLiveParams(prev => prev.saveRunId === runId ? {
+        ...prev,
         dynamicAssetUrls: true,
         gameId: id,
         preloadedImages: cached.preloadedImages,
-        // The cache entry's own metadata is authoritative. The link's slim
-        // metadata only fills fields an older/partial entry is missing — the
-        // one case that matters is `frames`, which decides whether the player
-        // animates at all.
-        assetMeta: hydrateAssetMetaLite({ assetMeta: cached.assetMeta }).assetMeta
-      }));
+        assetMeta: cached.assetMeta
+      } : prev);
       setGameKey(k => k + 1);
-      // Released after the remount is queued: the record now closes on the
-      // boot that shows the real art, not the theme-art placeholder.
-      metrics.releaseRun();
-    }).catch(() => metrics.releaseRun());
+    };
+    getGameById(id, initialConfig.liveParams.assetMeta?.slots?.player?.frames)
+      .then(showRestore, () => showRestore(null))
+      .finally(() => { if (!stale && liveParamsRef.current.saveRunId === runId) metrics.releaseRun(); });
     return () => { stale = true; };
   }, [initialConfig]);
 
@@ -733,12 +731,13 @@ function App() {
     if (!artId) return;
 
     const snapshot = publicGame.asset_meta?.slots || null;
-    getGameById(artId).then((cached) => {
+    const playerFrames = snapshot?.player?.frames || publicGame.config?.assetMetaLite?.slots?.player?.frames;
+    getGameById(artId, playerFrames).then((cached) => {
       const still = liveParamsRef.current?.saveRunId === runId;
       if (!still) return; // the player moved on — never paint this art over another game
       if (!cached) {
         setLiveParams(prev => (prev.saveRunId === runId
-          ? { ...prev, themeKey, staticNotice: 'This game\'s artwork could not be loaded right now — playing it in its built-in world.' }
+          ? { ...prev, themeKey, staticNotice: missingArtNotice }
           : prev));
         return;
       }
@@ -756,7 +755,7 @@ function App() {
         ...prev,
         dynamicAssetUrls: true,
         preloadedImages: cached.preloadedImages,
-        assetMeta: hydrateAssetMetaLite({ assetMeta: cached.assetMeta }).assetMeta
+        assetMeta: cached.assetMeta
       } : prev));
       setGameKey(k => k + 1);
     }).catch(() => {});
@@ -828,8 +827,6 @@ function App() {
   // a ref rather than the closure: these handlers are passed to memo-free
   // children and must always see the CURRENT run, not the render they were
   // created in.
-  const liveParamsRef = useRef(liveParams);
-  liveParamsRef.current = liveParams;
 
   // A game opened from My Games / a public page carries its row id; once we know
   // the signed-in user owns that row, Save becomes an UPDATE of it. (savedGameId
