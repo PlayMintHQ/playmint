@@ -450,9 +450,13 @@ export default class PlatformerMode extends BaseMode {
 
     this.meleeCooldown = this.MELEE_COOLDOWN_MS;
 
-    // Flash the player white to show an attack was registered
-    this.scene.player.setTintFill(0xffffff);
-    this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
+    // The diorama knight has a dedicated sword clip. Other heroes keep the hit flash.
+    if (this.scene.player.texture.key === 'quest_boreal_hero') {
+      this.scene.player.play('quest_boreal_swing');
+    } else {
+      this.scene.player.setTintFill(0xffffff);
+      this.scene.time.delayedCall(80, () => this.scene.player.clearTint());
+    }
 
     // Retrieve an inactive MeleeAttack from the pool
     const atk = this.meleeAttacks.get();

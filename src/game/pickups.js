@@ -10,7 +10,7 @@ export const PICKUPS = {
 };
 
 export function spawnPickup(group, type, x, y, size = 34) {
-  const sprite = group.create(x, y, 'run-pickups', PICKUPS[type].frame);
+  const sprite = group.create(x, y, group.scene.activeTheme?.pickupTexture || 'run-pickups', PICKUPS[type].frame);
   sprite.pickupType = type;
   sprite.setDisplaySize(size, size).setDepth(4);
   sprite.body.setAllowGravity(false).setCircle(13, 3, 3);

@@ -1,3 +1,4 @@
+import { QUEST_LOOKS } from '../game/questLooks';
 import { gameAudio } from '../game/audio';
 import { beginGenerationRequest, cacheOnlyBuild } from '../game/assetPipeline/providers/generationGuard.js';
 import React, { useState, useRef, useEffect } from 'react';
@@ -148,6 +149,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     }
     return null;
   });
+
+  const [lookChoice, setLookChoice] = useState(() => currentConfig?.questLook || '');
+  const selectedLook = selectedMode === 'action_quest' && Object.hasOwn(QUEST_LOOKS, lookChoice)
+    ? QUEST_LOOKS[lookChoice] : null;
 
   useEffect(() => {
     if (currentConfig?.sourcePrompt && !prompt) {
@@ -348,6 +353,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
 
   const handleQuickStart = (event) => {
     gameAudio.prepare(event?.nativeEvent);
+    if (selectedLook && !remixBase) {
+      processPrompt(selectedLook.prompt).catch(console.error);
+      return;
+    }
     beginGenerationRequest();
     generateRandom("Quick start! Generated a default preset.");
   };
@@ -622,8 +631,17 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     requestAnimationFrame(() => setTimeout(resolve, 0));
   });
 
+  const resolvePromptArt = (options) => {
+    if (!selectedLook || options.config.gameType !== 'platformer' || remixBase) {
+      return generateOrRestoreAssets(options);
+    }
+    options.onProgress?.('[ASSETS] ' + selectedLook.label + ' · décor embarqué', 90);
+    // Keep the freshly parsed layout, physics and source prompt. This art lives in the bundle.
+    return buildStaticBoot({ ...options.config, gameId: null, secondaryThemeKey: null, questLook: lookChoice }, 'ice');
+  };
+
   const processPrompt = async (input) => {
-    const text = input.trim();
+    const text = input.trim() || (!remixBase && selectedLook?.prompt) || '';
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
@@ -677,7 +695,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
         setProgress(75);
-        const gen = await generateOrRestoreAssets({
+        const gen = await resolvePromptArt({
           config: result.config,
           userPrompt: text,
           promptKey: makePromptKey(text, result.config.gameType),
@@ -751,7 +769,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       setTerminalLogs(prev => [...prev, `[ENGINE] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`]);
       setProgress(75);
 
-      const gen = await generateOrRestoreAssets({
+      const gen = await resolvePromptArt({
         config: result.config,
         userPrompt: text,
         promptKey: makePromptKey(text, result.config.gameType),
@@ -1338,6 +1356,15 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     })}
                   </div>
 
+                  {selectedMode === 'action_quest' && !remixBase && (
+                    <label className="pm-quest-art-choice">
+                      Décor d’Action Quest
+                      <select value={selectedLook ? lookChoice : ''} onChange={event => setLookChoice(event.target.value)}>
+                        <option value="">Auto · selon le prompt</option>
+                        {Object.entries(QUEST_LOOKS).map(([key, look]) => <option key={key} value={key}>{look.label}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <div className="section-divider">
                     <span>Coming Soon</span>
                   </div>
@@ -1375,6 +1402,15 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       </div>
 
       <style>{`
+        .pm-quest-art-choice {
+          display: flex; align-items: center; justify-content: center; gap: 10px;
+          color: var(--pm-text-secondary); font-size: 13px; margin: 8px 0;
+        }
+        .pm-quest-art-choice select {
+          font: inherit; color: var(--pm-text-primary); background: #19212c;
+          border: 1px solid #536274; border-radius: 8px; padding: 6px 8px;
+        }
+
         @keyframes scanlineSweep {
           0% { top: -5%; }
           100% { top: 105%; }

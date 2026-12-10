@@ -4,6 +4,16 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Diorama boréal jouable
+
+Ce lot repart de `03f362c`. Retrouver son commit avec `git log -1 -- docs/bogdan-optimisations/diorama-boreal.mp4`. La prévisualisation de branche ouvre directement le nouveau décor à `/#quest=boreal`. Depuis l’accueil, sélectionner **Action Quest**, choisir **Diorama boréal** dans **Décor d’Action Quest**, puis lancer **Generate**. Le choix manuel utilise les images embarquées et le prompt continue de définir le gameplay. Auto conserve le parcours habituel.
+
+Le diorama combine une aurore, des crêtes et un poste de guet composés pour ce lot avec les sapins et rochers du pack d’hiver. Le chevalier a six poses de course, trois de repos, trois de saut et quatre d’attaque. Les gardes patrouillent. Le cristal ambré donne la boule de feu, le cœur soigne et l’épée donne la lame de givre. La même scène conserve sa géométrie quand on passe d’un décor à l’autre. [Comparaison à l’identique](comparaison-diorama.webp) · [Capture sur ordinateur](diorama-boreal.webp) · [Émulation tactile](diorama-boreal-mobile.webp) · [Séquence de jeu](diorama-boreal.mp4)
+
+Pour reproduire les images, lancer `python3 scripts/build-boreal-quest.py` avec Pillow et le commit d’archive `859b42a` disponible dans Git. Le script contrôle les empreintes des planches. Kitbitz fournit le décor hivernal indiqué CC0 dans le manifeste. Les poses proviennent des deux planches latérales du catalogue illustré. Les sept fichiers sont servis avec le jeu. [Manifeste du décor](https://github.com/PlayMintHQ/playmint/blob/859b42a34d4cccf740a597bc82fc943f797747c8/public/assets/expanded-worlds/illustrated-winter.json) · [Archives des acteurs et objets](https://github.com/PlayMintHQ/playmint/tree/859b42a34d4cccf740a597bc82fc943f797747c8/public/assets/catalog-offline/illustrated)
+
+Sur le build cache seul, `python3 scripts/test-quest-looks.py --origin http://127.0.0.1:4192 --captures /tmp/quest --clip /tmp/quest.webm` contrôle les trois décors au même instant de simulation, les textures et les collisions, l’animation d’épée, le saut, le rechargement et le créateur invité. La vidéo capture le canvas pendant le changement et les commandes. Écrans testés sous Chromium à 1024 × 640 et en émulation tactile à 390 × 844. Coût IA de ce lot : 0 $.
+
 ## Audio en jeu
 
 Le lot repart de `3517c89`. La commande `git log -1 -- scripts/test-game-audio-browser.py` retrouve le commit livré. Les trois modes partagent 11 musiques locales, 14 bruitages Kenney et la fanfare de victoire de Beatscribe. Le moteur lit la consigne musicale du prompt puis le décor, les métadonnées et le thème disponibles. Une demande de calme ou d’intensité module la lecture. Les réglages de volume et de sourdine sont propres à l’appareil.
@@ -16,7 +26,7 @@ Après un build cache seul et le lancement de Vite Preview, exécuter `node scri
 
 Le manifeste expérimental de Pixel Art Atlas référence 1 409 404 sprites 16 × 16, 6 194 sujets et 128 blocs. Ces entrées sont des candidats à examiner par sujet, licence, rôle et vue. L’audio du jeu provient des fichiers embarqués. Un autre manifeste de l’ancienne preview inventorie 772 entrées audio. [Manifeste graphique de la preview protégée](https://playmint-h7gsj9or8-floriandjondo-7216s-projects.vercel.app/assets/full-pixel-atlas/manifest.json) · [Manifeste audio](https://playmint-h7gsj9or8-floriandjondo-7216s-projects.vercel.app/assets/audio-library/manifest.json)
 
-**Proposition de produit à examiner.** Auto choisirait parmi les styles compatibles avec l’univers et le mode. Pixel art et Encre & papier ont un exemple jouable sur Action Quest. Illustration peinte dispose d’un décor d’hiver archivé et Cinéma d’ambiance d’une ville futuriste archivée. Ces deux derniers nécessitent une validation du décor, des acteurs et de leurs animations ensemble. Le sélecteur proposé reste à implémenter. [Archives des décors](https://github.com/PlayMintHQ/playmint/tree/859b42a34d4cccf740a597bc82fc943f797747c8/public/assets/expanded-worlds)
+**Proposition de produit à examiner.** Auto choisirait parmi les styles compatibles avec l’univers et le mode. Pixel art et Encre & papier ont un exemple jouable sur Action Quest. Illustration peinte dispose d’un décor d’hiver archivé et Cinéma d’ambiance d’une ville futuriste archivée. Ces deux derniers nécessitent une validation du décor, des acteurs et de leurs animations ensemble. Le sélecteur de familles reste une proposition. Le créateur d’Action Quest propose désormais trois décors concrets, dont le Diorama boréal. [Archives des décors](https://github.com/PlayMintHQ/playmint/tree/859b42a34d4cccf740a597bc82fc943f797747c8/public/assets/expanded-worlds)
 
 ## Shooter Arena — Relais orbital
 
@@ -44,7 +54,7 @@ Sur le bundle local en mode cache seul, lancer `python3 scripts/test-pickups.py 
 
 ## Comparer le village enneigé et la forêt à l’encre
 
-Sur la prévisualisation de la branche, ouvrir `/#quest=village` ou `/#quest=encre`. Les deux boutons en haut de l’écran habillent la partie en cours. Les quatre plateformes du parcours de référence, les trois patrouilles, la vitesse de marche de 240, le saut de 600 et la gravité de 1500 sont communs. F5 reprend le rendu sélectionné et redémarre la partie. [Captures au même instant de jeu](action-quest-comparaison.webp)
+Sur la prévisualisation de la branche, ouvrir `/#quest=village` ou `/#quest=encre`. Les boutons en haut de l’écran habillent la partie en cours. Les quatre plateformes du parcours de référence, les trois patrouilles, la vitesse de marche de 240, le saut de 600 et la gravité de 1500 sont communs. F5 reprend le rendu sélectionné et redémarre la partie. [Captures au même instant de jeu](action-quest-comparaison.webp)
 
 Le village réutilise le ciel, les montagnes, la neige, le chalet et les sapins du dépôt. La forêt utilise les plans Sunny Land, un papier ivoire et des hachures calculées sur les textures. Les poses du héros et les animations des ennemis gardent leurs dimensions d’origine. Les images sont servies avec le jeu. Aucun appel de génération, aucun identifiant de jeu distant et aucune entrée de cache à préparer.
 

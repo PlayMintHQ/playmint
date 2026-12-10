@@ -981,6 +981,18 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playPlayerAnim(animName) {
+    if (this.player.texture.key === 'quest_boreal_hero') {
+      const current = this.player.anims;
+      if (current.isPlaying && current.currentAnim?.key === 'quest_boreal_swing') return;
+      if (animName === 'jump') {
+        current.stop();
+        const vy = this.player.body.velocity.y;
+        this.player.setFrame(vy < -100 ? 9 : vy > 100 ? 11 : 10);
+      } else {
+        this.player.play(animName === 'run' ? 'quest_boreal_run' : 'quest_boreal_idle', true);
+      }
+      return;
+    }
     if (this.useDynPlayer) {
       if (!this.player || !this.player.anims) return;
       // Generated run cycle when the pipeline delivered a sprite sheet; dedicated jump

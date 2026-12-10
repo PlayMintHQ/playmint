@@ -11,6 +11,10 @@
 import { tileCanvas, bakeStochastic, proceduralGround, hashSeed, samplePalette, paletteOfCenter } from '../assetPipeline/tiling.js';
 import { calmGround, localContrast } from '../assetPipeline/arenaArt.js';
 
+export function hasArenaBackdrop(scene) {
+  return scene.textures.exists('dyn_bg_far');
+}
+
 /** Which ground a game gets. Pure (node-tested); the scene wrapper below does the drawing. */
 export function chooseGroundSource({ dynamic, hasPlate, role, hasFloorTile, killSwitch = false }) {
   if (!dynamic) return 'static';
@@ -48,7 +52,7 @@ function putCanvasTexture(scene, key, rgba, w, h) {
 export function buildArenaGround(scene, width, height) {
   const cfg = scene.gameConfig || {};
   const slots = cfg.assetMeta?.slots || {};
-  const hasPlate = scene.textures.exists('dyn_bg_far');
+  const hasPlate = hasArenaBackdrop(scene);
   const hasFloorTile = scene.textures.exists('dyn_floor');
   const cachedSource = chooseGroundSource({
     dynamic: !!cfg.dynamicAssetUrls,

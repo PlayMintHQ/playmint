@@ -1,12 +1,21 @@
-// Both looks dress the same built-in Action Quest. Only this comparison preloads both sets.
+import { PICKUPS } from './pickups.js';
+
+// Bundled Action Quest looks share collision geometry. Preload them only for a styled quest.
 export const QUEST_LOOKS = {
   village: {
-    label: 'Village enneigé', far: 'quest_village_sky', near: 'quest_village_houses',
+    label: 'Village enneigé', prompt: 'A snow village quest', far: 'quest_village_sky', near: 'quest_village_houses',
     floor: 'winter_ground_1', platform: 'winter_ground_1'
   },
   encre: {
-    label: 'Forêt à l’encre', far: 'quest_ink_paper', near: 'quest_ink_trees',
-    floor: 'quest_ink_ground', platform: 'quest_ink_ledge'
+    label: 'Forêt à l’encre', prompt: 'A woodland quest drawn in ink', far: 'quest_ink_paper', near: 'quest_ink_trees',
+    floor: 'quest_ink_ground', platform: 'quest_ink_ledge',
+    hero: 'quest_ink_hero', run: 'quest_ink_run', enemyAnim: 'quest_ink_fox_run'
+  },
+  boreal: {
+    label: 'Diorama boréal', prompt: 'A winter quest under the northern lights',
+    far: 'quest_boreal_sky', near: 'quest_boreal_pines',
+    floor: 'quest_boreal_floor', platform: 'quest_boreal_platform',
+    hero: 'quest_boreal_hero', run: 'quest_boreal_run', enemyAnim: 'quest_boreal_patrol'
   }
 };
 
@@ -32,9 +41,17 @@ export function preloadQuestLooks(scene) {
   for (const [key, file] of Object.entries({
     quest_village_sky: 'village-sky', quest_village_houses: 'village-houses',
     quest_ink_paper: 'ink-paper', quest_ink_trees: 'ink-trees',
-    quest_ink_ground: 'ink-ground', quest_ink_ledge: 'ink-ledge'
+    quest_ink_ground: 'ink-ground', quest_ink_ledge: 'ink-ledge',
+    quest_boreal_floor: 'boreal-floor', quest_boreal_platform: 'boreal-platform'
   })) {
     if (!scene.textures.exists(key)) scene.load.image(key, base + file + '.png');
+  }
+  if (!scene.textures.exists('quest_boreal_hero')) {
+    scene.load.spritesheet('quest_boreal_pickups', base + 'boreal-pickups.png', { frameWidth: 32, frameHeight: 32 });
+    scene.load.image('quest_boreal_sky', base + 'boreal-sky.webp');
+    scene.load.image('quest_boreal_pines', base + 'boreal-pines.webp');
+    scene.load.spritesheet('quest_boreal_hero', base + 'boreal-player.png', { frameWidth: 64, frameHeight: 48 });
+    scene.load.spritesheet('quest_boreal_enemy', base + 'boreal-enemy.png', { frameWidth: 51, frameHeight: 45 });
   }
   if (!scene.textures.exists('quest_ink_hero')) {
     scene.load.spritesheet('quest_ink_hero', base + 'ink-hero.png', { frameWidth: 32, frameHeight: 48 });
@@ -46,11 +63,21 @@ export function questTheme(base, look) {
   return {
     ...base, playerType: 'dude', floorTexture: look.floor, platformTexture: look.platform,
     backgroundLayers: [{ key: look.far, speed: 0.02, keepCovered: true }, { key: look.near, speed: 0.10, keepCovered: true }],
-    enemyAnim: look === QUEST_LOOKS.encre ? 'quest_ink_fox_run' : base.enemyAnim
+    pickupTexture: look === QUEST_LOOKS.boreal ? 'quest_boreal_pickups' : 'run-pickups',
+    enemyAnim: look.enemyAnim || base.enemyAnim
   };
 }
 
 export function createQuestAnimations(scene) {
+  for (const [key, sheet, start, end, frameRate, repeat] of [
+    ['quest_boreal_idle', 'quest_boreal_hero', 6, 8, 4, -1],
+    ['quest_boreal_run', 'quest_boreal_hero', 0, 5, 12, -1],
+    ['quest_boreal_swing', 'quest_boreal_hero', 12, 15, 16, 0],
+    ['quest_boreal_patrol', 'quest_boreal_enemy', 0, 5, 8, -1]
+  ]) {
+    if (!scene.anims.exists(key)) scene.anims.create({ key, frameRate, repeat,
+      frames: scene.anims.generateFrameNumbers(sheet, { start, end }) });
+  }
   if (!scene.anims.exists('quest_ink_run')) {
     scene.anims.create({ key: 'quest_ink_run', frameRate: 10, repeat: -1,
       frames: scene.anims.generateFrameNumbers('quest_ink_hero', { start: 5, end: 8 }) });
@@ -62,15 +89,20 @@ export function createQuestAnimations(scene) {
 }
 
 export function setQuestActors(scene, look) {
-  const ink = look === QUEST_LOOKS.encre;
   const hero = scene.player;
   const progress = hero.anims.getProgress();
-  const running = hero.anims.isPlaying;
-  const frame = Number.isInteger(hero.frame.name) ? hero.frame.name : 5;
+  const running = hero.anims.isPlaying && ['run', 'quest_ink_run', 'quest_boreal_run'].includes(hero.anims.currentAnim?.key);
   hero.anims.stop();
-  hero.setTexture(ink ? 'quest_ink_hero' : 'dude', frame);
-  if (running) hero.play(ink ? 'quest_ink_run' : 'run').anims.setProgress(progress);
-  for (const enemy of scene.gameModeManager.activeMode.enemies.getChildren()) {
+  hero.setTexture(look.hero || 'dude', look === QUEST_LOOKS.boreal ? 6 : 4);
+  // A wider transparent frame accommodates the sword. Keep the same centered body.
+  hero.body.setOffset((hero.width - hero.body.sourceWidth) / 2, hero.body.offset.y);
+  if (running) hero.play(look.run || 'run').anims.setProgress(progress);
+  else if (look === QUEST_LOOKS.boreal) hero.play('quest_boreal_idle');
+  const mode = scene.gameModeManager.activeMode;
+  for (const item of mode.collectibles.getChildren()) {
+    if (item.pickupType) item.setTexture(scene.activeTheme.pickupTexture, PICKUPS[item.pickupType].frame);
+  }
+  for (const enemy of mode.enemies.getChildren()) {
     const stride = enemy.anims.getProgress();
     enemy.play(scene.activeTheme.enemyAnim, true).anims.setProgress(stride);
   }
