@@ -214,7 +214,10 @@ export function previewQuickEdit(config, instruction) {
     const foe=enemy || config.quickEnemy || b.enemy;
     const item=roles.collectible || b.collectible;
     const actor=player || config.quickPlayer || b.player;
-    const prompt=availableWorlds[b.environment]+' play as '+actor+' with '+foe+' and '+item+(b.atmosphere==='night'?' at night':'');
+    const castName=id=>id.replaceAll('-',' ');
+    const components=[item,...(b.scenery || []),...(b.exit?[b.exit]:[])];
+    if(b.terrainOverride)components.push(b.terrainOverride.world+' '+b.terrainOverride.slot);
+    const prompt=availableWorlds[b.environment]+' play as '+castName(actor)+' with '+castName(foe)+' and '+components.join(' and ')+(b.atmosphere==='night'?' at night':'');
     const proposed=interpretArt(prompt,config.gameType);
     if(proposed.missing.length)return {error:'Missing compatible art: '+proposed.missing.map(m=>m.subject).join(', ')+'.'};
     world=prompt;

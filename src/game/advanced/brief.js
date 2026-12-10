@@ -38,7 +38,7 @@ const modes = {
   shooter: {view:'top', layers:['background_far'], terrain:['cover']}
 };
 // Only framing words and engine mechanics with their own parser are removable.
-const grammar = /\b(?:a|an|the|of|and|in|on|with|as|at|through|my|create|make|game|worlds?|explores?|exploring|crosses|crossing|fights?|fighting|against|collects?|traverse|affronte|combattre|contre|ramasse|un|une|le|la|les|des|de|du|d|l|en|sur|dans|avec|et|au|aux|monde[s]?|jeu|hero|heroes|heros|player|joueur|enemies|enemy|ennemi[s]?|encounter|collect|collecter|ramasser|collecting|play|jouer|action quest|shooter arena|runner|platformer|levels?|niveaux?|hearts?|coeurs?|finite|endless|fast|slow|rapide|lent|two|three|one|deux|trois|\d+)\b/g;
+const grammar = /\b(?:a|an|the|of|and|in|on|with|as|at|through|my|create|make|game|worlds?|explores?|exploring|crosses|crossing|fights?|fighting|against|collects?|traverse|affronte|combattre|contre|ramasse|un|une|le|la|les|des|de|du|d|l|en|sur|dans|avec|et|au|aux|monde[s]?|jeu|hero|heroes|heros|player|joueur|enemies|enemy|ennemi[s]?|encounter|collect|collecter|ramasser|incarner|incarne|comme|collecting|play|jouer|action quest|shooter arena|runner|platformer|levels?|niveaux?|hearts?|coeurs?|finite|endless|fast|slow|rapide|lent|two|three|one|deux|trois|\d+)\b/g;
 function extract(text, terms) {
   return Object.entries(terms).filter(([,pattern]) => text.search(pattern) >= 0).map(([key]) => key);
 }
@@ -60,6 +60,8 @@ export function interpretArt(prompt, mode) {
   const creatures = cast.filter(x => Object.hasOwn(enemyTerms,x) || x==='drone' || x==='tank');
   const night = /\b(night|nighttime|nuit|nocturne)\b/g;
   const missing = [];
+  if(source.scenery.length && format.view!=='side')missing.push({role:'scenery',subject:'pine trees from above'});
+  if(source.exitConflict || source.exit && mode!=='platformer')missing.push({role:'exit',subject:'requested exit for '+mode});
   if(source.conflict || source.terrain && (format.view==='top' || world==='rooftop'))
     missing.push({role:'terrain',subject:'incompatible terrain request for this view'});
   if(sourceSettings[world] && !sourceSettings[world].modes.includes(mode))
@@ -69,7 +71,9 @@ export function interpretArt(prompt, mode) {
   const playerCue=/\b(?:play as|jouer|hero|heros|player|joueur)\s+(?:(?:an?|un|une)\s+)?([a-z]+)/.exec(text)?.[1];
   const beforeHero=/\b([a-z]+)\s+(?:hero|heros|player|joueur)\b/.exec(text)?.[1];
   const roleWords=[playerCue,beforeHero].filter(Boolean).join(' ');
-  const controlled=(Object.hasOwn(actorTerms,explicit.player)?explicit.player:null) || extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
+  const castAs=Object.entries(actorTerms).find(([,pattern])=>
+    new RegExp('\\b(?:play as|jouer comme|incarner|incarne) (?:a |an |un |une |le |la )?(?:'+pattern.source+')').test(castText))?.[0];
+  const controlled=castAs || (Object.hasOwn(actorTerms,explicit.player)?explicit.player:null) || extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
   const opponentName=/\b(?:enemy|enemies|ennemi[s]?)\s+([a-z]+)|\b([a-z]+)\s+(?:enemy|enemies|ennemi[s]?)\b/.exec(text);
   const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actorTerms)[0];
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
@@ -113,6 +117,7 @@ export function interpretArt(prompt, mode) {
   if(format.view==='top' && [player,enemy].some(id=>id==='skeletal-mage'||id==='skeletal-rogue'))
     missing.push({role:'actor',subject:'skeletal mage and rogue are available in side view'});
   return {version:1, prompt, mode, view:format.view, environment:world, player, enemy,
+    ...(source.scenery.length?{scenery:source.scenery}:{}),...(source.exit?{exit:source.exit}:{}),
     terrain:format.terrain,...(source.terrain?{terrainOverride:source.terrain}:{}), layers:format.layers, obstacle:mode==='runner'?enemy:world+'-obstacle',
     collectible:items[0] || 'coin', animations:['idle','run','walk','attack','jump','hurt'],
     atmosphere:text.search(night)>=0?'night':'ambient', missing};

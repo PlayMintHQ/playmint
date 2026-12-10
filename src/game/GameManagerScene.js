@@ -1,3 +1,4 @@
+import {addComposedScenery} from './assetPipeline/modularPromptWorld.js';
 import {preloadBossMotion} from './bosses/motion.js';
 import {preloadActorEdits,applyPlayerEdit,applyEnemyEdit,alignEditedFacing} from './advanced/actorEdits.js';
 import { usesRooftopArt } from './advanced/rooftop.js';
@@ -975,6 +976,9 @@ export default class GameManagerScene extends Phaser.Scene {
       sprite.__scrollSpeed = layer.speed || 0.1;
       this.bgLayers.push(sprite);
     });
+    const scenery=this.gameConfig.assetMeta?.advancedWorld?.brief?.scenery;
+    if(scenery?.length)this.bgLayers.push(addComposedScenery(this,scenery));
+
   }
 
   handleResize(gameSize) {

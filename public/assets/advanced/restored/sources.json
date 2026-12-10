@@ -1269,6 +1269,34 @@
         "KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Rogue.glb",
         "KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Crossbow.gltf"
       ]
+    },
+    "pine-tree": {
+      "upstream": "public/assets/catalog-style/kitbitz-tree.webp",
+      "member": "kitbitz-tree.webp",
+      "sha256": "1eca75913ca8dcd502d7050a78aba565ccc17b5f9544e16fd4eac745870f0b0b",
+      "sources": [
+        "Kitbitz / Nature Kit / Pine detailed 06.png, per catalog-style/README.txt"
+      ]
+    },
+    "stone-gate": {
+      "upstream": "public/assets/source-detail-library/illustrated.json",
+      "member": "4dac31d4f7d6c41e-illustrated-side-gate",
+      "sha256": "4dac31d4f7d6c41e94f7d6341c7e330e30641cb0dba109f9dff9992268b04fc3",
+      "sources": [
+        "Partie 1.zip",
+        "dungeon-kit/Gate 1@2x.png",
+        "80044a56e99291d30612eecd0570eaff2aab503eb5f76f4da414adf5473ad14d"
+      ]
+    },
+    "airlock": {
+      "upstream": "public/assets/source-detail-library/cinematic.json",
+      "member": "060dd93fbcd51bcf-cinematic-side-gate",
+      "sha256": "060dd93fbcd51bcfa2a81b5bea0fbf71172f165f017b6fa68007f5da4be7db87",
+      "sources": [
+        "Partie 3.zip",
+        "space-kit/SpaceDoorFrame1-Metal-V-M-Slate100@2x.png",
+        "81844da084e4bf6e3280498ac60beeb0b8e92362902af204d0e8d6a784bf32d1"
+      ]
     }
   }
 }

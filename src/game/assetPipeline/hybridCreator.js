@@ -8,6 +8,7 @@ import {assertOpenCreationResult} from './openPromptPolicy.js';
 export function hybridCacheKey(brief){
   const key=['advanced-world-v2',brief.mode,brief.environment,brief.player,brief.enemy,brief.collectible,brief.atmosphere];
   if(brief.terrainOverride)key.push(brief.terrainOverride.slot,brief.terrainOverride.world);
+  if(brief.scenery?.length || brief.exit)key.push({scenery:brief.scenery || [],exit:brief.exit || null});
   return JSON.stringify(key);
 }
 export async function generateHybridCreator(config,prompt,{onProgress,cancelToken,restoreExact,save}){

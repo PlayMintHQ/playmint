@@ -1,5 +1,5 @@
 """Generate new prompts through the guest creator, including a partial cache hit and an exact repeat."""
-import argparse,json,time
+import argparse,json
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
@@ -7,14 +7,15 @@ from playwright.sync_api import sync_playwright
 parser=argparse.ArgumentParser()
 parser.add_argument('--url',required=True)
 parser.add_argument('--out',required=True,type=Path)
+parser.add_argument('--mode',choices=['platformer','runner','shooter'])
 args=parser.parse_args()
 args.out.mkdir(parents=True,exist_ok=True)
 origin=args.url.rstrip('/')
 labels={'platformer':'Action Quest','runner':'Runner','shooter':'Shooter Arena'}
 cases=[
- ('platformer','A knight explores verdant ruins with icy platforms and skeletal mages at night','ruins','knight-side','skeletal-mage-side','ice-ledge'),
- ('platformer','A knight explores verdant ruins with lava platforms and skeletal mages at night','ruins','knight-side','skeletal-mage-side','lava-ledge'),
- ('platformer','A knight explores verdant ruins with icy platforms and skeletal mages at night','ruins','knight-side','skeletal-mage-side','ice-ledge'),
+ ('platformer','A knight explores verdant ruins with icy platforms, pine trees, a stone gate and skeletal mages at night','ruins','knight-side','skeletal-mage-side','ice-ledge'),
+ ('platformer','A knight explores verdant ruins with lava platforms, pine trees, a stone gate and skeletal mages at night','ruins','knight-side','skeletal-mage-side','lava-ledge'),
+ ('platformer','A knight explores verdant ruins with icy platforms, pine trees, a stone gate and skeletal mages at night','ruins','knight-side','skeletal-mage-side','ice-ledge'),
  ('runner','Un astronaute traverse une ville futuriste avec des ninjas et des cristaux','neoncity','astronaut-side','ninja-side','neoncity-platform'),
  ('shooter','Ruines antiques avec des robots et des cristaux','ruins','ranger-top','robot-top','ruins-cover'),
  ('platformer','A knight in a dungeon with skeletal rogues and crystals','dungeon','knight-side','skeletal-rogue-side','dungeon-platform'),
@@ -33,13 +34,14 @@ with sync_playwright() as pw:
         page=ctx.new_page()
         page.on('pageerror',lambda e: errors.append(str(e)))
         def create(mode,prompt):
-            page.goto(origin+'/create')
+            page.goto(origin+'/create?profile=advanced')
             mode_btn=page.locator('.mode-bubble.playable').filter(has_text=labels[mode]).first
             if mode_btn.get_attribute('aria-pressed')!='true':mode_btn.click()
-            page.locator('.pm-visual-profile').filter(has_text='Advanced').click()
+            assert page.locator('.pm-visual-profile').filter(has_text='Advanced').get_attribute('aria-pressed')=='true'
             page.locator('textarea,input[placeholder]').filter(visible=True).first.fill(prompt)
             page.get_by_role('button',name='Generate',exact=True).click()
         for i,(mode,prompt,world,hero,enemy,terrain) in enumerate(cases):
+            if args.mode and args.mode!=mode:continue
             create(mode,prompt)
             try:
                 page.wait_for_function("""()=>{const sc=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
@@ -54,6 +56,14 @@ with sync_playwright() as pw:
                 ms:a.run.elapsedMs,quick:g.quickStartWorld,player:s.player.texture.key}}""")
             assert (row['mode'],row['prompt'],row['world'],row['slots']['player'],row['slots']['enemy'])==(mode,prompt,world,hero,enemy),row
             assert row['slots'].get('platform',row['slots'].get('cover'))==terrain and row['quick'] is None and not row['calls'] and not row['usd'] and row['player']=='dyn_player',row
+            if i<3:
+                assert row['slots']['exit_exit']=='stone-gate' and row['slots']['scenery_pine_tree']=='pine-tree',row
+                assert page.evaluate("s.bgLayers.some(l=>l.list?.some(o=>o.texture?.key==='scenery_pine_tree'))")
+                if i==0:
+                    page.evaluate("()=>{const m=s.gameModeManager.activeMode;for(const e of [...m.enemies.getChildren()])while(e.active && e.health>0)m.damageEnemy(e)}")
+                    page.wait_for_function("s.gameModeManager.activeMode.exitMarker?.list.some(o=>o.texture?.key==='exit_exit')")
+            if mode=='shooter':
+                assert page.evaluate("s.arenaFloor.displayTexture?.key==='dyn_bg_far' && s.arenaFloor.type==='TileSprite' && s.gameModeManager.activeMode.cover.getChildren().every(o=>o.texture.key==='dyn_cover')")
             if i==1:assert row['route']=='library' and row['sources']['cache']>=6,row
             if i==2:assert row['route']=='exact',row
             if i in (0,3,4,5):page.screenshot(path=str(args.out/(world+'-'+mode+'.jpg')),quality=84)

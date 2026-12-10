@@ -69,5 +69,11 @@ export function createLevelMarker(scene, x, floorY, kind) {
     fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: '13px', color: '#fff8ed',
     backgroundColor: '#171120', padding: { x: 6, y: 4 },
   }).setOrigin(0.5);
-  return scene.add.container(x, floorY, [graphics, label]).setDepth(-0.25).setName(`${kind}-${theme}-marker`);
+  let artwork=graphics;
+  if(!entrance && scene.gameConfig.assetMeta?.advancedWorld?.brief?.exit && scene.textures.exists('exit_exit')){
+    const source=scene.add.image(0,0,'exit_exit').setOrigin(.5,1);
+    source.setScale(Math.min(112/source.width,105/source.height));
+    graphics.destroy();artwork=source;
+  }
+  return scene.add.container(x, floorY, [artwork, label]).setDepth(-0.25).setName(`${kind}-${theme}-marker`);
 }

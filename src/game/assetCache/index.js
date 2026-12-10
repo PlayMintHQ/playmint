@@ -774,7 +774,8 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
             const preloadedImages = await rehydrateEntry(entry,cancelToken);
             assertMotion(config,preloadedImages,entry.assetMeta);
             const slots = Object.fromEntries(Object.entries(entry.assetMeta.slots).map(([name,meta])=>[name,{...meta,source:'cache'}]));
-            const assetMeta = {...entry.assetMeta,slots,cost:zeroCost(),advancedWorld:{...entry.assetMeta.advancedWorld,brief,
+            const assetMeta = {...entry.assetMeta,slots,cost:zeroCost(),
+              assetPlan:{route:'exact-cache',required:Object.keys(slots),resolved:Object.keys(slots).length,missing:[],imageCalls:0},advancedWorld:{...entry.assetMeta.advancedWorld,brief,
               sources:{cache:Object.keys(slots).length,library:0,'in-flight':0}},
               run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
             backend.touch(entry.id);

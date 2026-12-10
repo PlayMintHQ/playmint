@@ -9,7 +9,7 @@ const sources=Object.entries(records).filter(([,r])=>r.sourcePack && r.slot!=='a
   width:r.width,height:r.height,themes:[r.sourcePack],url:'/assets/advanced/'+r.file,
   label:r.sourcePack+' '+r.slot,tags:[r.sourcePack,r.slot],
   license:{id:r.license,commercialUse:r.license==='CC0-1.0',redistribution:true,reviewed:true},
-  quality:{approved:true}
+  quality:{approved:r.qualification==='unified-preview'}
 }));
 const catalogBySubject=new Map();
 for(const r of sources){
@@ -23,10 +23,10 @@ export function sourceComponent(subject,role,view){
   return planCatalogReuse(candidates,[request]).resolved[0]?.assetId;
 }
 export const sourceSettings={
-  ruins:{label:'Verdant ruins',theme:'medieval',ground:'ruins',enemy:'skeleton',terrain:'ruins',modes:['runner','platformer','shooter']},
-  dungeon:{label:'Dungeon',theme:'lava',enemy:'skeleton',terrain:'dungeon',modes:['runner','platformer']},
-  neoncity:{label:'Neon city',theme:'city',enemy:'robot',terrain:'neoncity',modes:['runner','platformer']},
-  frostwood:{label:'Snowy forest',theme:'ice',enemy:'spider',terrain:'ice',modes:['runner','platformer']},
+  ruins:{label:'Verdant ruins',theme:'medieval',enemy:'skeleton',modes:['runner','platformer','shooter']},
+  dungeon:{label:'Dungeon',theme:'lava',enemy:'skeleton',modes:['runner','platformer']},
+  neoncity:{label:'Neon city',theme:'city',enemy:'robot',modes:['runner','platformer']},
+  frostwood:{label:'Snowy forest',theme:'ice',enemy:'spider',modes:['runner','platformer']},
 };
 export const worldTheme=world=>sourceSettings[world]?.theme || world;
 export const sourceWorldTerms={
@@ -47,9 +47,14 @@ export function sourceRequest(text){
     terrain=choice;return ' ';
   });
   const settings=[];
-  let remainder=withoutTerrain;
+  const scenery=[];
+  let exit=null,exitConflict=false;
+  let remainder=withoutTerrain.replace(/\b(?:pine trees?|pins|sapins)\b/g,()=>{if(!scenery.includes('pine tree'))scenery.push('pine tree');return ' ';});
+  for(const [id,pattern] of [['stone gate',/\b(?:stone gate|porte de pierre)\b/g],['space airlock',/\b(?:space airlock|airlock|sas spatial)\b/g]]){
+    remainder=remainder.replace(pattern,()=>{if(exit && exit!==id)exitConflict=true;exit=id;return ' ';});
+  }
   for(const [id,pattern] of Object.entries(sourceWorldTerms)){
     remainder=remainder.replace(pattern,()=>{settings.push(id);return ' ';});
   }
-  return {settings:[...new Set(settings)],remainder,terrain,conflict};
+  return {settings:[...new Set(settings)],remainder,terrain,conflict,scenery,exit,exitConflict};
 }

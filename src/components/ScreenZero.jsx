@@ -150,7 +150,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   };
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [visualProfile, setVisualProfile] = useState(() => isOverlay && currentConfig?.visualProfile === "advanced" ? "advanced" : "standard");
+  const [visualProfile, setVisualProfile] = useState(() => (isOverlay ? currentConfig?.visualProfile === "advanced" : offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced") ? "advanced" : "standard");
   const [campaignLevels,setCampaignLevels]=useState("");
   const [runnerFormat,setRunnerFormat]=useState("");
   const [bossChoice,setBossChoice]=useState("");

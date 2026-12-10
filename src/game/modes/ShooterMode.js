@@ -268,7 +268,8 @@ export default class ShooterMode extends BaseMode {
     });
     if (!placements.length) return;
     const rooftop = usesRooftopArt(cfg);
-    const slab = rooftop ? null : this.makeCoverSlab();
+    const nativeCover=cfg.assetMeta?.slots?.cover?.sourcePack && scene.textures.exists('dyn_cover');
+    const slab = nativeCover?'dyn_cover':rooftop?null:this.makeCoverSlab();
     this.cover = scene.physics.add.staticGroup();
     for (const [index,p] of placements.entries()) {
       const key = rooftop ? (index % 3 === 1 ? 'dyn_obstacle' : 'dyn_cover') : slab;

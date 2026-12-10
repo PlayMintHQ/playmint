@@ -35,5 +35,9 @@ export function planLibraryFirst(brief,advanced){
     slots[slot]=sourceSettings[material]?sourceComponent(material,slot,'side'):material+'-'+(slot==='platform'?'ledge':'floor');
     if(!slots[slot])throw Error('Missing compatible '+material+' '+slot);
   }
+  if(side){
+    for(const subject of brief.scenery || [])slots['scenery_'+subject.replaceAll(' ','_')]=sourceComponent(subject,'scenery','side');
+    if(brief.exit)slots.exit_exit=sourceComponent(brief.exit,'exit','side');
+  }
   return slots;
 }

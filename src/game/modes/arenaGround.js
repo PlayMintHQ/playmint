@@ -66,7 +66,11 @@ export function buildArenaGround(scene, width, height) {
 
   try {
     const libraryPlate = cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena','ice-arena','lava-arena','sahel-arena'].includes(slots.background_far?.id);
-    if (source === 'plate' && (usesRooftopArt(cfg) || libraryPlate)) {
+    if(source==='plate' && slots.background_far?.sourcePack && slots.background_far?.id.endsWith('-arena_floor')){
+      const texture=scene.textures.get('dyn_bg_far').getSourceImage();
+      palette=paletteOfCenter(texture) || DEFAULT_PALETTE;
+      image=scene.add.tileSprite(0,0,width,height,'dyn_bg_far').setOrigin(0).setDepth(-1);
+    } else if (source === 'plate' && (usesRooftopArt(cfg) || libraryPlate)) {
       // The offline plates contain only walkable material and flush markings.
       // Sample 64px for the cover palette and reuse the GPU texture at every stage.
       const src=scene.textures.get('dyn_bg_far').getSourceImage();
