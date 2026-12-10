@@ -451,7 +451,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         if (!res.staticBoot) recordQuickStartPick(qs.view, pick.world.id);
         return res;
       }
-      setTerminalLogs(prev => [...prev, `[CACHE] "${pick.world.label}" could not be loaded — picking another world.`]);
+      // Capture the label now. React can apply the log update after the last pick is exhausted.
+      assetProgressHandler(`[CACHE] "${pick.world.label}" could not be loaded.`);
       pick = pickQuickStartWorld(qs.view, { cachedIds: qs.cachedIds, canSpend: false, recent: [...readRecent(qs.view), ...tried] });
       if (pick && tried.has(pick.world.id)) pick = null;
     }
