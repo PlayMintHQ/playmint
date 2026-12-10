@@ -224,6 +224,54 @@
     "height": 576,
     "width": 1024
   },
+  "japan-arena": {
+    "file": "japan-arena.webp",
+    "hash": "0a8be865942fced90567d119548469acaa51826e1149690c957f401a98460623",
+    "height": 512,
+    "width": 512
+  },
+  "japan-cover": {
+    "file": "japan-cover.webp",
+    "hash": "ee564c96a4202f87f438eb22a2bf461357d56060d399829694c04a7eae8c75ca",
+    "height": 64,
+    "width": 64
+  },
+  "japan-floor": {
+    "file": "japan-floor.webp",
+    "hash": "158738c46f456c400ea7377f6fb2f2a96d3d17c1bebcc177f197936fd1dc1485",
+    "height": 64,
+    "width": 128
+  },
+  "japan-ledge": {
+    "file": "japan-ledge.webp",
+    "hash": "215239fe4d7b46516dfd5748b4d132ee1be739e07787db0a22833d5226a93170",
+    "height": 32,
+    "width": 128
+  },
+  "japan-mid": {
+    "file": "japan-mid.webp",
+    "hash": "14ece1cfa369cfbe30826ec109c1709840ce45c3b625b84c406f7c9f645190a5",
+    "height": 248,
+    "width": 768
+  },
+  "japan-near": {
+    "file": "japan-near.webp",
+    "hash": "5de5185ad921d52bc97d5e76dff502b3c1a04e313be81eddc6eb7aab09d103ed",
+    "height": 200,
+    "width": 768
+  },
+  "japan-obstacle": {
+    "file": "japan-obstacle.webp",
+    "hash": "e638e9086be9b0f29aa8708e27baec2d9d519fe280243da3135d98434629b70e",
+    "height": 56,
+    "width": 48
+  },
+  "japan-sky": {
+    "file": "japan-sky.webp",
+    "hash": "ffdfd57b3821df839537d308b2fb2cb171f8c317d476a5b1fa3e1520c45ea96a",
+    "height": 576,
+    "width": 1024
+  },
   "kilnbeast-side": {
     "file": "kilnbeast-side.png",
     "hash": "96d90b8e88385e3aee16ee1dbefbdaf745e65bfdbe69a35451505e86499c866d",
@@ -384,6 +432,18 @@
     "sourcePack": "neoncity",
     "view": "side",
     "width": 768
+  },
+  "ninja-rival-side": {
+    "file": "ninja-rival-side.webp",
+    "hash": "a2f3fabdf2e55b6514bf857e4bb0109ba807cca6c8bfc2a5ed9b131cce355914",
+    "height": 192,
+    "width": 288
+  },
+  "ninja-rival-top": {
+    "file": "ninja-rival-top.webp",
+    "hash": "382d924ce17c9dcdba347d35b97346a8f6968ad7b0ccd8233bd89b6acb2a06f2",
+    "height": 192,
+    "width": 288
   },
   "ninja-side": {
     "file": "ninja-side.png",
