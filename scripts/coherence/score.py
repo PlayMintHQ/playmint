@@ -10,7 +10,8 @@ def grade(c,r):
         if species:=expected.get(k):
             view='top' if c['mode']=='shooter' else 'side'
             world=checks['world']
-            if species=='robot' and world=='rooftop':sheet='rooftop-player' if k=='player' else 'rooftop-robot'
+            if species in ('drone','tank') and world=='rooftop':sheet='rooftop-'+species
+            elif species=='robot' and world=='rooftop':sheet='rooftop-player' if k=='player' else 'rooftop-robot'
             elif species=='robot' and world in ('forest','ice','lava','space','sahel'):sheet=f'robot-{world}-{view}'
             else:sheet=('cyborg-scout' if species=='cyborg' and k=='player' else species)+'-'+view
             checks[k+'Sheet']=sheet

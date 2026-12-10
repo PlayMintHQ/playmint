@@ -8,8 +8,11 @@ from score import grade
 
 parser=argparse.ArgumentParser()
 parser.add_argument('out',type=Path)
+parser.add_argument('--open-worlds',action='store_true')
 parser.add_argument('--url',default='http://127.0.0.1:4262')
 args=parser.parse_args()
+if args.open_worlds:
+    from open_worlds import cases
 assert urlparse(args.url).hostname in ('localhost','127.0.0.1')
 labels={'platformer':'Action Quest','runner':'Runner','shooter':'Shooter Arena'}
 observe="""()=>{const sc=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
@@ -72,7 +75,7 @@ with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chrom
             issue=grade(c,result)
         except Exception as e:
             result=dict(state='error',reason=str(e)[:250]);issue=result['reason']
-        if not c['reserve'] or c['kind']=='create':
+        if c['ui']:
             page.screenshot(path=str(args.out/(c['id']+'.jpg')),quality=72,timeout=12000)
         stream.write(json.dumps(dict(id=c['id'],state=result['state'],issue=issue,reason=result.get('reason','')),ensure_ascii=False)+'\n')
         stream.flush();ctx.close()
