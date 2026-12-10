@@ -50,17 +50,18 @@ def desktop(browser, origin, folder, baseline=False):
     if not baseline:
         assert page.evaluate("s.arenaGroundSource === 'orbital-deck' && s.player.texture.key==='arena-pilot'")
         assert page.evaluate("m.enemies.getChildren().map(e=>e.arenaRole)") == ["drone","tank","sentinel"]
-        page.evaluate("s.scene.resume()")
+        # Isolate the boss before resuming the clock: waiting for keyboard or animation
+        # events on a slower machine otherwise gives the drone time to reach the player.
+        page.evaluate("""() => {window.regulars=m.enemies.getChildren().slice(0,2);
+          regulars.forEach(e=>e.disableBody(true,true)); window.boss=m.sentinel.fighter;
+          atRange(boss,380,0); s.scene.resume();}""")
         page.keyboard.down("ArrowDown")
         page.wait_for_function("s.player.anims.currentAnim?.key==='arena-pilot-move'")
         page.keyboard.up("ArrowDown")
         page.wait_for_function("s.player.anims.currentAnim?.key==='arena-pilot-idle'")
-        # Isolate the Sentinel for its timed attacks. The other two real units return for the victory check.
-        page.evaluate("""() => {window.regulars=m.enemies.getChildren().slice(0,2);
-          regulars.forEach(e=>e.disableBody(true,true)); window.boss=m.sentinel.fighter; atRange(boss,108,0);
-        }""")
+        page.evaluate("atRange(boss,108,0)")
         page.wait_for_function("m.sentinel.phase==='charge'")
-        observed=page.evaluate("({shots:m.projectiles.getLength(),hearts:m.pickups.hearts,position:[s.player.x,s.player.y],phase:m.sentinel.phase})")
+        observed=page.evaluate("({shots:m.projectiles.getLength(),hearts:m.pickups.hearts,phase:m.sentinel.phase})")
         assert observed['shots']==0 and observed['hearts']==3,observed
         if folder: page.screenshot(path=str(folder / "charge.png"))
         page.wait_for_function("m.pickups.hearts===2")
