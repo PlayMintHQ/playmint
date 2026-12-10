@@ -1,5 +1,5 @@
 import {offlineArtPreview} from './game/advanced/environment.js';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
 import HudHeader from './components/HudHeader';
@@ -197,6 +197,17 @@ function App() {
   const [gameOverData, setGameOverData] = useState(null);
   const [gameKey, setGameKey] = useState(0);
   const [activeError, setActiveError] = useState(null);
+  const [bootError, setBootError] = useState(null);
+  const handleBootError = useCallback((error) => {
+    console.error('[Game boot]', error);
+    metrics.cancelRun();
+    setIsTransitioning(false);
+    setHasStarted(false);
+    setIsGameOver(false);
+    setIsPromptOpen(false);
+    setBootError('Your browser could not start the game display. You can try again.');
+    navigate('/create', { replace: true });
+  }, []);
   // Run ids whose "built-in world" notice was dismissed (or timed out).
   const [dismissedNotice, setDismissedNotice] = useState(null);
   const [captureMode, setCaptureMode] = useState(readCaptureMode);
@@ -1537,7 +1548,7 @@ function App() {
             <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
               {offlineArtPreview && liveParams.advancedLibraryRevision===2 && !liveParams.preloadedImages
                 ? <p role="status">Loading world artwork…</p>
-                : <GameComponent key={gameKey} isFullscreen={isFullscreen} />}
+                : <GameComponent key={gameKey} isFullscreen={isFullscreen} onBootError={handleBootError} />}
             </div>
           </div>
 
@@ -1723,7 +1734,13 @@ function App() {
         <ScreenZero
           onMyGames={handleGoMyGames}
           currentConfig={liveParams}
+          bootError={bootError}
+          onCancelBoot={() => {
+            metrics.cancelRun();
+            setIsTransitioning(false);
+          }}
           onStartTransition={(config) => {
+            setBootError(null);
             setGameKey(k => k + 1);
             setIsTransitioning(true);
             setLiveParams(withNewGame(config));

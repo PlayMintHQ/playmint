@@ -142,7 +142,7 @@ const WORLDS = [
   }
 ];
 
-const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompleteTransition, currentConfig, onMyGames }) => {
+const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError, onCancelBoot, onStartTransition, onCompleteTransition, currentConfig, onMyGames }) => {
   const modeKeyMap = {
     runner: 'standard',
     platformer: 'action_quest',
@@ -164,6 +164,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   });
 
   useEffect(() => {
+    if (isGenerating) return; // A pending Quick Start must not replace the input with its random prompt.
     if (currentConfig?.sourcePrompt && !prompt) {
       setPrompt(currentConfig.sourcePrompt);
     }
@@ -243,7 +244,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   const [keyInput, setKeyInput] = useState('');
   const [isEditingKey, setIsEditingKey] = useState(false);
   const formRef = useRef(null);
-  const [phaserLoaded, setPhaserLoaded] = useState(false);
+  const [firstFrameReady, setFirstFrameReady] = useState(false);
   // { reason, config, retry, boot, themeKey } while the user chooses what to do after a failed run.
   const [fallbackChoice, setFallbackChoice] = useState(null);
   const { status: authStatus, openSignIn } = useAuth();
@@ -265,19 +266,20 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       const key = e.detail?.key;
       setTerminalLogs(prev => [...prev, `[Asset Loader] Loaded asset texture: ${key}...`]);
     };
-    const handleLoadComplete = () => {
-      setTerminalLogs(prev => [...prev, `[ENGINE] WebGL dynamic textures bound successfully.`]);
-      setPhaserLoaded(true);
+    const handleFirstFrame = (event) => {
+      if (!isTransitioning || event.detail?.runId !== currentConfig?.saveRunId) return;
+      setTerminalLogs(prev => [...prev, '[ENGINE] First game frame rendered.']);
+      setFirstFrameReady(true);
     };
     
     window.addEventListener('phaser-file-complete', handleFileComplete);
-    window.addEventListener('phaser-load-complete', handleLoadComplete);
+    window.addEventListener('playmint-first-frame', handleFirstFrame);
     
     return () => {
       window.removeEventListener('phaser-file-complete', handleFileComplete);
-      window.removeEventListener('phaser-load-complete', handleLoadComplete);
+      window.removeEventListener('playmint-first-frame', handleFirstFrame);
     };
-  }, []);
+  }, [isTransitioning, currentConfig?.saveRunId]);
 
   // Two separate timers, one per phase step. They must NOT live in a single effect
   // run: with transitionPhase as a dependency, the 'compiling'→'fading' state change
@@ -285,11 +287,11 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // this full-screen container mounted invisibly over the game, swallowing every click.
   useEffect(() => {
     // Overlay mode drives its own phases in processPrompt/startCompilationSequence:
-    // a phaser-load-complete fired by the game running UNDERNEATH (e.g. a restart)
+    // a first frame rendered by the game running UNDERNEATH (e.g. a restart)
     // must not push the overlay to 'done' mid-generation — 'done' sets
     // pointerEvents:none and would silently swallow the Close button.
     if (isOverlay) return;
-    if (phaserLoaded && transitionPhase === 'compiling') {
+    if (firstFrameReady && transitionPhase === 'compiling') {
       setProgress(100);
       setTerminalLogs(prev => [...prev, '[ENGINE] World gate synchronized! Starting game...']);
 
@@ -305,7 +307,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       }, 1000);
       return () => clearTimeout(doneTimer);
     }
-  }, [phaserLoaded, transitionPhase]);
+  }, [firstFrameReady, transitionPhase]);
 
   useEffect(() => {
     if (transitionPhase !== 'idle') return;
@@ -355,8 +357,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
 
   const handleGenerate = (e) => {
+    e?.preventDefault();
     gameAudio.prepare(e?.nativeEvent);
-    if (e) e.preventDefault();
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
     if (offlineArtPreview && visualProfile === 'advanced' && !selectedMode) {showToast('Choose a game mode.');return;}
@@ -408,8 +410,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setIsGenerating(false);
     setTransitionPhase('idle');
     setProgress(0);
-    setPhaserLoaded(false);
+    setFirstFrameReady(false);
   };
+
+  useEffect(() => {
+    if (bootError) resetToPrompt();
+  }, [bootError]);
 
   // Shared asset-phase progress handler: pipeline liveness ticks carry a pct with
   // null text (skip the log), and the bar must never move backwards mid-compile
@@ -471,7 +477,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       });
       setIsGenerating(true);
       setTransitionPhase('compiling');
-      setPhaserLoaded(false);
+      setFirstFrameReady(false);
       setTerminalLogs([
         `[PROMPT] Input -> ${promptText ? `"${String(promptText).substring(0, 32)}"` : 'Quick Start Preset'}`,
         `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`
@@ -516,7 +522,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     });
     setIsGenerating(true);
     setTransitionPhase('compiling');
-    setPhaserLoaded(false);
+    setFirstFrameReady(false);
     // NOTE: no onStartTransition(newConfig) here — booting Phaser before assets
     // exist would render missing-texture boxes for textures the preloaded boot
     // replaces anyway. The single boot happens below with preloadedImages.
@@ -573,7 +579,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       });
     } catch (err) {
       metrics.mark('assets-failed');
-      // Stay in the 'compiling' phase: the static boot fires phaser-load-complete,
+      // Stay in the 'compiling' phase: the static boot signals its first frame,
       // which drives the normal 100% → fade sequence.
       console.error('[Compilation Error] Preset asset generation failed, using static theme:', err);
       setTerminalLogs(prev => [...prev, `[ASSETS] ${describeFailure(err)} Launching with the built-in artwork.`]);
@@ -596,7 +602,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setTransitionPhase('compiling');
     setTerminalLogs([`[REMIX] Remixing "${remixBase.title || 'game'}"${text ? ` — "${text.substring(0, 40)}"` : ''}`]);
     setProgress(10);
-    setPhaserLoaded(false);
+    setFirstFrameReady(false);
     const token = beginRun();
     let cacheOnlyOn = false;
     try { cacheOnlyOn = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch { /* private mode */ }
@@ -682,7 +688,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.beginRun('generate', { via: 'overlay-prompt', promptChars: text.length });
       setIsGenerating(true);
       setTransitionPhase('compiling');
-      setPhaserLoaded(false);
+      setFirstFrameReady(false);
       setTerminalLogs([
         `[PROMPT] Input -> "${text.substring(0, 32)}"`,
         `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`
@@ -755,7 +761,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setTransitionPhase('compiling');
     setTerminalLogs([]);
     setProgress(0);
-    setPhaserLoaded(false);
+    setFirstFrameReady(false);
     setTerminalLogs([`[PROMPT] Input -> "${text.substring(0, 32)}"`, '[SYSTEM] Initializing local game generation...']);
     await nextPaint(); // show the compile screen NOW, before config work blocks the thread
 
@@ -809,7 +815,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       }
       if (generatedConfig) {
         // Asset generation died. Stay in 'compiling': a static boot fires
-        // phaser-load-complete → 100% → fade; a custom world asks first.
+        // first frame → 100% → fade; a custom world asks first.
         failToStatic(
           err, generatedConfig,
           () => generateFromPrompt(text),
@@ -865,7 +871,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     // seconds, and the compile screen used to wait for it.
     setIsGenerating(true);
     setTransitionPhase('compiling');
-    setPhaserLoaded(false);
+    setFirstFrameReady(false);
     setTerminalLogs(['[SYSTEM] Booting PlayMint Generative Engine v2.0...', '[PROMPT] Input -> Quick Start Preset']);
     setProgress(5);
     try {
@@ -1299,6 +1305,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                 </div>
               </div>
               )}
+              {isTransitioning && transitionPhase === 'compiling' && (
+                <button type="button" className="pm-btn pm-btn-outline" onClick={() => {
+                  onCancelBoot();
+                  resetToPrompt();
+                }}>Back to creator</button>
+              )}
             </div>
           ) : (
             /* ===== PROMPT DOCK CONTENT ===== */
@@ -1311,6 +1323,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                   </div>
                 )}
                 <form onSubmit={handleGenerate}>
+                  {bootError && <p role="alert">{bootError}</p>}
                   <textarea
                     aria-label="Describe your game"
                     rows={3}
