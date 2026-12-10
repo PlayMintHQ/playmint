@@ -3,7 +3,8 @@ async rows => {
   const {generateHybridCreator}=await import('/src/game/assetPipeline/hybridCreator.js');
   const {resolveQuickEdit}=await import('/src/game/advanced/editInterpreter.js');
   const {compileDirector,applyDirector,assertDirector}=await import('/src/game/gameDirector.js');
-  const {loadActorSheet,actorSheetId}=await import('/src/game/advanced/actorLibrary.js');
+  const {actorSheetId}=await import('/src/game/advanced/actorLibrary.js');
+  const {loadActorSheet}=await import('/src/game/advanced/library.js');
   const {interpretArt}=await import('/src/game/advanced/brief.js');
   const {brokerEnabled,offlineArtPreview}=await import('/src/game/advanced/environment.js');
   if(brokerEnabled || !offlineArtPreview)throw Error('Requires the offline art preview');

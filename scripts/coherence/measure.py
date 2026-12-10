@@ -10,23 +10,7 @@ parser.add_argument('--url',default='http://127.0.0.1:4274')
 args=parser.parse_args()
 assert urlparse(args.url).hostname in ('127.0.0.1','localhost')
 exercise=Path(__file__).with_name('exercise.js').read_text()
-def grade(c,r):
-    expected=c['expected']
-    if expected.get('block'):
-        return '' if r['state']=='blocked' else 'Expected the whole unsupported request to be blocked'
-    if r['state']!='applied':return r.get('reason') or r['state']
-    f=r['fields']
-    checks=dict(expected)
-    if c['kind']=='edit':checks.setdefault('world','forest')
-    for k in ('player','enemy'):
-        if species:=expected.get(k):
-            view='top' if c['mode']=='shooter' else 'side'
-            world=checks['world']
-            if species=='robot' and world=='rooftop':sheet='rooftop-player' if k=='player' else 'rooftop-robot'
-            elif species=='robot' and world in ('forest','ice','lava','space','sahel'):sheet=f'robot-{world}-{view}'
-            else:sheet=('cyborg-scout' if species=='cyborg' and k=='player' else species)+'-'+view
-            checks[k+'Sheet']=sheet
-    return ', '.join(f'{k}: expected {v}, got {f.get(k)}' for k,v in checks.items() if f.get(k)!=v)
+from score import grade
 with sync_playwright() as pw:
     with pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']) as browser:
         ctx=browser.new_context(service_workers='block')
@@ -38,7 +22,8 @@ with sync_playwright() as pw:
             else:route.abort()
         ctx.route('**/*',intercept)
         p=ctx.new_page()
-        p.goto(args.url+'/favicon.ico')
+        p.route(args.url+'/__coherence',lambda route:route.fulfill(content_type='text/html',body='<title>Offline QA</title>'))
+        p.goto(args.url+'/__coherence')
         with args.out.open('w') as stream:
             for i in range(0,len(cases),40):
                 batch=cases[i:i+40]
