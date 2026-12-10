@@ -3056,7 +3056,7 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   const catalogRecords=await loadDirectLibraryRecords(libraryIndex,direction,finalPrompts,{slots,adapter,loadImage,cancelToken});
   const reused=premium?sharedWorldPlan(sharedWorldBases,direction,finalPrompts,{...adapter,slots,userPrompt,catalogRecords}):{};
   const prepared=preparedSourcePlan(preparedCandidates,config,userPrompt,slots,{requireFullScene:!!(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&config.unifiedSourcePreview)});
-  const unified= premium&&import.meta.env.PLAYMINT_HYBRID_PREVIEW&&config.unifiedSourcePreview===true
+  const unified= premium&&(import.meta.env.PLAYMINT_HYBRID_PREVIEW||(import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB&&noPaid))&&config.unifiedSourcePreview===true
     ?await resolveUnifiedSourceSlots({config,direction,prompt:userPrompt,requested:slots,occupied:[...Object.keys(reused),...prepared.reused],cancelToken})
     :{images:{},meta:{},reused:[],selected:[]};
   const previewSourceSlots=[...new Set([...prepared.reused,...unified.reused])].filter(s=>!reused[s]);
@@ -3067,13 +3067,13 @@ async function generateGameAssetsInRun({ config, userPrompt = '', onProgress = (
   if(reusable.length){slots=slots.filter(s=>!reusable.includes(s==='player_sheet'?'player':s));onProgress('[CACHE] Compatible library artwork: '+reusable.join(', ')+' reused without image requests.',null);}
   if(import.meta.env.PLAYMINT_FIXTURE_PREVIEW)onProgress('[LIBRARY] Missing or incompatible visual slots: '+(slots.join(', ')||'none')+'.',null);
   if(cancelToken?.cancelled)throw cancelledError();
-  if(noPaid&&import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW&&premium&&!verifiedMotionPack(config.gameType,initialPreloadedImages,initialMeta)){
+  if(noPaid&&(import.meta.env.PLAYMINT_CLOUDFLARE_PREVIEW||import.meta.env.PLAYMINT_VISUAL_ENGINE_LAB)&&premium&&!verifiedMotionPack(config.gameType,initialPreloadedImages,initialMeta)){
     const missingSlots=requiredActorStages(config.gameType).map(s=>s.role).filter(role=>!reusableVerifiedAtlas(initialMeta[role],config.gameType,role,initialPreloadedImages[role]));
     throw Object.assign(Error('Compatible verified motion is still missing.'),{kind:'library-slot-miss',missingSlots,reusedSlots:reusable.filter(s=>!missingSlots.includes(s))});
   }
   if(noPaid&&slots.length){
     const missingSlots=slots.map(s=>s==='player_sheet'?'player':s);
-    const error=Object.assign(new Error('Compatible individual artwork is still missing: '+missingSlots.join(', ')+'. Gemini is disabled; no paid generation was attempted.'),{kind:'library-slot-miss',missingSlots,reusedSlots:reusable});
+    const error=Object.assign(new Error('Compatible individual artwork is still missing: '+missingSlots.join(', ')+'. No paid generation was attempted.'),{kind:'library-slot-miss',missingSlots,reusedSlots:reusable});
     throw error;
   }
   const libraryReferences=noPaid?{}:await loadLibraryReferences(libraryIndex,direction,slots,{prompt:userPrompt,subjects:design.subjects,cancelToken});
