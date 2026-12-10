@@ -86,7 +86,8 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const supabaseKey = process.env.VITE_PM_CACHE_ONLY === '1' ? anonKey : process.env.SUPABASE_SERVICE_ROLE_KEY || anonKey;
 
   let game = null;
   if (supabaseUrl && supabaseKey) {

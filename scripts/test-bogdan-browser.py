@@ -150,6 +150,27 @@ def play_modes(browser, origin):
         context.close()
 
 
+def check_other_controls(browser, origin):
+    for mode, theme in [("runner", "ice"), ("platformer", "forest"), ("shooter", "city")]:
+        mobile = mode != "shooter"
+        context = browser.new_context(viewport={"width": 390 if mobile else 1280, "height": 844 if mobile else 720},
+                                      is_mobile=mobile, has_touch=mobile, service_workers="block")
+        page, paid, errors = observe_requests(context, origin)
+        cfg = dict(gameName="Control check", gameType=mode, themeKey=theme)
+        page.goto(share_url(origin, cfg))
+        page.wait_for_function(f"{MODE}?.scene.player?.body")
+        if mobile:
+            page.wait_for_function(f"{SCENE}.player.body.blocked.down || {SCENE}.player.body.touching.down")
+            page.get_by_role("button", name="Jump", exact=True).tap()
+            page.wait_for_function(f"{SCENE}.player.body.velocity.y < 0")
+        else:
+            page.keyboard.press("f")
+            page.wait_for_function(f"{MODE}.projectiles.getLength() > 0")
+        assert not paid and not errors, (paid, errors)
+        print(mode, "touch jump" if mobile else "keyboard fire", "OK", flush=True)
+        context.close()
+
+
 def check_cache(browser, origin):
     context = browser.new_context(service_workers="block")
     page, paid, errors = observe_requests(context, origin)
@@ -191,12 +212,16 @@ def check_refusal(browser, origin):
             route.fulfill(status=status, json={"kind": "quota", "error": "quota exhausted"})
         context.route("**/api/generate", refuse)
         context.route("**/api/animate", refuse)
+        page.reload()
         kinds = page.evaluate("""async first => {
           const gemini = await import('/src/game/assetPipeline/providers/geminiImage.js');
           const pix = await import('/src/game/assetPipeline/providers/pixellabAnimation.js');
-          const { beginGenerationRequest } = await import('/src/game/assetPipeline/providers/generationGuard.js');
-          beginGenerationRequest();
+          const art = new Image();
+          art.src = '/assets/dude.png';
+          await art.decode();
           const canvas = document.createElement('canvas');
+          canvas.width = 32; canvas.height = 48;
+          canvas.getContext('2d').drawImage(art, 0, 0, 32, 48, 0, 0, 32, 48);
           const text = () => gemini.generateJson({prompt:'test'});
           const image = () => gemini.generateImage({prompt:'test'});
           const anim = () => pix.animateHeroRun(canvas);
@@ -230,4 +255,5 @@ if __name__ == "__main__":
             check_refusal(browser, args.origin)
             check_cache(browser, args.origin)
             play_modes(browser, args.origin)
+            check_other_controls(browser, args.origin)
         browser.close()
