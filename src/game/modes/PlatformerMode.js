@@ -533,7 +533,6 @@ export default class PlatformerMode extends BaseMode {
       // Moving through a swing is allowed. The pose and its collision face the
       // direction chosen on press and share a clock that stops in the edit menu.
       player.setFlipX(this.activeSwing.left);
-      this.scene.playActorMotion(player,'attack');
       if (player._pmMotionEvent?.action==='attack') player._pmMotionEvent.at=this.scene.time.now-this.activeSwing.elapsed;
     }
     if (touchingDown) {

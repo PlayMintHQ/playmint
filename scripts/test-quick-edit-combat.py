@@ -116,6 +116,19 @@ with sync_playwright() as pw:
         boot(page,mode)
         page.reload();boot(page,mode)
         page.wait_for_function("s.gameConfig.assetMeta?.advancedWorld?.brief.environment==='lava' && s.gameConfig.quickEnemy==='robot'")
+        if slug=='quest':
+            edit(page,'Change this into a forest with spiders')
+            page.wait_for_function("window.__PHASER_GAME?.scene.getScene('GameManagerScene')?.gameConfig.assetMeta?.advancedWorld?.brief.enemy==='spider'")
+            boot(page,mode)
+            assert not page.evaluate("!!s.gameConfig.quickEnemy")
+            page.keyboard.press('f')
+            page.wait_for_function("m.projectiles.countActive(true)>0")
+            edit(page,'désactive les projectiles')
+            page.reload();boot(page,mode)
+            assert not page.evaluate("m.projectilesEnabled") and page.get_by_role('button',name='Shoot',exact=True).count()==0
+            # Advance only the cleanup of the remaining opponents to check the exit prompt.
+            page.evaluate("()=>{for(const e of [...m.enemies.getChildren()])while(e.active && e.health>0)m.damageEnemy(e)}")
+            page.wait_for_function("document.body.innerText.includes('Exit →') && m.exitMarker?.active")
         assert not errors and not generate,(errors,generate)
         print(slug,'four Quick Edit suggestions, French, rejected missing art, same mode and reload passed',flush=True)
         ctx.close()

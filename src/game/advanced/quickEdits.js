@@ -1,3 +1,5 @@
+import { interpretArt } from './brief.js';
+
 // Closed phrases make edits atomic: an unknown qualifier cannot silently disappear.
 const normal = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   .trim().replace(/[.!?]+$/,'').replace(/^(?:please |s'il te plait |peux-tu )/,'');
@@ -19,7 +21,7 @@ export function previewQuickEdit(config, instruction) {
     if (ranged) return {changes:{actionProjectileEnabled:!['disable','remove','desactive','retire'].includes(ranged[1])}};
   }
   const speed=/^(?:(?:make (?:the |my )?(?:player |hero |game )?(?:move )?)|(?:rends? |rendre )?(?:le |mon )?(?:joueur |heros |personnage )?(?:plus )?)?(faster|slower|rapide|lent)$/.exec(text);
-  if (speed) {
+  if (speed && Object.hasOwn(speeds,config.gameType)) {
     const [field,base,min,max]=speeds[config.gameType];
     const current=config[field]??base;
     const value=Math.min(max,Math.max(min,Math.round(current*(/faster|rapide/.test(speed[1])?1.3:.7))));
@@ -29,5 +31,14 @@ export function previewQuickEdit(config, instruction) {
   if (enemy) return Object.hasOwn(enemies,enemy[1])?{enemy:enemies[enemy[1]]}:{error:'Available enemies: robots, spiders, aliens and skeletons.'};
   const world=/^(?:(?:change|turn|transform) (?:this|it|the world) (?:into|to) (?:a |an )?|(?:change[rz]?|transforme[rz]?|passe[rz]?) (?:le |ce )?(?:monde |jeu )?(?:en |dans )?(?:un monde |un |une )?(?:de )?)(.+?)(?: world)?$/.exec(text);
   if (world && Object.hasOwn(worlds,world[1])) return {world:worlds[world[1]]};
+  // Keep the whole subject when the user describes a world and its cast.
+  const subject=(world?.[1] || text).replace(/\bfire world\b/,'volcanic world');
+  if (Object.hasOwn(speeds,config.gameType)) {
+    const brief=interpretArt(subject,config.gameType);
+    if (brief.environment && !brief.missing.length) {
+      return {world:subject, explicitCast:/\b(?:spiders?|araignees?|aliens?|extraterrestres?|skeletons?|squelettes?|drones?|tanks?|robots?|monsters?|monstres?)\b/.test(subject)};
+    }
+    if (world && /\b(?:world|monde|biome|into)\b/.test(text)) return {error:'Available worlds include forest, space, glacier, volcanic and African city. Use a matching cast from the library.'};
+  }
   return null;
 }

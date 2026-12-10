@@ -1323,6 +1323,15 @@ function App() {
     // edited game, not the frame captured before the edit.
   }, [hasStarted, authStatus, liveParams.saveRunId, liveParams.gameId]);
 
+  function applyLiveEdit(changes) {
+    const next={...liveParamsRef.current,...changes};
+    setLiveParams(next);
+    setPresetKey('custom');
+    // Apply is a discrete action. A refresh immediately after it must reopen
+    // this configuration, including on guest links that have no saved row.
+    try { window.history.replaceState(null,'','#config='+encodeShareConfig(next)); } catch { /* history unavailable */ }
+  }
+
   const handlePromptGenerate = async (promptText) => {
     console.log('[App.jsx] handlePromptGenerate triggered with prompt:', promptText);
     // Synchronously blur active elements immediately before closing menu / updating config
@@ -1359,8 +1368,7 @@ function App() {
             await prepareEnemyEdit(scene,request.enemy);
           }
           if (liveParamsRef.current.saveRunId!==base.saveRunId) return {applied:false,summary:'The game has changed.'};
-          setLiveParams(prev=>({...prev,...changes}));
-          setPresetKey('custom');
+          applyLiveEdit(changes);
           return {applied:true,summary:'Applied to this game.'};
         }
         if (request?.world) {
@@ -1371,6 +1379,7 @@ function App() {
             if (token.cancelled || liveParamsRef.current.saveRunId!==base.saveRunId)
               return {applied:false,summary:'Edit cancelled.'};
             const next={...base,...art.config,visualProfile:base.visualProfile,
+              quickEnemy:request.explicitCast ? undefined : base.quickEnemy,
               preloadedImages:art.preloadedImages,assetMeta:art.assetMeta};
             setLiveParams(next);
             setGameKey(k=>k+1);
@@ -1389,7 +1398,7 @@ function App() {
         if (Object.keys(plan.changes).some(k=>!liveKeys.includes(k))) return {applied:false,summary:'Reward layout changes require creating a new game. Your current game was kept.'};
         // A mixed request must not report success for its numeric part only.
         if (/\b(and|also|et|puis|ainsi que|aussi)\b/i.test(raw) && /\b(background|sky|music|sound|appearance|color|colour|floor|arriere.plan|decor|musique|couleur|apparence|sol|texture)\b/i.test(raw.normalize('NFD').replace(/[\u0300-\u036f]/g,''))) return {applied:false,summary:'Please split gameplay settings and artwork or audio edits into separate requests. Your game was kept.'};
-        setLiveParams(prev=>({...prev,...plan.changes}));setPresetKey('custom');
+        applyLiveEdit(plan.changes);
         return {applied:true,summary:plan.recognized.map(r=>r.kind+': '+r.value).join(', ')};
       }
       const edit = await interpretEditPrompt(liveParams, raw);
@@ -1398,8 +1407,7 @@ function App() {
         if (!Object.keys(edit.changes).length) {
           return { applied: false, summary: edit.summary || 'No recognized changes — try rephrasing or describe a new game.' };
         }
-        setLiveParams(prev => ({ ...prev, ...edit.changes }));
-        setPresetKey('custom');
+        applyLiveEdit(edit.changes);
         return { applied: true, summary: edit.summary };
       }
       if (offlineArtPreview) return {applied:false,summary:'This edit is unavailable in the local library. Try a suggested change, a supported enemy or a gameplay setting.'};

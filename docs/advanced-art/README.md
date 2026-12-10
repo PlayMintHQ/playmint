@@ -1,5 +1,17 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Quick Edit, tir à distance et coups d’Action Quest
+
+Le lien invité de la forêt omettait `actionProjectileEnabled`. La génération de la quête activait le tir, mais le HUD et Phaser interprétaient cette omission comme une désactivation. Le créateur, la partie et les anciens liens utilisent désormais le même défaut. Une désactivation explicite garde la priorité. Le projectile réutilisé repart de la main à plat vers la gauche ou la droite. Il touche les ennemis et se brise sur les plateformes.
+
+La lame et le bras parcourent six poses sur 330 ms. La fenêtre de contact s’ouvre pendant la frappe. L’arme accompagne le personnage pendant ses déplacements et ses sauts. La palette dépend de la lame ramassée. Le niveau affiche le nombre d’ennemis restants, puis la direction de la sortie. Le boss garde sa barre de vie.
+
+Les quatre suggestions Quick Edit ont été exercées dans les trois modes en invité. La vitesse modifie le réglage lu par le mode actif. Le passage jour/nuit et le remplacement des ennemis agissent dans la partie en cours. Les ennemis suivants utilisent aussi l’apparence choisie. Un changement de monde redémarre la campagne dans le mode et le profil sélectionnés, avec les images de la bibliothèque. Les liens partagés conservent les réglages. Le français et l’anglais sont pris en charge pour les commandes locales. Les ressources absentes du catalogue nécessitent toujours de nouveaux dessins.
+
+![Commandes dans la même quête avant et après le correctif, trois poses de l’épée et projectile en vol](../../public/comparisons/quest-quick-edit.jpg)
+
+Les captures reprennent le même lien entre `f82369a` et le nouveau build. Le test Chromium tactile en 390 × 844 vérifie les deux directions de tir, un impact, le butin, le compteur d’ennemis, les images de l’attaque et la réouverture après Quick Edit. Le test de butin vérifie séparément les dégâts des trois lames. Le nouveau dessin d’arme pèse 19 ko et se charge dans Action Quest. Le fichier JavaScript principal passe de 502,43 à 504,91 ko compressés avec gzip (+2,48 ko). Les sprites du robot de profil sont réutilisables depuis le cache. Les tests ont bloqué les services externes et ont compté **zéro appel de génération, pour 0 USD**. La fluidité sur téléphone physique reste à mesurer. [Test tactile reproductible](../../scripts/test-quick-edit-combat.py)
+
 ## Butin des ennemis dans Shooter Arena et Action Quest
 
 Sur le toit illustré, un drone vaincu rapportait des points. Dans la forêt, la plupart des récompenses étaient posées d’avance sur les plateformes. Avec les réglages par défaut, chaque ennemi ordinaire vaincu laisse désormais une capsule à ramasser en marchant dessus, dès qu’un emplacement praticable est disponible. La capsule affiche son nom à proximité. Une arme ramassée remplace l’arme de butin en cours et l’interface affiche sa durée restante. Le réglage du créateur permet toujours de désactiver les armes ou les soins.
