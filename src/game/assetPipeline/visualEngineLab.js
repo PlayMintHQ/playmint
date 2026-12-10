@@ -44,12 +44,15 @@ export async function buildLibraryLabGame({config,prompt,family,recipes,loaders,
  const recipe=chooseLibraryRecipe({mode,family,prompt,recipes});
  if(!recipe)throw Object.assign(Error('No exact compatible library recipe for this description, mode and style. Description kept. No AI credits used; no substitute game launched.'),{kind:'library-unavailable'});
  const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};check();
- const load=recipe.world?loaders.expanded:family==='retro'?loaders.native:loaders.painted;
+ const load=recipe.composer?loaders.compose:recipe.world?loaders.expanded:family==='retro'?loaders.native:loaders.painted;
  if(typeof load!=='function')throw Error('Missing recipe loader');
  const before=decodedLibraryCache.stats();
  const game=await load({...config,artFamilyChoice:family},recipe.prompt,{overrides,onProgress,cancelToken});check();
- const exact={...game,sourcePrompt:prompt,autoSaveExempt:true};
+ const exact={...game,quickStartWorld:null,sourcePrompt:prompt,autoSaveExempt:true};
  assertLibraryLabGame(exact,{mode,family,prompt});
  const after=decodedLibraryCache.stats();
- return {...exact,assetMeta:{...exact.assetMeta,visualEngineLab:{revision:1,route:'exact-recipe',reviewOnly:true,recipe:recipe.label,decodedCacheHits:after.hits-before.hits,decodedCacheMisses:after.misses-before.misses}}};
+ return {...exact,assetMeta:{...exact.assetMeta,visualEngineLab:{revision:1,route:recipe.composer?'component-composition':'exact-recipe',reviewOnly:true,recipe:recipe.label,decodedCacheHits:after.hits-before.hits,decodedCacheMisses:after.misses-before.misses}}};
 }
+
+// Ignore load events from an old scene or the generic Phaser preloader.
+export function isMatchingLabReady(expected,detail){return typeof expected==='string'&&expected.length>0&&detail?.bootId===expected&&detail?.verified===true;}
