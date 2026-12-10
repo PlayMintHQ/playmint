@@ -1,3 +1,4 @@
+import { usesRooftopArt } from './advanced/rooftop.js';
 import {addSceneryStrip,addWorldAtmosphere} from './advanced/presentation.js';
 import { createRunProgress, stageRandom } from './progression.js';
 import { generateProceduralLayout } from './promptUtils.js';
@@ -90,6 +91,9 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.svg('slash_f3', 'assets/slash_f3.svg', { width: 128, height: 128 });
     this.load.svg('slash_f4', 'assets/slash_f4.svg', { width: 128, height: 128 });
     this.load.svg('slash_f5', 'assets/slash_f5.svg', { width: 128, height: 128 });
+    // This complete rooftop already registered its ground, cover, cast and
+    // surroundings. The remaining queue is for other built-in scenery.
+    if (usesRooftopArt(this.gameConfig)) return;
     this.load.image('stone_tile', 'assets/stone_tile.png');
     this.load.image('lava_ground', 'assets/themes/lava/lava_ground.png');
     this.load.image('lava_tile', 'assets/themes/lava/lava_tile.png');
@@ -151,6 +155,7 @@ export default class GameManagerScene extends Phaser.Scene {
         background_near: 'dyn_bg_near',
         floor: 'dyn_floor',
         platform: 'dyn_platform',
+        heavy: 'dyn_heavy', boss: 'dyn_boss',
         player: 'dyn_player',
         enemy: 'dyn_enemy',
         obstacle: 'dyn_obstacle',
@@ -197,7 +202,9 @@ export default class GameManagerScene extends Phaser.Scene {
           this.textures.addImage(textureKey, img);
           console.log(`[Phaser GameManagerScene] Successfully registered preloaded texture: "${textureKey}"`);
         }
-        if (this.gameConfig.assetMeta?.slots?.[key]?.visualRevision === 'adv3' && ['background_far','background_mid','background_near','floor','platform'].includes(key) && this.textures.exists(textureKey)) {
+        const smoothScenery = this.gameConfig.assetMeta?.slots?.[key]?.visualRevision === 'adv3'
+          && ['background_far','background_mid','background_near','floor','platform'].includes(key);
+        if ((smoothScenery || usesRooftopArt(this.gameConfig)) && this.textures.exists(textureKey)) {
           this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
         }
       });
@@ -510,7 +517,7 @@ export default class GameManagerScene extends Phaser.Scene {
       const frame = textureObj?.get(0);
       const h = frame ? frame.height : 128;
       // Target a standardized height of 64px
-      scale = 64 / h;
+      scale = (usesRooftopArt(this.gameConfig) ? 102 : 64) / h;
     } else if (playerTexture === 'topdown_player') {
       scale = 1; // the SVG is authored at its in-game size (48px)
     }
@@ -526,7 +533,7 @@ export default class GameManagerScene extends Phaser.Scene {
       // A centred CIRCLE: Arcade bodies never rotate, so a box sized to the
       // unrotated art stopped matching the sprite the moment it turned (and now
       // the arena has cover to collide with). Unscaled frame px, like setSize.
-      const r = Math.max(6, Math.min(this.player.width, this.player.height) * 0.42);
+      const r = usesRooftopArt(this.gameConfig) ? 27 / scale : Math.max(6, Math.min(this.player.width, this.player.height) * 0.42);
       this.player.body.setCircle(r, this.player.width / 2 - r, this.player.height / 2 - r);
     } else if (this.alignmentManager && this.useDynPlayer) {
       // Use SpriteAlignmentManager for better ground contact
@@ -579,7 +586,10 @@ export default class GameManagerScene extends Phaser.Scene {
     // Core game mode handling
     this.gameModeManager.setMode(this.gameConfig.gameType);
     this.gameModeManager.create();
-    if (this.gameConfig.assetMeta?.advancedWorld) addWorldAtmosphere(this,this.gameConfig.assetMeta.advancedWorld.brief);
+    const worldBrief = this.gameConfig.assetMeta?.advancedWorld?.brief;
+    if (worldBrief || usesRooftopArt(this.gameConfig)) {
+      addWorldAtmosphere(this, worldBrief || {mode:'shooter',environment:'rooftop'});
+    }
 
     // DOM-level keyboard handling — bypasses Phaser KeyboardPlugin entirely
     this.keyStates = {};
@@ -1037,7 +1047,7 @@ export default class GameManagerScene extends Phaser.Scene {
   }
 
   playActorMotion(actor,requested) {
-    const slot={dyn_player:'player',dyn_enemy:'enemy',dyn_boss:'boss'}[actor?.texture?.key];
+    const slot={dyn_player:'player',dyn_enemy:'enemy',dyn_heavy:'heavy',dyn_boss:'boss'}[actor?.texture?.key];
     const frames=slot&&this.gameConfig.assetMeta?.slots?.[slot]?.frames;
     return applyActorMotion(actor,frames,requested,this.time.now);
   }

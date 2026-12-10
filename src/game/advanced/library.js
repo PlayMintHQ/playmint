@@ -1,3 +1,4 @@
+import { rooftopSlots, rooftopBriefSlots, rooftopMetadata } from './rooftop.js';
 import {readComponent} from './slotCache.js';
 import records from './assets.json' with {type:'json'};
 import { interpretArt, missingArtJobs } from './brief.js';
@@ -10,6 +11,7 @@ const frames = {
 const CC0 = new Set(['knight-side','ranger-top','skeleton-side','skeleton-top','coin','gem','stone-cover']);
 export function resolveArtSlots(b) {
   const w=b.environment;
+  if (w==='rooftop' && b.view==='top') return rooftopBriefSlots(b);
   return {
     background_far:b.view==='top'?w+'-arena':w+'-sky',
     ...(b.view==='top'?{cover:w==='sahel'?'sahel-cover':'stone-cover'}:{background_mid:w+'-mid',background_near:w+'-near',floor:w+'-floor',platform:w+'-ledge'}),
@@ -50,6 +52,30 @@ async function resolveImage(record) {
   try {return await pending.get(key);}
   finally {pending.delete(key);}
 }
+async function readLibrarySlots(ids,view,cancelToken) {
+  const slots={},images={}, sources={cache:0,library:0,'in-flight':0};
+  await Promise.all(Object.entries(ids).map(async ([slot,id])=>{
+    const record=records[id];if(!record)throw Error('Missing library asset: '+id);
+    const {image,source}=await resolveImage(record);
+    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+    const animated=record.frames||(['astronaut','alien','spider','traveler','kilnbeast'].includes(id.split('-')[0])?frames:null);
+    images[slot]=image; sources[source]++;
+    slots[slot]={id,hash:record.hash,width:record.width,height:record.height,source,
+      origin:CC0.has(id)?'external-cc0':'playmint',role:slot==='background_far'&&view==='top'?'ground':slot,
+      ...(animated?{frames:animated,facingVerified:true}:{})};
+  }));
+  return {slots,images,sources};
+}
+
+export async function loadRooftopArt() {
+  const {slots,images,sources}=await readLibrarySlots(rooftopSlots,'top');
+  return {
+    dynamicAssetUrls:true, preloadedImages:images,
+    assetMeta:{...rooftopMetadata,view:'topdown',visualProfile:'standard',slots,sources,
+      cost:{estUsd:0,imageCalls:0,visionCalls:0,calls:[]}}
+  };
+}
+
 export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken,interpret=interpretArt}={}) {
   const brief=await interpret(prompt,config.gameType);
   if(brief.missing.length) {
@@ -59,20 +85,10 @@ export async function buildAdvancedLibrary(config,prompt,{onProgress,cancelToken
       artMissing:true,jobs:missingArtJobs(brief),resolvedSlots:Object.fromEntries(compatible)
     });
   }
-  const slots={},images={}, sources={cache:0,library:0,'in-flight':0};
   onProgress?.('[ART] Resolving scenery, cast, terrain and props from local libraries.',78);
-  await Promise.all(Object.entries(resolveArtSlots(brief)).map(async ([slot,id])=>{
-    const record=records[id];if(!record)throw Error('Missing library asset: '+id);
-    const {image,source}=await resolveImage(record);
-    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
-    const animated=record.frames||(['astronaut','alien','spider','traveler','kilnbeast'].includes(id.split('-')[0])?frames:null);
-    images[slot]=image; sources[source]++;
-    slots[slot]={id,hash:record.hash,width:record.width,height:record.height,source,
-      origin:CC0.has(id)?'external-cc0':'playmint',role:slot==='background_far'&&brief.view==='top'?'ground':slot,
-      ...(animated?{frames:animated,facingVerified:true}:{})};
-  }));
+  const {slots,images,sources}=await readLibrarySlots(resolveArtSlots(brief),brief.view,cancelToken);
   const art={revision:2,brief,sources};
-  return {preloadedImages:images,assetMeta:{advancedWorld:art,view:brief.view==='top'?'topdown':'side',
+  return {preloadedImages:images,assetMeta:{...(brief.environment==='rooftop'?rooftopMetadata:{}),advancedWorld:art,view:brief.view==='top'?'topdown':'side',
     artFamily:'pixel',tags:[brief.environment],visualProfile:'advanced',slots},
     config:{...config,advancedLibraryRevision:2,artFamily:'pixel',sourcePrompt:prompt,dynamicAssetUrls:true,themeKey:brief.environment,secondaryThemeKey:brief.environment,quickStartWorld:null}};
 }

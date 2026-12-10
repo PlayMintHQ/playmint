@@ -37,6 +37,25 @@ export function addWorldAtmosphere(scene,brief) {
   if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   const arena=brief.mode==='shooter';
   const camera=scene.cameras.main;
+  if (brief.environment==='rooftop') {
+    // Short, windblown streaks at ground level leave combat and HUD unobscured.
+    const key='rooftop-rain';
+    if (!scene.textures.exists(key)) {
+      const streak=scene.textures.createCanvas(key,5,14),ctx=streak.getContext();
+      const fade=ctx.createLinearGradient(0,0,0,14);
+      fade.addColorStop(0,'#a5cad900');fade.addColorStop(1,'#daeffa');
+      ctx.strokeStyle=fade;ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(1,13);ctx.stroke();streak.refresh();
+    }
+    const rain=scene.add.particles(0,0,key,{lifespan:680,frequency:54,maxParticles:18,
+      speedX:-66,speedY:280,alpha:{start:.39,end:0},scale:{min:.75,max:1.15}}).setDepth(-.3);
+    rain.onParticleEmit(p=>{
+      const v=camera.worldView;
+      p.x=v.x+Math.random()*v.width;p.y=v.y+Math.random()*v.height-40;
+    });
+    camera.fadeIn(200,20,28,47);
+    return;
+  }
   const emitter=scene.add.particles(0,0,'mote',{
     x:{min:0,max:1},y:{min:0,max:1},
     lifespan:forest?3800:2800,frequency:forest?260:380,quantity:1,maxParticles:22,

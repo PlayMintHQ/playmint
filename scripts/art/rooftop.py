@@ -7,7 +7,7 @@ import hashlib
 import io
 import json
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
@@ -51,7 +51,17 @@ def city():
                 d.rectangle((cx,cy,cx+8,cy+6),fill='#243044',outline='#627082')
             if rng.random()<.5:
                 d.line((left+3,top+3,left+3,top+height-4),fill=rng.choice(['#c06094','#57a7b0']),width=2)
-    return im
+    # Traffic and lit facades on lower levels read through the glass and beyond the rim.
+    luminous=Image.new('RGB',im.size); lights=ImageDraw.Draw(luminous)
+    for i in range(145):
+        bx=rng.randrange(W);by=rng.randrange(H)
+        ink=rng.choice(['#f589aa','#54cdd8','#a78be2','#deb075'])
+        length=rng.randrange(5,24)
+        lights.line((bx,by,bx+length,by+1),fill=ink,width=2)
+        if i%4==0:
+            lights.line((bx,by+2,bx,by+17),fill=ink,width=2)
+            lights.line((bx+3,by+3,bx+3,by+13),fill=ink)
+    return ImageChops.screen(ImageChops.screen(im,luminous),luminous.filter(ImageFilter.GaussianBlur(5)))
 
 def octagon(x,y,rx,ry):
     return [(x+rx*cos(tau*(i+.5)/8),y+ry*sin(tau*(i+.5)/8)) for i in range(8)]
@@ -113,13 +123,21 @@ def deck(below):
             label(d,(xx,yy),'SERVICE',16,'#a2a19a')
             for dx in range(-35,36,14):
                 d.line((xx+dx,yy+15,xx+dx-6,yy+25),fill='#a59b83',width=3)
+    # Inset strips cast colored light across the damp service lanes.
+    for yy,ink in [(264,'#5fcbc9'),(889,'#de88bb')]:
+        for xx in range(50,W-40,114):
+            d.rectangle((xx,yy,xx+73,yy+5),fill='#192837')
+            d.line((xx+2,yy+2,xx+67,yy+2),fill=ink,width=2)
+    for cy in [374,776]:
+        for xx in (582,955):
+            d.line((xx-30,cy-7,xx-5,cy-7,xx+2,cy,xx+27,cy),fill='#ab9878',width=2)
     # Unified night lighting, worn paint and wet reflections are rasterized offline.
     Y,X=np.mgrid[0:H,0:W];r=np.random.default_rng(16)
     a=np.asarray(im).astype(np.float32)
     wave=np.asarray(Image.fromarray(r.integers(10,245,(32,51),dtype=np.uint8)).resize((W,H),Image.Resampling.BICUBIC))/255
     a*= (.80+.20*wave + r.normal(0,.022,(H,W)))[:,:,None]
-    for ax,ay,sx,sy,tint in [(485,420,290,245,[4,27,42]),(1150,770,330,210,[38,6,40]),(690,1010,370,140,[1,24,32]),(940,150,310,170,[42,12,25])]:
-        a+=np.exp(-((X-ax)/sx)**2-((Y-ay)/sy)**2)[:,:,None]*(.31+.8*wave[:,:,None])*tint
+    for ax,ay,sx,sy,tint in [(485,420,260,220,[-4,39,49]),(1050,730,270,205,[56,0,45]),(690,1010,370,140,[1,24,32]),(940,150,310,170,[42,12,25])]:
+        a+=np.exp(-((X-ax)/sx)**2-((Y-ay)/sy)**2)[:,:,None]*(.40+1.23*wave[:,:,None])*tint
     return Image.fromarray(np.uint8(np.clip(a,0,255)))
 
 def machinery(fan):
@@ -164,7 +182,7 @@ def bake():
         browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
         page=browser.new_page();page.add_script_tag(path=str(HERE/'rooftop-cast.js'))
         frames=page.evaluate('vehicleFrames()')
-        for role in ['player','drone','tank','boss']:
+        for role in ['player','drone','tank','boss','robot']:
             data=page.evaluate('kind=>bakeVehicle(kind)',role)
             img=Image.open(io.BytesIO(base64.b64decode(data.split(',')[1])))
             path=OUT/f'rooftop-{role}.webp';img.save(path,method=6,quality=93)

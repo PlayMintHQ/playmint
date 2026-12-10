@@ -1,3 +1,4 @@
+import { needsRooftopArt } from './game/advanced/rooftop.js';
 import {offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import GameComponent from './GameComponent';
@@ -340,6 +341,19 @@ function App() {
     });
     return () => { stale = true; token.cancelled=true; };
   }, [initialConfig]);
+
+  // The same fallback artwork must be ready for a cold launch, a replay and
+  // a guest opening a config-only link. Stage restarts reuse the decoded set.
+  const loadingRooftop = offlineArtPreview && (hasStarted || isTransitioning) && needsRooftopArt(liveParams);
+  const bootId = liveParams.saveRunId;
+  useEffect(() => {
+    if (!loadingRooftop) return;
+    let active = true;
+    import('./game/advanced/library.js').then(module => module.loadRooftopArt()).then(art => {
+      if (active) setLiveParams(prev => prev.saveRunId === bootId ? {...prev,...art} : prev);
+    }).catch(error => { if (active) handleBootError(error); });
+    return () => { active = false; };
+  }, [loadingRooftop,bootId,handleBootError]);
 
   // While a generated game is running, keep the share payload in the URL so F5
   // restores the exact game (art via the local cache) and any copied URL is a
@@ -1546,7 +1560,7 @@ function App() {
           {/* Main Game Container - Rendered at zIndex: 0 */}
           <div style={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 0, overflow: 'hidden' }}>
             <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
-              {offlineArtPreview && liveParams.advancedLibraryRevision===2 && !liveParams.preloadedImages
+              {loadingRooftop || (offlineArtPreview && liveParams.advancedLibraryRevision===2 && !liveParams.preloadedImages)
                 ? <p role="status">Loading world artwork…</p>
                 : <GameComponent key={gameKey} isFullscreen={isFullscreen} onBootError={handleBootError} />}
             </div>

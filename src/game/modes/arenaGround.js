@@ -9,6 +9,7 @@
 // gate) is replaced by a ground that cannot contain geometry: the set's seamless floor tile baked
 // stochastically, or a procedural ground in the world's palette.
 import { tileCanvas, bakeStochastic, proceduralGround, hashSeed, samplePalette, paletteOfCenter } from '../assetPipeline/tiling.js';
+import { usesRooftopArt } from '../advanced/rooftop.js';
 import { calmGround, localContrast } from '../assetPipeline/arenaArt.js';
 
 /** Which ground a game gets. Pure (node-tested); the scene wrapper below does the drawing. */
@@ -64,7 +65,8 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    if (source === 'plate' && cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena','ice-arena','lava-arena','sahel-arena'].includes(slots.background_far?.id)) {
+    const libraryPlate = cfg.assetMeta?.advancedWorld && ['space-arena','forest-arena','ice-arena','lava-arena','sahel-arena'].includes(slots.background_far?.id);
+    if (source === 'plate' && (usesRooftopArt(cfg) || libraryPlate)) {
       // The offline plates contain only walkable material and flush markings.
       // Sample 64px for the cover palette and reuse the GPU texture at every stage.
       const src=scene.textures.get('dyn_bg_far').getSourceImage();

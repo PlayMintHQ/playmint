@@ -48,6 +48,21 @@ assert.deepEqual(interpretArt('African city with blue dragons','shooter').missin
 for(const prompt of ['modern African city with monsters','African city without monsters','African city and space with monsters','African city of Lagos']){
   assert.ok(interpretArt(prompt,'runner').missing.length,prompt);
 }
+for (const [description,enemy] of [
+  ['Cyberpunk rooftop with robots','rooftop-robot'],
+  ['Toit cyberpunk avec des drones','rooftop-drone'],
+  ['Cyberpunk rooftop with tanks','rooftop-tank']
+]) {
+  const b=interpretArt(description,'shooter');
+  assert.deepEqual(b.missing,[]);
+  const slots=resolveArtSlots(b);
+  assert.equal(slots.enemy,enemy);
+  assert.equal(slots.heavy,undefined);
+  assert.equal(slots.background_far,'rooftop-deck');
+  for(const id of Object.values(slots))assert.ok(catalog[id],id);
+}
+assert.ok(interpretArt('Cyberpunk rooftop with drones','runner').missing.length);
+assert.ok(interpretArt('Cyberpunk rooftop with blue dragons','shooter').missing.length);
 assert.equal(interpretArt('Monde spatial avec des extraterrestres','runner').enemy,'alien');
 for(const prompt of ['space forest','space with blue dragons','medieval underwater castle','space with no aliens']){
   const b=interpretArt(prompt,'runner');

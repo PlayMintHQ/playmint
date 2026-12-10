@@ -2,6 +2,7 @@
 // qualifiers of otherwise supported worlds. Never discard an explicit subject.
 const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const worlds = {
+  rooftop: /\b(?:cyberpunk\s+(?:rooftops?|roofs?)|toits?(?:-terrasses?)?\s+cyberpunk)\b/g,
   sahel: /\b(?:(?:(?:west[ -])?african|sahelian)\s+(?:cit(?:y|ies)|towns?|markets?)|(?:cit(?:y|ies)|towns?|markets?)\s+in\s+(?:west\s+)?africa|(?:villes?|cites?|marches?)\s+(?:africain(?:e)?s?|sahelien(?:ne)?s?|du\s+sahel|d['’ ]afrique|en\s+afrique))\b/g,
   space: /\b(?:space|outer space|espace|spatial\w*|cosmic|cosmique|orbital\w*|lunar|lunaire)\b/g,
   ice: /\b(?:ice|icy|arctic|glaciers?|glace|glaciaire|arctique|snow|neige|winter|hiver)\b/g,
@@ -21,10 +22,16 @@ const actors = {
 // A generic creature asks for an enemy role. Its species comes from the
 // resolved setting, while explicitly named species keep priority.
 const genericCreature = /\b(?:monsters?|monstres?|creatures?)\b/g;
-const defaultFoes = {sahel:'kilnbeast', forest:'spider', space:'alien', ice:'spider', lava:'skeleton'};
+const defaultFoes = {rooftop:'drone', sahel:'kilnbeast', forest:'spider', space:'alien', ice:'spider', lava:'skeleton'};
 const unknownEnemy = /\b(?:dragons?|robots?|zombies?|goblins?|wolf|wolves|loups?|slimes?)\b/;
 const unknownPlace = /\b(?:castle|temple|pyramid|chateau|city|cities|ville|village|desert|ocean|underwater)\b/;
 const unknownTerrain = /\b(?:bridge|cliff|pont|platform|ledge)\b/;
+const rooftopActors = {
+  ...actors,
+  robot: /\b(?:robots?|mechs?)\b/g,
+  drone: /\bdrones?\b/g,
+  tank: /\b(?:tanks?|chars?)\b/g
+};
 const objects = {
   gem: /\b(?:gems?|gemmes?|crystals?|cristaux|cristal)\b/g,
   coin: /\b(?:coins?|pieces?)\b/g
@@ -42,29 +49,32 @@ function extract(text, terms) {
 export function interpretArt(prompt, mode) {
   if (!Object.hasOwn(modes, mode)) throw Error('Select a playable mode.');
   const text = normalize(prompt);
-  const environments = extract(text, worlds), cast = extract(text, actors), items = extract(text, objects);
+  const environments = extract(text, worlds), items = extract(text, objects);
   const world = environments.length === 1 ? environments[0] : null;
+  const actorTerms = world === 'rooftop' ? rooftopActors : actors;
+  const cast = extract(text, actorTerms);
   const format=modes[mode];
   const hero = cast.filter(x => ['astronaut','knight','ranger','traveler'].includes(x));
-  const creatures = cast.filter(x => ['alien','spider','skeleton','kilnbeast'].includes(x));
+  const creatures = cast.filter(x => ['alien','spider','skeleton','kilnbeast','robot','drone','tank'].includes(x));
   const night = /\b(night|nighttime|nuit|nocturne)\b/g;
   const missing = [];
+  if (world==='rooftop' && format.view!=='top') missing.push({role:'environment',subject:'cyberpunk rooftop in side view'});
   if (environments.length>1) missing.push({role:'environment',subject:environments.join(' + ')});
   const playerCue=/\b(?:play as|jouer|hero|heros|player|joueur)\s+(?:(?:an?|un|une)\s+)?([a-z]+)/.exec(text)?.[1];
   const beforeHero=/\b([a-z]+)\s+(?:hero|heros|player|joueur)\b/.exec(text)?.[1];
   const roleWords=[playerCue,beforeHero].filter(Boolean).join(' ');
-  const controlled=extract(roleWords,actors)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
+  const controlled=extract(roleWords,actorTerms)[0] || (roleWords.search(genericCreature)>=0 ? defaultFoes[world] : null);
   const opponentName=/\b(?:enemy|enemies|ennemi[s]?)\s+([a-z]+)|\b([a-z]+)\s+(?:enemy|enemies|ennemi[s]?)\b/.exec(text);
-  const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actors)[0];
+  const namedOpponent=opponentName && extract(opponentName[1]||opponentName[2],actorTerms)[0];
   if(namedOpponent && hero.includes(namedOpponent)) missing.push({role:'enemy',subject:namedOpponent});
   const rivals=creatures.filter(c=>c!==controlled);
-  const defaultPlayer={sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
+  const defaultPlayer={rooftop:'robot',sahel:'traveler',forest:format.view==='top'?'ranger':'knight'};
   const player=controlled || hero[0] || defaultPlayer[world] || 'astronaut';
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
   if (items.length > 1) missing.push({role:'collectible',subject:items.join(' + ')});
   let rest = text;
-  for (const pattern of [...Object.values(worlds),...Object.values(actors),...Object.values(objects),genericCreature,night]) {
+  for (const pattern of [...Object.values(worlds),...Object.values(actorTerms),...Object.values(objects),genericCreature,night]) {
     rest=rest.replace(pattern,' ');
   }
   // Keep the relationship between an unknown qualifier and its noun.

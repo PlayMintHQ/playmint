@@ -1,3 +1,4 @@
+import { usesRooftopArt } from '../advanced/rooftop.js';
 import ArenaBoss from './ArenaBoss.js';
 import { stageWaveLimit } from '../progression.js';
 import Phaser from 'phaser';
@@ -253,6 +254,24 @@ export default class ShooterMode extends BaseMode {
       avoid: this.arena ? this.arena.pools.flatMap((pool) => pool.rects) : []
     });
     if (!placements.length) return;
+    const rooftop = usesRooftopArt(cfg);
+    const slab = rooftop ? null : this.makeCoverSlab();
+    this.cover = scene.physics.add.staticGroup();
+    for (const [index,p] of placements.entries()) {
+      const key = rooftop ? (index % 3 === 1 ? 'dyn_obstacle' : 'dyn_cover') : slab;
+      const block = this.cover.create(p.x, p.y, key);
+      block.setDisplaySize(COVER_BLOCK_PX,COVER_BLOCK_PX);
+      block.setDepth(1);
+      block.refreshBody();
+      this.coverRects.push(new Phaser.Geom.Rectangle(
+        block.x - block.displayWidth / 2, block.y - block.displayHeight / 2, block.displayWidth, block.displayHeight));
+    }
+    this.drawCoverShadows();
+  }
+
+  makeCoverSlab() {
+    const {scene} = this;
+    const cfg = scene.gameConfig || {};
     // Cover is a code-drawn top-down SLAB (Readability Contract, arenaArt.js): a flat top face with an
     // outline, bevel and contact shadow, lighter than the ground by a measured contrast. The picture
     // is exactly the collider, and its perspective cannot be wrong (the generated crate sprites came
@@ -283,16 +302,7 @@ export default class ShooterMode extends BaseMode {
     if (!material) material = proceduralCoverMaterial(16, plan.cover);
     tex.getContext().putImageData(new ImageData(paintCoverSlab(SLAB_PX, plan.cover, material), SLAB_PX, SLAB_PX), 0, 0);
     tex.refresh();
-    this.cover = scene.physics.add.staticGroup();
-    for (const p of placements) {
-      const block = this.cover.create(p.x, p.y, key);
-      block.setScale(COVER_BLOCK_PX / SLAB_PX);
-      block.setDepth(1);
-      block.refreshBody();
-      this.coverRects.push(new Phaser.Geom.Rectangle(
-        block.x - block.displayWidth / 2, block.y - block.displayHeight / 2, block.displayWidth, block.displayHeight));
-    }
-    this.drawCoverShadows();
+    return key;
   }
 
   // One soft contact shadow under every slab (offset down-right: the light is top-left, like the bevel).
@@ -480,17 +490,22 @@ export default class ShooterMode extends BaseMode {
       const x = points ? points[i].x : Phaser.Math.Clamp(centerX + Math.cos(angle) * radius, 20, this.worldWidth - 20);
       const y = points ? points[i].y : Phaser.Math.Clamp(centerY + Math.sin(angle) * radius, 20, this.worldHeight - 20);
 
-      const enemy = this.enemies.create(x, y, enemyTexture);
+      const rooftop = usesRooftopArt(scene.gameConfig);
+      const heavy = rooftop && scene.gameConfig.assetMeta.slots.heavy && i % 3 === 1;
+      const key = heavy ? 'dyn_heavy' : enemyTexture;
+      const enemy = this.enemies.create(x, y, key);
       enemy.health = 3;
       enemy.body.setAllowGravity(false);
 
       if (scene.gameConfig.dynamicAssetUrls) {
-        const textureObj = scene.textures.get(enemyTexture);
+        const textureObj = scene.textures.get(key);
         const frame = textureObj?.get(0);
         const h = frame ? frame.height : 128;
-        enemy.setScale(50 / h);
-        enemy.body.setSize(enemy.width, enemy.height);
-        enemy.body.setOffset(0, 0);
+        const size = rooftop ? (heavy ? 101 : 87) : 50;
+        enemy.setScale(size / h);
+        const box = rooftop ? 50 / enemy.scaleX : enemy.width;
+        enemy.body.setSize(box,rooftop ? box : enemy.height);
+        enemy.body.setOffset((enemy.width-box)/2,rooftop ? (enemy.height-box)/2 : 0);
       } else if (useTopdownPlaceholder) {
         // SVG authored at its in-game size (44px), already red — no tint needed.
         enemy.body.setSize(enemy.width, enemy.height);
@@ -821,7 +836,7 @@ export default class ShooterMode extends BaseMode {
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
-        if (enemy.active) {if (scene.gameConfig.assetMeta?.advancedWorld) enemy.clearTint();else enemy.setTint(0xff0000);}
+        if (enemy.active) {if (scene.gameConfig.assetMeta?.advancedWorld || usesRooftopArt(scene.gameConfig)) enemy.clearTint();else enemy.setTint(0xff0000);}
       });
     }
   }

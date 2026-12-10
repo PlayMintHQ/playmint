@@ -89,6 +89,11 @@ with sync_playwright() as pw:
         assert game["renderer"] == (1 if policy=="canvas" else 2),game
         assert not errors and not paid,(errors,paid)
         print(mode,policy,game,flush=True)
+        if mode=="Shooter Arena":
+            art=page.evaluate("""()=>{const s=window.__PHASER_GAME.scene.getScene('GameManagerScene'),m=s.gameModeManager.activeMode;
+              return [s.gameConfig.assetMeta.artSet,s.arenaFloor.texture.key,s.player.texture.key,
+                m.enemies.getChildren().some(e=>e.texture.key==='dyn_heavy'),m.cover.getChildren()[0].texture.key]}""")
+            assert art==["cyber-rooftop-v1","dyn_bg_far","dyn_player",True,"dyn_cover"],art
         if mode=="Shooter Arena" and args.capture:
             page.screenshot(path=str(args.capture),quality=89)
         context.close()

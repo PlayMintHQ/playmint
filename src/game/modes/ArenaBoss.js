@@ -1,3 +1,4 @@
+import { usesRooftopArt } from '../advanced/rooftop.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
@@ -19,8 +20,10 @@ export default class ArenaBoss {
     const location = compatibleBossTexture(scene, profile) && this.spawnPoint(true);
     if (location) {
       const { x, y } = location;
-      const boss = mode.enemies.create(x, y, profile.asset.key);
-      const diameter = profile.collision.width;
+      const rooftop = usesRooftopArt(scene.gameConfig) && profile.requested?.origin === 'inferred';
+      const boss = mode.enemies.create(x,y,rooftop ? 'dyn_boss' : profile.asset.key,rooftop ? 4 : undefined);
+      if (rooftop) boss.setScale(138/boss.width);
+      const diameter = profile.collision.width / boss.scaleX;
       const inset = (boss.width - diameter) / 2;
       boss.body.setAllowGravity(false).setCircle(diameter / 2, inset, inset);
       boss.setDepth(3).setCollideWorldBounds(true);
@@ -38,8 +41,8 @@ export default class ArenaBoss {
     }
     const { x, y } = this.spawnPoint();
     const boss = mode.createEnemy(x, y);
-    if(scene.coherentWorld && scene.gameConfig.assetMeta?.bossDesign && scene.textures.exists('dyn_boss')){
-      const size=Math.max(boss.displayWidth,boss.displayHeight)*1.6;
+    if((scene.coherentWorld || usesRooftopArt(scene.gameConfig)) && scene.gameConfig.assetMeta?.bossDesign && scene.textures.exists('dyn_boss')){
+      const size=usesRooftopArt(scene.gameConfig)?138:Math.max(boss.displayWidth,boss.displayHeight)*1.6;
       boss.setTexture('dyn_boss').setScale(size/Math.max(boss.width,boss.height));
       const radius=Math.min(boss.width,boss.height)*0.32;
       boss.body.setCircle(radius,(boss.width-radius*2)/2,(boss.height-radius*2)/2);
@@ -68,7 +71,7 @@ export default class ArenaBoss {
 
   publish() {
     if (this.context) this.context.publish();
-    else this.mode.scene.setBossHealth((this.mode.scene.coherentWorld&&this.mode.scene.gameConfig.assetMeta?.bossDesign?.name)||NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
+    else this.mode.scene.setBossHealth(((this.mode.scene.coherentWorld||usesRooftopArt(this.mode.scene.gameConfig))&&this.mode.scene.gameConfig.assetMeta?.bossDesign?.name)||NAME, this.fighter.health, this.tuning.health, bossNotice(this.mode.scene.contextualBoss));
   }
 
   spawnPoint(contextual = false) {
@@ -106,6 +109,9 @@ export default class ArenaBoss {
     if (!fighter.active) return;
     if (this.context) {
       this.context.update(delta, (distance) => this.navigate(distance, true));
+      if (this.fighter.texture.key === 'dyn_boss') {
+        this.mode.scene.playActorMotion(this.fighter,this.context.phase==='attack'?'attack':this.fighter.body.speed>2?'run':'idle');
+      }
       return;
     }
     const { scene, navGrid, navDist, walkRects } = mode;
@@ -178,7 +184,8 @@ export default class ArenaBoss {
     this.releaseAt = 0;
     this.nextAttack = time + tuning.cooldown;
     fighter._artAttackAt=mode.scene.time.now;
-    if(mode.scene.coherentWorld)fighter.clearTint();else fighter.setTint(0xf3a1ff);
+    if (fighter.texture.key==='dyn_boss') mode.scene.triggerActorMotion(fighter,'attack');
+    if(mode.scene.coherentWorld||usesRooftopArt(mode.scene.gameConfig))fighter.clearTint();else fighter.setTint(0xf3a1ff);
     this.tell.clear();
     for (let i = 0; i < tuning.spread; i++) {
       const direction = this.aim + (i - (tuning.spread - 1) / 2) * 0.24;
