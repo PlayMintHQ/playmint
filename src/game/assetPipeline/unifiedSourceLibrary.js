@@ -4,8 +4,8 @@ import {contextualVariantNeeds,chooseContextualVariant} from './contextualVarian
 import {contextualWorld} from '../visualQuality/contextualWorld.js';
 import {worldQualityProfile,modeLootSlots} from '../visualQuality/worldQuality.js';
 import {catalogSlotSpecs,NATIVE_WORLD_KEY,OFFLINE_WORLD_KEYS} from './catalogWorldPreview.js';
-import {resolveAtlasPickupSource} from './fullPixelAtlas.js';
-import {resolveNativeActorSlots} from './sourceActorLibrary.js';
+import {resolveAtlasPickupSource,resolveAtlasCreatureObstacle} from './fullPixelAtlas.js';
+import {resolveNativeActorSlots,explicitActorSubjects} from './sourceActorLibrary.js';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const hashOk=s=>/^[a-f0-9]{64}$/.test(s||'');
 const checkCancel=t=>{if(t?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
@@ -152,6 +152,12 @@ export async function resolveUnifiedSourceSlots({config,direction,prompt,request
    if(rec)await safe(()=>add(need.slot,rec,rec.png,{index:'contextual-variants/props.json',view:rec.view,source:rec.source}));
   }
  });
+ // A named creature in Runner has the obstacle role, not the enemy sheet
+ // role. Preserve its identity and use the existing static collider contract.
+ if(family==='retro'&&direction.view==='side'&&config.gameType==='runner'&&missing.has('obstacle')&&!images.obstacle){
+  const subject=explicitActorSubjects(prompt,config.gameType).obstacle;
+  if(subject)await safe(async()=>{const match=await resolveAtlasCreatureObstacle(subject,{fetcher,cancelToken});if(match)await add('obstacle',match.record,match.encoded,match.source);});
+ }
  // The full imported atlas is available to free prompts, not only to
  // curated world previews. Strict explicit pickup matching stays review-only.
  if(family==='retro'&&missing.has('collectible')&&!images.collectible&&/\b(?:collect(?:s|ing)?|pick up|pickup[s]?|ramasse(?:r|s|nt)?|collecte(?:r|s|nt)?|recupere(?:r|s|nt)?)\b/.test(norm(prompt)))await safe(async()=>{
