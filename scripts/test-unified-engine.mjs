@@ -67,3 +67,16 @@ for(const mode of ['runner','platformer']){
   }
   assert.ok(parse('A translucent skeletal mage in a dungeon with ninjas',mode).missing.length);
 }
+const city=parse('Ninja in japan city');
+assert.deepEqual([city.environment,city.player,city.missing],['japan','ninja',[]]);
+const urbanConfig={gameType:'platformer',sourcePrompt:city.prompt,themeKey:'japan',assetMeta:{advancedWorld:{brief:city}}};
+const gemEdit=previewQuickEdit(urbanConfig,'Replace coins with gems');
+const editedCity=parse(gemEdit.world);
+assert.deepEqual([editedCity.environment,editedCity.player,editedCity.enemy,editedCity.collectible],['japan','ninja','ninja','gem']);
+assert.equal(resolveArtSlots(editedCity).enemy,'ninja-rival-side');
+for(const phrase of ['A city in Japan','Japanese town','Ville japonaise','Ville du Japon']){
+  assert.equal(hybridCacheKey(parse(phrase)),hybridCacheKey(city));
+}
+for(const phrase of ['Ninja in an underwater Japanese city','Japanese astronaut in a forest','A Japanese temple on Mars']){
+  assert.ok(parse(phrase).missing.length,phrase);
+}

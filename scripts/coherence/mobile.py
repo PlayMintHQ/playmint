@@ -9,11 +9,19 @@ from score import grade
 parser=argparse.ArgumentParser()
 parser.add_argument('out',type=Path)
 parser.add_argument('--check',action='store_true',help='Exit nonzero if any guest journey fails')
-parser.add_argument('--open-worlds',action='store_true')
+suites=parser.add_mutually_exclusive_group()
+suites.add_argument('--open-worlds',action='store_true')
+suites.add_argument('--regional-cities',action='store_true')
+parser.add_argument('--case-id',action='append',help='Run only the listed case IDs')
 parser.add_argument('--url',default='http://127.0.0.1:4262')
 args=parser.parse_args()
 if args.open_worlds:
     from open_worlds import cases
+if args.regional_cities:
+    from regional_cities import cases
+if args.case_id:
+    assert set(args.case_id)<={c['id'] for c in cases}
+    cases=[c for c in cases if c['id'] in args.case_id]
 assert urlparse(args.url).hostname in ('localhost','127.0.0.1')
 labels={'platformer':'Action Quest','runner':'Runner','shooter':'Shooter Arena'}
 observe="""()=>{const sc=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
@@ -71,12 +79,17 @@ with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chrom
                     page.wait_for_function(observe)
             if result['state']=='applied':
                 result['fields']=page.evaluate(read)
+                if args.regional_cities:
+                    page.wait_for_function("qaScene.player.active && !qaScene.cameras.main.fadeEffect.isRunning")
+                    if c['mode']=='shooter':
+                        assert page.evaluate("qaScene.arenaFloor?.texture?.key==='dyn_bg_far' && qaScene.gameModeManager.activeMode.cover.getChildren().every(o=>o.texture.key==='dyn_cover')"), 'The scene did not bind the authored arena floor and cover'
                 assert result['fields']['gameType']==c['mode'] and result['fields']['sourcePrompt']==prompt
             elif c['kind']=='create':assert box.input_value()==prompt and not page.locator('canvas').count()
             assert not errors and not calls,(errors,calls)
             issue=grade(c,result)
         except Exception as e:
-            result=dict(state='error',reason=str(e)[:250]);issue=result['reason']
+            issue=(str(e) or type(e).__name__)[:250]
+            result=dict(state='error',reason=issue)
         failures+=bool(issue)
         page.screenshot(path=str(args.out/(c['id']+'.jpg')),quality=72,timeout=12000)
         stream.write(json.dumps(dict(id=c['id'],state=result['state'],issue=issue,reason=result.get('reason','')),ensure_ascii=False)+'\n')
