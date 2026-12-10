@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { spawnPickup } from '../pickups';
+import { playActor, runActor } from './arenaCast';
+import ArenaSentinel, { sentinelSpawn } from './ArenaSentinel';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
 import { buildNavGrid, computeFlowField, cellOf, steerPoint } from './arenaNav';
@@ -37,12 +39,17 @@ function readManualAim(cfg) {
 //   MANUAL — desktop mouse-aim or the right analog stick's deflection drives
 //          facing; F / click / the fire button shoots along it, with a cone
 //          aim-assist when a touch device fires with no aim input at all.
-// Player/enemy art is a single static top-down sprite rotated at render time,
-// never a directional sheet — GameManagerScene skips SpriteAlignmentManager's
+// Top-down art rotates around one fixed pivot, including the animated local cast — GameManagerScene skips SpriteAlignmentManager's
 // ground-anchor/flip logic for this mode and leaves the sprite origin centered.
 // Cover layout lives in arenaHazards.js (pure, node-testable); re-exported here.
 export { COVER_BLOCK_PX, layoutArenaCover };
 const SLAB_PX = COVER_BLOCK_PX / 2; // slabs are baked at half resolution and drawn at 2x (crisp under the pixel-art filter)
+const UNITS = {
+  custom:   { health: 3, speed: 1 },
+  drone:    { health: 2, speed: 1.12, size: 70, radius: 18 },
+  tank:     { health: 4, speed: 0.73, size: 86, radius: 23 },
+  sentinel: { health: 9, speed: 0.83, size: 112, radius: 28 }
+};
 
 export default class ShooterMode extends BaseMode {
   init() {
@@ -60,6 +67,7 @@ export default class ShooterMode extends BaseMode {
     this.worldHeight = cfg.worldHeight || 1500;
 
     this.currentWave = 0;
+    this.sentinel = null;
     this.fireCooldown = 0;
     // One-shot trigger flags (a press, or the scene's click flag) plus the
     // HELD state of the on-screen fire button — holding repeats at fireRate,
@@ -117,6 +125,7 @@ export default class ShooterMode extends BaseMode {
 
     // World bounds/camera are already configured by GameManagerScene/cameraManager
     // before this runs — no gravity, full 360° movement, clamped to the arena.
+    player.setDepth(3);
     player.body.setAllowGravity(false);
     player.setCollideWorldBounds(true);
     player.setPosition(this.worldWidth / 2, this.worldHeight / 2);
@@ -319,7 +328,7 @@ export default class ShooterMode extends BaseMode {
     if (!this.walkRects.length) { this.navGrid = null; return; }
     const eFrame = scene.textures.exists('dyn_enemy') ? scene.textures.get('dyn_enemy').get(0) : null;
     const halfSize = eFrame ? Math.max(25, (eFrame.width * 50 / eFrame.height) / 2) : 25;
-    this.navInflate = Math.min(34, Math.ceil(halfSize) + 3);
+    this.navInflate = Math.min(34, Math.max(32, Math.ceil(halfSize) + 3));
     this.navPad = this.navInflate - 3;
     this.navGrid = buildNavGrid({ width: this.worldWidth, height: this.worldHeight, rects: this.walkRects, inflate: this.navInflate, cell: 16 });
   }
@@ -482,49 +491,43 @@ export default class ShooterMode extends BaseMode {
   spawnWave() {
     const { scene } = this;
     const count = this.enemiesPerWave + this.currentWave;
-    const centerX = this.worldWidth / 2;
-    const centerY = this.worldHeight / 2;
-    const radius = Math.min(this.worldWidth, this.worldHeight) / 2 - 40;
-    // Static/keyless path prefers the top-down placeholder figure over the
-    // side-view theme sprite (which reads as lying down once rotated).
-    const useTopdownPlaceholder = !scene.gameConfig.dynamicAssetUrls && scene.textures.exists('topdown_enemy');
-    const useDynEnemy = scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy');
-    const enemyTexture = useDynEnemy ? 'dyn_enemy'
-      : useTopdownPlaceholder ? 'topdown_enemy'
-      : (scene.activeTheme?.enemyTexture || 'dude');
-
-    // Arrival points sit just inside the walkable platform and never on a hazard
-    // (or in cover); a walled arena keeps the old perimeter ring.
-    const points = (this.arena && (this.arena.edge !== 'wall' || this.arena.pools.length))
-      ? spawnRimPoints(this.arena, count, { width: this.worldWidth, height: this.worldHeight, clearOf: this.coverRects })
-      : null;
+    const cfg = scene.gameConfig;
+    const finalWave = this.currentWave + 1 >= this.waveCount;
+    const bossPoint = finalWave && cfg.bossEnabled !== false && cfg.progression?.bossEnabled !== false
+      ? sentinelSpawn(this) : null;
+    const dynamic = cfg.dynamicAssetUrls && scene.textures.exists('dyn_enemy');
+    const points = spawnRimPoints(this.arena, count, { width: this.worldWidth, height: this.worldHeight, clearOf: this.coverRects });
     for (let i = 0; i < count; i++) {
-      const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const x = points ? points[i].x : Phaser.Math.Clamp(centerX + Math.cos(angle) * radius, 20, this.worldWidth - 20);
-      const y = points ? points[i].y : Phaser.Math.Clamp(centerY + Math.sin(angle) * radius, 20, this.worldHeight - 20);
-
-      const enemy = this.enemies.create(x, y, enemyTexture);
-      enemy.health = 3;
+      const boss = i === count - 1 && !!bossPoint;
+      const savedArt = !boss && dynamic;
+      let role = i % 3 === 1 ? 'tank' : 'drone';
+      if (savedArt) role = 'custom';
+      if (boss) role = 'sentinel';
+      const { x, y } = boss ? bossPoint : points[i];
+      const unit = UNITS[role];
+      const enemy = this.enemies.create(x, y, savedArt ? 'dyn_enemy' : 'arena-' + role, savedArt ? undefined : 0);
+      enemy.arenaRole = role;
+      enemy.health = unit.health + (boss ? this.currentWave : 0);
+      enemy.speedFactor = unit.speed;
+      enemy.setDepth(3).setCollideWorldBounds(true);
       enemy.body.setAllowGravity(false);
-
-      if (scene.gameConfig.dynamicAssetUrls) {
-        const textureObj = scene.textures.get(enemyTexture);
-        const frame = textureObj?.get(0);
-        const h = frame ? frame.height : 128;
-        enemy.setScale(50 / h);
+      if (savedArt) {
+        enemy.setScale(50 / enemy.frame.height);
         enemy.body.setSize(enemy.width, enemy.height);
-        enemy.body.setOffset(0, 0);
-      } else if (useTopdownPlaceholder) {
-        // SVG authored at its in-game size (44px), already red — no tint needed.
-        enemy.body.setSize(enemy.width, enemy.height);
-        enemy.body.setOffset(0, 0);
       } else {
-        enemy.setFrame(5);
-        enemy.setTint(0xff0000);
-        enemy.body.setSize(20, 42);
-        enemy.body.setOffset(6, 6);
+        enemy.setDisplaySize(unit.size, unit.size);
+        const r = unit.radius / enemy.scaleX;
+        enemy.body.setCircle(r, enemy.width / 2 - r, enemy.height / 2 - r);
+        playActor(enemy, 'move');
       }
-      enemy.rotation = -Math.PI / 2;
+      enemy.rotation = Phaser.Math.Angle.Between(x, y, scene.player.x, scene.player.y);
+      if (boss) {
+        this.sentinel = new ArenaSentinel(this, enemy);
+        enemy.once('destroy', () => {
+          this.sentinel?.destroy();
+          this.sentinel = null;
+        });
+      }
     }
 
     this.currentWave += 1;
@@ -571,6 +574,7 @@ export default class ShooterMode extends BaseMode {
     } else {
       player.body.setVelocity(0, 0);
     }
+    runActor(player, moving);
     const travelAngle = moving ? Phaser.Math.Angle.Between(0, 0, vx, vy) : null;
 
     // ASSIST: the nearest live enemy anywhere inside fireRange, 360°. This
@@ -606,6 +610,8 @@ export default class ShooterMode extends BaseMode {
     for (const enemy of enemies) {
       const b = enemy.body;
       if (!b) continue;
+      if (enemy === this.sentinel?.fighter && this.sentinel.update(delta)) continue;
+      runActor(enemy, true);
       let tx = player.x, ty = player.y;
       if (this.navDist && this.walkRects.length) {
         if (!enemy._wp || time >= enemy._wpUntil) {
@@ -645,7 +651,7 @@ export default class ShooterMode extends BaseMode {
         this.environmentKill(enemy, enemySurface);
         continue;
       }
-      const enemySpeed = this.enemySpeed * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
+      const enemySpeed = this.enemySpeed * (enemy.speedFactor ?? 1) * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
       enemy.rotation = heading;
     }
@@ -724,8 +730,8 @@ export default class ShooterMode extends BaseMode {
   findTargetInRange(cone = Math.PI) {
     if (!this.enemies || !this.scene || !this.scene.player) return null;
     const player = this.scene.player;
-    const halfWidth = (player.displayWidth || player.width || 0) / 2;
-    const halfHeight = (player.displayHeight || player.height || 0) / 2;
+    const halfWidth = (player.body?.width || player.displayWidth || player.width || 0) / 2;
+    const halfHeight = (player.body?.height || player.displayHeight || player.height || 0) / 2;
     let nearest = null;
     let nearestDist = Infinity;
     this.enemies.children.iterate((enemy) => {
@@ -733,7 +739,7 @@ export default class ShooterMode extends BaseMode {
       // Edge-to-edge, not center-to-center: a 50px-wide enemy must be in
       // range when its edge is, not half a body too late.
       const dist = Phaser.Math.Distance.Between(player.x, player.y, enemy.x, enemy.y)
-        - (enemy.displayWidth || enemy.width || 0) / 2
+        - (enemy.body?.width || enemy.displayWidth || enemy.width || 0) / 2
         - Math.max(halfWidth, halfHeight);
       if (dist > this.fireRange) return;
       if (!this.hasLineOfSight(player.x, player.y, enemy.x, enemy.y)) return;
@@ -798,6 +804,7 @@ export default class ShooterMode extends BaseMode {
     for (const offset of angles) {
       const projectile = this.projectiles.get();
       if (!projectile) break;
+      if (offset === 0) playActor(player, 'fire');
       projectile.setTexture(texture);
       projectile.setScale(texture === 'dyn_projectile' ? 32 / projectile.frame.width : 1);
       projectile.damage = power === 'plasma' ? 2 : 1;
@@ -827,22 +834,26 @@ export default class ShooterMode extends BaseMode {
       enemy._dying = true;
       if (enemy.body) enemy.body.enable = false;
 
-      scene.fx?.enemyKilled(enemy, 100);
+      const points = enemy.arenaRole === 'sentinel' ? 350 : 100;
+      scene.fx?.enemyKilled(enemy, points);
       scene.fx?.hitstop(60);
       if (enemy.scene) enemy.destroy();
 
-      this.awardScore(100);
+      this.awardScore(points);
     } else {
+      if (enemy.arenaRole !== 'sentinel') playActor(enemy, 'hurt');
       scene.fx?.enemyHit(enemy);
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(70, () => {
-        if (enemy.active) enemy.setTint(0xff0000);
+        if (enemy.active) enemy.clearTint();
       });
     }
   }
 
   handlePlayerEnemyCollision(player, enemy) {
-    if (enemy._dying) return;
+    // The Sentinel damages only at the end of its warning. Overlapping the
+    // sprite during wind-up or recovery must still give the player an escape.
+    if (enemy._dying || enemy.arenaRole === 'sentinel') return;
     if (!this.falling) this.pickups.contactDamage(player, enemy);
   }
 

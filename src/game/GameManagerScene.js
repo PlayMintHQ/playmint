@@ -9,6 +9,7 @@ import ParallaxGroundSystem from './ParallaxGroundSystem';
 import SpriteAlignmentManager from './SpriteAlignmentManager';
 import HitFx from './fx/HitFx';
 import { buildArenaGround } from './modes/arenaGround';
+import { preloadArenaCast, registerArenaCast } from './modes/arenaCast';
 import { questLook, preloadQuestLooks, questTheme, createQuestAnimations, setQuestActors, switchQuestLook } from './questLooks';
 
 
@@ -66,10 +67,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.svg('coin', 'assets/coin.svg', { width: 32, height: 32 }); // static collectible fallback
     this.load.image('ground', 'assets/ground.png');
     this.load.svg('projectile', 'assets/shuriken.svg', { width: 48, height: 16 }); // Laser bolt
-    // Top-down placeholder figures for Shooter Arena's static/keyless path —
-    // authored facing right so rotate-toward-travel (rotation 0 = +x) reads correctly.
-    this.load.svg('topdown_player', 'assets/topdown_player.svg', { width: 48, height: 48 });
-    this.load.svg('topdown_enemy', 'assets/topdown_enemy.svg', { width: 44, height: 44 });
+    if (this.gameConfig.gameType === 'shooter') preloadArenaCast(this);
     this.load.svg('shuriken', 'assets/shuriken.svg', { width: 32, height: 32 });
     this.load.svg('fireball', 'assets/fireball.svg', { width: 32, height: 32 });
     this.load.svg('laser', 'assets/laser.svg', { width: 48, height: 16 });
@@ -422,10 +420,9 @@ export default class GameManagerScene extends Phaser.Scene {
     if (this.useDynPlayer) {
       playerTexture = 'dyn_player';
       playerFrame = undefined;
-    } else if (this.gameConfig.gameType === 'shooter' && this.textures.exists('topdown_player')) {
-      // Static/keyless shooter uses the top-down placeholder — the side-view
-      // theme characters read as lying down when rotated toward travel.
-      playerTexture = 'topdown_player';
+    } else if (this.gameConfig.gameType === 'shooter') {
+      playerTexture = 'arena-pilot';
+      playerFrame = 4;
     } else if (playerType === 'yeti') {
       playerTexture = 'fox';
       playerFrame = 'yeti-1';
@@ -444,8 +441,8 @@ export default class GameManagerScene extends Phaser.Scene {
       const h = frame ? frame.height : 128;
       // Target a standardized height of 64px
       scale = 64 / h;
-    } else if (playerTexture === 'topdown_player') {
-      scale = 1; // the SVG is authored at its in-game size (48px)
+    } else if (playerTexture === 'arena-pilot') {
+      scale = 0.94;
     }
     this.player.setScale(scale);
 
@@ -459,7 +456,7 @@ export default class GameManagerScene extends Phaser.Scene {
       // A centred CIRCLE: Arcade bodies never rotate, so a box sized to the
       // unrotated art stopped matching the sprite the moment it turned (and now
       // the arena has cover to collide with). Unscaled frame px, like setSize.
-      const r = Math.max(6, Math.min(this.player.width, this.player.height) * 0.42);
+      const r = playerTexture === 'arena-pilot' ? 21 / scale : Math.max(6, Math.min(this.player.width, this.player.height) * 0.42);
       this.player.body.setCircle(r, this.player.width / 2 - r, this.player.height / 2 - r);
     } else if (this.alignmentManager && this.useDynPlayer) {
       // Use SpriteAlignmentManager for better ground contact
@@ -511,6 +508,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
     // Core game mode handling
     if (look) createQuestAnimations(this);
+    if (isShooter) registerArenaCast(this);
     this.gameModeManager.setMode(this.gameConfig.gameType);
     this.gameModeManager.create();
     if (look) setQuestActors(this, look);

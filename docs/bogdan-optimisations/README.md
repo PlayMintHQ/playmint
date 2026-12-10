@@ -4,6 +4,16 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Shooter Arena — Relais orbital
+
+Ce lot part de `3607d53`. Retrouver la révision livrée avec `git log -1 -- docs/bogdan-optimisations/arene-combat.webp`. Dans Relais orbital, une vague réunit le pilote, un drone rapide, un blindé plus lent et la Sentinelle. Dans une partie à plusieurs vagues, la Sentinelle prend une place dans la dernière vague si le jeu autorise les boss et si une position accessible offre assez de recul. Son cercle orange annonce l’impulsion une seconde à l’avance. Sortir du cercle ou se mettre derrière une couverture évite ses dégâts. Le tir du joueur conserve son bouton et son assistance à la visée.
+
+Les animations de marche et de tir du pilote, les propulseurs du drone et les chenilles du blindé viennent du lot PlayMint `41eef3b`. Les couleurs des armures ont été adaptées pour distinguer les trois silhouettes. La Sentinelle joue les poses de préparation, d’attaque et de récupération de la planche `arena-lava.webp` de `3a8ddb3`. Le sol de la scène spatiale réutilise la plateforme orbitale du projet. Les quatre planches et le sol représentent 86 380 octets de fichiers locaux. Les jeux qui possèdent leur propre pilote ou ennemi le conservent. Pour reconstruire les fichiers, utiliser `python3 scripts/build-arena-cast.py` (Pillow).
+
+[Avant / après dans la même scène](arene-comparaison.webp) · [Combat enregistré avec les commandes du jeu](arene-combat.webp). La comparaison utilise le même lien, la graine `orbital-17`, les mêmes positions imposées et le même cadrage 1024 × 640. La seconde ligne est un détail à taille native. L’animation montre une partie distincte sur la même carte, depuis les positions attribuées par le jeu.
+
+Vérification locale du bundle cache seul avec `python3 scripts/test-arena-cast.py --origin http://127.0.0.1:4187 --captures /tmp/arena-cast-evidence`. Pour la référence, servir le bundle de `3607d53` et ajouter `--baseline`. Le test couvre le tir volontaire, les dégâts et l’esquive du boss, la victoire, son apparition en deuxième vague, le redémarrage, la restauration IndexedDB complète et partielle, et l’option qui désactive le boss. Le test tactile utilise Chromium en émulation 390 × 844. Aucun appel de génération ni dépense IA.
+
 ## Essayer les objets à ramasser
 
 Ce lot prolonge le comparateur livré à `b024086`. Retrouver son commit avec `git log -1 -- docs/bogdan-optimisations/collectibles.webp`. Les sept pictogrammes sont livrés dans une planche PNG transparente. Le script Pillow `scripts/build-pickup-art.py` reprend des silhouettes du projet. Les objets fonctionnent aussi en invité et avec les jeux ouverts par lien. [Captures des trois modes](collectibles.webp)

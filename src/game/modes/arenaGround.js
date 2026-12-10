@@ -50,13 +50,15 @@ export function buildArenaGround(scene, width, height) {
   const slots = cfg.assetMeta?.slots || {};
   const hasPlate = scene.textures.exists('dyn_bg_far');
   const hasFloorTile = scene.textures.exists('dyn_floor');
-  const source = chooseGroundSource({
+  const cachedSource = chooseGroundSource({
     dynamic: !!cfg.dynamicAssetUrls,
     hasPlate,
     role: slots.background_far?.role,
     hasFloorTile,
     killSwitch: groundKillSwitch()
   });
+  const source = cachedSource === 'static' && cfg.themeKey === 'space' && scene.textures.exists('orbital-deck')
+    ? 'orbital-deck' : cachedSource;
   const seed = hashSeed(`${cfg.layoutSeed || cfg.gameId || cfg.gameName || 'arena'}|ground`);
   const bw = Math.ceil(width / BAKE_SCALE), bh = Math.ceil(height / BAKE_SCALE);
   let palette = DEFAULT_PALETTE;
@@ -64,11 +66,11 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    if (source === 'plate') {
+    if (source === 'plate' || source === 'orbital-deck') {
       // A gate-approved ground picture (role 'ground'), cover-cropped to the arena and baked through
       // the CALM pass (arenaArt.js): the picture's broad shape and colour stay, the detail that reads
       // as objects (pipes, grates, conduits: none of it collides) is pulled down.
-      const src = scene.textures.get('dyn_bg_far').getSourceImage();
+      const src = scene.textures.get(source === 'plate' ? 'dyn_bg_far' : 'orbital-deck').getSourceImage();
       const tw = src?.width || 2048, th = src?.height || 1536;
       const cover = Math.max(bw / tw, bh / th);
       const cw = bw / cover, ch = bh / cover;
