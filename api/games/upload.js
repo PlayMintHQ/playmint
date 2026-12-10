@@ -29,6 +29,9 @@ const publicBaseUrl = () => {
 };
 
 export default async function handler(req, res) {
+  if (req.method === 'POST' && process.env.VITE_PM_CACHE_ONLY === '1') {
+    return res.status(403).json({ error: 'This preview uses read-only artwork.', kind: 'unconfigured' });
+  }
   // GET = discovery: tell the client where the public store lives. The value is
   // public by design (it appears in every asset URL).
   if (req.method === 'GET') {

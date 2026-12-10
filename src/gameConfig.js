@@ -162,9 +162,7 @@ export const DEFAULT_CONFIG = {
   shooterEnemySpeed: 100,
   shooterWaveCount: 5,
   shooterEnemiesPerWave: 4,
-  // false = AUTO aim: the player turns to the nearest enemy in range and fires
-  // on the cooldown, so the only input is "move" (client direction 2026-09-27).
-  // true restores the manual twin-stick / mouse / trigger scheme.
+  // false = assisted aim. Both aim schemes require a fire input.
   shooterManualAim: false,
   worldWidth: 2000,
   worldHeight: 1500

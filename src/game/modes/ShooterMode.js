@@ -185,7 +185,8 @@ export default class ShooterMode extends BaseMode {
         // The on-screen fire button: 'down' is both an instant shot and the
         // start of hold-to-repeat, 'up' stops the repeat. Nothing else in this
         // mode can produce a shot.
-        this.fireTrigger = isDown;
+        // A short tap can begin and end between two physics frames.
+        if (isDown) this.fireTrigger = true;
         this.shootHeld = isDown;
       } else if (action === 'move') {
         // Left analog stick (twin-stick). x/y are normalized -1..1; the

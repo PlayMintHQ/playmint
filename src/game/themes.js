@@ -88,7 +88,7 @@ export const THEMES = {
     floorHeight: 48,
     floorTileScale: 1.0,
     collectibleTexture: 'coin',
-    obstacleTexture: 'forest_ground',
+    obstacleTexture: 'forest_rock',
     moveSpeed: 80,
     jumpForce: 200,
     gravity: 500,
@@ -97,7 +97,7 @@ export const THEMES = {
     platformHeight: 16,
     spawnX: 48,
     spawnY: -48,
-    enemyTexture: 'fox',
+    enemyTexture: 'slug',
     enemyAnim: 'slug_walk',
     playerType: 'fox'
   },
@@ -125,7 +125,7 @@ export const THEMES = {
     platformHeight: 32,
     spawnX: 150,
     spawnY: -250,
-    enemyTexture: 'fox',
+    enemyTexture: 'slug',
     enemyAnim: 'slug_walk',
     playerType: 'dude'
   },
@@ -181,8 +181,40 @@ export const getTheme = (key) => {
 export const THEME_ART_URLS = {
   default: { backdrop: '/assets/themes/forest/bg_far.png', ground: '/assets/ground.png' },
   lava: { backdrop: '/assets/themes/lava/bg.png', ground: '/assets/themes/lava/lava_ground.png' },
-  ice: { backdrop: '/assets/themes/winter/bg-1.png', ground: '/assets/themes/winter/winter_ground_1.png' },
-  forest: { backdrop: '/assets/themes/forest/bg_far.png', ground: '/assets/themes/forest/ground_tile.png' },
+  ice: { backdrop: '/assets/themes/winter/bg-1.png', ground: '/assets/themes/winter/snow-surface.png' },
+  forest: { backdrop: '/assets/themes/forest/bg_far.png', ground: '/assets/themes/forest/forest-surface.png' },
   city: { backdrop: '/assets/themes/city/bg_far.png', ground: '/assets/themes/city/city_tile.png' },
   space: { backdrop: '/assets/themes/space/bg_nebula.png', ground: '/assets/themes/space/space_floor.png' }
+};
+
+
+// Only the active world's textures and the selected secondary floor are queued.
+export const THEME_TEXTURE_FILES = {
+  bg_default_base: 'forest/bg_far.png',
+  forest_bg_far: 'forest/bg_far.png',
+  forest_bg_mid: 'forest/bg_mid.png',
+  forest_ground: 'forest/forest-surface.png',
+  forest_platform: 'forest/forest-ledge.png',
+  forest_rock: 'forest/rock.png',
+  winter_bg_1: 'winter/bg-1.png',
+  winter_bg_2: 'winter/bg-2.png',
+  winter_bg_3: 'winter/bg-3.png',
+  winter_ground_1: 'winter/snow-surface.png',
+  pine_snow: 'winter/pine-snow.gif',
+  bg_lava_base: 'lava/bg.png',
+  bg_lava_sky: 'lava/sky.png',
+  bg_lava_mountains: 'lava/mountains.png',
+  bg_lava_clouds: 'lava/clouds.png',
+  lava_ground: 'lava/lava_ground.png',
+  lava_tile: 'lava/lava_tile.png',
+  city_bg_far: 'city/bg_far.png',
+  city_bg_mid: 'city/bg_mid.png',
+  city_bg_near: 'city/bg_near.png',
+  city_tile: 'city/city_tile.png',
+  city_ground: 'city/city_tile.png',
+  space_bg_stars: 'space/bg_stars.png',
+  space_bg_nebula: 'space/bg_nebula.png',
+  space_bg_planet: 'space/bg_planet.png',
+  space_ground: 'space/space_floor.png',
+  space_tile: 'space/space_tile.png'
 };

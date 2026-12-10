@@ -11,6 +11,8 @@
 // because the pipeline (which throws without a key) is never reached on a hit.
 // Every cache failure degrades to a miss; nothing here may break generation.
 
+import { readCacheOnlyFlag as readCacheOnly } from '../assetPipeline/providers/generationGuard.js';
+export { readCacheOnly as readCacheOnlyFlag };
 import { generateGameAssets, regenerateAssetSlots, isGeminiConfigured, ART_REV, auditPlayerSheet, cleanStoredProps } from '../assetPipeline';
 import { resetUsageTally, getUsageTally } from '../assetPipeline/providers/geminiImage.js';
 import { loadImage } from '../assetPipeline/postprocess.js';
@@ -77,17 +79,6 @@ const readForceFresh = () => {
     return false;
   }
 };
-
-// "Cache only" toggle (ScreenZero top-right, persisted): hard no-image-spend
-// mode — matched cache art or built-in theme art, never a fresh image run.
-const readCacheOnly = () => {
-  try {
-    return localStorage.getItem('PM_FORCE_CACHE') === '1';
-  } catch {
-    return false;
-  }
-};
-export const readCacheOnlyFlag = readCacheOnly;
 
 // Exact-match identity of a generatable game. The quality tier is part of the
 // key on purpose: a quality-mode or demo-mode run must never silently reuse
@@ -440,17 +431,25 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
     const localIds = new Set(local.map((e) => e.id));
     const remote = (await server.listGames())
       .filter((c) => c.schemaVersion === SCHEMA_VERSION && !localIds.has(c.id) && !c.derivedFrom && !c.assetMeta?.derivedFrom);
-    candidates = [...local, ...remote];
+    const requestedTier = qualityTier();
+    candidates = [...local, ...remote].filter(candidate => {
+      const mode = candidate.config?.gameType;
+      const tier = candidate.promptKey?.match(/\|(q[0-2])\|/)?.[1];
+      return (!mode || mode === config.gameType) && (!tier || tier === requestedTier)
+        && (candidate.assetMeta?.view || 'side') === view;
+    });
   } catch {
     return null;
   }
   timeMark('cache-candidates');
   if (!candidates.length) return null;
 
-  let verdict = null;
+  const exact = promptKey && candidates.find(candidate => candidate.promptKey === promptKey);
+  let verdict = exact ? { matchId: exact.id, replaceSlots: [], reason: 'same prompt, mode and tier' } : null;
   let matcherCost = null;
   let llmFailed = false;
-  if (isGeminiConfigured()) {
+  const useModel = !exact && !cacheOnly && isGeminiConfigured();
+  if (useModel) {
     // Snapshot the matcher call's cost NOW — the pipeline's own resetUsageTally
     // (full gen or partial redraw) would otherwise wipe it from run attribution.
     resetUsageTally();
@@ -468,12 +467,9 @@ async function tryMatchedReuse({ config, userPrompt, promptKey, onProgress, canc
   // look identical in the numbers.
   // (A null LLM verdict is usually an honest "no match", not a failure — the two
   // were conflated until 2026-08-23 and every fresh run read as a matcher error.)
-  const matcherMode = verdict ? 'llm'
-    : !isGeminiConfigured() ? 'local'
-    : llmFailed ? 'llm-failed-local' : 'llm-no-match-local';
-  // The offline matcher only stands in when the LLM could not run. An honest LLM
-  // "nothing fits" must not be overridden by a theme-only guess.
-  if (!verdict && (!isGeminiConfigured() || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
+  const matcherMode = exact ? 'exact-key' : !useModel ? 'local'
+    : llmFailed ? 'llm-failed-local' : verdict ? 'llm' : 'llm-no-match';
+  if (!verdict && (!useModel || llmFailed)) verdict = localMatch({ userPrompt, candidates, view });
   timeMark('matcher');
   timeAnnotate({ matcherMode });
   if (cancelToken?.cancelled) throw cancelledError();
@@ -720,7 +716,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
   if (promptKey) {
     const entry = await backend.findByPromptKey(promptKey);
     timeMark('cache-lookup');
-    if (entry && entry.schemaVersion === SCHEMA_VERSION) {
+    if (entry?.schemaVersion === SCHEMA_VERSION && entry.config?.gameType === config.gameType) {
       try {
         const rehydrated = await rehydrateEntry(entry, cancelToken);
         timeMark('rehydrate');
@@ -736,12 +732,12 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
           const label = entry.config?.gameName || entry.sourcePrompt || entry.id.slice(0, 8);
           const redrawn = await redrawOverEntry({
             entry, baseImages: rehydrated, slots: stale,
-            config: { ...artOnlyConfig(entry.config), ...config, sourcePrompt: entry.sourcePrompt || userPrompt || '' },
+            config: { ...config, sourcePrompt: userPrompt || config.sourcePrompt || '' },
             userPrompt, promptKey, onProgress, cancelToken, t0, label,
             reason: 'exact hit with characters drawn before today\'s checks'
           });
           return {
-            config: { ...artOnlyConfig(entry.config), gameId: redrawn.gameId, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+            config: { ...config, gameId: redrawn.gameId, sourcePrompt: userPrompt || config.sourcePrompt || '', dynamicAssetUrls: true },
             preloadedImages: redrawn.preloadedImages,
             assetMeta: redrawn.assetMeta,
             fromCache: true
@@ -763,18 +759,27 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         };
         bumpStats('exact');
         return {
-          config: { ...artOnlyConfig(entry.config), gameId: entry.id, sourcePrompt: entry.sourcePrompt || '', dynamicAssetUrls: true },
+          config: { ...config, gameId: entry.id, sourcePrompt: userPrompt || config.sourcePrompt || '', dynamicAssetUrls: true },
           preloadedImages,
           assetMeta,
           fromCache: true
         };
       } catch (err) {
         if (err?.cancelled) throw err;
-        backend.deleteGame(entry.id); // corrupt entry — regenerate below
+        // A failed reuse must leave the saved game's art addressable by id.
       }
-    } else if (entry) {
-      backend.deleteGame(entry.id); // schema mismatch — drop
     }
+  }
+
+  // A request naming only a built-in setting/mode needs no custom artwork.
+  // Any additional subject or style word keeps the normal matching/generation path.
+  const setting = config.themeKey;
+  const settingWords = String(userPrompt).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const genericWords = ['a', 'an', 'the', 'in', 'game', 'world', 'runner', 'action', 'quest', 'shooter', 'arena', 'platformer'];
+  if (THEME_KEYS.includes(setting) && settingWords.includes(setting)
+      && settingWords.every(word => word === setting || genericWords.includes(word))) {
+    onProgress?.(`[ASSETS] Using the built-in ${THEME_LABELS[setting]} artwork.`, 90);
+    return buildStaticBoot(config, setting);
   }
 
   // Tier 2 — matched reuse (prompt runs only; presets keep their exact key).

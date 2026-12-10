@@ -207,6 +207,12 @@ export function localMatch({ userPrompt, candidates, view = 'side' }) {
   ].filter(([, noun]) => noun);
   for (const c of candidates) {
     if (candidateTheme(c) !== themeKey) continue;
+    // Without a model we need positive evidence for the requested subjects and
+    // style. A shared world name alone cannot establish those details.
+    const evidence = new Set(tokenizePrompt([
+      c.sourcePrompt, c.config?.gameName, ...(c.assetMeta?.tags || []), ...Object.values(entityMap(c))
+    ].join(' ')));
+    if (!tokenizePrompt(userPrompt).every(word => evidence.has(word))) continue;
     const entities = entityMap(c);
     if (wantedPairs.every(([slot, noun]) => norm(entities[slot]) === norm(noun))) {
       return { matchId: c.id, replaceSlots: [], reason: 'theme match (offline)' };

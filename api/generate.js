@@ -154,6 +154,9 @@ async function generateWithOptionalFallback(ai, params, stripPaths) {
 }
 
 export default async function handler(req, res) {
+  if (req.method === 'POST' && process.env.VITE_PM_CACHE_ONLY === '1') {
+    return res.status(403).json({ error: 'This preview uses read-only artwork.', kind: 'unconfigured' });
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

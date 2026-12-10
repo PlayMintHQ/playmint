@@ -11,6 +11,7 @@
  * Throws a PixelLabError whose `kind` tells the caller whether to stop trying
  * ('unconfigured' | 'quota' | 'busy' | 'upstream' | 'timeout' | 'bad-output' | 'cancelled').
  */
+import { guardedGeneration } from './generationGuard.js';
 import { buildRunSkeletons } from '../runCycle.js';
 import { recordExternalCall } from './geminiImage.js';
 
@@ -40,7 +41,12 @@ async function getAuthHeader() {
   }
 }
 
-async function post(body, signal) {
+function post(body, signal) {
+  const request = () => postAnimation(body, signal);
+  return body.action === 'poll' ? request() : guardedGeneration(request);
+}
+
+async function postAnimation(body, signal) {
   const auth = await getAuthHeader();
   let res;
   try {

@@ -105,7 +105,7 @@ async function pl(method, path, body) {
 }
 
 function upstreamError(res, status, data) {
-  if (status === 402) return res.status(503).json({ error: 'Animation provider has no credit left.', kind: 'unconfigured' });
+  if (status === 402) return res.status(402).json({ error: 'Animation provider has no credit left.', kind: 'quota' });
   if (status === 401) return res.status(503).json({ error: 'Animation provider key rejected.', kind: 'unconfigured' });
   if (status === 429) return res.status(429).json({ error: 'Animation provider is busy, try again shortly.', kind: 'busy' });
   const detail = typeof data?.detail === 'string' ? data.detail : Array.isArray(data?.detail) ? JSON.stringify(data.detail).slice(0, 300) : '';
@@ -113,6 +113,9 @@ function upstreamError(res, status, data) {
 }
 
 export default async function handler(req, res) {
+  if (req.method === 'POST' && process.env.VITE_PM_CACHE_ONLY === '1') {
+    return res.status(403).json({ error: 'This preview uses read-only artwork.', kind: 'unconfigured' });
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

@@ -1,3 +1,4 @@
+import { beginGenerationRequest, cacheOnlyBuild } from '../game/assetPipeline/providers/generationGuard.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { normalizeRunnerPacing, generateProceduralLayout } from '../game/promptUtils';
@@ -164,9 +165,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   // "Cache only" (persisted): hard no-image-spend mode — the cache ladder reuses
   // matched art or boots built-in theme art, never generating images. The asset
   // cache reads PM_FORCE_CACHE itself at run start; this state only drives the UI.
-  const [cacheOnly, setCacheOnly] = useState(() => {
-    try { return localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch { return false; }
-  });
+  const [cacheOnly, setCacheOnly] = useState(readCacheOnlyFlag);
   // "Force fresh" (persisted): the opposite knob — skip the cache lookup AND the
   // matcher and generate brand-new art. Mutually exclusive with Cache only.
   const [forceFresh, setForceFresh] = useState(() => {
@@ -346,6 +345,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   };
 
   const handleQuickStart = () => {
+    beginGenerationRequest();
     generateRandom("Quick start! Generated a default preset.");
   };
 
@@ -577,8 +577,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
     setProgress(10);
     setPhaserLoaded(false);
     const token = beginRun();
-    let cacheOnlyOn = false;
-    try { cacheOnlyOn = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch { /* private mode */ }
+    const cacheOnlyOn = readCacheOnlyFlag();
     try {
       // Cache only / keyless: no redraw is possible — a typed change goes through
       // the normal (no-spend) generation path below with the parent's world.
@@ -626,6 +625,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       showToast('That looks like a link — describe the game you want instead.');
       return;
     }
+    beginGenerationRequest();
     if (remixBase && (remixBase.artId || remixBase.config)) {
       // Never fall into the random Quick Start for an empty remix box: an empty
       // remix is a copy of the parent.
@@ -772,7 +772,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         // phaser-load-complete → 100% → fade; a custom world asks first.
         failToStatic(
           err, generatedConfig,
-          () => generateFromPrompt(text),
+          () => processPrompt(text),
           (cfg) => onStartTransition({
             ...cfg,
             remixParentId: currentConfig?.remixParentId || null,
@@ -986,7 +986,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       <div style={{ position: 'absolute', top: 'max(16px, env(safe-area-inset-top))', right: 'max(16px, env(safe-area-inset-right))', zIndex: 100, display: 'flex', gap: '12px', alignItems: 'center' }}>
         <button
           onClick={toggleCacheOnly}
-          disabled={isGenerating}
+          disabled={isGenerating || cacheOnlyBuild}
           title={'Cache only: reuse cached art (free) instead of generating. No cached match = a built-in world — the one your prompt names, or a random one. Never spends on image generation.'}
           style={{
             height: '32px', padding: '0 10px', borderRadius: '8px',
@@ -1002,7 +1002,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         </button>
         <button
           onClick={toggleForceFresh}
-          disabled={isGenerating}
+          disabled={isGenerating || cacheOnlyBuild}
           title={'Force fresh: skip the cache and the matcher and generate brand-new art for this prompt (full cost). The result is still cached afterwards.'}
           style={{
             height: '32px', padding: '0 10px', borderRadius: '8px',
@@ -1018,7 +1018,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
         </button>
         <button
           onClick={toggleDemoMode}
-          disabled={isGenerating}
+          disabled={isGenerating || cacheOnlyBuild}
           title={'Demo mode: generate every asset on the top-tier Gemini model for showcase-quality art. Expect ≈$1+ per game. Forces fresh generation.'}
           style={{
             height: '32px', padding: '0 10px', borderRadius: '8px',

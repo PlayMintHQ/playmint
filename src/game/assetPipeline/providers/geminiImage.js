@@ -5,6 +5,7 @@
  * Every failure is mapped to a ProviderError kind so the pipeline can decide between
  * retrying and downgrading the run to built-in static theme art.
  */
+import { guardedGeneration, readCacheOnlyFlag } from './generationGuard.js';
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_IMAGE_FALLBACK_MODEL, GEMINI_TEXT_MODEL } from '../slotSpecs.js';
 
@@ -54,6 +55,7 @@ async function getAuthHeader() {
 }
 
 export function isGeminiConfigured() {
+  if (readCacheOnlyFlag()) return false;
   if (isProduction()) {
     // In production, serverGenerateAvailable is the sole determinant of whether Gemini is active.
     return typeof window !== 'undefined' && serverGenerateAvailable !== false;
@@ -298,7 +300,9 @@ function imageDims(src) {
  *   references that ride along as inlineData parts so the model redraws THAT character
  *   instead of imagining a new one (the identity anchor for sprite-sheet generation).
  */
-export async function generateImage({
+export const generateImage = options => guardedGeneration(() => generateImageRequest(options));
+
+async function generateImageRequest({
   prompt,
   aspectRatio = '1:1',
   timeoutMs = 45000,
@@ -489,7 +493,9 @@ export async function generateImage({
  * Pass `imageDataUrl` for vision calls (the QA reviewer) — the image rides along as an
  * inlineData part. Any failure surfaces as a ProviderError so callers can fall back.
  */
-export async function generateJson({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null }) {
+export const generateJson = options => guardedGeneration(() => generateJsonRequest(options));
+
+async function generateJsonRequest({ prompt, responseSchema, imageDataUrl = null, timeoutMs = 12000, label = null }) {
   const t0 = performance.now();
 
   // 1. Server-Side Protected Gateway

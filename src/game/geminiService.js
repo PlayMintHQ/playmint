@@ -28,12 +28,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     const parsed = parsePromptKeywords(promptText);
     onProgress('[SYSTEM] Analyzing prompt keywords and modifiers...', 20);
 
-    // Determine game mode. A prompt that NAMES its mode wins over a sticky UI
-    // selection (the overlay initialises that selection from the running game);
-    // otherwise the explicit UI choice overrides the prompt's generic verbs.
-    const resolvedMode = (parsed.modeExplicit && parsed.mode)
-      ? parsed.mode
-      : (options.mode || parsed.mode);
+    const resolvedMode = options.mode || parsed.mode;
     const gameType = resolvedMode === 'action_quest' ? 'platformer'
       : resolvedMode === 'shooter_arena' ? 'shooter'
       : 'runner';
@@ -195,9 +190,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
       shooterEnemySpeed,
       shooterWaveCount: shooterWaves.waveCount,
       shooterEnemiesPerWave: shooterWaves.enemiesPerWave,
-      // AUTO aim is the default (client direction 2026-09-27): the player turns
-      // to the nearest enemy in range and fires on the cooldown, so the only
-      // input is "move". `true` restores the manual twin-stick/mouse scheme.
+      // Assist aims at the nearest enemy. The fire input is always manual.
       shooterManualAim: false,
       // Arena rules (edge / hazard pools) are NOT stamped here (2026-11-20). They
       // resolve at runtime from: explicit edits > the art director's verdict for

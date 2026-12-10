@@ -1,3 +1,4 @@
+import { beginGenerationRequest } from './game/assetPipeline/providers/generationGuard.js';
 import React, { useState, useRef, useEffect } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
@@ -1279,6 +1280,7 @@ function App() {
   }, [hasStarted, authStatus, liveParams.saveRunId, liveParams.gameId]);
 
   const handlePromptGenerate = async (promptText) => {
+    beginGenerationRequest();
     console.log('[App.jsx] handlePromptGenerate triggered with prompt:', promptText);
     // Synchronously blur active elements immediately before closing menu / updating config
     if (document.activeElement && typeof document.activeElement.blur === 'function') {

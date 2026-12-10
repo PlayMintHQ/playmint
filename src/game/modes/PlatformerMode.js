@@ -243,9 +243,10 @@ export default class PlatformerMode extends BaseMode {
     // Generated coin art when the optional collectible slot delivered (projectile
     // pattern: existence-guarded — a dropped slot keeps the static coin).
     const useDynCollectible = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_collectible');
+    const hasStar = this.scene.activeTheme?.collectibleAnim === 'star_spin';
     const collectibleTexture = useDynCollectible
       ? 'dyn_collectible'
-      : (this.scene.activeTheme?.collectibleTexture || 'coin');
+      : (hasStar ? 'star' : this.scene.activeTheme?.collectibleTexture || 'coin');
 
     // Retrieve dimensions of the platform texture frame for correct dynamic repeating tile scale
     const textureObj = this.scene.textures.get(themePlatformTexture);
@@ -277,19 +278,9 @@ export default class PlatformerMode extends BaseMode {
 
       if (!p.hasEnemy && index % 2 === 0) {
         const collectible = this.collectibles.create(p.x, p.y - 80, collectibleTexture);
-        if (collectibleTexture === 'fox') {
-          if (this.scene.anims.exists('star_spin')) {
-            collectible.play('star_spin', true);
-          } else {
-            collectible.setFrame('idle-1');
-          }
-          collectible.setScale(1.5); // stars are 16x16, scale to 24px
-        } else {
-          // Max-dimension normalization to ~28px: generated coin art is cropped to
-          // content (arbitrary size/aspect); the static coin.svg is 32px square.
-          const cFrame = this.scene.textures.get(collectibleTexture)?.get(0);
-          collectible.setScale(28 / Math.max(cFrame?.width || 28, cFrame?.height || 28));
-        }
+        if (collectibleTexture === 'star') collectible.play('star_spin');
+        const cFrame = collectible.frame;
+        collectible.setScale(28 / Math.max(cFrame.realWidth, cFrame.realHeight));
         collectible.body.setAllowGravity(false);
       }
 
@@ -367,8 +358,10 @@ export default class PlatformerMode extends BaseMode {
       if (!enemy || !enemy.active) return;
       
       // Face direction of movement
-      if (enemy.body.velocity.x > 0) enemy.setFlipX(false);
-      else if (enemy.body.velocity.x < 0) enemy.setFlipX(true);
+      if (enemy.body.velocity.x) {
+        const facesLeft = enemy.texture.key === 'slug';
+        enemy.setFlipX(facesLeft ? enemy.body.velocity.x > 0 : enemy.body.velocity.x < 0);
+      }
       
       // Edge detection
       if (enemy.patrolPlatform) {
@@ -596,7 +589,7 @@ export default class PlatformerMode extends BaseMode {
       enemy.health = 3;
       enemy.setGravityY(this.gravity);
       
-      if (this.scene.gameConfig.dynamicAssetUrls) {
+      if (useDynEnemy) {
         const textureObj = this.scene.textures.get(enemyTexture);
         const frame = textureObj?.get(0);
         const h = frame ? frame.height : 128;
@@ -604,9 +597,14 @@ export default class PlatformerMode extends BaseMode {
         enemy.setScale(50 / h);
         enemy.body.setSize(enemy.width, enemy.height);
         enemy.body.setOffset(0, 0);
+      } else if (enemyTexture === 'slug') {
+        enemy.setScale(1.5);
+        enemy.play('slug_walk');
+        enemy.body.setSize(26, 17);
+        enemy.body.setOffset(3, 4);
       } else if (enemyTexture === 'fox') {
         enemy.setScale(1.5);
-        const enemyAnim = theme?.enemyAnim || 'slug_walk';
+        const enemyAnim = theme?.enemyAnim || 'fox_run';
         if (enemyAnim === 'yeti_walk') {
           enemy.body.setSize(26, 28);
           enemy.body.setOffset(4, 5);

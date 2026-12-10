@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 let sceneBootCount = 0;
 import { DEFAULT_CONFIG } from '../gameConfig';
-import { getTheme } from './themes';
+import { getTheme, THEME_TEXTURE_FILES } from './themes';
 import GameModeManager from './GameModeManager';
 import MultiCameraManager from './MultiCameraManager';
 import ParallaxGroundSystem from './ParallaxGroundSystem';
@@ -79,38 +79,24 @@ export default class GameManagerScene extends Phaser.Scene {
     this.load.svg('slash_f4', 'assets/slash_f4.svg', { width: 128, height: 128 });
     this.load.svg('slash_f5', 'assets/slash_f5.svg', { width: 128, height: 128 });
     this.load.image('stone_tile', 'assets/stone_tile.png');
-    this.load.image('lava_ground', 'assets/themes/lava/lava_ground.png');
-    this.load.image('lava_tile', 'assets/themes/lava/lava_tile.png');
-    this.load.image('ice_tile', 'assets/themes/ice/ice_tile.png');
-    this.load.image('bg_default_base', 'assets/themes/forest/bg_far.png');
-    this.load.image('bg_lava_base', 'assets/themes/lava/bg.png');
-    this.load.image('bg_lava_sky', 'assets/themes/lava/sky.png');
-    this.load.image('bg_lava_mountains', 'assets/themes/lava/mountains.png');
-    this.load.image('bg_lava_clouds', 'assets/themes/lava/clouds.png');
-    this.load.image('bg_ice_sky', 'assets/themes/ice/sky.png');
-    this.load.image('bg_ice_mountains', 'assets/themes/ice/mountains.png');
-    this.load.image('bg_ice_clouds', 'assets/themes/ice/clouds.png');
-    this.load.image('forest_bg_far', 'assets/themes/forest/bg_far.png');
-    this.load.image('forest_bg_mid', 'assets/themes/forest/bg_mid.png');
-    this.load.image('forest_ground', 'assets/themes/forest/ground_tile.png');
-    this.load.image('forest_platform', 'assets/themes/forest/ground_tile.png');
-    this.load.image('winter_bg_1', 'assets/themes/winter/bg-1.png');
-    this.load.image('winter_bg_2', 'assets/themes/winter/bg-2.png');
-    this.load.image('winter_bg_3', 'assets/themes/winter/bg-3.png');
-    this.load.image('winter_ground_1', 'assets/themes/winter/winter_ground_1.png');
-    this.load.image('pine_snow', 'assets/themes/winter/pine-snow.gif');
-    // City theme
-    this.load.image('city_ground', 'assets/themes/city/city_tile.png');
-    this.load.image('city_tile', 'assets/themes/city/city_tile.png');
-    this.load.image('city_bg_far', 'assets/themes/city/bg_far.png');
-    this.load.image('city_bg_mid', 'assets/themes/city/bg_mid.png');
-    this.load.image('city_bg_near', 'assets/themes/city/bg_near.png');
-    // Space theme
-    this.load.image('space_ground', 'assets/themes/space/space_floor.png');
-    this.load.image('space_tile', 'assets/themes/space/space_tile.png');
-    this.load.image('space_bg_stars', 'assets/themes/space/bg_stars.png');
-    this.load.image('space_bg_nebula', 'assets/themes/space/bg_nebula.png');
-    this.load.image('space_bg_planet', 'assets/themes/space/bg_planet.png');
+    const theme = getTheme(this.gameConfig.themeKey);
+    const floorTheme = getTheme(this.gameConfig.secondaryThemeKey || theme.key);
+    const needed = new Set([
+      ...theme.backgroundLayers.map(layer => layer.key),
+      floorTheme.floorTexture, theme.platformTexture, theme.obstacleTexture
+    ]);
+    for (const key of needed) {
+      const file = THEME_TEXTURE_FILES[key];
+      if (file && !this.textures.exists(key)) this.load.image(key, `assets/themes/${file}`);
+    }
+    if (this.gameConfig.gameType === 'platformer') {
+      if (theme.enemyTexture === 'slug') {
+        this.load.spritesheet('slug', 'assets/themes/forest/slug.png', { frameWidth: 32, frameHeight: 21 });
+      }
+      if (theme.collectibleAnim === 'star_spin') {
+        this.load.spritesheet('star', 'assets/themes/forest/star.png', { frameWidth: 13, frameHeight: 13 });
+      }
+    }
   }
 
   init(data) {
@@ -370,39 +356,11 @@ export default class GameManagerScene extends Phaser.Scene {
         repeat: 0
       });
     }
-    if (!this.anims.exists('star_spin')) {
-      try {
-        const frames = this.anims.generateFrameNames('fox', { prefix: 'star/star-', start: 1, end: 4 });
-        if (frames && frames.length > 0) {
-          this.anims.create({
-            key: 'star_spin',
-            frames: frames,
-            frameRate: 8,
-            repeat: -1
-          });
-        }
-      } catch (e) {
-        console.warn('Could not load star atlas frames, skipping anim creation');
-      }
+    if (this.textures.exists('star') && !this.anims.exists('star_spin')) {
+      this.anims.create({ key: 'star_spin', frames: this.anims.generateFrameNumbers('star'), frameRate: 8, repeat: -1 });
     }
-    if (!this.anims.exists('slug_walk')) {
-      try {
-        let frames = this.anims.generateFrameNames('fox', { prefix: 'slug/slug-', start: 1, end: 2 });
-        if (!frames || frames.length === 0) {
-          // Fallback to walk frames which are present in the atlas
-          frames = this.anims.generateFrameNames('fox', { prefix: 'walk-', start: 1, end: 4 });
-        }
-        if (frames && frames.length > 0) {
-          this.anims.create({
-            key: 'slug_walk',
-            frames: frames,
-            frameRate: 6,
-            repeat: -1
-          });
-        }
-      } catch (e) {
-        console.warn('Could not load slug atlas frames');
-      }
+    if (this.textures.exists('slug') && !this.anims.exists('slug_walk')) {
+      this.anims.create({ key: 'slug_walk', frames: this.anims.generateFrameNumbers('slug'), frameRate: 6, repeat: -1 });
     }
     if (!this.anims.exists('yeti_walk')) {
       try {
@@ -942,9 +900,10 @@ export default class GameManagerScene extends Phaser.Scene {
         const floorWidth = this.gameConfig.gameType === 'platformer'
           ? (this.gameConfig.worldWidth || 4000)
           : Math.max(width * 4, 1600);
-        const floorHeight = this.activeTheme?.floorHeight || this.gameConfig.floorHeight || 100;
-        const floorTexture = this.gameConfig.dynamicAssetUrls ? 'dyn_floor' : (this.activeTheme.floorTexture || 'ground');
-        const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (this.activeTheme.floorFrame !== undefined ? this.activeTheme.floorFrame : 0);
+        const floorTheme = this.secondaryTheme || this.activeTheme;
+        const floorHeight = floorTheme.floorHeight || this.gameConfig.floorHeight || 100;
+        const floorTexture = this.gameConfig.dynamicAssetUrls ? 'dyn_floor' : (floorTheme.floorTexture || 'ground');
+        const floorFrameIndex = this.gameConfig.dynamicAssetUrls ? 0 : (floorTheme.floorFrame ?? 0);
         const textureObj = this.textures.get(floorTexture);
         const frame = textureObj?.get(floorFrameIndex);
 

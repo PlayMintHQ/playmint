@@ -1,4 +1,7 @@
 {
+  "git": {
+    "deploymentEnabled": { "codex/bogdan-optimisations": false }
+  },
   "rewrites": [
     { "source": "/g/:id", "destination": "/api/game-preview?id=:id" },
     { "source": "/g/:id/", "destination": "/api/game-preview?id=:id" },

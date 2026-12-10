@@ -264,12 +264,10 @@ export default class RunnerMode extends BaseMode {
     const frameHeight = frame ? frame.height : 64;
 
     const targetSize = this.scene.gameConfig.dynamicAssetUrls ? 54 : 64;
-    const normalizedScaleX = (targetSize / frameWidth) * scale;
-    const normalizedScaleY = (targetSize / frameHeight) * scale;
-
-    // Center origin and adjust position based on scaled height so it sits on the ground
-    const obstacle = this.scene.add.sprite(spawnX, this.scene.LOGICAL_FLOOR_Y - (targetSize * scale) / 2, obstacleTexture);
-    obstacle.setScale(normalizedScaleX, normalizedScaleY);
+    // Fit the whole prop into the jump envelope without distorting its silhouette.
+    const propScale = targetSize * scale / Math.max(frameWidth, frameHeight);
+    const obstacle = this.scene.add.sprite(spawnX, this.scene.LOGICAL_FLOOR_Y, obstacleTexture);
+    obstacle.setScale(propScale).setOrigin(0.5, 1);
     this.scene.physics.add.existing(obstacle);
     this.obstacles.add(obstacle);
 

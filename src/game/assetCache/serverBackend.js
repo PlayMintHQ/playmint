@@ -10,6 +10,7 @@
 // v1 scope: id-keyed lookups only (share links / F5 across devices).
 // findByPromptKey/touch/deleteGame are local-only concerns for now.
 
+import { cacheOnlyBuild } from '../assetPipeline/providers/generationGuard.js';
 import { upload } from '@vercel/blob/client';
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 
@@ -150,6 +151,7 @@ export async function fitForUpload(blob, budget = UPLOAD_BUDGET_BYTES) {
 }
 
 export const putGame = async (entry) => {
+  if (cacheOnlyBuild) return false;
   if (!entry?.id || !entry.config) return null;
   if (!(await resolveBase())) return null; // no store reachable — stay local-only
   try {
