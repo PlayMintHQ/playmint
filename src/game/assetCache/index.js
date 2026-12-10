@@ -760,27 +760,27 @@ async function generateActionMotionPilot({config,userPrompt,onProgress,cancelTok
  return {config:resultConfig(id),preloadedImages:upgraded.images,assetMeta:nextMeta,fromCache:false};
 }
 
-export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken }) {
+export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, artEdit }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
   if (offlineArtPreview && config?.visualProfile === 'advanced') {
     const {generateHybridCreator}=await import('../assetPipeline/hybridCreator.js');
     return generateHybridCreator(config,userPrompt,{
-      onProgress,cancelToken,
+      onProgress,cancelToken,cacheOnly,artEdit,
       restoreExact:async(key,brief,theme,validate)=>{
         const entry=await backend.findByPromptKey(key);
-        if (entry?.schemaVersion === SCHEMA_VERSION && validate(entry,brief)) {
+        if (entry?.schemaVersion === SCHEMA_VERSION && await validate(entry,brief)) {
           try {
             const preloadedImages = await rehydrateEntry(entry,cancelToken);
             assertMotion(config,preloadedImages,entry.assetMeta);
             const slots = Object.fromEntries(Object.entries(entry.assetMeta.slots).map(([name,meta])=>[name,{...meta,source:'cache'}]));
             const assetMeta = {...entry.assetMeta,slots,cost:zeroCost(),
-              assetPlan:{route:'exact-cache',required:Object.keys(slots),resolved:Object.keys(slots).length,missing:[],imageCalls:0},advancedWorld:{...entry.assetMeta.advancedWorld,brief,
+              assetPlan:{route:'exact-cache',required:Object.keys(slots),resolved:Object.keys(slots).length,missing:[],imageCalls:0},advancedWorld:{...entry.assetMeta.advancedWorld,brief:entry.assetMeta.generatorRevision?entry.assetMeta.advancedWorld.brief:brief,
               sources:{cache:Object.keys(slots).length,library:0,'in-flight':0}},
               run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
             backend.touch(entry.id);
             bumpStats('exact');
-            return {config:{...config,advancedLibraryRevision:2,artFamily:'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+            return {config:{...config,advancedLibraryRevision:2,artFamily:'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
           } catch (error) {if(error.cancelled)throw error;}
         }
         return null;
@@ -788,8 +788,9 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
       save:async(key,game)=>{
         const id=newGameId();
         game.config.gameId=id;
-        game.assetMeta.cost=zeroCost();
-        game.assetMeta.run=runInfo('library',t0,{reusedSlots:Object.keys(game.preloadedImages),generatedSlots:[],estUsd:0});
+        const generatedSlots=game.assetMeta.assetPlan.generatedSlots || [];
+        game.assetMeta.cost={...zeroCost(),...game.assetMeta.cost};
+        game.assetMeta.run=runInfo(game.assetMeta.generatorRevision?'hybrid':'library',t0,{reusedSlots:Object.keys(game.preloadedImages).filter(slot=>!generatedSlots.includes(slot)),generatedSlots,estUsd:game.assetMeta.cost.estUsd});
         assertMotion(game.config,game.preloadedImages,game.assetMeta);
         await persistRun({id,promptKey:key,sourcePrompt:userPrompt,...game},{localOnly:true});
       },

@@ -1,5 +1,6 @@
 // Adapt the contextual creator's exact-restore / per-slot / missing-art
-// routes to the Advanced runtime. An absent slot never dispatches a provider.
+// routes to the Advanced runtime. Only the beta broker may dispatch providers.
+import {brokerEnabled,candidateSlots,composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {resolveArtBrief} from '../advanced/semantics.js';
 import {resolveArtSlots,buildAdvancedLibrary,currentLibraryEntry} from '../advanced/library.js';
 import {worldTheme} from './unifiedSourceLibrary.js';
@@ -11,29 +12,44 @@ export function hybridCacheKey(brief){
   if(brief.scenery?.length || brief.exit)key.push({scenery:brief.scenery || [],exit:brief.exit || null});
   return JSON.stringify(key);
 }
-export async function generateHybridCreator(config,prompt,{onProgress,cancelToken,restoreExact,save}){
-  const brief=await resolveArtBrief(prompt,config.gameType);
+export async function generateHybridCreator(config,prompt,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit}){
+  const brief=artEdit?{...config.assetMeta.advancedWorld.brief,prompt,missing:[{role:'edit',subject:artEdit}]}:
+    await resolveArtBrief(prompt,config.gameType);
   const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
   check();
-  const key=hybridCacheKey(brief);
+  const ids=artEdit?{}:candidateSlots(brief);
+  for(const [role,id] of Object.entries(ids)){
+    if(!id && !brief.missing.some(m=>m.role===role))brief.missing.push({role,subject:'compatible '+role+' artwork'});
+  }
+  let key=hybridCacheKey(brief),game;
   if(!brief.missing.length){
-    const game=await restoreExact(key,brief,worldTheme(brief.environment),currentLibraryEntry);
-    check();
-    if(game){
-      assertOpenCreationResult(game.config,{gameType:config.gameType,family:'pixel',prompt});
-      return game;
+    game=await restoreExact(key,brief,worldTheme(brief.environment),currentLibraryEntry);
+    if(game){check();return game;}
+    try{
+      game=await buildAdvancedLibrary(config,prompt,{onProgress,cancelToken,interpret:()=>brief});
+      const required=Object.keys(resolveArtSlots(brief));
+      for(const slot of required){
+        const image=game.preloadedImages[slot],meta=game.assetMeta.slots[slot];
+        if(!image || !meta || image.naturalWidth!==meta.width || image.naturalHeight!==meta.height)
+          throw Error('Incomplete library component: '+slot);
+      }
+      game.assetMeta.assetPlan={route:'library-composition',required,resolved:required.length,missing:[],imageCalls:0};
+    }catch(error){
+      check();game=null;brief.missing.push({role:'quality',subject:error.message});
     }
   }
-  const game=await buildAdvancedLibrary(config,prompt,{onProgress,cancelToken,interpret:()=>brief});
+  if(!game){
+    key=openArtKey(config.gameType,prompt);
+    if(artEdit)key+=JSON.stringify([config.quickPlayer,config.quickEnemy,...Object.entries(config.assetMeta.slots).map(([k,m])=>[k,m.hash])]);
+    game=await restoreExact(key,brief,null,currentGeneratedEntry);
+    if(game){check();return game;}
+    if(!brokerEnabled || cacheOnly)throw missingError(brief,cacheOnly?'Cache only is enabled. Your description is kept.':
+      'New artwork requires provider authorization in this preview. Your description is kept.');
+    const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages,meta:config.assetMeta};
+    game=await composeGenerated(config,brief,{onProgress,cancelToken,existing});
+  }
   check();
   assertOpenCreationResult(game.config,{gameType:config.gameType,family:'pixel',prompt});
-  const required=Object.keys(resolveArtSlots(brief));
-  for(const slot of required){
-    const image=game.preloadedImages[slot],meta=game.assetMeta.slots[slot];
-    if(!image || !meta || image.naturalWidth!==meta.width || image.naturalHeight!==meta.height)
-      throw Error('Incomplete library component: '+slot);
-  }
-  game.assetMeta.assetPlan={route:'library-composition',required,resolved:required.length,missing:[],imageCalls:0};
   await save(key,game);
   check();
   return {...game,fromCache:false};

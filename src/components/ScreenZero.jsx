@@ -1404,7 +1404,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                           </button>
                         ))}
                       </div>
-                      {offlineArtPreview && visualProfile==='advanced' ? <p>Try “African city and monsters”, “Space world aliens” or “Forest with spiders”. Add crystals or night lighting. AI spend is off.</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>Describe your setting, characters and atmosphere. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Missing artwork uses the configured generation budget.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button

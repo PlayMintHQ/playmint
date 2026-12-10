@@ -15,6 +15,7 @@ const biomes = {
 // Select only catalogued, same-perspective art. Keep authored Hybrid boss art.
 export function bossSheetFor(config, profile, progress) {
   if (!progress?.bossEnabled || !['shooter','platformer'].includes(config.gameType)) return null;
+  if(config.assetMeta?.slots?.boss?.origin==='generated')return null;
   const arena = config.gameType === 'shooter';
   const id = profile?.verified?.id;
   if (config.visualProfile !== 'advanced' && id !== 'dragon') return null;
@@ -54,6 +55,7 @@ export function preloadBossMotion(scene) {
 
 export function bossMotionTexture(scene) {
   if (!offlineArtPreview) return null;
+  if(scene.gameConfig.assetMeta?.slots?.boss?.origin==='generated' && scene.textures.exists('dyn_boss') && scene.textures.get('dyn_boss').has(29))return 'dyn_boss';
   const sheet = bossSheetFor(scene.gameConfig,scene.contextualBoss,scene.progress);
   return sheet && scene.textures.exists(sheet.key) && scene.textures.get(sheet.key).has(29) ? sheet.key : null;
 }

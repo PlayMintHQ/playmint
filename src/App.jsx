@@ -1,3 +1,4 @@
+import {brokerEnabled} from './game/advanced/generatedArt.js';
 import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
@@ -1380,9 +1381,13 @@ function App() {
         // while actual work is pending and never hold the result for the gamelet.
         indicator=setTimeout(()=>{if(current())setRegenState(progress);},180);
         const apply=async()=>{
-          const request=await resolveQuickEdit(base,raw,{signal:controller.signal,
+          let request=await resolveQuickEdit(base,raw,{signal:controller.signal,
             onInterpret:()=>report('Interpreting your words on this device',24)});
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
+          const artCandidate=request.unrecognized || /missing compatible|the library|available worlds|library world|compatible world/i.test(request.error || '');
+          if(request.error && !request.proposal && artCandidate && base.visualProfile==='advanced' && base.preloadedImages && base.assetMeta?.advancedWorld && brokerEnabled){
+            request={artEdit:raw,restart:true,changes:{},world:base.sourcePrompt+'\nEdit: '+raw};
+          }
           if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};
           const changes={...request.changes};
           if (request.enemy) changes.quickEnemy=request.enemy;
@@ -1395,7 +1400,7 @@ function App() {
           }
           let next={...base,...changes};
           if (request.world) {
-            const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},userPrompt:request.world,cancelToken:token,
+            const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},userPrompt:request.world,artEdit:request.artEdit,cancelToken:token,
               onProgress:(log,percent)=>report(log,percent)});
             if (!current()) return {applied:false,summary:'Edit cancelled.'};
             next={...base,...art.config,...changes,visualProfile:base.visualProfile,
@@ -1403,6 +1408,12 @@ function App() {
               quickPlayer:request.player || (art.assetMeta?.advancedWorld?.brief?.player===base.assetMeta?.advancedWorld?.brief?.player?base.quickPlayer:undefined),
               quickEnemy:request.enemy || (request.explicitCast?undefined:base.quickEnemy),
               preloadedImages:art.preloadedImages,assetMeta:art.assetMeta};
+            if(request.artEdit){
+              const touched=art.assetMeta.artEdits || [];
+              next.quickPlayer=touched.includes('player')?undefined:base.quickPlayer;
+              next.quickEnemy=touched.includes('enemy')?undefined:base.quickEnemy;
+              if(touched.includes('boss'))next.quickBoss=undefined;
+            }
           } else if ((request.enemy || request.player) && !restart) {
             report('Loading character artwork',45);
             await prepareActorEdits(scene,request);

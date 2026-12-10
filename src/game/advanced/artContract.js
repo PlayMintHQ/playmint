@@ -12,7 +12,8 @@ export function slotContract(slot,mode) {
     floor:[256,80],platform:[256,64],cover:[96,96],obstacle:[96,96],projectile:[32,32],collectible:[32,32],mote:[16,16],
     exit_exit:[96,128],surround:[512,512],rim:[128,32],scenery_pine_tree:[96,144]};
   const actor=actorSlots.includes(slot);
-  const size=actor?[384,384]:sizes[slot];
+  const boss=slot==='boss';
+  const size=boss?[576,480]:actor?[384,384]:sizes[slot];
   if(!size || !modes.includes(mode))throw Error('Unsupported render slot.');
   const placement=({
     background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant seamless panorama. Leave the play area legible.',
@@ -22,14 +23,15 @@ export function slotContract(slot,mode) {
     exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'
   })[slot] || 'One centered isolated game object.';
   return {slot,view,width:size[0],height:size[1],cutout:cutouts.includes(slot)||slot.startsWith('scenery_'),
-    layout:actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement,
-    ...(actor?{frames:actorFrames}:{})};
+    layout:boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement,
+    ...(boss?{frames:{cols:6,rows:5,frameWidth:96,frameHeight:96,runFrameCount:8}}:actor?{frames:actorFrames}:{})};
 }
 
 export function acceptsLibraryArt(slot, record, frames, mode) {
   if(!record?.hash || record.quality?.approved===false || record.qualification==='rejected')return false;
   const {width,height}=slotContract(slot,mode);
   // Authored pixel art has a smaller native grid than provider masters.
+  if(slot==='background_far' && record.slot==='arena_floor' && record.view==='top')return record.width>=64 && record.height>=64;
   if(slot==='background_far')return record.width>=Math.min(width,320) && record.height>=128;
   if(actorSlots.includes(slot) && mode!=='shooter')return !!frames && frames.cols*frames.rows>=4;
   return record.width>=8 && record.height>=8;

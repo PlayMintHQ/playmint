@@ -42,7 +42,7 @@ async function resolveImage(record) {
   try{return await pending.get(identity);}
   finally{pending.delete(identity);}
 }
-async function readLibrarySlots(ids,view,cancelToken) {
+export async function readLibrarySlots(ids,view,cancelToken) {
   const slots={},images={}, sources={cache:0,library:0,'in-flight':0};
   await Promise.all(Object.entries(ids).map(async ([slot,id])=>{
     const record=records[id];if(!record)throw Error('Missing library asset: '+id);

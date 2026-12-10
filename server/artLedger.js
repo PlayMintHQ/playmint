@@ -16,9 +16,9 @@ export function betaStorage(env) {
     put:(id,payload)=>rest('pm_art_catalog?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,payload})}),
     reserve:async ({id,run,guest,ceiling,route})=>{
       const limit=name=>{const value=Number(env[name]);return Number.isSafeInteger(value)&&value>0?Math.min(value,5_000_000):0;};
-      if(env.PM_ART_PAID_APPROVED!=='1' || /^(1|true)$/i.test(env.PLAYMINT_PAID_AI_DISABLED || '') ||
-        !await rpc('pm_art_hold',{k:id,run,visitor:guest,amount:ceiling,route,run_limit:limit('PM_ART_RUN_LIMIT_MICROUSD'),day_limit:limit('PM_ART_GUEST_DAY_LIMIT_MICROUSD')}))
-        throw disabled('Generation requires available authorized budget. No new provider request was made for this step.');
+      if(env.PM_ART_PAID_APPROVED!=='1' || /^(1|true)$/i.test(env.PLAYMINT_PAID_AI_DISABLED || ''))throw disabled();
+      if(!await rpc('pm_art_hold',{k:id,run,visitor:guest,amount:ceiling,route,run_limit:limit('PM_ART_RUN_LIMIT_MICROUSD'),day_limit:limit('PM_ART_GUEST_DAY_LIMIT_MICROUSD')}))
+        throw Object.assign(disabled('Generation requires available authorized budget.'),{capacity:true});
     },
     settle:(id,actual)=>rpc('pm_art_settle',{k:id,actual})
   };

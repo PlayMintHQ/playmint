@@ -20,21 +20,26 @@ export function providerSettings(env) {
     !/^(1|true)$/i.test(env['PLAYMINT_'+({flux:'CLOUDFLARE',gemma:'CLOUDFLARE',gemini:'GEMINI',pixellab:'PIXELLAB'})[name]+'_DISABLED']||'')).map(name=>[name,policy[name]]));
 }
 function rights(cfg){return typeof cfg?.reuseTerms==='string' && cfg.reuseTerms.trim().length>=4 && cfg.reuseTerms.length<=160;}
-export function selectRoute(settings,job,spec) {
-  const vision=settings.gemini?'gemini':settings.gemma?'gemma':null;
-  if(!vision)throw unavailable();
-  if(!job)return {steps:[settings.gemma?'gemma':'gemini'],kind:'plan'};
-  const flux=rights(settings.flux),gemini=rights(settings.gemini),pixel=settings.pixellab;
-  const pixelCeiling=pixel?.maxAnimationMicrousd;
+export function providerRoutes(settings,job,spec) {
+  const vision=['gemini','gemma'].filter(name=>settings[name]);
+  if(!vision.length)throw unavailable();
+  if(!job)return ['gemma','gemini'].filter(name=>settings[name]).map(name=>({steps:[name],kind:'plan'}));
+  const generators=['flux','gemini'].filter(name=>rights(settings[name]));
+  const precise=!!spec.frames || /(?:intricate|ornate|filigree|complex pattern|calligraph|dentelle|filigrane)/iu.test(job.style+' '+job.subject);
+  if(precise)generators.reverse();
+  const routes=[];
+  const pixel=settings.pixellab,cap=pixel?.maxAnimationMicrousd;
   if(spec.frames && job.mode==='runner' && job.slot==='player' && job.body==='biped' && rights(pixel) &&
-    Number.isSafeInteger(pixelCeiling) && pixelCeiling>0 && pixelCeiling<=5_000_000 && (flux||gemini))
-    return {kind:'skeleton',steps:[flux?'flux':'gemini','pixellab',vision]};
-  // Structured action sheets need layout control; use the cheaper FLUX for single layers and props.
-  const generator=spec.frames && gemini?'gemini':flux?'flux':gemini?'gemini':null;
-  if(!generator)throw unavailable();
-  return {kind:'image',steps:[generator,vision]};
+    Number.isSafeInteger(cap) && cap>0 && cap<=5_000_000){
+    for(const seed of ['flux','gemini'].filter(p=>generators.includes(p)))
+      for(const qa of vision)routes.push({kind:'skeleton',steps:[seed,'pixellab',qa]});
+  }
+  for(const image of generators)for(const qa of vision)routes.push({kind:'image',steps:[image,qa]});
+  if(!routes.length)throw unavailable();
+  return routes;
 }
 function aspectRatio(spec){
+  if(spec.frames?.cols===6)return '5:4';
   if(spec.width===spec.height)return '1:1';
   return spec.width>spec.height?'16:9':'3:4';
 }
