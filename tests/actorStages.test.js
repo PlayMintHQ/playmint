@@ -460,3 +460,24 @@ test('cosmetic action deviations may pass only with all required actions and val
  assert.equal(actorReviewIssue(minor,plan,true,opts),'requested-identity');
  assert.equal(actorReviewIssue(null,plan,false,opts),'missing-verdict');
 });
+
+import {nativeQuestPilot,nativeQuestClipPlan,nativeQuestAtlas} from '../src/game/assetPipeline/motionRoute.js';
+test('Retro Action Quest selects specialist clips before motion dispatch; other styles and modes are unchanged',()=>{
+ const eligible={fastActors:true,pixelActors:true,mode:'platformer',family:'retro'};
+ assert.equal(nativeQuestPilot(eligible),true);
+ for(const patch of [{fastActors:false},{pixelActors:false},{mode:'runner'},{mode:'shooter'},{family:'illustrated'},{family:'cinematic'}])assert.equal(nativeQuestPilot({...eligible,...patch}),false);
+});
+test('native Quest actor atlases preserve actual delivered action frames and runtime order',()=>{
+ const clips={walk:Array.from({length:8},(_,i)=>'walk'+i),attack:Array.from({length:4},(_,i)=>'attack'+i),hurt:Array.from({length:4},(_,i)=>'hurt'+i),jump:Array.from({length:4},(_,i)=>'jump'+i)};
+ const hero=nativeQuestAtlas('player',clips,'idle');
+ assert.equal(hero.length,12);assert.equal(hero[5],'idle');assert.equal(hero[6],'jump2');
+ assert.deepEqual(hero.slice(7,10),['attack0','attack1','attack3']);assert.deepEqual(hero.slice(10),['hurt1','hurt3']);
+ for(const role of ['enemy','boss']){
+  assert.equal(nativeQuestClipPlan(role).length,3);assert.equal(nativeQuestAtlas(role,{...clips,jump:null},'idle').length,12);
+ }
+ assert.equal(nativeQuestClipPlan('player').length,4);
+ assert.equal(nativeQuestAtlas('player',{...clips,jump:[]},'idle'),null);
+ assert.equal(nativeQuestAtlas('enemy',{...clips,attack:['a','b',null,'d']},'idle'),null);
+ assert.equal(nativeQuestAtlas('boss',clips,null),null);
+ assert.equal(nativeQuestClipPlan('obstacle'),null);
+});
