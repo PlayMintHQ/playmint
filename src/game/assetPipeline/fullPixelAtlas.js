@@ -232,12 +232,13 @@ export async function resolveAtlasPickupSource(prompt,{fetcher=globalThis.fetch,
 export async function resolveAtlasActorCandidates(subject,{fetcher=globalThis.fetch,cancelToken,limit=3}={}){
  const m=await manifest(fetcher),wanted=singular(translate(subject));
  if(!wanted)return {subject,count:0,items:[]};
- const labels=Object.keys(m.index).filter(s=>singular(s)===wanted);
+ const labels=actorAtlasLabels(m.index,subject);
  const count=labels.reduce((n,s)=>n+m.index[s].count,0),items=[];
- for(const label of labels){
+ // Bound range requests, but count the entire matching subject index.
+ for(const label of labels.slice(0,Math.max(1,Math.min(6,limit)))){
   if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
   const rows=await loadAtlasSubject(m,label,fetcher);
-  const candidates=rankSceneryRows(rows,label,subject).slice(0,Math.max(0,Math.min(6,limit-items.length)));
+  const candidates=rankSceneryRows(rows,label,subject).slice(0,Math.max(0,Math.min(labels.length>1?1:6,limit-items.length)));
   for(const row of candidates){
    if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
    const image=await decodeImage(row,await palette(m,fetcher),64,64);
@@ -246,4 +247,34 @@ export async function resolveAtlasActorCandidates(subject,{fetcher=globalThis.fe
   }
  }
  return {subject,count,items};
+}
+
+// The atlas contains named breeds and body shapes, not just exact nouns.
+// Match whole subjects and noun-final character variants; exclude accessories
+// and depictions. The counts are indexed candidates, not approved animation.
+export function actorAtlasLabels(index,subject){
+ const wanted=singular(translate(subject));
+ if(!wanted)return [];
+ const objects=/\b(?:toy|figurine|statue|mask|helmet|armor|armour|gauntlet|headband|plush|doll|logo|icon|painting|portrait|skeleton|skull|head|torso|leg|arm|hand|egg|web|plant)\b/;
+ return Object.keys(index||{}).filter(label=>{
+  const value=singular(label);
+  return value===wanted||(!objects.test(value)&&value.endsWith(' '+wanted));
+ }).sort((a,b)=>Number(singular(b)===wanted)-Number(singular(a)===wanted)||a.length-b.length||a.localeCompare(b));
+}
+// Static creatures can be genuine Runner obstacles. They are never promoted
+// to an animated character atlas. Preserve the existing collider readability
+// gate and original archive/range hashes.
+export async function resolveAtlasCreatureObstacle(subject,{fetcher=globalThis.fetch,cancelToken}={}){
+ const m=await manifest(fetcher),labels=actorAtlasLabels(m.index,subject);
+ for(const label of labels.slice(0,4)){
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  const rows=await loadAtlasSubject(m,label,fetcher);
+  const row=chooseAtlasRow(rows.filter(atlasCollisionReadable),{subject:label,modifiers:[]},subject);
+  if(!row)continue;
+  const image=await decodeImage(row,await palette(m,fetcher),64,64,true);
+  if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
+  const png=image.src.split(',')[1],bytes=Uint8Array.from(atob(png),x=>x.charCodeAt(0));
+  return {record:{id:'atlas:'+row.id,width:64,height:64,medium:'native-pixel-2d',sha256:await digest(bytes)},encoded:png,source:{index:'full-pixel-atlas/manifest.json',view:'side',subject:label,caption:row.caption,archiveSha256:SHA,rangeSha256:m.index[label].sha256,reviewOnly:true}};
+ }
+ return null;
 }
