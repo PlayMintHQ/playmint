@@ -13,6 +13,7 @@ parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--chromium", default="/usr/bin/chromium")
 parser.add_argument("--mobile-only", action="store_true")
 parser.add_argument("--webgl", action="store_true")
+parser.add_argument("--market", action="store_true", help="Exercise the mobile city regression across modes and a warm paraphrase.")
 args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
 origin = args.url.rstrip("/")
@@ -29,11 +30,16 @@ cases = [
     ("runner","Space world aliens","repeat"),
 ]
 mobile = [("runner","Glacier with spiders","ice"),("shooter","Volcanic world with skeletons","lava")]
+if args.market:
+    city = "African city and monsters"
+    cases = []
+    mobile = [(mode,city,"market-"+mode) for mode in ("runner","platformer","shooter")]
+    mobile.append(("runner","Ville africaine avec des monstres","market-warm"))
 samples = []
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox"]+(["--enable-unsafe-swiftshader","--use-angle=swiftshader"] if args.webgl else ["--disable-webgl"]))
     for touch,sequence in [(False,cases),(True,mobile)]:
-        if args.mobile_only and not touch:continue
+        if not sequence or args.mobile_only and not touch:continue
         context = browser.new_context(viewport={"width":390,"height":844} if touch else {"width":1280,"height":800},
                                       is_mobile=touch,has_touch=touch,service_workers="block")
         # Same cache-only setting as the baseline on desktop. Phone uses defaults.
@@ -77,13 +83,23 @@ with sync_playwright() as pw:
                 s.game.events.on('poststep',tick)});
               dt.sort((a,b)=>a-b);
               return {mode:g.gameType,prompt:g.sourcePrompt,profile:g.visualProfile,substitution:g.quickStartWorld,
-                id:g.gameId,world:a.advancedWorld.brief.environment,source:a.advancedWorld.sources,run:a.run.tier,
+                id:g.gameId,world:a.advancedWorld.brief.environment,
+                slots:Object.fromEntries(Object.entries(a.slots).map(([role,asset])=>[role,asset.id])),
+                groundTexture:s.arenaFloor?.texture?.key,source:a.advancedWorld.sources,run:a.run.tier,
                 artMs:a.run.elapsedMs,estUsd:a.cost.estUsd,calls:a.cost.calls.length,
                 renderer:s.game.renderer.type,player:s.player.texture.key,foe:enemy()?.texture.key,
                 playerFrames:frames.size,enemyFrames:enemyFrames.size,p50Ms:dt[19],p95Ms:dt[37]};}""")
             assert row["mode"]==mode and row["prompt"]==prompt and row["profile"]=="advanced",row
             assert row["substitution"] is None and row["player"]=="dyn_player" and row["calls"]==0,row
-            if name in ("quest","runner","arena","forest","lava"):
+            if args.market:
+                view="top" if mode=="shooter" else "side"
+                assert row["world"]=="sahel" and row["slots"]["player"]=="traveler-"+view,row
+                assert row["slots"]["enemy"]=="kilnbeast-"+view and row["estUsd"]==0,row
+                assert row["foe"]==("dyn_obstacle" if mode=="runner" else "dyn_enemy"),row
+                assert row["enemyFrames"]>1 and row["playerFrames"]>1,row
+                if mode=="shooter":assert row["groundTexture"]=="dyn_bg_far",row
+                if name=="market-warm":assert row["run"]=="exact",row
+            if name in ("quest","runner","arena","forest","lava","market-platformer","market-shooter"):
                 # Capture a live frame before the unattended Runner reaches the player.
                 page.screenshot(path=str(args.out/(name+".jpg")),quality=89)
             if args.webgl:assert row["renderer"]==2,row

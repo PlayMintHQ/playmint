@@ -1,5 +1,34 @@
 # PlayMint Advanced · Qualification de préproduction
 
+## Correctif du créateur mobile
+
+« African city and monsters » et « Ville africaine avec des monstres » démarrent un jeu invité en Action Quest, Runner et Shooter Arena. Le choix artistique pour cette demande générale est un marché fictif d’inspiration sahélienne. Le voyageur porte une tunique turquoise et les ennemis sont des bêtes d’argile à cornes. Une demande nommant un autre ennemi disponible, par exemple des araignées, conserve cette espèce. Une ville réelle précise ou une espèce absente de la bibliothèque demande encore des ressources compatibles.
+
+Sur le commit précédent `0d67483`, le créateur signalait deux décors manquants pour cette phrase. Il utilisait tout le prompt comme décor puis retraitait les mots restants. La résolution reconnaît maintenant les expressions géographiques, distingue les créatures et regroupe les termes inconnus par demande. « Underwater city and blue dragons » produit ainsi un décor manquant et un ennemi manquant, chacun nommé une fois.
+
+Les trois plans de rue réemploient le dessin architectural original de Library First. Les boutiques, palmiers et façades partagent une échelle en portrait. L’arène possède un dallage vu du dessus avec une mosaïque, des ombres de palmes et des auvents sur les blocs de collision. Les deux personnages ont chacun des atlas de profil et de dessus. Le correctif ajoute 83 807 octets de textures au catalogue. Le décor de l’arène pèse 41 054 octets.
+
+![Captures du créateur avant et des trois modes après](market-mobile.jpg)
+
+Les quatre créations ont été effectuées en invité dans un même profil Chromium mobile émulé de 390 × 844, avec WebGL logiciel. Les trois premières utilisent le texte anglais identique. La quatrième reformule la demande en français. Le premier lancement se fait avec un cache vide.
+
+| Essai | Éléments servis depuis le cache | Résolution artistique | Clic jusqu’au joueur actif |
+|---|---:|---:|---:|
+| Runner à froid | 0 / 11 | 122 ms | 2 735 ms |
+| Action Quest | 10 / 11 | 167 ms | 1 551 ms |
+| Shooter Arena | 4 / 8 | 93 ms | 1 564 ms |
+| Runner en français | 11 / 11 | 88 ms | 1 759 ms |
+
+Après amorçage, la réutilisation atteint 25 / 30 éléments (83,3 %). Sur le lot complet, elle atteint 25 / 41 (61,0 %), une lecture simultanée mutualisée étant exclue des succès. La dépense IA mesurée est de 0 USD pour les quatre créations, avec zéro appel fournisseur. Chaque essai a affiché plusieurs frames du joueur et du monstre. Le test a exercé le saut et le tir tactiles. Les intervalles médians entre images sont compris entre 29,6 et 38,0 ms sur ce rendu logiciel. Le p95 atteint 107,1 ms dans le cas le plus lent. La cadence sur téléphone physique reste à mesurer. [Échantillons WebGL](market-webgl.json)
+
+Pour reproduire cette vérification sur le build de préproduction servi en local :
+
+```sh
+python scripts/test-advanced-browser.py --url http://127.0.0.1:4216 --out /tmp/pm-market --market --webgl
+```
+
+## Qualification des quatre premiers environnements
+
 Le créateur invité assemble quatre environnements jouables en Advanced. Pour reproduire le cas principal, ouvrir `/create`, choisir Action Quest, Runner ou Shooter Arena, choisir Advanced, saisir « Space world aliens », puis Generate. Pour tester une composition différente, saisir « Forest with spiders at night » ou « Volcanic world with skeletons ».
 
 ## Comparaison visuelle

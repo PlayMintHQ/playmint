@@ -22,7 +22,8 @@ def bake_market():
             raw = base64.b64decode(url.split(',', 1)[1])
             image = Image.open(io.BytesIO(raw))
             if role in ('sky','arena'):
-                image.convert('RGB').save(ROOT/f'sahel-{role}.webp',lossless=True)
+                options = {'quality':90, 'method':6} if role=='arena' else {'lossless':True}
+                image.convert('RGB').save(ROOT/f'sahel-{role}.webp',**options)
             else:
                 image.save(ROOT/f'sahel-{role}.png', optimize=True)
         browser.close()
