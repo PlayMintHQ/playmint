@@ -15,7 +15,16 @@ export function slotContract(slot,mode,artFamily) {
   const actor=actorSlots.includes(slot);
   const boss=slot==='boss';
   const paintedIcon=['illustrated','cinematic'].includes(artFamily) && paintedIconSizes[slot];
-  if((slot==='enemy' || boss) && ['illustrated','cinematic'].includes(artFamily) && view==='side'){
+  if(boss && ['illustrated','cinematic'].includes(artFamily) && view==='side'){
+    const frames={cols:4,rows:4,frameWidth:112,frameHeight:112,runFrameCount:4,idleFrameIndex:4,
+      clips:{walk:[0,1,2,3],run:[0,1,2,3],idle:[4],prepare:[5,6,7],attack:[8,9,10,11],recover:[12,13,14,15]}};
+    const layout='A square 4-column by 4-row animation sheet with the same full right-facing boss centered at a consistent scale. Leave a transparent gutter between every cell. '+
+      'Row 1: four distinct advancing strides with alternating feet. Row 2: one neutral pose followed by three progressive wind-up poses. '+
+      'Row 3: four distinct attack poses, from release to maximum extension and follow-through. Row 4: recoil, shift weight back, plant feet and return to neutral. '+
+      'Make changes in limbs, balance and silhouette readable at game size. Keep every limb and weapon fully inside its cell. No labels or grid lines.';
+    return {slot,view,width:448,height:448,frames,cutout:true,layout};
+  }
+  if(slot==='enemy' && ['illustrated','cinematic'].includes(artFamily) && view==='side'){
     const frames={cols:4,rows:2,frameWidth:112,frameHeight:126,runFrameCount:4,idleFrameIndex:4,jumpFrameIndex:5,
       clips:{walk:[0,1,2,3],run:[0,1,2,3],idle:[4],jump:[5],attack:[5,6,7],hurt:[7,4]}};
     return {slot,view,width:448,height:252,frames,cutout:true,

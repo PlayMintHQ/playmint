@@ -9,7 +9,7 @@
       "destination": "/api/game-preview?id=:id"
     },
     {
-      "source": "/((?!api/|comparisons/gemini-preview/).*)",
+      "source": "/((?!api/|comparisons/gemini-preview/|qualified-world/).*)",
       "destination": "/index.html"
     }
   ],

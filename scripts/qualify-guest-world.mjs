@@ -39,8 +39,9 @@ async function qualify(){
       return quote(operation,...args);
     };
   }
-  const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:upstream});
-  const plan=await broker({action:'plan',run,...context,...(bossOff?{cacheOnly:true}:{})},guest);
+  const cacheOnly=bossOff || process.argv.includes('--cache-only');
+  const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:cacheOnly?{}:upstream});
+  const plan=await broker({action:'plan',run,...context,...(cacheOnly?{cacheOnly:true}:{})},guest);
   assert.equal(plan.calls.length,0);
   console.log('WORLD START',run,plan.assets.length);
   const root='dist/qualified-world',assets={};

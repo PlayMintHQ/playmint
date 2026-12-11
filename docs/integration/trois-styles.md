@@ -25,7 +25,11 @@ Le prompt « Samurai in modern city with monsters » est jouable en Action Quest
 
 Sur le build de préproduction servi localement en Chromium mobile (390 × 800), un invité avec un stockage vide a lancé Quick Start. Le serveur de test utilisait le même code de lecture du cache et une copie des neuf images et reçus de préproduction. Le test a vérifié le déplacement, le saut, la frappe, le tir et la présence d’un ennemi. Au deuxième lancement, le navigateur a retrouvé les neuf empreintes sans requête au service graphique. La vérification Vercel sur la préproduction a également relu les neuf composants depuis une nouvelle session invitée, sans appel au fournisseur.
 
-Au 11 décembre 2026, PlayMint comptabilise 1,538946 USD après réponse. Quatre réservations non rapprochées représentent 1,411944 USD. Le disponible est de 0,049110 USD sur les 3 USD autorisés, dépenses antérieures incluses. Le registre de préproduction fournit ces montants. La facturation finale relève du relevé de Google.
+Le moteur de campagne utilise le boss du monde Gemini en Action Quest et en Shooter Arena. Le test Chromium mobile atteint le dernier niveau par les transitions du jeu, accélère les combats ordinaires, puis observe le boss en temps réel. En Action Quest, le boss de test rejoint la plateforme du joueur et lui retire un cœur. En Shooter Arena, le boss de test se rapproche, vise et tire. Les deux tests terminent sur la victoire après la défaite du boss. Le modèle Gemini est simulé dans ces deux tests.
+
+Pour le samouraï, Gemini a refusé la séquence réelle de poursuite et d’attaque du boss. Les neuf autres composants restent en cache. Les nouvelles générations de boss cinématiques et illustrés de profil demandent seize poses pour distinguer marche, préparation, impact et récupération. La capture du niveau 1 est distribuée comme un PNG sur la préproduction.
+
+Au 11 décembre 2026, PlayMint comptabilise 1,541727 USD après réponse. Quatre réservations non rapprochées représentent 1,411944 USD. Le disponible est de 0,046329 USD sur les 3 USD autorisés, dépenses antérieures incluses. Le registre de préproduction fournit ces montants. La facturation finale relève du relevé de Google.
 
 ## Campagne antérieure avec les bibliothèques
 

@@ -6,6 +6,22 @@ import react from '@vitejs/plugin-react'
 import process from 'node:process'
 import { Buffer } from 'node:buffer'
 import { fileURLToPath } from 'node:url'
+import { readFileSync, readdirSync } from 'node:fs'
+
+// Serve real mobile playtest captures as ordinary image URLs on the integration preview.
+function playtestCaptures() {
+  const directory = new URL('./docs/integration/playtests/', import.meta.url)
+  return {
+    name: 'pm-preview-playtest-captures',
+    apply: 'build',
+    generateBundle() {
+      for (const name of readdirSync(directory).filter(name => /^[a-z0-9-]+\.png$/.test(name))) {
+        this.emitFile({ type: 'asset', fileName: 'comparisons/gemini-preview/captures/' + name,
+          source: readFileSync(new URL(name, directory)) })
+      }
+    },
+  }
+}
 
 // Dev-only Blob endpoints (2026-11-07). Plain `npm run dev` has no /api, so the
 // asset cache's uploads silently no-op locally. With PM_DEV_API=1 the two Blob
@@ -83,7 +99,7 @@ export default defineConfig(({ mode }) => {
     }}}} : {}),
     envPrefix: artPreview ? 'PLAYMINT_NO_PUBLIC_SERVICES_' : 'VITE_',
     define: { 'import.meta.env.PLAYMINT_UNIFIED_CREATOR':JSON.stringify(unifiedPreview), 'import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS': JSON.stringify(Boolean(directionKey)), 'import.meta.env.PLAYMINT_GENERATIVE_BETA': JSON.stringify(broker), 'import.meta.env.PLAYMINT_ART_PREVIEW': JSON.stringify(artPreview), 'import.meta.env.PLAYMINT_LOCAL_GEMMA': JSON.stringify(localGemma) },
-    plugins: artPreview ? [react(), ...(directionKey ? [premiumDirectionPreview(directionKey)] : []), ...(localGemma ? [localArtBrief()] : [])] : [react(), devBlobApi(env)],
+    plugins: artPreview ? [react(), ...(unifiedPreview ? [playtestCaptures()] : []), ...(directionKey ? [premiumDirectionPreview(directionKey)] : []), ...(localGemma ? [localArtBrief()] : [])] : [react(), devBlobApi(env)],
   }
 })
 

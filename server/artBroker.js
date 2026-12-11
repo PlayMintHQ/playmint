@@ -266,7 +266,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           const schema=performanceSchema(optimized.frames);
           if(!draft.performance){
             const poseBoard=await bossPoseBoard(optimized);
-            const cue='Act as a game animator. Inspect this actual '+spec.frames.cols+' by '+spec.frames.rows+
+            const cue='Act as a game animator. Inspect this actual '+optimized.frames.cols+' by '+optimized.frames.rows+
               ' sheet; number cells from zero in row-major order. Design a short encounter for this boss: '+JSON.stringify(job)+
               '. Choose the visually supported combat action, preserving any explicit requested attack. Choreograph continuous clips using the original frame indices. Walking and the attack each need at least THREE distinct poses. Preparation and recovery each need at least TWO distinct poses. Only idle may be a single held pose. Transitions may start at the preceding phase’s end pose. At least one attack index must be outside preparation and at least one recovery index outside attack, such as a return to a walking or neutral pose. Use poses anywhere on the sheet including cross-row transitions. Design a complete wind-up, release and recovery with a clear change in limb or weapon positions. Each phase must read clearly when the boss approaches and aims at the player. A charge needs a visible change of pose and a lunge; running alone is insufficient. Report usable:false if any essential phase is missing. Do not invent poses.';
             const cost=step(review,'review');
