@@ -27,9 +27,23 @@ export const sourceSettings={
   dungeon:{label:'Dungeon',theme:'lava',enemy:'skeleton',modes:['runner','platformer']},
   neoncity:{label:'Neon city',theme:'city',enemy:'robot',modes:['runner','platformer']},
   frostwood:{label:'Snowy forest',theme:'ice',enemy:'spider',modes:['runner','platformer']},
+  starship:{label:'Spaceship',theme:'space',enemy:'alien',modes:['runner','platformer','shooter'],
+    components:{
+      side:{background_far:'starship-orbit',background_mid:'starship-hull',background_near:'starship-consoles',
+        floor:'starship-deck',platform:'starship-catwalk',obstacle:'starship-cargo'},
+      top:{background_far:'space-arena',cover:'rooftop-turbine',obstacle:'rooftop-relay'}
+    }},
 };
 export const worldTheme=world=>sourceSettings[world]?.theme || world;
+// A vessel may also be the requested avatar, foe or vehicle. Only consume
+// the noun where the sentence presents it as the setting.
+const vessel=String.raw`(?:space[ -]?ship|star[ -]?ship|vaisseau (?:spatial|stellaire))`;
+const location=String.raw`\b(?:(?:in|inside(?: of)?|aboard|on board|dans)\s+|(?:a bord|a l['’]interieur)\s+(?:d['’]|(?:de|du)\s+)?)`;
+const article=String.raw`(?:(?:the|an?|un|le)\s+)?`;
+const settingTail=String.raw`(?=\s*(?:$|[.,;!?]|\b(?:interior|world|level|with|and|at|play|avec|et|de nuit)\b))`;
+const shipSetting=new RegExp(String.raw`(?:${location}${article}${vessel}\b|^\s*${article}${vessel}\b${settingTail})(?:\s+interior)?`, 'g');
 export const sourceWorldTerms={
+  starship:shipSetting,
   frostwood:/\b(?:snowy forest|snow forest|winter forest|frozen forest|foret enneigee|foret de glace|foret hivernale)\b/g,
   dungeon:/\b(?:dungeons?|donjons?|volcanic ruins|ruines volcaniques)\b/g,
   neoncity:/\b(?:cyberpunk cit(?:y|ies)|neon cit(?:y|ies)|futuristic cit(?:y|ies)|ville futuriste|ville cyberpunk)\b/g,

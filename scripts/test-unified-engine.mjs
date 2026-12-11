@@ -17,6 +17,18 @@ import {createHash} from 'node:crypto';
 import catalog from '../src/game/advanced/assets.json' with {type:'json'};
 
 const parse=(text,mode='platformer')=>interpretArt(text,mode);
+const aboard=parse('Space ship world');
+assert.deepEqual(aboard.missing,[]);
+assert.notEqual(hybridCacheKey(aboard),hybridCacheKey(parse('Space world')));
+for(const name of ['Spaceship','Inside a starship','À bord d’un vaisseau spatial']){
+  assert.equal(hybridCacheKey(parse(name)),hybridCacheKey(aboard));
+}
+assert.equal(resolveArtSlots(aboard).exit_exit,'airlock');
+assert.equal(resolveArtSlots(parse('Inside a spaceship with a stone gate')).exit_exit,'stone-gate');
+for(const request of ['Play as a space ship','A spaceship hero','Space ship enemies','Pilot a spaceship',
+  'Inside a starship made of glass','A pirate ship in space','Spaceship and forest']){
+  assert.ok(parse(request).missing.length,request);
+}
 const b=parse('Frozen forest play as a skeletal mage with robots, pine trees and an airlock');
 assert.deepEqual(b.missing,[]);
 assert.deepEqual([b.player,b.enemy,b.exit],['skeletal-mage','robot','space airlock']);

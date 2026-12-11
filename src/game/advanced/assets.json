@@ -848,6 +848,7 @@
     "file": "rooftop-relay.webp",
     "hash": "0f545af4fe0accd5c2e4064f32d0cbb0b2fdd897e4991a3017b8e7e00d41e26b",
     "height": 192,
+    "view": "top",
     "width": 192
   },
   "rooftop-robot": {
@@ -992,6 +993,7 @@
     "file": "rooftop-turbine.webp",
     "hash": "84610b7b734028b6ba4e633bcf7f260ecedc28c2472c31133c3428e07e6e701f",
     "height": 192,
+    "view": "top",
     "width": 192
   },
   "ruins-arena_floor": {
@@ -1437,6 +1439,48 @@
     "hash": "888d3f7c848a722bd53a4830498126d963311ce8ac7f1c870a5d87cb8b2acc6d",
     "height": 192,
     "width": 288
+  },
+  "starship-cargo": {
+    "file": "starship-cargo.webp",
+    "hash": "4556561a30928fa0a3c4bbba4b56968dce0ec2bc10aa6b918a76f95edcdcc9f0",
+    "height": 48,
+    "view": "side",
+    "width": 52
+  },
+  "starship-catwalk": {
+    "file": "starship-catwalk.webp",
+    "hash": "0543ad35e4663dbc18b018d0986bbd233fbb223b81ef72996e6d3e039d0ea966",
+    "height": 31,
+    "view": "side",
+    "width": 256
+  },
+  "starship-consoles": {
+    "file": "starship-consoles.webp",
+    "hash": "2999af13a697b0916cfbde16644978e6b5a52600e315fbc716d85d95415be684",
+    "height": 160,
+    "view": "side",
+    "width": 768
+  },
+  "starship-deck": {
+    "file": "starship-deck.webp",
+    "hash": "2b7db26acb0d5eaff20bf1b846bbe93db72c5f803b5b2d9a92eca2379db58975",
+    "height": 80,
+    "view": "side",
+    "width": 256
+  },
+  "starship-hull": {
+    "file": "starship-hull.webp",
+    "hash": "55e5e9dc88cba3fb0608bb055121b4be286d4494da7bc596b3082d665279f37f",
+    "height": 216,
+    "view": "side",
+    "width": 768
+  },
+  "starship-orbit": {
+    "file": "starship-orbit.webp",
+    "hash": "a1fbc1c0dc26cd7c9527ca2d0a0f115ed02f11f45736ae671e73bc57c2c5c9d4",
+    "height": 432,
+    "view": "side",
+    "width": 768
   },
   "stone-cover": {
     "file": "stone-cover.png",

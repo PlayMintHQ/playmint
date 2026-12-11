@@ -23,6 +23,7 @@ export function enemySheetId(id,view,world) {
   if (!Object.hasOwn(enemyCatalog,id)) return null;
   if(id==='robot'){
     if(world==='rooftop' && view==='top')return 'rooftop-robot';
+    if(world==='starship')return 'robot-space-'+view;
     return robotWorlds.has(world)?'robot-'+world+'-'+view:'robot-'+view;
   }
   return id+'-'+view;

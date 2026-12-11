@@ -199,6 +199,7 @@ def save_catalog(path, catalog, frames=None):
     with Image.open(path) as im:
         entry=dict(file=path.name,hash=hashlib.sha256(path.read_bytes()).hexdigest(),height=im.height,width=im.width)
     if frames:entry['frames']=frames
+    if path.stem in ('rooftop-turbine','rooftop-relay'):entry['view']='top'
     catalog[path.stem]=entry
 
 def bake():

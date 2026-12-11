@@ -51,7 +51,7 @@ const environmentPatterns = {
   desert: /\b(?:desert|dunes)\b/i,
 };
 
-const themeKeys = { rooftop:'cyberpunk', medieval:'medieval', lava: 'volcanic', city: 'cyberpunk', space: 'space', forest: 'forest', ice: 'snow', desert: 'desert' };
+const themeKeys = { starship:'space', rooftop:'cyberpunk', medieval:'medieval', lava: 'volcanic', city: 'cyberpunk', space: 'space', forest: 'forest', ice: 'snow', desert: 'desert' };
 const identify = (value) => Object.keys(identities).find((id) => identities[id].test(value));
 const universe = (value) => Object.keys(environmentPatterns).find((id) => environmentPatterns[id].test(value));
 const cleanIdentity = (str) => str?.replace(/[^\p{L}\p{N}\s’'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 76);

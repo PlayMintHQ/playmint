@@ -6,7 +6,11 @@ export function planLibraryFirst(brief,advanced){
   const world=brief.environment,side=brief.view==='side';
   const restored=sourceSettings[world];
   const slots={...advanced};
-  if(restored){
+  if(restored?.components){
+    Object.assign(slots,restored.components[brief.view]);
+    if(brief.mode==='runner')slots.obstacle=slots.enemy;
+    if(world==='starship' && brief.mode==='platformer')slots.exit_exit=sourceComponent('space airlock','exit','side');
+  }else if(restored){
     const component=role=>{
       const id=sourceComponent(world,role,brief.view);
       if(!id)throw Error('Missing compatible '+role+' in '+world);
