@@ -25,7 +25,12 @@ export function fixture({approved=true,reject=false,repeated=false,planOverride,
     async json(provider,instruction,image,schema){
       log.push(provider+':'+(image?'review':'plan'));
       if(providerRefusal===(image?'review':'plan'))throw Object.assign(Error('Prepayment declined'),{unbilledRefusal:true});
-      if(image && schema?.properties?.prepare)return {value:{usable:true,name:'Tide Sentinel',action:'strike',idle:[4],walk:[0,1,2,3],prepare:[4,5],attack:[5,6,7],recover:[7,4]},cost:1,model:'fixture-review'};
+      if(image && schema?.properties?.prepare){
+        const arena=instruction.includes('"mode":"shooter"');
+        const value={usable:true,name:arena?'Orbital Wasp':'Tide Sentinel',action:arena?'projectile':'strike',
+          idle:[4],walk:[0,1,2,3],prepare:[4,5],attack:[5,6,7],recover:[7,4]};
+        return {value,cost:1,model:'fixture-review'};
+      }
       if(image)return {value:{subject:!reject,style:true,usable:true,view:true,motion:true},cost:1,model:'fixture-vision'};
       const ctx=JSON.parse(instruction.split('\n').at(-1));
       const edit=ctx.missing.some(m=>m.role==='edit');

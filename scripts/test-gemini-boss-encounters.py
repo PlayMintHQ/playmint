@@ -80,9 +80,13 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
      hits:Math.max(...trace.map(o=>o.health))-Math.min(...trace.map(o=>o.health)), shots:Math.max(...trace.map(o=>o.shots))})""")
     assert summary['texture']=='dyn_boss' and summary['level']==summary['levels'],summary
     assert summary['distanceClosed']>5 and summary['travelled']>5 and len(summary['phases']['prepare'])>=2 and len(summary['phases']['attack'])>=2,summary
-    assert summary['hits']>0 or summary['shots']>0,summary
+    if summary['action']=='projectile':
+     assert summary['shots']>0,summary
+    else:
+     assert summary['hits']>0,summary
     p.evaluate('()=>{while(b.active && !b._dying && b.health>0)m.damageEnemy(b)}')
     p.wait_for_function('s.isGameOver',timeout=12000)
+    assert p.evaluate('s.hasWon'), 'The player lost before the boss was defeated.'
     assert not errors and not legacy,(errors,legacy)
     print(mode,style,json.dumps(summary),flush=True)
    except Exception:

@@ -87,17 +87,29 @@ export async function bossAtlasRects(image){
 // Build a review-only contact sheet from the original PNG. The game keeps the
 // Gemini pixels and plays the approved frame indices on the original texture.
 export async function bossContactSheet(image,clips){
-  const {frameWidth:w,frameHeight:h,cols}=image.frames;
   const bytes=Buffer.from(image.data,'base64');
-  const indices=[...new Set(bossPhases.flatMap(k=>clips[k]))];
+  return contactSheet(bytes,image.frames,bossPhases.map(name=>clips[name]));
+}
+
+// Give the animator the same aligned cells, scale and neutral background the
+// independent reviewer will see. The original, transparent master is preserved.
+export async function bossPoseBoard(image){
+  const {cols,rows}=image.frames;
+  const order=Array.from({length:rows},(_,row)=>Array.from({length:cols},(_,col)=>row*cols+col));
+  return contactSheet(Buffer.from(image.data,'base64'),image.frames,order);
+}
+
+async function contactSheet(bytes,frames,sequences){
+  const {frameWidth:w,frameHeight:h,cols}=frames;
+  const indices=[...new Set(sequences.flat())];
   const tiles=new Map(await Promise.all(indices.map(async i=>{
-    const rect=image.frames.rects?.[i] || {left:i%cols*w,top:Math.floor(i/cols)*h,width:w,height:h,offsetX:0,offsetY:0};
+    const rect=frames.rects?.[i] || {left:i%cols*w,top:Math.floor(i/cols)*h,width:w,height:h,offsetX:0,offsetY:0};
     const {left,top,width,height,offsetX,offsetY}=rect;
     return [i,{input:await sharp(bytes).extract({left,top,width,height}).png().toBuffer(),offsetX,offsetY}];
   })));
-  const layers=bossPhases.flatMap((name,row)=>clips[name].map((i,col)=>{
+  const layers=sequences.flatMap((seq,row)=>seq.map((i,col)=>{
     const t=tiles.get(i);return {input:t.input,left:col*w+t.offsetX,top:row*h+t.offsetY};
   }));
-  return (await sharp({create:{width:w*Math.max(...bossPhases.map(k=>clips[k].length)),height:h*bossPhases.length,channels:4,background:'#343941'}})
+  return (await sharp({create:{width:w*Math.max(...sequences.map(seq=>seq.length)),height:h*sequences.length,channels:4,background:'#56616e'}})
     .composite(layers).png().toBuffer()).toString('base64');
 }

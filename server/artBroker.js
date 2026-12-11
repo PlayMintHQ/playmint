@@ -1,4 +1,4 @@
-import {performanceSchema,checkedPerformance,bossContactSheet,bossAtlasRects} from './bossPerformance.js';
+import {performanceSchema,checkedPerformance,bossContactSheet,bossAtlasRects,bossPoseBoard} from './bossPerformance.js';
 import {artFamilies,paintedFamily} from '../src/game/advanced/artFamilyStyles.js';
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
@@ -242,8 +242,10 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         const oldSinglePoses=draft?.mapped && !draft.performanceVersion && /single (states|frames|poses)/i.test(draft.feedback);
         const geometryCandidate=mapBoss && draft?.mapped && !draft.rejectedImage?.frames?.rects &&
           draft.rejectedImage?.frames && /clipp|fragment/i.test(draft.feedback)?await bossAtlasRects(draft.rejectedImage):null;
+        const oldUnalignedMapping=mapBoss && draft?.performanceVersion===2 && !draft.poseBoardReviewed &&
+          draft.rejectedImage?.frames?.rects?.length && draft.feedback==='Gemini could not identify a complete, readable boss performance.';
         const needsMotion=draft?.failedChecks?.length && draft.failedChecks.every(k=>k==='motion' || ((oldSinglePoses || geometryCandidate) && k==='usable'));
-        if(mapBoss && needsMotion && (!draft.mapped || oldSinglePoses || geometryCandidate) &&
+        if(mapBoss && needsMotion && (!draft.mapped || oldSinglePoses || geometryCandidate || oldUnalignedMapping) &&
            draft.rejectedImage?.hash===digest(Buffer.from(draft.rejectedImage?.data || '', 'base64')) &&
            draft.calls?.some(c=>c.operation==='image' && c.provider==='gemini')){
           draft={image:draft.rejectedImage,calls:draft.calls};
@@ -263,17 +265,18 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           if(rects)optimized={...optimized,frames:{...optimized.frames,rects}};
           const schema=performanceSchema(optimized.frames);
           if(!draft.performance){
+            const poseBoard=await bossPoseBoard(optimized);
             const cue='Act as a game animator. Inspect this actual '+spec.frames.cols+' by '+spec.frames.rows+
               ' sheet; number cells from zero in row-major order. Design a short encounter for this boss: '+JSON.stringify(job)+
-              '. Choose the visually supported combat action, preserving any explicit requested attack. Choreograph continuous clips using the original frame indices. Walking and the attack each need at least THREE distinct poses. Preparation and recovery each need at least TWO distinct poses. Only idle may be a single held pose. Transitions may start at the preceding phase’s end pose. Use poses anywhere on the sheet including cross-row transitions. Design a complete wind-up, release and recovery with a clear change in limb or weapon positions. Each phase must read clearly when the boss approaches and aims at the player. A charge needs a visible change of pose and a lunge; running alone is insufficient. Report usable:false if any essential phase is missing. Do not invent poses.';
+              '. Choose the visually supported combat action, preserving any explicit requested attack. Choreograph continuous clips using the original frame indices. Walking and the attack each need at least THREE distinct poses. Preparation and recovery each need at least TWO distinct poses. Only idle may be a single held pose. Transitions may start at the preceding phase’s end pose. At least one attack index must be outside preparation and at least one recovery index outside attack, such as a return to a walking or neutral pose. Use poses anywhere on the sheet including cross-row transitions. Design a complete wind-up, release and recovery with a clear change in limb or weapon positions. Each phase must read clearly when the boss approaches and aims at the player. A charge needs a visible change of pose and a lunge; running alone is insufficient. Report usable:false if any essential phase is missing. Do not invent poses.';
             const cost=step(review,'review');
-            if(providers.measuredCeiling)cost.ceiling=await providers.measuredCeiling('review',cue,optimized.data,schema);
+            if(providers.measuredCeiling)cost.ceiling=await providers.measuredCeiling('review',cue,poseBoard,schema);
             const mapped=await reserved(run,guest,hashObject(['boss-performance',key,optimized.hash]),[cost],
-              record=>providers.json(review,cue,optimized.data,schema).then(reply=>record(0,reply)));
+              record=>providers.json(review,cue,poseBoard,schema).then(reply=>record(0,reply)));
             calls.push(...mapped.calls);
             try{performance=checkedPerformance(mapped.value,optimized.frames);}
             catch(error){
-              await storage.put(draftKey,{rejected:true,mapped:true,performanceVersion:2,failedChecks:['motion'],feedback:error.message,rejectedImage:optimized,calls:draft.calls});
+              await storage.put(draftKey,{rejected:true,mapped:true,performanceVersion:2,poseBoardReviewed:true,failedChecks:['motion'],feedback:error.message,rejectedImage:optimized,calls:draft.calls});
               throw error;
             }
             draft={...draft,image:optimized,performance,calls:[...draft.calls,...mapped.calls]};
@@ -295,7 +298,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         provenance=[...draft.calls,...reviewed.calls];
         if(failedReviewChecks(verdict).length)
           await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict),
-            calls:draft.calls,mapped:!!performance,performanceVersion:performance?2:undefined,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
+            calls:draft.calls,mapped:!!performance,poseBoardReviewed:!!performance,performanceVersion:performance?2:undefined,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);
