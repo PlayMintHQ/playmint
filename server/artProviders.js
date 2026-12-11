@@ -1,3 +1,4 @@
+import {GEMINI_SLOT_MODEL} from '../src/game/assetPipeline/slotSpecs.js';
 import {GoogleGenAI} from '@google/genai';
 import sharp from 'sharp';
 import {Buffer} from 'node:buffer';
@@ -47,13 +48,15 @@ function aspectRatio(spec){
   if(spec.width===spec.height)return '1:1';
   return spec.width>spec.height?'16:9':'3:4';
 }
-function geminiImageProfile(spec){
+function geminiImageProfile(spec,model=imageModel){
   const small=spec?.slot && !spec.frames && Math.max(spec.width,spec.height)<=256;
   // Both supported sizes fit the 2,048 image-output-token cap. Send and
   // reserve the same bound, retaining the full input/thinking allowances.
-  return {...geminiBudgetProfile(imageModel,2048),imageSize:small?'512':'1K'};
+  return {...geminiBudgetProfile(model,2048),imageSize:small && model===imageModel?'512':'1K'};
 }
-export function providerBackend(env,settings) {
+export function providerBackend(env,settings,{meteredLite=false}={}) {
+  const drawingModel=meteredLite?GEMINI_SLOT_MODEL:imageModel;
+  const contents=(prompt,image)=>[{parts:[{text:prompt},...(image?[{inlineData:{mimeType:'image/png',data:image}}]:[])]}];
   const cf=async request=>{
     const response=await executeCloudflareRequest(request,{env});
     return {response,cost:response.usageMetadata?.cloudflareEstimatedMicrousd};
@@ -78,11 +81,26 @@ export function providerBackend(env,settings) {
     ceiling(provider,operation,spec){
       if(provider==='pixellab')return settings.pixellab.maxAnimationMicrousd;
       if(provider==='gemma')return textCeiling;
-      if(provider==='gemini')return operation==='image'?geminiImageProfile(spec).ceiling:geminiBudgetProfile(PRICED_TEXT_MODEL).ceiling;
+      if(provider==='gemini')return operation==='image'?geminiImageProfile(spec,drawingModel).ceiling:geminiBudgetProfile(PRICED_TEXT_MODEL).ceiling;
       return prepareCloudflareRequest({action:'image',prompt:'quote',aspectRatio:aspectRatio(spec),imageSize:'1K'}).ceiling;
     },
+    ...(meteredLite?{
+      async measuredCeiling(operation,prompt,image,schema){
+        const drawing=operation==='image',model=drawing?drawingModel:PRICED_TEXT_MODEL;
+        const output=drawing?2048:4096;
+        // Count the exact text and image using the Developer API's token-count
+        // method. Keep the full thinking allowance and price schema overhead
+        // separately. An unavailable count retains the full context reservation.
+        const count=await ai().models.countTokens({model,contents:contents(prompt,image)}).catch(()=>null);
+        const n=count?.totalTokens;
+        if(!Number.isSafeInteger(n) || n<1)return geminiBudgetProfile(model,output).ceiling;
+        const overhead=Buffer.byteLength(JSON.stringify(schema || {}))+4096;
+        const bound=Math.max(drawing?16384:65536,2*n+overhead);
+        return geminiBudgetProfile(model,output,bound).ceiling;
+      }
+    }:{}),
     async json(provider,prompt,image,responseJsonSchema){
-      const parts=[{text:prompt}];if(image)parts.push({inlineData:{mimeType:'image/png',data:image}});
+      const [{parts}]=contents(prompt,image);
       const {response,cost}=provider==='gemma'
         ?await cf(prepareCloudflareRequest({action:'json',prompt,...(image?{imageDataUrl:'data:image/png;base64,'+image}:{})}))
         :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',...(responseJsonSchema?{responseJsonSchema}:{}),maxOutputTokens:4096,thinkingConfig:{thinkingBudget:0}},false);
@@ -90,12 +108,12 @@ export function providerBackend(env,settings) {
     },
     async image(provider,prompt,spec){
       const aspect=aspectRatio(spec);
-      const profile=geminiImageProfile(spec);
+      const profile=geminiImageProfile(spec,drawingModel);
       const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
-        await gemini(imageModel,[{text:prompt}],{responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
+        await gemini(drawingModel,[{text:prompt}],{responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
       const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
       if(!data)throw noOutput();
-      return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:imageModel};
+      return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:drawingModel};
     },
     async animate(first,subject){
       const call=async (path,body)=>{

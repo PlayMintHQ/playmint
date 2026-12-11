@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
 import {betaCallSettings,providerBackend,providerSettings} from '../server/artProviders.js';
-import {createArtBroker,guestKey} from '../server/artBroker.js';
+import {createArtBroker,guestKey,publishedPlanKey} from '../server/artBroker.js';
 import {GEMINI_ART_POLICY} from '../src/game/advanced/geminiArt.js';
 import {ART_REVISION,normalizedSpec} from '../src/game/advanced/artContract.js';
 
@@ -27,7 +27,7 @@ async function qualify(){
   // Use the explicitly supplied plan for this run without copying it between visitor caches.
   const source={...storage,get:key=>key===activeKey?Promise.resolve(old):storage.get(key)};
   const settings=providerSettings(env),callSettings=betaCallSettings(settings);
-  const upstream=providerBackend(env,callSettings);
+  const upstream=providerBackend(env,callSettings,{meteredLite:process.argv.includes('--metered-lite')});
   const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:upstream});
   const plan=await broker({action:'plan',run,...context},guest);
   assert.equal(plan.calls.length,0);
@@ -52,6 +52,9 @@ async function qualify(){
   const wallet=await storage.readWallet();
   console.log('WORLD SUMMARY',Object.keys(assets).length,plan.assets.length,wallet.held_micro,run);
   if(Object.keys(assets).length===plan.assets.length){
+    // The operator explicitly qualified this entire world for public preview.
+    assert.equal(plan.reuse.length,0);
+    await storage.put(publishedPlanKey(mode,prompt,artFamily),old);
     await writeFile(root+'/world.json',JSON.stringify({mode,artFamily,prompt,world:plan.world,style:plan.style,reuse:plan.reuse,assets}));
   }
 }

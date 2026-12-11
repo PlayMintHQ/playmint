@@ -13,6 +13,7 @@ const cacheMiss=()=>Object.assign(fail('No complete matching Gemini game is cach
 const string=(v,n)=>typeof v==='string' && v.trim().length>0 && v.length<=n;
 const hashObject=v=>digest(JSON.stringify(v));
 const sig=(secret,data)=>createHmac('sha256',secret).update(data).digest('hex');
+export const publishedPlanKey=(mode,prompt,family)=>hashObject(['published-plan',ART_REVISION,GEMINI_ART_POLICY,mode,prompt.trim().normalize('NFC'),family || 'pixel']);
 export const guestKey=(secret,ip)=>sig(secret,'guest:'+ip);
 const checked=(value,message)=>{if(!value)throw fail(message,422);};
 const failedReviewChecks=verdict=>['subject','style','view','usable','motion'].filter(k=>verdict?.[k]!==true);
@@ -125,6 +126,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       const publicKey=sharedDefault && hashObject(['default-plan',ART_REVISION,GEMINI_ART_POLICY,context]);
       let plan=await storage.get(key),calls=[];
       if(!plan && publicKey)plan=await storage.get(publicKey);
+      if(!plan && geminiOnly && context.missing.length===1 && context.missing[0].role==='art-direction' && Object.values(context.slots).every(v=>v===null))
+        plan=await storage.get(publishedPlanKey(context.mode,context.prompt,context.artFamily));
       if(!plan && readOnly)throw cacheMiss();
       if(!plan){
         const index=geminiOnly?[]:(await storage.search(context.prompt,context.mode)).filter(job=>Object.hasOwn(context.slots,job.slot) &&
@@ -189,25 +192,27 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
         target.cutout?BG_CLAUSE(chroma):'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
-      async function produce(record,failedChecks=[],feedback='') {
+      function drawingPrompt(failedChecks=[],feedback='') {
         const repair=failedChecks.length?' The previous drawing was rejected for '+failedChecks.join(', ')+'. Correct those features in the new drawing. Reviewer observation: '+JSON.stringify(feedback)+'.':'';
         const motion=failedChecks.includes('motion') && spec.frames ?
           ' Make a hand-keyed animation contact sheet. Use exactly the requested grid. Hold the camera, scale, baseline, costume and direction constant. Show distinct silhouettes, not palette or lighting changes. For walking alternate near and far limb contacts and passing poses; for attack show anticipation, extension and recoil; for hurt show a clear flinch. For a many-legged monster alternate opposing leg groups. Show the limbs and the entire silhouette in every cell.':'';
-        let image=record(0,await providers.image(generator,instruction+repair+motion,target)),layout=spec;
+        return instruction+repair+motion;
+      }
+      async function produce(record,prompt=drawingPrompt()) {
+        let image=record(0,await providers.image(generator,prompt,target)),layout=spec;
         if(skeleton){
           const animation=await providers.animate(image,job.subject);image=record(1,animation);layout=animation.spec;
         }
         return optimizeArt(image,{...layout,chroma,artFamily:job.artFamily});
       }
-      async function inspect(record,optimized) {
-        const reviewPrompt=['Inspect the actual final game texture for this design: '+JSON.stringify(job)+'.',
+      const reviewPrompt=['Inspect the actual final game texture for this design: '+JSON.stringify(job)+'.',
           skeleton?'The strip has eight stride frames, idle and jump.':spec.layout,
           'Required art family: '+familyStyle+'. Reject a mismatch even if the subject is correct.',
           'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean,feedback:string}. Briefly identify the specific visible defect when rejecting.',
           'Reject substitutes, wrong palette/lighting, blurry, clipped, unreadable art, wrong projection, leftover matte, UI or watermark.',
           'For sheets also verify the same character throughout, right-facing orientation and genuinely different correct poses. For static art set motion true.'].join(' ');
-        const verdict=record(0,await providers.json(review,reviewPrompt,optimized.data,ART_REVIEW_SCHEMA));
-        return verdict;
+      async function inspect(record,optimized) {
+        return record(0,await providers.json(review,reviewPrompt,optimized.data,ART_REVIEW_SCHEMA));
       }
       let optimized,verdict,calls,provenance,draftKey;
       if(!skeleton && generator==='gemini' && review==='gemini' && Object.keys(callSettings).length===1){
@@ -217,12 +222,15 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         let draft=await storage.get(draftKey);
         calls=[];
         if(!draft?.image){
-          const imageRun=await reserved(run,guest,draftKey,[steps[0]],record=>produce(record,draft?.failedChecks,draft?.feedback));
+          const prompt=drawingPrompt(draft?.failedChecks,draft?.feedback);
+          if(providers.measuredCeiling)steps[0].ceiling=await providers.measuredCeiling('image',prompt);
+          const imageRun=await reserved(run,guest,draftKey,[steps[0]],record=>produce(record,prompt));
           draft={image:imageRun.value,calls:imageRun.calls};
           await storage.put(draftKey,draft);
           calls.push(...imageRun.calls);
         }
         optimized=draft.image;
+        if(providers.measuredCeiling)steps[1].ceiling=await providers.measuredCeiling('review',reviewPrompt,optimized.data,ART_REVIEW_SCHEMA);
         const reviewed=await reserved(run,guest,key,[steps[1]],record=>inspect(record,optimized));
         verdict=reviewed.value;
         calls.push(...reviewed.calls);
