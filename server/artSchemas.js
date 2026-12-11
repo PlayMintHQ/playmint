@@ -28,6 +28,7 @@ export const ART_REVIEW_SCHEMA=object({
   style:{type:'boolean',description:'The image follows the requested palette, light and style.'},
   view:{type:'boolean',description:'The camera and projection match the component contract.'},
   usable:{type:'boolean',description:'The actual final texture is legible, complete and usable.'},
-  motion:{type:'boolean',description:'Animated sheets have consistent, genuinely distinct correct poses. For static art use true.'}
+  motion:{type:'boolean',description:'Animated sheets have consistent, genuinely distinct correct poses. For static art use true.'},
+  feedback:text('When rejecting, describe the most important visible defect and its location in one short sentence. Otherwise use an empty string.')
 });
 

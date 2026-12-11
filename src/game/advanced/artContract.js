@@ -15,13 +15,19 @@ export function slotContract(slot,mode,artFamily) {
   const actor=actorSlots.includes(slot);
   const boss=slot==='boss';
   const paintedIcon=['illustrated','cinematic'].includes(artFamily) && paintedIconSizes[slot];
+  if((slot==='enemy' || boss) && ['illustrated','cinematic'].includes(artFamily) && view==='side'){
+    const frames={cols:4,rows:2,frameWidth:112,frameHeight:126,runFrameCount:4,idleFrameIndex:4,jumpFrameIndex:5,
+      clips:{walk:[0,1,2,3],run:[0,1,2,3],idle:[4],jump:[5],attack:[5,6,7],hurt:[7,4]}};
+    return {slot,view,width:448,height:252,frames,cutout:true,
+      layout:'One professional eight-pose side-scrolling animation sheet, FOUR equally spaced columns by TWO rows. The same full right-facing creature at the same scale in each cell. First row: leading left-foot contact, passing stance, leading right-foot contact, opposite passing stance. Second row: neutral idle, crouched wind-up, extended strike, recoiling after impact. Strongly distinguish the poses. Center every whole figure in its own cell on one baseline. No labels or grid lines.'};
+  }
   const size=boss?[576,480]:actor?[384,384]:paintedIcon || sizes[slot];
   if(!size || !modes.includes(mode))throw Error('Unsupported render slot.');
   const placement=({
     background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant sky, atmosphere and landmarks. Other layers supply the playable foreground. Leave out characters, rewards, platforms, ledges and ground contact edges.',
     background_mid:'Isolated mid-distance forms with open sky above. Follow the key light and haze of the distant scene.',
     background_near:'Sparse silhouettes along the bottom edge, with broad transparent gaps. Keep the action and distant landmarks legible.',
-    floor:'Seamless ground, walkable horizontal upper edge.',platform:'Isolated horizontal platform, walkable top edge.',
+    floor:'Seamless ground, walkable horizontal upper edge.',platform:'A single side-view game platform. Show a straight horizontal walkable top and a shallow structural underside. Make a very wide and low slab, centered and fully isolated. Keep ladders, scenery and people out of its collision surface.',
     cover:'Isolated solid cover seen from directly above.',surround:'Non-walkable surrounding scenery viewed from above.',
     exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'
   })[slot] || 'One centered isolated game object.';

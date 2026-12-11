@@ -164,8 +164,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
         target.cutout?BG_CLAUSE(chroma):'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
-      async function produce(record,failedChecks=[]) {
-        const repair=failedChecks.length?' The previous drawing was rejected for '+failedChecks.join(', ')+'. Correct those features in the new drawing.':'';
+      async function produce(record,failedChecks=[],feedback='') {
+        const repair=failedChecks.length?' The previous drawing was rejected for '+failedChecks.join(', ')+'. Correct those features in the new drawing. Reviewer observation: '+JSON.stringify(feedback)+'.':'';
         const motion=failedChecks.includes('motion') && spec.frames ?
           ' Make a hand-keyed animation contact sheet. Use exactly the requested grid. Hold the camera, scale, baseline, costume and direction constant. Show distinct silhouettes, not palette or lighting changes. For walking alternate near and far limb contacts and passing poses; for attack show anticipation, extension and recoil; for hurt show a clear flinch. For a many-legged monster alternate opposing leg groups. Show the limbs and the entire silhouette in every cell.':'';
         let image=record(0,await providers.image(generator,instruction+repair+motion,target)),layout=spec;
@@ -178,7 +178,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         const reviewPrompt=['Inspect the actual final game texture for this design: '+JSON.stringify(job)+'.',
           skeleton?'The strip has eight stride frames, idle and jump.':spec.layout,
           'Required art family: '+familyStyle+'. Reject a mismatch even if the subject is correct.',
-          'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean}.',
+          'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean,feedback:string}. Briefly identify the specific visible defect when rejecting.',
           'Reject substitutes, wrong palette/lighting, blurry, clipped, unreadable art, wrong projection, leftover matte, UI or watermark.',
           'For sheets also verify the same character throughout, right-facing orientation and genuinely different correct poses. For static art set motion true.'].join(' ');
         const verdict=record(0,await providers.json(review,reviewPrompt,optimized.data,ART_REVIEW_SCHEMA));
@@ -192,7 +192,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         let draft=await storage.get(draftKey);
         calls=[];
         if(!draft?.image){
-          const imageRun=await reserved(run,guest,draftKey,[steps[0]],record=>produce(record,draft?.failedChecks));
+          const imageRun=await reserved(run,guest,draftKey,[steps[0]],record=>produce(record,draft?.failedChecks,draft?.feedback));
           draft={image:imageRun.value,calls:imageRun.calls};
           await storage.put(draftKey,draft);
           calls.push(...imageRun.calls);
@@ -203,7 +203,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         calls.push(...reviewed.calls);
         provenance=[...draft.calls,...reviewed.calls];
         if(failedReviewChecks(verdict).length)
-          await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict)});
+          await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict),
+            feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);

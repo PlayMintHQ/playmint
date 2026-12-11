@@ -48,8 +48,10 @@ function aspectRatio(spec){
   return spec.width>spec.height?'16:9':'3:4';
 }
 function geminiImageProfile(spec){
-  const small=spec && ['collectible','projectile','mote'].includes(spec.slot) && Math.max(spec.width,spec.height)<=128;
-  return {...geminiBudgetProfile(imageModel,small?2048:undefined),imageSize:small?'512':'1K'};
+  const small=spec?.slot && !spec.frames && Math.max(spec.width,spec.height)<=256;
+  // Both supported sizes fit the 2,048 image-output-token cap. Send and
+  // reserve the same bound, retaining the full input/thinking allowances.
+  return {...geminiBudgetProfile(imageModel,2048),imageSize:small?'512':'1K'};
 }
 export function providerBackend(env,settings) {
   const cf=async request=>{

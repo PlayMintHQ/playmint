@@ -20,7 +20,7 @@ const validPlan=()=>({
   reuse:[{slot:'player',id:'knight-side',addresses:[]},{slot:'enemy',id:'spider-side',addresses:[]}],
   assets:[{slot:'background_far',subject:'Distant violet amethyst spires under a turquoise moon.',body:'other',addresses:[0]}]
 });
-const validReview={subject:true,style:true,view:true,usable:true,motion:true};
+const validReview={subject:true,style:true,view:true,usable:true,motion:true,feedback:''};
 const originalFetch=globalThis.fetch;
 let scenario='valid';
 const requests=[];
@@ -76,7 +76,8 @@ try{
     assert.equal(schema.additionalProperties,false);
     if(review){
       assert.deepEqual(schema,ART_REVIEW_SCHEMA);
-      assert.ok(Object.values(schema.properties).every(field=>field.type==='boolean'));
+      assert.equal(schema.properties.feedback.type,'string');
+      assert.ok(['subject','style','view','usable','motion'].every(k=>schema.properties[k].type==='boolean'));
       if(scenario==='interrupted-review')throw Error('Simulated review interruption');
       return response({...validReview,...(scenario==='rejected-review'?{usable:false}:{})},PRICED_TEXT_MODEL);
     }
