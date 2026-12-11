@@ -1402,8 +1402,11 @@ function App() {
             const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},userPrompt:request.world,artEdit:request.artEdit,cancelToken:token,
               onProgress:(log,percent)=>report(log,percent)});
             if (!current()) return {applied:false,summary:'Edit cancelled.'};
+            const brief=art.assetMeta?.advancedWorld?.brief;
+            const keepExit=request.artEdit ? !art.assetMeta.artEdits?.includes('exit_exit')
+              : brief?.environment===base.assetMeta?.advancedWorld?.brief.environment && !brief?.exit;
             next={...base,...art.config,...changes,visualProfile:base.visualProfile,
-              quickExit:changes.quickExit || (request.artEdit && !art.assetMeta.artEdits?.includes('exit_exit') ? base.quickExit : undefined),
+              quickExit:changes.quickExit || (keepExit?base.quickExit:undefined),
               quickBoss:changes.quickBoss || (base.assetMeta?.advancedWorld?.brief.environment===art.assetMeta?.advancedWorld?.brief.environment ? base.quickBoss : undefined),
               quickPlayer:request.player || (art.assetMeta?.advancedWorld?.brief?.player===base.assetMeta?.advancedWorld?.brief?.player?base.quickPlayer:undefined),
               quickEnemy:request.enemy || (request.explicitCast?undefined:base.quickEnemy),

@@ -1,6 +1,8 @@
 import Projectile from '../objects/Projectile';
 import {segmentClear} from './arenaNav';
 
+// Clearance includes the 11 × 7 projectile body and one physics step at the corner.
+const shotClearance=8;
 const crystalColors = {rim:0x9de8ef, core:0xb28be7};
 const warmColors = {rim:0xffe6bc, core:0xe78261};
 
@@ -41,7 +43,7 @@ export default class QuestEnemyCombat {
   }
 
   clearLine(from,to) {
-    return segmentClear(from.x,from.y,to.x,to.y,this.solids,2);
+    return segmentClear(from.x,from.y,to.x,to.y,this.solids,shotClearance);
   }
 
   motion(enemy,action,fallback='idle') {
@@ -112,7 +114,8 @@ export default class QuestEnemyCombat {
     // Commit past the ledge before turning. Recomputing the nearest edge while
     // falling sends an opponent back into the side of its own platform.
     if(state.drop && (b.top>state.drop.bottom || b.blocked.down && b.bottom>state.drop.top+6))state.drop=null;
-    const clear=this.clearLine(from,to);
+    const aimedAt=dy < -38 ? {x:to.x,y:scene.player.body.top+Math.min(7,scene.player.body.halfHeight)} : to;
+    const clear=this.clearLine(from,aimedAt);
     if(!state.drop && dy>40 && !clear && b.blocked.down){
       const ledge=this.solids.find(s=>Math.abs(s.top-b.bottom)<6 && b.right>s.left && b.left<s.right);
       if(ledge){
@@ -125,8 +128,8 @@ export default class QuestEnemyCombat {
 
     if(dy < -38 && !clear && b.blocked.down){
       // A hero on an overhead shelf can be hit from the flank, never through the shelf.
-      const shelf=this.solids.find(s=>s.top<from.y && s.bottom>to.y &&
-        !segmentClear(from.x,from.y,to.x,to.y,[s],2));
+      const shelf=this.solids.find(s=>s.top<from.y && s.bottom>aimedAt.y &&
+        !segmentClear(from.x,from.y,aimedAt.x,aimedAt.y,[s],shotClearance));
       if(shelf && Math.abs(dx)<310){
         const left=from.x<shelf.center.x || from.x===shelf.center.x && dx>0;
         this.move(enemy,(left?-1:1)*105);return;
@@ -139,12 +142,16 @@ export default class QuestEnemyCombat {
     if(visible && b.blocked.down && clear && (melee || ranged) && now>=state.ready && now>=this.nextAttack){
       state.phase='prepare';
       state.attack=melee?'melee':'ranged';state.dir=dir;
-      state.aim={x:to.x,y:to.y};state.hit=false;
+      state.aim={x:aimedAt.x,y:aimedAt.y};state.hit=false;
       state.windup=melee?440:620;state.until=now+state.windup;
       this.nextAttack=state.until+320;
       enemy.setVelocityX(0).setFlipX(dir<0);
       this.motion(enemy,'prepare');
       return;
+    }
+    if(dy < -38 && ranged && clear && visible){
+      enemy.setVelocityX(0).setFlipX(dir<0);
+      this.motion(enemy,'idle');return;
     }
     if(Math.abs(dx)>20){this.move(enemy,dir*115);return;}
     enemy.setVelocityX(0);

@@ -59,6 +59,8 @@ assert.notEqual(hybridCacheKey(different),hybridCacheKey(parse('Ruins with lava 
 assert.notEqual(hybridCacheKey(b),hybridCacheKey({...b,scenery:[]}));
 assert.equal(hybridCacheKey(parse('Ruines antiques avec des robots')),hybridCacheKey(parse('Ancient ruins with robots')));
 const edited=previewQuickEdit({gameType:'platformer',assetMeta:{advancedWorld:{brief:b}}},'replace coins with gems');
+const afterExitEdit=previewQuickEdit({visualProfile:'advanced',gameType:'platformer',quickExit:'glacial-arch',assetMeta:{advancedWorld:{brief:b}}},'replace coins with gems');
+assert.equal(resolveArtSlots(parse(afterExitEdit.world)).exit_exit,'glacial-arch');
 assert.deepEqual(parse(edited.world).scenery,b.scenery);
 assert.equal(parse(edited.world).exit,b.exit);
 assert.equal(parse(edited.world).collectible,'gem');

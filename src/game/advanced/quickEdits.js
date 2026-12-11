@@ -1,4 +1,4 @@
-import {exitDesignFor} from './exitDesigns.js';
+import {exitDesignFor,exitDesigns} from './exitDesigns.js';
 import {availableWorlds} from './creatorIntent.js';
 import { actorSheetId } from './actorLibrary.js';
 import { readCastInstruction } from './castIntent.js';
@@ -225,7 +225,9 @@ export function previewQuickEdit(config, instruction) {
     const item=roles.collectible || b.collectible;
     const actor=player || config.quickPlayer || b.player;
     const castName=id=>id.replaceAll('-',' ');
-    const components=[item,...(b.scenery || []),...(b.exit?[b.exit]:[])];
+    const activeExit=!world && Object.keys(exitDesigns).find(name=>exitDesigns[name].id===config.quickExit);
+    const exit=activeExit || b.exit;
+    const components=[item,...(b.scenery || []),...(exit?[exit]:[])];
     if(b.terrainOverride)components.push(b.terrainOverride.world+' '+b.terrainOverride.slot);
     const prompt=availableWorlds[b.environment]+' play as '+castName(actor)+' with '+castName(foe)+' and '+components.join(' and ')+(b.atmosphere==='night'?' at night':'');
     const proposed=interpretArt(prompt,config.gameType);
