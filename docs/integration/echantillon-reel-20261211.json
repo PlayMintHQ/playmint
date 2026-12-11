@@ -1,8 +1,8 @@
 {
   "date": "2026-12-11",
-  "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
-  "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
-  "scope": "Three actual Gemini creation attempts through the deployed mobile UI; no forced fresh generation or simulated responses.",
+  "applicationCommit": "96067b296fd863db58cd3daa65321ad5275b0bbb",
+  "deployment": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+  "scope": "Three distinct scenarios and eight real creation attempts through the deployed mobile UI, including five bounded retries. Exact gameplay/plan/asset caches are reused on retries; no simulated provider responses. A separate free cached-demo edit check is excluded from new creations.",
   "viewport": {
     "width": 390,
     "height": 800
@@ -13,9 +13,15 @@
     "settledBeforeMicrousd": 1541950,
     "unsettledBeforeMicrousd": 1411944,
     "availableBeforeMicrousd": 2046106,
-    "estimatedTestMicrousd": 157547,
+    "estimatedTestMicrousd": 1138019,
     "availableAfterBaselineMicrousd": 1888559,
-    "newUnsettledMicrousd": 0
+    "newUnsettledMicrousd": 0,
+    "estimatedBaselineMicrousd": 157547,
+    "availableAtLatestCheckpointMicrousd": 908087,
+    "availableAfterFinalMicrousd": 908087,
+    "settledAfterFinalMicrousd": 2679969,
+    "historicalUnsettledAfterFinalMicrousd": 1411944,
+    "heldAfterFinalMicrousd": 4091913
   },
   "excludedHarnessFailure": {
     "status": 403,
@@ -242,7 +248,9 @@
         }
       ],
       "estimatedMicrousd": 155413,
-      "unsettledMicrousd": 0
+      "unsettledMicrousd": 0,
+      "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
+      "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app"
     },
     {
       "name": "runner",
@@ -361,7 +369,9 @@
         }
       ],
       "estimatedMicrousd": 1105,
-      "unsettledMicrousd": 0
+      "unsettledMicrousd": 0,
+      "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
+      "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app"
     },
     {
       "name": "shooter",
@@ -483,7 +493,9 @@
         }
       ],
       "estimatedMicrousd": 1029,
-      "unsettledMicrousd": 0
+      "unsettledMicrousd": 0,
+      "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
+      "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app"
     }
   ],
   "cachedEditCheck": {
@@ -1624,6 +1636,1024 @@
       ],
       "estimatedMicrousd": 337267,
       "unsettledMicrousd": 0
+    },
+    {
+      "name": "runner-final-6roles",
+      "deployment": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+      "commit": "96067b296fd863db58cd3daa65321ad5275b0bbb",
+      "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+      "mode": "runner",
+      "style": "illustrated",
+      "viewport": {
+        "width": 390,
+        "height": 800
+      },
+      "generateClicks": 1,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T15:33:37.481Z",
+          "action": "gameplay",
+          "run": "ecc8472e-60f4-4233-9dc4-f24a8387d89d",
+          "mode": "runner",
+          "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:33:38.739Z",
+          "pending": false,
+          "calls": [],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "finiteRunner",
+                "value": "true",
+                "evidence": "runner terminable en deux niveaux"
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "terminable en deux niveaux"
+              },
+              {
+                "kind": "playerSpeed",
+                "value": "300",
+                "evidence": "vitesse du joueur de 300"
+              },
+              {
+                "kind": "obstacleDelay",
+                "value": "1400",
+                "evidence": "délai des obstacles de 1400"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T15:33:38.883Z",
+          "action": "plan",
+          "run": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "mode": "runner",
+          "artFamily": "illustrated",
+          "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+          "slots": [
+            "background_far",
+            "player",
+            "floor",
+            "obstacle",
+            "collectible",
+            "exit_exit"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:33:40.625Z",
+          "pending": false,
+          "calls": [],
+          "assetPlan": {
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "assets": [
+              {
+                "slot": "background_far"
+              },
+              {
+                "slot": "player"
+              },
+              {
+                "slot": "floor"
+              },
+              {
+                "slot": "obstacle"
+              },
+              {
+                "slot": "collectible"
+              },
+              {
+                "slot": "exit_exit"
+              }
+            ],
+            "reuse": []
+          }
+        },
+        {
+          "sequence": 3,
+          "at": "2026-12-11T15:33:40.623Z",
+          "action": "render",
+          "run": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "slot": "background_far",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:33:42.383Z",
+          "pending": false,
+          "calls": [],
+          "source": "generated-cache",
+          "asset": {
+            "qa": {
+              "view": true,
+              "style": true,
+              "motion": true,
+              "usable": true,
+              "subject": true,
+              "feedback": ""
+            },
+            "body": "other",
+            "hash": "0331d6749b23d21dbdc495388cf74bcab46615ff415738e4aaf473d4595bf7f0",
+            "mode": "runner",
+            "role": "background_far",
+            "view": "side",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "width": 768,
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "height": 432,
+            "origin": "generated",
+            "rights": [
+              {
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content",
+                "provider": "gemini"
+              }
+            ],
+            "subject": "Dense overgrown greenhouse interior with massive rusted iron ribbing of the dome, shards of broken glass, and sun-dappled tropical foliage.",
+            "revision": 1,
+            "artFamily": "illustrated",
+            "provenance": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "provider": "gemini",
+                "operation": "image"
+              },
+              {
+                "model": "gemini-3.1-flash-lite",
+                "provider": "gemini",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 4,
+          "at": "2026-12-11T15:33:42.442Z",
+          "action": "render",
+          "run": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "slot": "player",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:34:00.019Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 91333,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 427,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 640,
+            "height": 640,
+            "hash": "686f6b8b558991e9dcf19f9be6440593e87498478010b39c37a258fa79137abe",
+            "frames": {
+              "cols": 4,
+              "rows": 4,
+              "frameWidth": 160,
+              "frameHeight": 160,
+              "runFrameCount": 4,
+              "idleFrameIndex": 4,
+              "jumpFrameIndex": 7,
+              "clips": {
+                "run": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "walk": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "idle": [
+                  4,
+                  5
+                ],
+                "jump": [
+                  6,
+                  7
+                ],
+                "attack": [
+                  8,
+                  9,
+                  10,
+                  11
+                ],
+                "hurt": [
+                  12,
+                  13,
+                  14,
+                  15
+                ]
+              }
+            },
+            "artFamily": "illustrated",
+            "origin": "generated",
+            "role": "player",
+            "subject": "A female athlete wearing a vibrant yellow windbreaker, athletic shorts, and sneakers, mid-stride with a focused, dynamic pose.",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "view": "side",
+            "mode": "runner",
+            "body": "biped",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "facingVerified": true,
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 5,
+          "at": "2026-12-11T15:34:00.039Z",
+          "action": "render",
+          "run": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "slot": "floor",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:34:13.516Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 70880,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 396,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 256,
+            "height": 80,
+            "hash": "cc2e9456dcec43f9c2c5b6fbc3f84e2f9f9577b15e7658d239db056252284cbd",
+            "artFamily": "illustrated",
+            "origin": "generated",
+            "role": "floor",
+            "subject": "Cracked concrete path overgrown with moss and patches of wet, dark earth.",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "view": "side",
+            "mode": "runner",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 6,
+          "at": "2026-12-11T15:34:13.523Z",
+          "action": "render",
+          "run": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "slot": "obstacle",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:34:24.335Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 57792,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 403,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 96,
+            "height": 96,
+            "hash": "375a4256da45cc928907eb46d6c804880bbedc577a2b476e819ffafe2103514a",
+            "artFamily": "illustrated",
+            "origin": "generated",
+            "role": "obstacle",
+            "subject": "Heavy, weathered wooden shipping crates stacked haphazardly, some showing signs of rot and ivy growth.",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "view": "side",
+            "mode": "runner",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 7,
+          "at": "2026-12-11T15:34:24.339Z",
+          "action": "render",
+          "run": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "slot": "collectible",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T15:34:35.872Z",
+          "pending": false,
+          "calls": [],
+          "error": "Artwork did not pass the visual review (style)."
+        }
+      ],
+      "pageErrors": [],
+      "outcome": "blocked",
+      "startedAt": "2026-12-11T15:33:37.354Z",
+      "finishedAt": "2026-12-11T15:34:36.936Z",
+      "promptRetained": true,
+      "ledger": [
+        {
+          "run_id": "2f91ae77-a674-49d6-bfdb-76321c39c02a",
+          "attempts": 8,
+          "charged_micro": "282047",
+          "unsettled_micro": "0"
+        }
+      ],
+      "estimatedMicrousd": 282047,
+      "unsettledMicrousd": 0,
+      "finalBlockedSlot": "collectible",
+      "booted": false,
+      "cacheMigrationVerified": {
+        "planSlots": [
+          "background_far",
+          "player",
+          "floor",
+          "obstacle",
+          "collectible",
+          "exit_exit"
+        ],
+        "planProviderCalls": 0,
+        "backgroundSource": "generated-cache",
+        "backgroundHash": "0331d6749b23d21dbdc495388cf74bcab46615ff415738e4aaf473d4595bf7f0",
+        "generatedApprovedSlots": [
+          "player",
+          "floor",
+          "obstacle"
+        ],
+        "exitRequested": false
+      }
+    },
+    {
+      "name": "shooter-final-6roles",
+      "deployment": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+      "commit": "96067b296fd863db58cd3daa65321ad5275b0bbb",
+      "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+      "mode": "shooter",
+      "style": "pixel",
+      "viewport": {
+        "width": 390,
+        "height": 800
+      },
+      "generateClicks": 1,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T15:35:59.443Z",
+          "action": "gameplay",
+          "run": "08578514-e1bb-42e4-ae23-e10c4cbe75c7",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:36:00.383Z",
+          "pending": false,
+          "calls": [],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "playerHearts",
+                "value": "4",
+                "evidence": "Le joueur possède quatre points de vie."
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "Deux niveaux"
+              },
+              {
+                "kind": "boss",
+                "value": "false",
+                "evidence": "sans boss."
+              },
+              {
+                "kind": "waveCount",
+                "value": "3",
+                "evidence": "Nombre de vagues : trois."
+              },
+              {
+                "kind": "enemiesPerWave",
+                "value": "4",
+                "evidence": "Quatre ennemis par vague."
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T15:36:00.441Z",
+          "action": "plan",
+          "run": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "cover",
+            "collectible"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:36:02.070Z",
+          "pending": false,
+          "calls": [],
+          "assetPlan": {
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "assets": [
+              {
+                "slot": "background_far"
+              },
+              {
+                "slot": "projectile"
+              },
+              {
+                "slot": "player"
+              },
+              {
+                "slot": "enemy"
+              },
+              {
+                "slot": "cover"
+              },
+              {
+                "slot": "collectible"
+              }
+            ],
+            "reuse": []
+          }
+        },
+        {
+          "sequence": 3,
+          "at": "2026-12-11T15:36:02.067Z",
+          "action": "render",
+          "run": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "slot": "background_far",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:36:04.387Z",
+          "pending": false,
+          "calls": [],
+          "source": "generated-cache",
+          "asset": {
+            "qa": {
+              "view": true,
+              "style": true,
+              "motion": true,
+              "usable": true,
+              "subject": true,
+              "feedback": ""
+            },
+            "body": "other",
+            "hash": "b2b8a488e94b5101475f7f2c8bb5605e8c6409cac3988d14ea493e29903d830d",
+            "mode": "shooter",
+            "role": "background_far",
+            "view": "top",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "width": 768,
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "height": 768,
+            "origin": "generated",
+            "rights": [
+              {
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content",
+                "provider": "gemini"
+              }
+            ],
+            "subject": "A cold, grid-based factory floor with glowing neon blue warning strips, metallic textures, and distant blurry silhouettes of assembly machinery.",
+            "revision": 1,
+            "provenance": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "provider": "gemini",
+                "operation": "image"
+              },
+              {
+                "model": "gemini-3.1-flash-lite",
+                "provider": "gemini",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 4,
+          "at": "2026-12-11T15:36:04.450Z",
+          "action": "render",
+          "run": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "slot": "projectile",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:36:04.774Z",
+          "pending": false,
+          "calls": [],
+          "source": "generated-cache",
+          "asset": {
+            "qa": {
+              "view": true,
+              "style": true,
+              "motion": true,
+              "usable": true,
+              "subject": true,
+              "feedback": ""
+            },
+            "body": "other",
+            "hash": "97eba4d96572c46136aac9df49053033204ff7654e8c98ac0ffd1c1bce0449d8",
+            "mode": "shooter",
+            "role": "projectile",
+            "view": "top",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "width": 32,
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "height": 32,
+            "origin": "generated",
+            "rights": [
+              {
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content",
+                "provider": "gemini"
+              }
+            ],
+            "subject": "A bright, high-velocity plasma pulse bolt, glowing with intense cyan energy trails.",
+            "revision": 1,
+            "provenance": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "provider": "gemini",
+                "operation": "image"
+              },
+              {
+                "model": "gemini-3.1-flash-lite",
+                "provider": "gemini",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 5,
+          "at": "2026-12-11T15:36:04.778Z",
+          "action": "render",
+          "run": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "slot": "player",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:36:06.013Z",
+          "pending": false,
+          "calls": [],
+          "source": "generated-cache",
+          "asset": {
+            "qa": {
+              "view": true,
+              "style": true,
+              "motion": true,
+              "usable": true,
+              "subject": true,
+              "feedback": ""
+            },
+            "body": "other",
+            "hash": "4073749f06542775f73797ab008190c19e633d22676272a190b2505fc461ef01",
+            "mode": "shooter",
+            "role": "player",
+            "view": "top",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "width": 384,
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "frames": {
+              "cols": 4,
+              "rows": 4,
+              "clips": {
+                "run": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "hurt": [
+                  12,
+                  13,
+                  14,
+                  15
+                ],
+                "idle": [
+                  4,
+                  5
+                ],
+                "jump": [
+                  6,
+                  7
+                ],
+                "walk": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "attack": [
+                  8,
+                  9,
+                  10,
+                  11
+                ]
+              },
+              "frameWidth": 96,
+              "frameHeight": 96,
+              "runFrameCount": 4,
+              "idleFrameIndex": 4,
+              "jumpFrameIndex": 7
+            },
+            "height": 384,
+            "origin": "generated",
+            "rights": [
+              {
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content",
+                "provider": "gemini"
+              }
+            ],
+            "subject": "A sleek, rounded security drone with a central glowing blue optic, featuring smooth metallic blue hull plating and hovering propulsion.",
+            "revision": 1,
+            "provenance": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "provider": "gemini",
+                "operation": "image"
+              },
+              {
+                "model": "gemini-3.1-flash-lite",
+                "provider": "gemini",
+                "operation": "review"
+              }
+            ],
+            "facingVerified": true
+          }
+        },
+        {
+          "sequence": 6,
+          "at": "2026-12-11T15:36:06.016Z",
+          "action": "render",
+          "run": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "slot": "enemy",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:36:07.360Z",
+          "pending": false,
+          "calls": [],
+          "source": "generated-cache",
+          "asset": {
+            "qa": {
+              "view": true,
+              "style": true,
+              "motion": true,
+              "usable": true,
+              "subject": true,
+              "feedback": ""
+            },
+            "body": "biped",
+            "hash": "e4983e6fb67882b689c9ae64c21a8537bd2905b793c5cd2bbf0b54848eb84020",
+            "mode": "shooter",
+            "role": "enemy",
+            "view": "top",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "width": 384,
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "frames": {
+              "cols": 4,
+              "rows": 4,
+              "clips": {
+                "run": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "hurt": [
+                  12,
+                  13,
+                  14,
+                  15
+                ],
+                "idle": [
+                  4,
+                  5
+                ],
+                "jump": [
+                  6,
+                  7
+                ],
+                "walk": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "attack": [
+                  8,
+                  9,
+                  10,
+                  11
+                ]
+              },
+              "frameWidth": 96,
+              "frameHeight": 96,
+              "runFrameCount": 4,
+              "idleFrameIndex": 4,
+              "jumpFrameIndex": 7
+            },
+            "height": 384,
+            "origin": "generated",
+            "rights": [
+              {
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content",
+                "provider": "gemini"
+              }
+            ],
+            "subject": "A blocky, aggressive combat robot with rusted red chassis, jagged mechanical limbs, and a single flickering red warning-light eye.",
+            "revision": 1,
+            "provenance": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "provider": "gemini",
+                "operation": "image"
+              },
+              {
+                "model": "gemini-3.1-flash-lite",
+                "provider": "gemini",
+                "operation": "review"
+              }
+            ],
+            "facingVerified": true
+          }
+        },
+        {
+          "sequence": 7,
+          "at": "2026-12-11T15:36:07.370Z",
+          "action": "render",
+          "run": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "slot": "cover",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T15:36:20.212Z",
+          "pending": false,
+          "calls": [],
+          "error": "Artwork did not pass the visual review (usable)."
+        }
+      ],
+      "pageErrors": [],
+      "outcome": "blocked",
+      "startedAt": "2026-12-11T15:35:59.267Z",
+      "finishedAt": "2026-12-11T15:36:20.942Z",
+      "promptRetained": true,
+      "ledger": [
+        {
+          "run_id": "04bd07bc-bad1-4040-b290-1a2af187223f",
+          "attempts": 2,
+          "charged_micro": "60276",
+          "unsettled_micro": "0"
+        }
+      ],
+      "estimatedMicrousd": 60276,
+      "unsettledMicrousd": 0,
+      "finalBlockedSlot": "cover",
+      "booted": false,
+      "cacheMigrationVerified": {
+        "planSlots": [
+          "background_far",
+          "projectile",
+          "player",
+          "enemy",
+          "cover",
+          "collectible"
+        ],
+        "planProviderCalls": 0,
+        "cachedSlots": [
+          "background_far",
+          "projectile",
+          "player",
+          "enemy"
+        ],
+        "cachedAssetProviderCalls": 0,
+        "cachedAssetHashesUnchanged": true,
+        "collectibleRequested": false
+      }
     }
   ],
   "checkpointAfterSixAttempts": {
@@ -1631,5 +2661,48 @@
     "availableMicrousd": 1250410,
     "newUnsettledMicrousd": 0,
     "newPlayableScenes": 0
-  }
+  },
+  "baseline": {
+    "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
+    "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+    "estimatedTestMicrousd": 157547,
+    "creationAttempts": 3,
+    "distinctScenarios": 3
+  },
+  "summary": {
+    "status": "complete_paid_calls_stopped",
+    "distinctScenarios": 3,
+    "creationAttempts": 8,
+    "attemptsByMode": {
+      "platformer": 1,
+      "runner": 3,
+      "shooter": 4
+    },
+    "providerOperations": 38,
+    "freshGameplayInterpretations": 3,
+    "newPlayableScenes": 0,
+    "estimatedTestMicrousd": 1138019,
+    "costByModeMicrousd": {
+      "platformer": 155413,
+      "runner": 434157,
+      "shooter": 548449
+    },
+    "availableMicrousd": 908087,
+    "newUnsettledMicrousd": 0,
+    "productionChanged": false,
+    "creditsPurchased": false,
+    "realReferenceAttachmentTested": false,
+    "physicalPhoneTested": false,
+    "lastApplicationCommit": "96067b296fd863db58cd3daa65321ad5275b0bbb",
+    "finalDeployment": "https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app"
+  },
+  "limitations": [
+    "Coverage sample, not a statistical reliability estimate.",
+    "No complete newly generated scene, gameplay playthrough, save or share flow qualified in this sample.",
+    "All live browsers used mobile emulation at 390 by 800, not a physical phone.",
+    "Reference attachments remained disabled and were not tested with Gemini.",
+    "Shooter approved sprite perspective still needs human review.",
+    "Usage estimates reconciled to PlayMint staging ledger, not to the Google invoice.",
+    "Four old unresolved holds remain reserved; none was released."
+  ]
 }

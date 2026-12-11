@@ -1,5 +1,22 @@
 # Échantillon réel Gemini — 11 décembre 2026
 
+## Résultat final
+
+**Huit tentatives réelles sur trois scénarios, aucune nouvelle scène jouable.** Les trois analyses initiales Gemini ont compris les réglages demandés ; les cinq reprises ont réutilisé les résultats exacts déjà disponibles. Les arrêts restants concernent la génération et la revue visuelle des images. Tous les appels payants de cet échantillon sont arrêtés.
+
+| Scénario | Tentatives | Dernier résultat observé | Coût cumulé du scénario |
+|---|---:|---|---:|
+| Action Quest / Cinematic | 1 | Projectile refusé pour son style ; fond approuvé | 0,155413 USD |
+| Runner / Illustrated | 3 | Nouveau contrat à six composants confirmé ; fond, joueur, sol et obstacle disponibles ; collectible refusé pour son style | 0,434157 USD |
+| Shooter / Pixel Art | 4 | Nouveau contrat à six composants confirmé ; fond, projectile, joueur et ennemi repris du cache ; couverture refusée comme inutilisable | 0,548449 USD |
+| **Total** | **8** | **0 nouvelle scène jouable** | **1,138019 USD** |
+
+**Disponible final dans le portefeuille de test : 0,908087 USD sur un plafond cumulatif de 5 USD**, après 2,679969 USD d'usage estimé cumulé, antérieur compris, et 1,411944 USD de réservations historiques non rapprochées. Zéro nouvelle réservation non rapprochée. Les 38 opérations fournisseur comptabilisées ne sont pas 38 créations. Aucun achat de crédits et aucune modification de production. Le solde Google affiché auparavant dans une capture n'a pas été relu.
+
+Application corrigée et testée : commit `96067b296fd863db58cd3daa65321ad5275b0bbb`, [prévisualisation protégée](https://playmint-hzlquaccy-floriandjondo-7216s-projects.vercel.app/create). Ce lien ouvre le Creator ; il ne constitue pas un lien vers un nouveau jeu réussi.
+
+Ce bilan est un échantillon de couverture, pas une estimation statistique de fiabilité. Il n'autorise pas à déclarer la bêta de création libre prête. Les références photo/document restent désactivées et ne font pas partie des appels réels de cette série. Les navigateurs utilisaient une émulation mobile 390 × 800, pas un téléphone physique.
+
 ## Périmètre et budget autorisé
 
 Florian a autorisé le passage du plafond cumulatif de préproduction de 3 à **5 USD**, puis demandé plusieurs tests. Le portefeuille PlayMint-Staging disposait alors de **2,046106 USD**, après 1,541950 USD d'usage estimé et 1,411944 USD de réservations historiques non rapprochées. Ces quatre réservations restent intactes. Aucun achat de crédits ni changement en production n'a été effectué.
@@ -38,9 +55,9 @@ Le rejet du projectile cinématique reste une observation ouverte. Le PNG final 
 
 ## Vérification des corrections
 
-Le test de la vraie classe `ShooterMode`, avec rendu simulé, reproduisait la vague 2 à cinq ennemis avant correction. Il vérifie ensuite 4 / 4 / 4, les transitions de niveau, la victoire et l'application d'une édition du nombre uniquement aux vagues suivantes. Les tests du contrat artistique conservent les refus, le contrôle du budget, la comptabilisation connue et l'absence de cache après échec.
+Le test de la vraie classe `ShooterMode`, avec rendu simulé, reproduisait la vague 2 à cinq ennemis avant correction. Il vérifie ensuite 4 / 4 / 4, les transitions de niveau, la victoire et l'application d'une édition du nombre uniquement aux vagues suivantes. Les tests du contrat artistique conservent les refus, le contrôle du budget, la comptabilisation connue et l'absence de mise en cache comme approuvée d'une image refusée.
 
-`npm run build`, ses suites préalables et `npm run test:generative` ont réussi sans appel fournisseur. Ces validations ne remplacent pas la reprise réelle du Runner et du Shooter sur la prévisualisation corrigée ; les résultats de cette reprise seront ajoutés ici après observation.
+`npm run build`, ses suites préalables et `npm run test:generative` ont réussi sans appel fournisseur. Ces validations locales sont distinguées des reprises réelles du Runner et du Shooter, documentées ci-dessous pour chaque version déployée.
 
 ## Reprises après le premier correctif
 
@@ -63,6 +80,28 @@ Cette correction retire des actifs qui n'étaient pas utilisés ; elle ne dispen
 
 Une inspection humaine des sprites Shooter approuvés relève par ailleurs des silhouettes de profil/trois-quarts, malgré le champ automatique `view: true` pour une vue du dessus. Le contrat d'animation partage encore des consignes latérales avec les autres modes. La conformité visuelle de l'arène reste à qualifier ; un verdict automatique positif ne suffit pas à la déclarer acquise. Cette observation est conservée séparément de la correction des rôles inutilisés.
 
+## Dernière reprise Runner : contrat à six composants confirmé
+
+Sur le commit `96067b296fd863db58cd3daa65321ad5275b0bbb`, le même prompt Runner a retrouvé son interprétation et son plan depuis le cache. Le plan comportait exactement les six rôles attendus, sans projectile ni ennemi distinct. Le fond a gardé son empreinte `0331d6749b23d21dbdc495388cf74bcab46615ff415738e4aaf473d4595bf7f0`, sans nouvel appel fournisseur.
+
+Le personnage, le sol et l'obstacle ont ensuite été générés et approuvés. Le collectible a été refusé pour son style ; la sortie n'a pas été demandée. La création s'est arrêtée à ce premier refus : aucune scène jouable ni commande Runner n'est validée par cet essai. Coût rapproché, image refusée comprise : **0,282047 USD**. Aucune nouvelle réservation non rapprochée.
+
+Ce septième essai confirme en réel la réduction des rôles et la conservation des éléments déjà payés. Il ne valide pas encore la chaîne artistique complète. Le disponible après cet essai est de **0,968363 USD**, pour **1,077743 USD** consommés par l'échantillon depuis l'autorisation.
+
+## Dernière reprise Shooter : réutilisation confirmée, décor bloquant
+
+Sur le même commit final, le plan a été migré à six composants, sans `heavy`. L'interprétation, le plan et les quatre images validées — fond, projectile, joueur et ennemi — ont été repris sans nouvel appel fournisseur et avec des empreintes identiques. La génération de `cover` a été refusée par la revue comme inutilisable ; le collectible n'a pas été demandé. Coût estimé et rapproché de cette reprise : **0,060276 USD**, sans nouvelle réservation non rapprochée.
+
+Cette huitième tentative s'est arrêtée au premier refus. Aucun jeu nouveau n'a été ouvert ; ni les commandes tactiles ni la progression, la sauvegarde et le partage de ce scénario ne sont donc déclarés validés. Aucune autre tentative payante n'a été relancée.
+
 ## Conséquence pour la bêta
 
-La première série ne valide pas la création libre de bout en bout. Elle établit que les consignes testées arrivent bien à l'interpréteur réel, puis révèle des arrêts dans la chaîne artistique. La première scène jouable, les contrôles, la progression, la sauvegarde et le partage doivent être distingués de cette seule compréhension. Une démonstration déjà en cache ne doit pas être comptée comme une nouvelle génération réussie.
+L'échantillon complet ne valide pas la création libre de bout en bout. Il établit que les trois formulations initiales transmettent correctement les réglages testés à l'interpréteur réel, et que les corrections de couverture et de cache passent dans les reprises observées. Les arrêts artistiques empêchent encore d'atteindre une première scène jouable. Le fonctionnement complet des commandes, de la progression, de la sauvegarde et du partage reste donc à qualifier sur de nouvelles créations. Une démonstration déjà en cache ne doit pas être comptée comme une nouvelle génération réussie.
+
+### Priorité de la prochaine intervention
+
+1. Examiner les trois rejets finaux conservés : projectile cinématique, collectible illustré et couverture pixel. Comparer les images finales au contrat de dessin et à la revue ; ne pas assouplir les contrôles sans preuve sur la cause.
+2. Corriger la cause vérifiée dans la chaîne artistique, puis reprendre uniquement ces mêmes composants grâce au cache. Le présent échantillon est terminé : un nouvel essai doit rester dans le disponible et les autorisations applicables.
+3. Lorsqu'une scène nouvelle démarre, vérifier ses commandes et réglages en jeu, puis le parcours sauvegarde/réouverture/partage. Garder la perspective des sprites Shooter comme contrôle visuel distinct.
+
+Le choix d'une vitesse, d'un nombre de vies ou d'un style relève bien de l'utilisateur, dans les possibilités annoncées. La capacité du service à produire un jeu jouable à partir d'une demande prise en charge relève de PlayMint. Les testeurs ne devraient pas devoir contourner ces refus internes en réécrivant leurs prompts au hasard.
