@@ -1,3 +1,4 @@
+import {describedMode,gameModeKeys,starterIdea} from '../game/advanced/creatorIntent.js';
 import { offlineArtPreview } from '../game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
@@ -143,11 +144,6 @@ const WORLDS = [
 ];
 
 const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError, onCancelBoot, onStartTransition, onCompleteTransition, currentConfig, onMyGames }) => {
-  const modeKeyMap = {
-    runner: 'standard',
-    platformer: 'action_quest',
-    shooter: 'shooter_arena',
-  };
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [visualProfile, setVisualProfile] = useState(() => (isOverlay ? currentConfig?.visualProfile === "advanced" : offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced") ? "advanced" : "standard");
@@ -156,9 +152,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const [bossChoice,setBossChoice]=useState("");
   const campaignOptions={levelCount:campaignLevels?Number(campaignLevels):undefined,runnerFormat:runnerFormat||undefined,bossEnabled:bossChoice?bossChoice==="yes":undefined};
   const [transitionPhase, setTransitionPhase] = useState('idle'); // idle | compiling | fading | done
+  const inheritMode=!offlineArtPreview || isOverlay || !!currentConfig?.remixBase;
   const [selectedMode, setSelectedMode] = useState(() => {
-    if (currentConfig?.gameType && modeKeyMap[currentConfig.gameType]) {
-      return modeKeyMap[currentConfig.gameType];
+    if (inheritMode && currentConfig?.gameType && gameModeKeys[currentConfig.gameType]) {
+      return gameModeKeys[currentConfig.gameType];
     }
     return null;
   });
@@ -168,8 +165,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     if (currentConfig?.sourcePrompt && !prompt) {
       setPrompt(currentConfig.sourcePrompt);
     }
-    if (currentConfig?.gameType && !selectedMode && modeKeyMap[currentConfig.gameType]) {
-      setSelectedMode(modeKeyMap[currentConfig.gameType]);
+    if (inheritMode && currentConfig?.gameType && !selectedMode && gameModeKeys[currentConfig.gameType]) {
+      setSelectedMode(gameModeKeys[currentConfig.gameType]);
     }
   }, [currentConfig]);
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -376,14 +373,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     gameAudio.prepare(e?.nativeEvent);
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
-    if (offlineArtPreview && visualProfile === 'advanced' && !selectedMode) {showToast('Choose a game mode.');return;}
-    if (visualProfile === 'advanced' && !prompt.trim()) { showToast('Enter a description to test Advanced.'); return; }
+    if (!offlineArtPreview && visualProfile === 'advanced' && !prompt.trim()) { showToast('Enter a description to test Advanced.'); return; }
     processPrompt(prompt).catch(console.error);
   };
 
   const handleQuickStart = (event) => {
     gameAudio.prepare(event?.nativeEvent);
-    generateRandom("Quick start! Generated a default preset.");
+    if (offlineArtPreview && visualProfile==='advanced') processPrompt(prompt).catch(console.error);
+    else generateRandom();
   };
 
   const handleExampleClick = (exampleText) => {
@@ -663,11 +660,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   });
 
   const processPrompt = async (input) => {
-    const text = input.trim();
-    if (offlineArtPreview && visualProfile==='advanced' && (!text || !selectedMode)) {
-      showToast(!selectedMode?'Choose a game mode.':'Enter a game description.');
-      return;
-    }
+    let text = input.trim();
+    const advanced=offlineArtPreview && visualProfile==='advanced';
+    let mode=selectedMode;
+    if(advanced && !mode)mode=gameModeKeys[describedMode(text)];
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
@@ -682,9 +678,21 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         return;
       }
     }
+    if (advanced && !selectedMode){
+      if((runnerFormat && bossChoice==='yes') || (mode && runnerFormat && mode!=='standard') || (mode==='standard' && bossChoice==='yes')){
+        showToast('Runner format and final boss settings must match the game mode.');
+        return;
+      }
+      mode ||= runnerFormat?'standard':bossChoice==='yes'?'action_quest':null;
+    }
     if (!text) {
-      generateRandom();
-      return;
+      if (!advanced) return generateRandom();
+      mode=getRandomMode(mode);
+      const gameType=Object.keys(gameModeKeys).find(key=>gameModeKeys[key]===mode);
+      const historyKey='advanced-'+gameType;
+      const idea=starterIdea(gameType,readRecent(historyKey));
+      recordQuickStartPick(historyKey,idea.world);
+      text=idea.description;
     }
 
     // Whole-word match only: a substring check silently rejected innocent prompts
@@ -716,7 +724,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         const result = await generateGameConfig(text, (logText, progressVal) => {
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
-        }, { mode: selectedMode, ...campaignOptions });
+        }, { mode, ...campaignOptions });
         overlayConfig = offlineArtPreview && visualProfile === 'advanced' ? {...result.config,visualProfile} : result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
@@ -765,12 +773,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       return;
     }
 
-    await generateFromPrompt(text);
+    await generateFromPrompt(text,mode);
   };
 
   // The first-run (non-overlay) prompt generation: config → assets → boot, with
   // the built-in-world fallback. Also the remix's fallback path.
-  const generateFromPrompt = async (text) => {
+  const generateFromPrompt = async (text,mode=selectedMode) => {
     console.log('[ScreenZero] Starting processPrompt compilation with prompt:', text);
     metrics.beginRun('generate', { via: 'prompt', promptChars: text.length });
     setIsGenerating(true);
@@ -788,7 +796,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         console.log(`[ScreenZero Progress Callback] Log: "${logText}", Progress: ${progressVal}%`);
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
-      }, { mode: selectedMode, ...campaignOptions });
+      }, { mode, ...campaignOptions });
       const requestedProfile = remixBase ? null : visualProfile;
       generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile } : result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
@@ -834,7 +842,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         // first frame → 100% → fade; a custom world asks first.
         failToStatic(
           err, generatedConfig,
-          () => generateFromPrompt(text),
+          () => generateFromPrompt(text,mode),
           (cfg) => onStartTransition({
             ...cfg,
             remixParentId: currentConfig?.remixParentId || null,
@@ -1346,7 +1354,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                     rows={3}
                     value={prompt}
                     onChange={(e) => {setArtIssue(null);setPrompt(e.target.value);}}
-                    placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "e.g. 'city runner lava' or 'forest quest'"}
+                    placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "Describe your game (optional)"}
                   />
                   {visibleArtIssue && <p ref={issueRef} id={issueId} role="alert" className="pm-art-issue">{visibleArtIssue}</p>}
                 {/* Game Mode Bubbles Selector */}
@@ -1414,14 +1422,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                           <button key={profile.id} type="button" className="pm-visual-profile"
                             aria-pressed={visualProfile === profile.id}
                             disabled={isGenerating || !profile.available}
-                            onClick={() => { setVisualProfile(profile.id); if (profile.id === 'advanced') showToast('Advanced test selected. Enter a game description and generate.'); }}>
+                            onClick={() => setVisualProfile(profile.id)}>
                             <strong>{profile.title}</strong>
                             <span>{profile.id === 'standard' ? 'Default' : profile.available ? 'Test' : 'Coming soon'}</span>
                             <small>{profile.description}</small>
                           </button>
                         ))}
                       </div>
-                      {offlineArtPreview && visualProfile==='advanced' ? <p>Describe your setting, characters and atmosphere. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Missing artwork uses the configured generation budget.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Missing artwork uses the configured generation budget.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button
@@ -1435,8 +1443,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                     type="button"
                     onClick={handleQuickStart}
                     className="pm-btn pm-btn-outline"
-                    disabled={isGenerating || visualProfile === 'advanced'}
-                    title={visualProfile === 'advanced' ? 'Quick Start uses Standard artwork' : undefined}
+                    disabled={isGenerating || (!offlineArtPreview && visualProfile === 'advanced')}
+                    title={offlineArtPreview && visualProfile==='advanced' ? 'Start with the selected mode and artwork' : undefined}
                   >
                     Quick Start
                   </button>
@@ -1464,7 +1472,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
 
                 {/* Suggestion Chips */}
                 <div className="pm-prompt-chips">
-                  {['lava runner', 'ice quest', 'forest sprint', 'city runner lava', 'space quest'].map((example, i) => (
+                  {(offlineArtPreview && visualProfile==='advanced' ? ['lava runner','ice quest','forest sprint','Japanese city with robots','space quest'] : ['lava runner','ice quest','forest sprint','city runner lava','space quest']).map((example, i) => (
                     <button
                       key={i}
                       type="button"

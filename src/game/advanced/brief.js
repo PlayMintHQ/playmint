@@ -1,3 +1,4 @@
+import {withoutGenreWords} from './creatorIntent.js';
 import {regionalCities,regionalCityTerms} from './regionalCities.js';
 import {sourceRequest,sourceSettings} from '../assetPipeline/unifiedSourceLibrary.js';
 import {explicitActorSubjects} from '../assetPipeline/sourceActorLibrary.js';
@@ -71,7 +72,7 @@ const opponentCue=/\b(?:against|facing|face(?:s)?(?: a)?|fighting|fights?|contre
 const artMechanics=new Set(['enemyAttacks','enemyCount','enemyHearts','playerHearts','levels','boss',
   'finiteRunner','heartPickups','shieldPickups','weaponBoost','scoreBonus']);
 function artDescription(text) {
-  let art=text.replace(requestFrame,' ').replace(narrator,' ');
+  let art=withoutGenreWords(text).replace(requestFrame,' ').replace(narrator,' ');
   // The director independently validates mode support and bounds. Remove its
   // exact evidence, leaving adjacent visual requests available to the catalog.
   art=art.replace(/\b(?:before (?:the |a )?(?:final )?boss|avant (?:(?:l.)?affrontement (?:du |avec le )?|le |un )?boss(?: final)?)\b/g,' ');
