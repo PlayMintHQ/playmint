@@ -221,6 +221,21 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         draftKey=hashObject(['pending-image',key,settings.gemini.reuseTerms]);
         let draft=await storage.get(draftKey);
         calls=[];
+        // A guide-only rejection can be fixed on the original Gemini PNG.
+        // Re-run the same independent visual review before caching the result.
+        if(draft?.rejectedImage && !draft.repaired && draft.calls?.length===1 &&
+          draft.calls[0].provider===generator && draft.calls[0].operation==='image' &&
+          draft.failedChecks?.length===1 && draft.failedChecks[0]==='usable' &&
+          /grid|ruling|divider/i.test(draft.feedback) && spec.frames){
+          const original=draft.rejectedImage;
+          if(original.hash===digest(Buffer.from(original.data,'base64'))){
+            const image=await optimizeArt(original.data,{...spec,chroma,artFamily:job.artFamily});
+            if(image.hash!==original.hash){
+              draft={image,calls:draft.calls,repaired:true};
+              await storage.put(draftKey,draft);
+            }
+          }
+        }
         if(!draft?.image){
           const prompt=drawingPrompt(draft?.failedChecks,draft?.feedback);
           if(providers.measuredCeiling)steps[0].ceiling=await providers.measuredCeiling('image',prompt);
@@ -237,7 +252,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         provenance=[...draft.calls,...reviewed.calls];
         if(failedReviewChecks(verdict).length)
           await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict),
-            feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
+            calls:draft.calls,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);

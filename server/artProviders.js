@@ -50,9 +50,9 @@ function aspectRatio(spec){
 }
 function geminiImageProfile(spec,model=imageModel){
   const small=spec?.slot && !spec.frames && Math.max(spec.width,spec.height)<=256;
-  // Both supported sizes fit the 2,048 image-output-token cap. Send and
+  // Use a bounded output for each model and size. Send and
   // reserve the same bound, retaining the full input/thinking allowances.
-  return {...geminiBudgetProfile(model,2048),imageSize:small && model===imageModel?'512':'1K'};
+  return {...geminiBudgetProfile(model,model===GEMINI_SLOT_MODEL?1664:2048),imageSize:small && model===imageModel?'512':'1K'};
 }
 export function providerBackend(env,settings,{meteredLite=false}={}) {
   const drawingModel=meteredLite?GEMINI_SLOT_MODEL:imageModel;
@@ -87,7 +87,7 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
     ...(meteredLite?{
       async measuredCeiling(operation,prompt,image,schema){
         const drawing=operation==='image',model=drawing?drawingModel:PRICED_TEXT_MODEL;
-        const output=drawing?2048:4096;
+        const output=drawing?geminiImageProfile(undefined,drawingModel).maxOutputTokens:1024;
         // Count the exact text and image using the Developer API's token-count
         // method. Keep the full thinking allowance and price schema overhead
         // separately. An unavailable count retains the full context reservation.
@@ -95,7 +95,7 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
         const n=count?.totalTokens;
         if(!Number.isSafeInteger(n) || n<1)return geminiBudgetProfile(model,output).ceiling;
         const overhead=Buffer.byteLength(JSON.stringify(schema || {}))+4096;
-        const bound=Math.max(drawing?16384:65536,2*n+overhead);
+        const bound=Math.max(16384,2*n+overhead);
         return geminiBudgetProfile(model,output,bound).ceiling;
       }
     }:{}),
@@ -103,7 +103,7 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
       const [{parts}]=contents(prompt,image);
       const {response,cost}=provider==='gemma'
         ?await cf(prepareCloudflareRequest({action:'json',prompt,...(image?{imageDataUrl:'data:image/png;base64,'+image}:{})}))
-        :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',...(responseJsonSchema?{responseJsonSchema}:{}),maxOutputTokens:4096,thinkingConfig:{thinkingBudget:0}},false);
+        :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',...(responseJsonSchema?{responseJsonSchema}:{}),maxOutputTokens:meteredLite?1024:4096,thinkingConfig:{thinkingBudget:0}},false);
       return {value:JSON.parse(response.text),cost,model:provider==='gemma'?CF_TEXT_MODEL:PRICED_TEXT_MODEL};
     },
     async image(provider,prompt,spec){

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {Buffer} from 'node:buffer';
+import sharp from 'sharp';
 import {randomUUID} from 'node:crypto';
 import {fixture,testImage} from './art-provider-double.mjs';
 import {slotContract,acceptsLibraryArt} from '../src/game/advanced/artContract.js';
@@ -142,6 +143,17 @@ const actor=slotContract('player','platformer');
 await assert.rejects(optimizeArt(await testImage(actor,true),actor),/repeated/);
 await assert.rejects(optimizeArt(await testImage({width:24,height:24}),actor),/resolution/);
 const checked=await optimizeArt(await testImage(actor),actor);assert.equal(checked.frames.clips.attack.length,4);
+// Remove a dark chroma guide in an otherwise valid sprite sheet without
+// touching a same-coloured costume detail elsewhere.
+const {data:raw,info}=await sharp(Buffer.from(checked.data,'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+const ink=Buffer.from([116,10,117,255]);
+for(let x=0;x<info.width;x++)ink.copy(raw,4*(2*info.width+x));
+ink.copy(raw,4*(7*info.width+17));
+const ruled=await sharp(raw,{raw:info}).png().toBuffer();
+const cleaned=await optimizeArt(ruled,{...actor,chroma:'magenta'});
+const pixels=await sharp(Buffer.from(cleaned.data,'base64')).raw().toBuffer();
+assert.equal(pixels[4*(2*info.width+17)+3],0);
+assert.deepEqual(pixels.subarray(4*(7*info.width+17),4*(7*info.width+18)),ink);
 const mobile=slotContract('player','runner');
 assert.equal(providerRoutes(f.settings,{mode:'runner',slot:'player',body:'biped'},mobile)[0].kind,'skeleton');
 assert.equal(providerRoutes(f.settings,{mode:'platformer',slot:'player',body:'other'},actor)[0].steps[0],'gemini');
