@@ -24,6 +24,9 @@
   overflow: hidden;
   isolation: isolate;
 }
+.pm-edit-sky[data-gemini] {
+  background: radial-gradient(ellipse at 68% 30%, #36455a, #111b31 52%, #101726);
+}
 .pm-edit-count, .pm-edit-sky-caption {
   position: absolute;
   color: #ffe5a0;

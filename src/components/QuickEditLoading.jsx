@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './QuickEditLoading.css';
+import { brokerEnabled } from '../game/advanced/environment.js';
 
 const stops=[[20,54],[55,28],[78,60],[39,71],[64,39],[25,32],[79,28],[48,56]];
 
@@ -23,7 +24,7 @@ export default function QuickEditLoading({state,onCancel}) {
   const log=state.logs.at(-1)?.replace(/^\[[^\]]+\]\s*/,'');
   return <section data-pm-modal className="pm-edit-loading" role="dialog" aria-modal="true" aria-labelledby="pm-edit-load-title">
     <div className="pm-edit-loading-card">
-      <div className="pm-edit-sky">
+      <div className="pm-edit-sky" data-gemini={brokerEnabled || undefined}>
         <span className="pm-edit-count" aria-live="polite">✦ {sparks}</span>
         <button type="button" ref={target} className="pm-edit-spark" aria-label="Collect a spark"
           style={{left:x+'%',top:y+'%'}} onClick={()=>setSparks(value=>value+1)}>✦</button>
