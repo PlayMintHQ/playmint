@@ -45,7 +45,7 @@ def defeat(page,mode):
       if(!drop?.active)throw Error('Missing defeat pickup '+ordinal);
       if(mode==='platformer'){
         const supports=[s.floor.body,...m.platforms.getChildren().map(p=>p.body)];
-        if(!supports.some(b=>drop.x>b.left&&drop.x<b.right&&Math.abs(drop.y+24-b.top)<1)) throw Error('Unsupported drop');
+        if(!supports.some(b=>drop.x>b.left&&drop.x<b.right&&Math.abs(drop.y+(s.gameConfig.visualProfile==="advanced"?30:24)-b.top)<1)) throw Error('Unsupported drop');
       }else if(!m.hasLineOfSight(drop.x,drop.y,drop.x+1,drop.y+1)) throw Error('Drop inside cover');
       return drop.lootType;
     }""",mode)

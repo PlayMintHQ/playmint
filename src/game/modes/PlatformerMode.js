@@ -1,3 +1,4 @@
+import {fitAdvancedPickup,pickupSizes} from '../loot/pickupSize.js';
 import QuestEnemyCombat from './QuestEnemyCombat.js';
 import {BossMotion,bossMotionTexture} from '../bosses/motion.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
@@ -326,6 +327,7 @@ export default class PlatformerMode extends BaseMode {
           const cFrame = this.scene.textures.get(collectibleTexture)?.get(0);
           collectible.setScale(28 / Math.max(cFrame?.width || 28, cFrame?.height || 28));
         }
+        fitAdvancedPickup(collectible,'coin');
         collectible.body.setAllowGravity(false);
       }
 
@@ -335,8 +337,9 @@ export default class PlatformerMode extends BaseMode {
         pickup.rewardType=r.type;
         const frame=this.scene.textures.get(texture)?.get(0);
         pickup.setScale(32/Math.max(frame?.width||32,frame?.height||32));
+        fitAdvancedPickup(pickup,'bonus');
         pickup.body.setAllowGravity(false);
-        this.scene.tweens.add({targets:pickup,alpha:.72,duration:650,yoyo:true,repeat:-1});
+        this.scene.tweens.add({targets:pickup,alpha:cfg.visualProfile==='advanced' ? .92 : .72,duration:650,yoyo:true,repeat:-1});
         pickup.once('destroy',()=>this.scene.tweens.killTweensOf(pickup));
       }
       // Add win zone on the last block
@@ -619,17 +622,19 @@ export default class PlatformerMode extends BaseMode {
   lootLanding(enemy) {
     const bodies=[this.scene.floor.body,...this.platforms.getChildren().map(block=>block.body)];
     const {center,bottom}=enemy.body;
-    const foot={left:-18,right:18,top:-36};
+    const advanced=this.scene.gameConfig.visualProfile==='advanced';
+    const radius=advanced?pickupSizes.side.drop/2:24;
+    const foot=advanced?{left:-radius,right:radius,top:-2*radius}:{left:-18,right:18,top:-36};
     const occupied=[...this.collectibles.getChildren(),...this.scene.loot.group.getChildren()].filter(p=>p.active);
     let best=null, nearest=Infinity;
     for (const support of bodies) {
       if (support.top<bottom-12) continue;
       const lane=findSurfaceLane(support,bodies,foot,center.x);
       if (!lane) continue;
-      const y=lane.y-24;
-      for (const offset of [0,56,-56]) {
+      const y=lane.y-radius;
+      for (const offset of [0,2*radius+8,-2*radius-8]) {
         const x=Math.max(lane.left,Math.min(lane.right,lane.x+offset));
-        const crowded=occupied.some(p=>Math.abs(p.x-x)<48 && Math.abs(p.y-y)<65);
+        const crowded=occupied.some(p=>Math.abs(p.x-x)<2*radius && Math.abs(p.y-y)<65);
         const distance=Math.hypot(x-center.x,lane.y-bottom)+(crowded?96:0);
         if (distance<nearest) {nearest=distance;best={x,y};}
       }

@@ -196,12 +196,12 @@ export default class GameManagerScene extends Phaser.Scene {
             frameHeight: frames.frameHeight
           });
           console.log(`[Phaser GameManagerScene] Registered preloaded SPRITESHEET: "${textureKey}" (${frames.cols}x${frames.rows} @ ${frames.frameWidth}x${frames.frameHeight})`);
-        } else if (key === 'collectible' && (img.naturalWidth || img.width) > 48) {
+        } else if (key === 'collectible' && (img.naturalWidth || img.width) > (this.gameConfig.visualProfile==='advanced'?80:48)) {
           // The pickup renders ~28px from 128px art. Under the game's NEAREST
           // filter that 4-5x minification drops whole outline rows and shimmers
           // as the coin moves — pre-shrink it once with high-quality smoothing.
           const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-          const k = 40 / Math.max(w, h);
+          const k = (this.gameConfig.visualProfile==='advanced'?80:40) / Math.max(w, h);
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(w * k));
           c.height = Math.max(1, Math.round(h * k));

@@ -1,3 +1,4 @@
+import {fitAdvancedPickup} from './pickupSize.js';
 import { combatItems, nextCombatDrop } from './combatDrops.js';
 import { combatPickupTexture, lootSkin } from './art.js';
 
@@ -44,10 +45,12 @@ export default class CombatLoot {
     pickup.setTexture(key).setDepth(4).setDisplaySize(size,size).setAlpha(1);
     pickup.enableBody(true,x,y,true,true);
     pickup.body.setAllowGravity(false).setCircle(22,10,10);
+    fitAdvancedPickup(pickup,'drop');
     pickup.lootType=type;
     pickup.remaining=LIFETIME_MS;
     pickup.ordinal=state.drops;
     scene.fx?.burst(x,y,{color:combatItems[type].color,count:6,speed:57,lifespan:330,gravityY:0});
+    return pickup;
   }
 
   collect(pickup) {

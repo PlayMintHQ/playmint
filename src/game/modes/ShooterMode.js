@@ -1,3 +1,4 @@
+import {fitAdvancedPickup,pickupSizes} from '../loot/pickupSize.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import ArenaEnemyCombat from './ArenaEnemyCombat';
@@ -894,13 +895,17 @@ export default class ShooterMode extends BaseMode {
 
     if (enemy.health <= 0) {
       enemy._dying = true;
-      if (scene.loot && !isBoss) scene.loot.drop(this.lootLanding(enemy));
+      const drop=scene.loot && !isBoss ? scene.loot.drop(this.lootLanding(enemy)) : null;
       if (enemy.body) enemy.body.enable = false;
 
       if (scene.gameConfig.assetMeta?.advancedWorld && !isBoss && this.collectibles.countActive(true)<8) {
-        const pickup=this.collectibles.create(enemy.x,enemy.y,'dyn_collectible');
-        pickup.setScale(26/Math.max(1,pickup.height));
-        pickup.body.setAllowGravity(false);
+        const position=scene.gameConfig.visualProfile==='advanced'?(this.lootLanding(enemy,drop,'coin') || drop):enemy;
+        if(position){
+          const pickup=this.collectibles.create(position.x,position.y,'dyn_collectible');
+          pickup.setScale(26/Math.max(1,pickup.height));
+          fitAdvancedPickup(pickup,'coin');
+          pickup.body.setAllowGravity(false);
+        }
       }
       scene.fx?.enemyKilled(enemy, 100);
       scene.fx?.hitstop(60);
@@ -919,12 +924,23 @@ export default class ShooterMode extends BaseMode {
     }
   }
 
-  lootLanding(enemy) {
+  lootLanding(enemy, separateFrom=null, kind='drop') {
     const { x, y } = enemy.body.center;
-    const safe = (px,py) => px>=22 && py>=22 && px<=this.worldWidth-22 && py<=this.worldHeight-22 &&
-      !(this.arena && surfaceAt(this.arena,px,py,-20)) &&
-      segmentClear(px,py,px,py,this.walkRects,20) &&
+    const advanced=this.scene.gameConfig.visualProfile==='advanced';
+    const radius=advanced?pickupSizes.arena[kind]/2:20;
+    const margin=radius+2;
+    const spacing=(pickupSizes.arena.drop+pickupSizes.arena.coin)/2+4;
+    const safe = (px,py) => px>=margin && py>=margin && px<=this.worldWidth-margin && py<=this.worldHeight-margin &&
+      (!separateFrom || Math.hypot(px-separateFrom.x,py-separateFrom.y)>=spacing) &&
+      !(this.arena && surfaceAt(this.arena,px,py,-radius)) &&
+      segmentClear(px,py,px,py,this.walkRects,radius) &&
       (!this.navDist || Number.isFinite(this.navDist[cellOf(this.navGrid,px,py)]));
+    if(separateFrom){
+      for(const [dx,dy] of [[spacing,0],[-spacing,0],[0,spacing],[0,-spacing]]){
+        const px=separateFrom.x+dx,py=separateFrom.y+dy;
+        if(safe(px,py))return {x:px,y:py};
+      }
+    }
     for (const [dx,dy] of [[0,0],[32,0],[-32,0],[0,32],[0,-32],[60,0],[-60,0],[0,60],[0,-60]]) {
       if (safe(x+dx,y+dy)) return {x:x+dx,y:y+dy};
     }

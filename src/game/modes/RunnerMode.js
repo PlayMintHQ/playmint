@@ -1,3 +1,4 @@
+import {fitAdvancedPickup} from '../loot/pickupSize.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import {applyActorMotion} from '../actorMotion.js';
 import { createLevelMarker } from './levelMarker.js';
@@ -308,6 +309,7 @@ export default class RunnerMode extends BaseMode {
     [[-70, -110], [0, -150], [70, -110]].forEach(([dx, dy]) => {
       const coin = this.coins.create(obstacleX + dx, floorY + dy, textureKey);
       coin.setScale(coinScale);
+      fitAdvancedPickup(coin,'coin');
       coin.body.setAllowGravity(false);
       coin.body.setVelocityX(-this.runSpeed);
     });
