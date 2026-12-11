@@ -62,7 +62,7 @@ export async function qualifyAccount(browser,origin,guest,credentials){
   assert.deepEqual(saves,[201]);
   console.log('RC sign-in to save: same nine assets, one private row.');
   await page.goto(origin+'/my-games');
-  const card=page.locator('.pm-library__card').filter({has:page.getByRole('button',{name:'Copy Link'})}).first();
+  const card=page.locator('.pm-library__card').first();
   await card.waitFor();
   assert.equal(await page.locator('.pm-library__card').count(),1);
   assert(await card.locator('img').evaluate(i=>i.complete && i.naturalWidth>0));
@@ -70,6 +70,7 @@ export async function qualifyAccount(browser,origin,guest,credentials){
   await page.waitForFunction(booted);
   assert.deepEqual((await readWorld(page)).hashes,easier.hashes);
   assert.equal((await readWorld(page)).difficulty,easier.difficulty);
+  console.log('RC My Games: saved frame and edited game reopened.');
   await page.goto(origin+'/my-games');
   await card.getByRole('button',{name:'Copy Link'}).click();
   await page.getByRole('button',{name:'Make public & copy link'}).click();

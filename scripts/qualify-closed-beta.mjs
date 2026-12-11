@@ -1,11 +1,13 @@
 // Run only for an explicitly requested qualification on the closed beta branch.
 import assert from 'node:assert/strict';
-import {spawnSync, spawn} from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 import {mkdtemp, rm, mkdir, writeFile, readFile, readdir} from 'node:fs/promises';
 import {brotliDecompressSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID, randomBytes} from 'node:crypto';
+import {preview} from 'vite';
+import gamePreview from '../api/game-preview.js';
 import {createClient} from '@supabase/supabase-js';
 import {betaAccounts} from '../server/artPreview.js';
 
@@ -64,13 +66,19 @@ try {
   if(deps.includes('not found'))throw Error('Missing Chromium libraries: '+deps.split('\n').filter(l=>l.includes('not found')).join(' '));
   browser=await chromium.launch({executablePath,args:[...binary.args.filter(a=>a!=='--single-process'),'--disable-webgl'],headless:true,env:browserEnv});
   const origin='http://127.0.0.1:4417';
-  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4417','--strictPort'],{env:cleanEnv,stdio:'ignore'});
-  let ready=false;
-  for(let n=0;n<50 && !ready;n++){
-    await new Promise(resolve=>setTimeout(resolve,200));
-    ready=await fetch(origin).then(r=>r.ok,()=>false);
-  }
-  assert(ready,'Built creator is unavailable');
+  // Serve the build with the same /g/:id handler used by the Vercel rewrite.
+  server=await preview({configFile:false,logLevel:'error',preview:{host:'127.0.0.1',port:4417,strictPort:true},
+    plugins:[{name:'closed-beta-game-page',configurePreviewServer(vite){
+      vite.middlewares.use((req,res,next)=>{
+        const url=new URL(req.url,origin),match=/^\/g\/([a-z0-9-]+)\/?$/.exec(url.pathname);
+        if(!match)return next();
+        req.query={...Object.fromEntries(url.searchParams),id:match[1]};
+        res.status=code=>{res.statusCode=code;return res;};
+        res.send=body=>res.end(body);
+        res.json=value=>res.end(JSON.stringify(value));
+        gamePreview(req,res).catch(next);
+      });
+    }}]});
   const {qualifyGuest,qualifyAccount}=await import('./closed-beta-browser.mjs');
   const guest=await qualifyGuest(browser,origin);
   await qualifyAccount(browser,origin,guest,{email,password});
@@ -85,6 +93,6 @@ try {
     console.log('Closed beta disposable test identity removed.');
   }
   await browser?.close();
-  server?.kill();
+  if(server) await new Promise(resolve=>server.httpServer.close(resolve));
   await rm(work,{recursive:true,force:true});
 }
