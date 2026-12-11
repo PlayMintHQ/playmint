@@ -60,7 +60,7 @@ export function acceptsLibraryArt(slot, record, frames, mode) {
 }
 export function normalizedSpec(job) {
   return [ART_REVISION,job.mode,job.slot,job.world,job.style,job.subject,job.body || 'other',...(job.artFamily && job.artFamily!=='pixel'?[job.artFamily]:[]),
-    ...(job.referenceIdentity?['private-reference',job.referenceIdentity]:[]),...(job.mode==='shooter' && job.arenaPerspective===ARENA_THREE_QUARTER?[ARENA_THREE_QUARTER]:[])]
+    ...(job.referenceIdentity?['private-reference',job.referenceIdentity]:[]),...(job.bossUpgradeFrom?['boss-upgrade-v1',job.bossUpgradeFrom]:[]),...(job.mode==='shooter' && job.arenaPerspective===ARENA_THREE_QUARTER?[ARENA_THREE_QUARTER]:[])]
     .map(v=>String(v).normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase());
 }
 

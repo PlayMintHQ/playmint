@@ -12,7 +12,7 @@ const TELEGRAPH_DEPTH = 6;
 export function compatibleBossTexture(scene, profile) {
   const asset = profile?.asset;
   if (!asset || !scene.textures.exists(asset.key)) return false;
-  const frame = scene.textures.getFrame(asset.key);
+  const frame = profile?.simplified?scene.textures.getFrame(asset.key,0):scene.textures.getFrame(asset.key);
   return frame?.width === asset.width && frame?.height === asset.height;
 }
 

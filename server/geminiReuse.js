@@ -21,7 +21,7 @@ export async function compatibleGeminiCandidates(storage,context,scope,verified)
         asset.arenaPerspective!==context.arenaPerspective ||
         !verified(asset,asset.role,context.mode,context.artFamily))return [];
       const job={slot:asset.role,mode:asset.mode,subject:asset.subject,style:asset.style,world:asset.world,body:asset.body,
-        ...(asset.artFamily?{artFamily:asset.artFamily}:{}),...(asset.arenaPerspective?{arenaPerspective:asset.arenaPerspective}:{})};
+        ...(asset.artFamily?{artFamily:asset.artFamily}:{}),...(asset.arenaPerspective?{arenaPerspective:asset.arenaPerspective}:{}),...(asset.bossUpgradeFrom?{bossUpgradeFrom:asset.bossUpgradeFrom}:{})};
       if('generated-'+digest(JSON.stringify(normalizedSpec(job)))!==asset.id)return [];
       return [{...job,id:asset.id}];
     });

@@ -77,10 +77,10 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       artworkStep='Your plan is ready. Artwork step '+(index+1)+' of '+plan.assets.length+' is paused. ';
       onProgress?.('[ART] Resolving and reviewing '+job.slot+'.',78+Math.round(index/plan.assets.length*17));
       const body={action:'render',run,ticket:job.ticket,...(referenceToken?{referenceToken}: {})},deadline=Date.now()+360000;
-      visualRetries.componentRetried=false;
+      visualRetries.componentRetried=false;visualRetries.bossRetries=0;
       const resolve=()=>requestVisualComponent(request,body,cancelToken,visualRetries,error=>{
         if(Array.isArray(error.calls))calls.push(...error.calls);
-        onProgress?.('[ART] Correcting '+job.slot+' only; keeping the approved artwork.',78+Math.round(index/plan.assets.length*17));
+        onProgress?.(error.code==='art_boss_recovery'?'[ART] Recovering the boss only; keeping the approved world.':'[ART] Correcting '+job.slot+' only; keeping the approved artwork.',78+Math.round(index/plan.assets.length*17));
       },cacheOnly);
       let result=await resolve();
       while(result.pending && Date.now()<deadline){

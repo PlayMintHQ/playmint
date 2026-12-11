@@ -11,6 +11,7 @@ import { NUMBER_SOURCE,numberFromText } from '../promptLanguage.js';
 import { MECHANICS_TUNING_TABLE } from '../promptUtils.js';
 import { EDITABLE_FIELDS } from '../editorFields.js';
 import { interpretArt } from './brief.js';
+import {bossUpgradeRequest} from './bossRecoveryContract.js';
 
 // Closed phrases make edits atomic: an unknown qualifier cannot silently disappear.
 const normal = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -309,6 +310,10 @@ function easierSettings(config) {
 // Gameplay settings stay local. The staging visual editor has no catalog lookup.
 export function geminiQuickEdit(config,instruction){
   const text=normal(instruction);
+  if(bossUpgradeRequest(text)){
+    if(config.gameType==='runner' || !config.assetMeta?.slots?.boss)return {error:'This game has no boss to improve. Your game is kept.'};
+    return {changes:{},artEdit:text,world:(config.sourcePrompt || '')+'\nEdit: '+instruction,restart:true};
+  }
   if (/\b(?:camera|zoom|agrandi[rs]?|rapetiss\w*|resize|enlarge)\b/.test(text) ||
       /\b(?:player|hero|character|personnage|joueur|heros)\b.{0,30}\b(?:bigger|smaller|taller|larger|grand|petit)\b/.test(text))
     return {error:'Quick Edit cannot change character size or camera framing. Your game is kept.'};
