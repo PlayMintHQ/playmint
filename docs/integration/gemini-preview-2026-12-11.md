@@ -91,3 +91,21 @@ La suite de combat vérifie également l’énergie, le bouclier, les effets des
 Le test de génération à fournisseur unique simule Gemini pour la planification, l’image et la revue dans chaque mode. Une deuxième demande identique du même invité restaure le plan et le rendu avec zéro appel. Le pilote réel antérieur avait mesuré 0,092086 USD pour un décor. Aucun nouveau fournisseur ni appel payant pour cette modification. Le coût moyen par jeu et le taux de cache en conditions bêta restent à mesurer.
 
 [Comparaison issue du jeu](../../public/comparisons/gemini-preview/collectibles-avant-apres.jpg) · [Test des tailles et du ramassage](../../scripts/test-pickup-size.py)
+
+## Choix de la direction Premium
+
+Deux appels directs à `gemini-3.1-flash-image` ont représenté la même scène complète d’Action Quest, avec le même cadrage demandé. Le texte commun décrit un chevalier, une araignée de cristal, un collectible, une arche de sortie et une lune turquoise. Seule la consigne artistique varie. Chaque appel produit un tableau indépendant de 1 376 × 768. La préproduction affiche ces tableaux après un encodage WebP sans perte. PlayMint n’ajoute aucun décor, acteur, filtre ou texte dans les images.
+
+| Essai réel | Estimation retournée |
+| --- | ---: |
+| Illustré | 0,091481 USD |
+| Cinématique | 0,091484 USD |
+| Deux images | 0,182965 USD |
+
+Le registre isolé totalisait ensuite 0,685061 USD comptabilisés sur 1,40 USD, soit 0,714939 USD disponibles, réserve historique incluse. Le job exige une invocation explicite et réserve séparément chaque illustration avant l’appel. Recharger la comparaison sert les fichiers du déploiement. Un test simulé vérifie que la répétition du même travail relit les deux entrées du cache sans solliciter Gemini.
+
+Sur la version illustrée, le chevalier et l’araignée ressortent par leur contour, et le vide entre les plateformes se lit immédiatement. Sur la version cinématique, les matières de l’arche et des cristaux sont plus détaillées. Le sol apparaît continu sous le collectible malgré le trou demandé. Ces deux compositions servent à choisir une direction. Elles ne valident ni la géométrie des collisions, ni les sprites séparés, ni leurs animations.
+
+Les vues jumelée et individuelles et les deux liens pleine résolution ont été testés dans Chromium à 390 × 800, 844 × 390 et 1 366 × 800, avec contrôle des empreintes et zéro requête vers un fournisseur. Le test réel porte sur un seul brief comparatif. Le mode Premium général conserve son statut de préversion. Les crédits et les originaux de facturation en euros relèvent du compte Google.
+
+[Briefs, provenance et empreintes](../../comparisons/gemini-preview/directions/receipt.json) · [Test de répétition simulé](../../scripts/test-premium-pair.mjs)

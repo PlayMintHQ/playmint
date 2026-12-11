@@ -1429,6 +1429,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                           </button>
                         ))}
                       </div>
+                      {import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS && <p><a href="/comparisons/gemini-preview/premium.html">Compare the two Gemini Premium art styles</a></p>}
                       {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Missing artwork uses the configured generation budget.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}

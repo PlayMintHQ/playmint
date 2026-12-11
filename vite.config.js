@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import { localArtBrief } from './server/localArtBrief.js'
+import { premiumDirectionPreview } from './server/premiumDirectionPreview.js'
 import { isArtPreview } from './server/artPreview.js'
 import react from '@vitejs/plugin-react'
 import process from 'node:process'
@@ -69,17 +70,19 @@ function devBlobApi(env) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const artPreview = isArtPreview(process.env) || (!process.env.VERCEL && process.env.PM_ART_PREVIEW === '1')
+  const directionKey = artPreview && (!process.env.VERCEL || process.env.VERCEL_GIT_COMMIT_REF === 'integration/playmint-unified-engine') && process.env.PM_PREMIUM_REVIEW_KEY
   const broker = artPreview && (process.env.VERCEL ? process.env.VERCEL_GIT_COMMIT_REF === 'integration/playmint-unified-engine' : true) && process.env.PM_ART_BROKER_ENABLED === '1'
   const localGemma = artPreview && !process.env.VERCEL && process.env.PM_LOCAL_GEMMA === '1'
   return {
     // Include the fixed, zero-inference art proof only in the isolated preview build.
     ...(artPreview ? {build:{rolldownOptions:{input:{
       main:fileURLToPath(new URL('./index.html',import.meta.url)),
+      ...(directionKey ? {premiumDirections:fileURLToPath(new URL('./comparisons/gemini-preview/premium.html',import.meta.url))} : {}),
       geminiPreview:fileURLToPath(new URL('./comparisons/gemini-preview/play.html',import.meta.url))
     }}}} : {}),
     envPrefix: artPreview ? 'PLAYMINT_NO_PUBLIC_SERVICES_' : 'VITE_',
-    define: { 'import.meta.env.PLAYMINT_GENERATIVE_BETA': JSON.stringify(broker), 'import.meta.env.PLAYMINT_ART_PREVIEW': JSON.stringify(artPreview), 'import.meta.env.PLAYMINT_LOCAL_GEMMA': JSON.stringify(localGemma) },
-    plugins: artPreview ? [react(), ...(localGemma ? [localArtBrief()] : [])] : [react(), devBlobApi(env)],
+    define: { 'import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS': JSON.stringify(Boolean(directionKey)), 'import.meta.env.PLAYMINT_GENERATIVE_BETA': JSON.stringify(broker), 'import.meta.env.PLAYMINT_ART_PREVIEW': JSON.stringify(artPreview), 'import.meta.env.PLAYMINT_LOCAL_GEMMA': JSON.stringify(localGemma) },
+    plugins: artPreview ? [react(), ...(directionKey ? [premiumDirectionPreview(directionKey)] : []), ...(localGemma ? [localArtBrief()] : [])] : [react(), devBlobApi(env)],
   }
 })
 

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171320">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Forêt d’améthyste · Les deux styles Premium de PlayMint</title>
+  <style>
+    :root{color-scheme:dark;font:16px/1.5 Inter,system-ui,sans-serif;background:#14111d;color:#fbf9ff}
+    *{box-sizing:border-box}body{margin:0}main{max-width:1450px;margin:auto;padding:clamp(16px,4vw,48px)}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:clamp(18px,4vw,44px)}
+    a{color:#92e9d8;text-underline-offset:.2em}h1{font-size:clamp(26px,4.4vw,54px);line-height:1.04;margin:0}
+    p{margin:10px 0 18px;color:#d0c8d8}fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0;margin:20px 0}
+    legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}label{cursor:pointer;position:relative}
+    label span{display:inline-block;padding:8px 14px;border:1px solid #62566e;border-radius:20px}input{position:absolute;opacity:0}
+    input:checked+span{background:#96e8d7;border-color:#96e8d7;color:#152924}input:focus-visible+span,a:focus-visible{outline:3px solid #ffd583;outline-offset:3px}
+    .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
+    figure{margin:0}figcaption{font-size:clamp(18px,2vw,25px);font-weight:650;margin-bottom:5px}
+    figure a{display:block}img{display:block;width:100%;height:auto;border-radius:9px;background:#282135}
+    .gallery.single{grid-template-columns:1fr;max-width:1100px}[hidden]{display:none!important}
+    @media(max-width:760px){.gallery{grid-template-columns:1fr}header{margin-bottom:20px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><strong>PlayMint</strong><a href="/create?profile=advanced">Ouvrir le créateur</a></header>
+    <h1>Forêt d’améthyste</h1>
+    <p>Un même brief d’Action Quest, dessiné deux fois par Gemini. Touche une image pour l’ouvrir en grand.</p>
+    <fieldset>
+      <legend>Styles à afficher</legend>
+      <label><input type="radio" name="style" value="both" checked><span>Les deux</span></label>
+      <label><input type="radio" name="style" value="illustrated"><span>Illustré</span></label>
+      <label><input type="radio" name="style" value="cinematic"><span>Cinématique</span></label>
+    </fieldset>
+    <div class="gallery">
+      <figure id="illustrated"><figcaption>Illustré</figcaption><a href="./directions/illustrated.webp"><img width="1376" height="768" data-src="./directions/illustrated.webp" alt="Interprétation illustrée de la forêt d’améthyste sous la lune turquoise"></a></figure>
+      <figure id="cinematic"><figcaption>Cinématique</figcaption><a href="./directions/cinematic.webp"><img width="1376" height="768" data-src="./directions/cinematic.webp" alt="Interprétation cinématique de la même scène de la forêt d’améthyste"></a></figure>
+    </div>
+  </main>
+  <script type="module">
+    const gallery=document.querySelector('.gallery');
+    for(const img of gallery.querySelectorAll('img'))img.src=img.dataset.src;
+    document.querySelector('fieldset').addEventListener('change',event=>{
+      const selected=event.target.value;
+      gallery.classList.toggle('single',selected!=='both');
+      for(const card of gallery.querySelectorAll('figure'))card.hidden=selected!=='both' && selected!==card.id;
+    });
+  </script>
+</body>
+</html>

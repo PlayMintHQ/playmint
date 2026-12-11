@@ -1,0 +1,28 @@
+[
+  {
+    "kind": "art-direction-study",
+    "model": "gemini-3.1-flash-image",
+    "style": "illustrated",
+    "width": 1376,
+    "height": 768,
+    "prompt": "One complete, wide 16:9 art-direction still of a side-scrolling 2D Action Quest game. Camera at player height, strictly side-on. A moonlit amethyst forest with dark pines, violet crystalline spires, and a large turquoise moon in the upper left. On the lower left stands a small silver-armored knight facing right. On the lower right, a crystal-legged spider approaches the knight. On the far right, place an open arch of amethyst and twisted roots on a raised stone ledge. Float one bright collectible crystal above the central gap. Frame the entire playable scene. Keep silhouettes, platforms and pickup readable at phone size. No panels, lettering, HUD, logos, border or pixel grid.\nArt direction: Premium hand-painted fantasy game illustration. Ink contours, stylized angular silhouettes, opaque gouache color blocks, carefully grouped shadows and a matte storybook finish. Unify the knight, spider, arch and scenery with the same drawing technique.",
+    "sha256": "e698b0b34de26972bece1cffa40d2b21233cf018622cf5d99325dd5d2e385daa",
+    "costMicrousd": 91481,
+    "sourceSha256": "d6ac2fd14f6cceeeecacf6db5bcea926eb49a06a4760037f73503eccbe3f48d4",
+    "accountedMicrousd": 91481,
+    "cacheId": "dc37b5d79083ebae81530fbfd770d5903df4b040f6091731be049edbd3acfb4e"
+  },
+  {
+    "kind": "art-direction-study",
+    "model": "gemini-3.1-flash-image",
+    "style": "cinematic",
+    "width": 1376,
+    "height": 768,
+    "prompt": "One complete, wide 16:9 art-direction still of a side-scrolling 2D Action Quest game. Camera at player height, strictly side-on. A moonlit amethyst forest with dark pines, violet crystalline spires, and a large turquoise moon in the upper left. On the lower left stands a small silver-armored knight facing right. On the lower right, a crystal-legged spider approaches the knight. On the far right, place an open arch of amethyst and twisted roots on a raised stone ledge. Float one bright collectible crystal above the central gap. Frame the entire playable scene. Keep silhouettes, platforms and pickup readable at phone size. No panels, lettering, HUD, logos, border or pixel grid.\nArt direction: Premium cinematic fantasy game concept art. Semi-realistic forms and materials, subtle volumetric moonlight, luminous crystal refraction and atmospheric depth. Keep the subjects crisp and the same camera and staging; avoid shallow focus. Light the knight, spider, arch and scenery in the same scene.",
+    "sha256": "7a021b722c9bcc74b442446c181c2c1d7dee30155883a3034a330c1e3ad2ea34",
+    "costMicrousd": 91484,
+    "sourceSha256": "35d4fe154b6852e9d793936d199ad7cef3f422b04e28c4b8559de1f9e3bd5382",
+    "accountedMicrousd": 91484,
+    "cacheId": "b40ff850bb60745a230799b10d73a98be0fa8a9c45bb3547e3f588c5ae3480e7"
+  }
+]
