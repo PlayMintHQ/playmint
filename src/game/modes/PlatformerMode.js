@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { questLook } from '../questLooks';
 import { spawnPickup } from '../pickups';
+import { createMistFord } from './mistFord';
 import EmberDragon from './EmberDragon';
 import BaseMode from './BaseMode';
 import Projectile from '../objects/Projectile';
@@ -141,6 +142,7 @@ export default class PlatformerMode extends BaseMode {
     });
 
     const config = this.scene.gameConfig;
+    if (this.winZone && config.questEncounter === 'mist-ford' && questLook(config)) createMistFord(this);
     if (this.winZone && config.questEncounter === 'ember-dragon' && questLook(config) &&
         config.bossEnabled !== false && config.progression?.bossEnabled !== false &&
         this.scene.textures.exists('ember_dragon') && this.scene.cache.json.exists('ember_fire')) {
@@ -304,6 +306,14 @@ export default class PlatformerMode extends BaseMode {
         this.winZone.body.setSize(100, 200);
       }
     });
+  }
+
+  placeGroundExit() {
+    const goal = this.platforms.getChildren().at(-1);
+    const x = Math.min(this.worldWidth - 80, goal.x + 96);
+    this.winZone.body.setSize(60, 125);
+    this.winZone.body.reset(x, this.scene.LOGICAL_FLOOR_Y - 62.5);
+    return x;
   }
 
   placeRoutePickups() {

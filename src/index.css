@@ -1086,7 +1086,9 @@ body.pm-capture .pm-auth-toast { display: none !important; }
 .quest-looks button[aria-pressed="true"] { background: #eee8d7; color: #242628; }
 .quest-looks button:focus-visible { outline: 2px solid #43dcc2; outline-offset: 2px; }
 @media (max-width: 600px) {
-  .quest-looks { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .quest-looks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 100%; }
+  .quest-looks button { grid-column: span 2; padding: 2px 6px; font-size: 12px; }
+  .quest-looks button:nth-last-child(-n+2) { grid-column: span 3; }
 }
 @media (pointer: coarse) {
   .quest-looks button { min-height: 44px; }

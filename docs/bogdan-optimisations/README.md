@@ -4,6 +4,14 @@
 
 **Base** [c84b52d](https://github.com/PlayMintHQ/playmint/commit/c84b52d6653917be623f7cdeb2c7b0f2babe115b), « enforcing message on guest rate limit », DrPepper05, 23 novembre à 15 h 33 UTC. Après fetch, `main` et `archive/bogdan-stable` désignent ce SHA. `develop/bogdan-baseline-ux` a 25 commits de plus. L’historique récupéré et les 19 PR actualisées depuis le 23 novembre ne confirment aucune autre livraison de Bogdan. La dernière production listée avant intervention venait de `release/guarded-beta-candidate` à `7a181b9`.
 
+## Le Gué des brumes et le choix automatique 16 bits
+
+Ce lot part de `b37588b` sur la même branche. Ouvrir `/#quest=gue` pour traverser le pont, récolter les gemmes et rejoindre le fanion. `/#quest=braises` ouvre la rencontre du dragon. Ces deux liens utilisent les quatre mêmes plateformes, les mêmes déplacements et le même point de sortie. Changer de décor avec les boutons en jeu conserve l’objectif et les objets restants de la partie commencée.
+
+Dans le créateur invité, sélectionner **Action Quest** et laisser **Auto**. « Un pont suspendu dans la brume » propose le Gué. « Un dragon de feu garde la forêt » propose la Porte. Le nom proposé apparaît dans le sélecteur avant de lancer la partie. Le rapprochement se fait localement avec des expressions françaises et anglaises. Une scène lunaire seule peut utiliser la forêt nocturne sans ajouter de dragon. Un choix manuel est prioritaire. Les descriptions non reconnues suivent le parcours d’assets habituel.
+
+[Planche source du Gué](etudes-16bits/gue-des-brumes.png) · [Comparaison des deux décors à caméra fixe](gue-et-braises.webp) · [Traversée au clavier en vidéo](gue-des-brumes.mp4). Les captures viennent du build local en 1024 × 640. La vidéo enregistre l’image du canvas. Le test vérifie les gemmes et le score, l’arrivée au fanion, les commandes tactiles en émulation 390 × 844, la réouverture et le choix depuis le créateur. Rejouer avec `VITE_PM_CACHE_ONLY=1 npm run build`, `npm run preview -- --host 127.0.0.1 --port 4195 --strictPort` puis `python3 scripts/test-mist-ford.py`. `python3 scripts/build-mist-ford.py` reproduit les PNG depuis le ZIP vérifié. Retrouver la révision livrée avec `git log -1 -- docs/bogdan-optimisations/gue-des-brumes.mp4`.
+
 ## La porte des braises jouable
 
 Le point de départ de ce lot est la planche du commit `4d627ef`. Le jeu se lance à `/#quest=braises` ou depuis le créateur invité en choisissant **Action Quest → Porte des braises**. Le parcours de comparaison conserve ses quatre plateformes. Le dragon garde une porte au sol après la dernière plateforme. Il lève la tête pendant 680 ms, oriente son souffle vers le joueur puis laisse une ouverture pour riposter. Flèches ou A/D pour marcher, Espace pour sauter et E pour frapper. Les boutons tactiles offrent les mêmes actions. Une lame de givre ramassée sur la route double les dégâts.
@@ -16,7 +24,7 @@ Pour rejouer la vérification, compiler avec `VITE_PM_CACHE_ONLY=1 npm run build
 
 ## Études graphiques 16 bits
 
-Depuis `58b93f8`, trois assemblages explorent les sprites natifs du catalogue expérimental `native-mist-forest-v1` en 256 × 224 pixels. La planche de la porte des braises sert désormais de référence au combat jouable décrit ci-dessus. [Huit pièces sources](etudes-16bits/huit-extraits.png) · [Trois assemblages](etudes-16bits/trois-assemblages.png) · [Attaque animée](etudes-16bits/attaque-du-dragon.webp)
+Depuis `58b93f8`, trois assemblages explorent les sprites natifs du catalogue expérimental `native-mist-forest-v1` en 256 × 224 pixels. Le Gué des brumes et la Porte des braises ont depuis été intégrés au moteur Action Quest. [Huit pièces sources](etudes-16bits/huit-extraits.png) · [Trois assemblages](etudes-16bits/trois-assemblages.png) · [Attaque animée](etudes-16bits/attaque-du-dragon.webp)
 
 Les couches forestières et les monstres viennent de *Sideview Fantasy Patreon Collection* d’Ansimuz. Les graphismes en vue de dessus viennent de *Tiny RPG Forest* du même auteur. Le samouraï est attribué à DezrasDragons et Jason-Em. Le coffre est un dessin de PlayMint. Ces ressources proviennent du catalogue natif de la branche graphique, distinct de la collection de 1,4 million de petits sprites. La prévisualisation d’archive a fourni 54 PNG dont les empreintes correspondent au manifeste. Les 17 retenus pour ces assemblages sont inclus avec leurs empreintes, leurs découpages et les crédits. [Sources retenues](etudes-16bits/sources.zip) · [Registre du dépôt](https://github.com/PlayMintHQ/playmint/blob/859b42a34d4cccf740a597bc82fc943f797747c8/scripts/import_native_pixel_sources.py)
 

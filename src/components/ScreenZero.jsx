@@ -1,4 +1,4 @@
-import { QUEST_LOOKS, questEncounterFor } from '../game/questLooks';
+import { QUEST_LOOKS, questEncounterFor, suggestQuestLook } from '../game/questLooks';
 import { gameAudio } from '../game/audio';
 import { beginGenerationRequest, cacheOnlyBuild } from '../game/assetPipeline/providers/generationGuard.js';
 import React, { useState, useRef, useEffect } from 'react';
@@ -151,6 +151,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   });
 
   const [lookChoice, setLookChoice] = useState(() => currentConfig?.questLook || '');
+  const suggestion = selectedMode === 'action_quest' && !lookChoice ? suggestQuestLook(prompt) : null;
   const selectedLook = selectedMode === 'action_quest' && Object.hasOwn(QUEST_LOOKS, lookChoice)
     ? QUEST_LOOKS[lookChoice] : null;
 
@@ -353,8 +354,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
 
   const handleQuickStart = (event) => {
     gameAudio.prepare(event?.nativeEvent);
-    if (selectedLook && !remixBase) {
-      processPrompt(selectedLook.prompt).catch(console.error);
+    if ((selectedLook || suggestion) && !remixBase) {
+      processPrompt(prompt.trim() || selectedLook?.prompt).catch(console.error);
       return;
     }
     beginGenerationRequest();
@@ -632,12 +633,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
   });
 
   const resolvePromptArt = (options) => {
-    if (!selectedLook || options.config.gameType !== 'platformer' || remixBase) {
+    const key = selectedMode === 'action_quest' && (lookChoice || suggestQuestLook(options.userPrompt));
+    const look = Object.hasOwn(QUEST_LOOKS, key) ? QUEST_LOOKS[key] : null;
+    if (!look || options.config.gameType !== 'platformer' || remixBase) {
       return generateOrRestoreAssets(options);
     }
-    options.onProgress?.('[ASSETS] ' + selectedLook.label + ' · décor embarqué', 90);
+    options.onProgress?.('[ASSETS] ' + look.label + ' · décor embarqué', 90);
     // Keep the freshly parsed layout, physics and source prompt. This art lives in the bundle.
-    return buildStaticBoot({ ...options.config, gameId: null, secondaryThemeKey: null, questLook: lookChoice, questEncounter: questEncounterFor(lookChoice) }, 'ice');
+    return buildStaticBoot({ ...options.config, gameId: null, secondaryThemeKey: null, questLook: key, questEncounter: questEncounterFor(key, options.userPrompt, { automatic: !lookChoice }) }, 'ice');
   };
 
   const processPrompt = async (input) => {
@@ -681,7 +684,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       setPhaserLoaded(false);
       setTerminalLogs([
         `[PROMPT] Input -> "${text.substring(0, 32)}"`,
-        `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`
+        '[ASSETS] Looking up compatible artwork…'
       ]);
       setProgress(5);
       await nextPaint();
@@ -766,7 +769,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
       metrics.mark('config');
       metrics.annotate({ gameType: result.config.gameType });
 
-      setTerminalLogs(prev => [...prev, `[ENGINE] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`]);
+      setTerminalLogs(prev => [...prev, '[ASSETS] Looking up compatible artwork…']);
       setProgress(75);
 
       const gen = await resolvePromptArt({
@@ -1360,7 +1363,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, onStartTransition, onCompl
                     <label className="pm-quest-art-choice">
                       Décor d’Action Quest
                       <select value={selectedLook ? lookChoice : ''} onChange={event => setLookChoice(event.target.value)}>
-                        <option value="">Auto · selon le prompt</option>
+                        <option value="">{suggestion ? `Auto · ${QUEST_LOOKS[suggestion].label}` : 'Auto · selon le prompt'}</option>
                         {Object.entries(QUEST_LOOKS).map(([key, look]) => <option key={key} value={key}>{look.label}</option>)}
                       </select>
                     </label>

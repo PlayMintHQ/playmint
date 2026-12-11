@@ -30,7 +30,7 @@ export function selectSoundscape(config) {
   const direction = prompt.match(/\b(?:musique|music|soundtrack|ambiance|bande[ -]son(?:ore)?|atmosphere|mood)\b([^.,;!?\n]{0,80})/)?.[1] || '';
   const tags = Array.isArray(config.assetMeta?.tags) ? config.assetMeta.tags.join(' ') : '';
   const look = config.gameType === 'platformer' && !config.gameId && !config.dynamicAssetUrls && config.themeKey === 'ice'
-    ? { braises: 'fantasy', encre: 'forest', village: 'ice', boreal: 'ice' }[config.questLook] : null;
+    ? { gue: 'forest', braises: 'fantasy', encre: 'forest', village: 'ice', boreal: 'ice' }[config.questLook] : null;
   const world = setting(direction) || look || quickWorlds[config.quickStartWorld] || setting(prompt) ||
     setting(normalize(tags)) || setting(normalize(config.gameName)) ||
     themeWorlds[config.themeKey] || themeWorlds[config.secondaryThemeKey] || 'neutral';

@@ -20,12 +20,9 @@ export default class EmberDragon {
   constructor(mode) {
     this.mode = mode;
     this.scene = mode.scene;
-    const goal = mode.platforms.getChildren().at(-1);
     const floorY = this.scene.LOGICAL_FLOOR_Y;
-    const gateX = Math.min(mode.worldWidth - 80, goal.x + 96);
+    const gateX = mode.placeGroundExit();
     const x = Math.max(100, gateX - 124);
-    mode.winZone.body.setSize(60, 125);
-    mode.winZone.body.reset(gateX, floorY - 62.5);
     this.gate = this.scene.add.image(gateX, floorY + 6, 'ember_gate').setOrigin(.5, 1).setScale(1.6).setDepth(-1);
     this.bars = this.scene.add.graphics().setPosition(this.gate.x, this.gate.y).setDepth(-1);
     this.bars.fillStyle(0x95828a);
