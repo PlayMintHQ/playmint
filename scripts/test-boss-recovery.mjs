@@ -10,7 +10,7 @@ import {requestVisualComponent} from '../src/game/advanced/visualRetry.js';
 import {planBoss,bossNotice} from '../src/game/bosses/profile.js';
 import {bossMotionTexture} from '../src/game/bosses/motion.js';
 import {staticBossSpec,assertStaticBossMargin,staticBossEncounter} from '../server/bossRecovery.js';
-const guest='boss-recovery-fixture',prompt='Cyborg war',good={subject:true,style:true,view:true,usable:true,motion:true,feedback:''};
+const guest='boss-recovery-fixture',prompt='Cyborg war, final boss: Cyborg Warden',good={subject:true,style:true,view:true,usable:true,motion:true,feedback:''};
 const full=(mode,family='pixel')=>({action:'plan',run:randomUUID(),mode,prompt,...(family==='pixel'?{}:{artFamily:family}),...(mode==='shooter'?{arenaPerspective:ARENA_THREE_QUARTER}:{}),slots:Object.fromEntries(geminiRoles[mode].map(s=>[s,null])),missing:[{role:'art-direction',subject:prompt}]});
 function labFor({rejectAtlas=true,rejectStill=false,invalidMotion=false,badImage=false,cap=Infinity}={}){
   const lab=fixture({geminiOnly:true,providerNames:['gemini'],cap,planOverride:(ctx,p)=>ctx.bossUpgradeFrom?{...p,assets:[{slot:'boss',subject:'New armored boss',body:'other',addresses:[0]}]}:p});

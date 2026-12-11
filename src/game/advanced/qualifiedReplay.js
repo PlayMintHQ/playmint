@@ -16,7 +16,8 @@ export function qualifiedSelection(){
 export async function replayRequest(brief,family,restoreSaved=false){
   const selection=restoreSaved?{...brief,artFamily:family}:qualifiedSelection();
   if(!selection || selection.prompt!==brief.prompt || selection.mode!==brief.mode || selection.artFamily!==family || selection.bossEnabled!==brief.bossEnabled)return;
-  const response=await fetch('/qualified-world/world.json');
+  const root=selection.mode==='platformer' && selection.artFamily==='pixel' && selection.prompt==='Cyborg war' && selection.bossEnabled!==false?'/qualified-world/cyborg':'/qualified-world';
+  const response=await fetch(root+'/world.json');
   if(!response.ok || !response.headers.get('content-type')?.includes('json')){
     if(restoreSaved)return;
     throw Error('This saved playtest is unavailable.');
@@ -46,7 +47,7 @@ export async function replayRequest(brief,family,restoreSaved=false){
     const asset=saved.assets[body.ticket];
     if(!asset || !/^[a-f0-9]{64}$/.test(asset.hash) || asset.mode!==selection.mode ||
       !approvedGeminiArt(asset,body.ticket,selection.mode,family))throw Error('Unverified playtest asset.');
-    const file=await fetch('/qualified-world/'+asset.hash+'.png');
+    const file=await fetch(root+'/'+asset.hash+'.png');
     if(!file.ok)throw Error('The saved artwork is unavailable.');
     const blob=await file.blob();
     const data=await new Promise((resolve,reject)=>{

@@ -59,3 +59,5 @@ const target=new URL('../dist/comparisons/gemini-preview/',import.meta.url);
 await mkdir(target,{recursive:true});
 await writeFile(new URL('beta.html',target),dashboard);
 console.log('Resumed preview prepared: nine cached assets, no provider calls, no account creation; full journey remains to be qualified.');
+
+execFileSync(process.execPath,['scripts/qualify-cyborg-recovery.mjs'],{cwd:root,env,stdio:'inherit'});
