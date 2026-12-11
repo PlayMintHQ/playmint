@@ -1,0 +1,320 @@
+[
+  {
+    "route": "/",
+    "description": "",
+    "selected": "shooter",
+    "button": "Generate",
+    "result": {
+      "mode": "shooter",
+      "profile": "advanced",
+      "source": "Cyberpunk rooftop with coins at night",
+      "world": "rooftop",
+      "player": "robot",
+      "enemy": "drone",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": null,
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/create",
+    "description": "   ",
+    "selected": "shooter",
+    "button": "Generate",
+    "result": {
+      "mode": "shooter",
+      "profile": "advanced",
+      "source": "Verdant ruins with coins",
+      "world": "ruins",
+      "player": "ranger",
+      "enemy": "skeleton",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": null,
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/create",
+    "description": "",
+    "selected": "runner",
+    "button": "Generate",
+    "result": {
+      "mode": "runner",
+      "profile": "advanced",
+      "source": "Verdant ruins with crystals at night",
+      "world": "ruins",
+      "player": "knight",
+      "enemy": "skeleton",
+      "hearts": null,
+      "lighting": null,
+      "collectible": "gem",
+      "platform": "ruins-platform",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/",
+    "description": "",
+    "selected": "platformer",
+    "button": "Generate",
+    "result": {
+      "mode": "platformer",
+      "profile": "advanced",
+      "source": "Dungeon with crystals",
+      "world": "dungeon",
+      "player": "knight",
+      "enemy": "skeleton",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "gem",
+      "platform": "dungeon-platform",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/",
+    "description": "",
+    "selected": null,
+    "button": "Generate",
+    "result": {
+      "mode": "platformer",
+      "profile": "advanced",
+      "source": "Snowy forest with crystals at night",
+      "world": "frostwood",
+      "player": "knight",
+      "enemy": "spider",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "gem",
+      "platform": "ice-ledge",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/create",
+    "description": "",
+    "selected": "shooter",
+    "button": "Quick Start",
+    "result": {
+      "mode": "shooter",
+      "profile": "advanced",
+      "source": "Space with crystals at night",
+      "world": "space",
+      "player": "astronaut",
+      "enemy": "alien",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "gem",
+      "platform": null,
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/",
+    "description": "Jeu de tir dans une ville japonaise avec des robots et 5 cœurs.",
+    "selected": null,
+    "button": "Generate",
+    "result": {
+      "mode": "shooter",
+      "profile": "advanced",
+      "source": "Jeu de tir dans une ville japonaise avec des robots et 5 cœurs.",
+      "world": "japan",
+      "player": "ninja",
+      "enemy": "robot",
+      "hearts": 5,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": null,
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/",
+    "description": "Dans une ville japonaise, un astronaute affronte des robots avec des cristaux.",
+    "selected": null,
+    "button": "Generate",
+    "result": {
+      "mode": "runner",
+      "profile": "advanced",
+      "source": "Dans une ville japonaise, un astronaute affronte des robots avec des cristaux.",
+      "world": "japan",
+      "player": "astronaut",
+      "enemy": "robot",
+      "hearts": null,
+      "lighting": null,
+      "collectible": "gem",
+      "platform": "japan-ledge",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/create",
+    "description": "Glacier with spiders and coins",
+    "selected": "runner",
+    "button": "Quick Start",
+    "result": {
+      "mode": "runner",
+      "profile": "advanced",
+      "source": "Glacier with spiders and coins",
+      "world": "ice",
+      "player": "astronaut",
+      "enemy": "spider",
+      "hearts": null,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": "ice-ledge",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/create",
+    "description": "Ice quest with spiders",
+    "selected": null,
+    "button": "Generate",
+    "result": {
+      "mode": "platformer",
+      "profile": "advanced",
+      "source": "Ice quest with spiders",
+      "world": "ice",
+      "player": "astronaut",
+      "enemy": "spider",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": "ice-ledge",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/create",
+    "description": "Shooter Arena with 4 hearts",
+    "selected": null,
+    "button": "Generate",
+    "result": {
+      "mode": "shooter",
+      "profile": "advanced",
+      "source": "Shooter Arena with 4 hearts",
+      "world": "ruins",
+      "player": "ranger",
+      "enemy": "skeleton",
+      "hearts": 4,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": null,
+      "route": "exact",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "route": "/",
+    "description": "Runner in the forest with spiders",
+    "selected": "platformer",
+    "button": "Generate",
+    "result": {
+      "mode": "platformer",
+      "profile": "advanced",
+      "source": "Runner in the forest with spiders",
+      "world": "forest",
+      "player": "knight",
+      "enemy": "spider",
+      "hearts": 3,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": "forest-ledge",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "edit": "Japanese city, robots, 6 hearts",
+    "result": {
+      "mode": "platformer",
+      "profile": "advanced",
+      "source": "japanese city with robots and 6 hearts",
+      "world": "japan",
+      "player": "ninja",
+      "enemy": "robot",
+      "hearts": 6,
+      "lighting": null,
+      "collectible": "coin",
+      "platform": "japan-ledge",
+      "route": "library",
+      "quick": null,
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  },
+  {
+    "edit": "Make it night and invent a flying piano",
+    "status": "blocked atomically"
+  },
+  {
+    "edit": "Speed 310 and night",
+    "status": "applied"
+  },
+  {
+    "route": "/",
+    "description": "Shooter Arena in a submerged opal observatory",
+    "status": "blocked"
+  },
+  {
+    "route": "/create",
+    "description": "",
+    "selected": "shooter",
+    "button": "Generate",
+    "result": {
+      "mode": "shooter",
+      "profile": null,
+      "source": "a cyberpunk rooftop arena with robot enemies",
+      "world": null,
+      "player": null,
+      "enemy": null,
+      "hearts": 3,
+      "lighting": null,
+      "collectible": null,
+      "platform": null,
+      "route": null,
+      "quick": "cyber-rooftop",
+      "texture": "dyn_player",
+      "cost": 0
+    }
+  }
+]

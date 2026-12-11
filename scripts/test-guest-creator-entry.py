@@ -70,6 +70,11 @@ with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chrom
     start('/create','shooter','',{'mode':'shooter'},button='Quick Start')
     start('/',None,'Jeu de tir dans une ville japonaise avec des robots et 5 cœurs.',
           {'mode':'shooter','world':'japan','enemy':'robot','hearts':5})
+    from_text=start('/',None,'Dans une ville japonaise, un astronaute affronte des robots avec des cristaux.',
+                    {'world':'japan','player':'astronaut','enemy':'robot','collectible':'gem'})
+    assert from_text['mode'] in mode_names
+    start('/create','runner','Glacier with spiders and coins',
+          {'mode':'runner','world':'ice','enemy':'spider','collectible':'coin'},button='Quick Start')
     start('/create',None,'Ice quest with spiders',{'mode':'platformer','world':'ice','enemy':'spider'})
     start('/create',None,'Shooter Arena with 4 hearts',{'mode':'shooter','hearts':4})
     start('/', 'platformer','Runner in the forest with spiders',{'mode':'platformer','world':'forest'})

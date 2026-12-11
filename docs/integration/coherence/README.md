@@ -55,7 +55,7 @@ Le premier lot recoupe le corpus moteur. Le second ajoute 24 créations et 6 éd
 - Une apprentie horlogère saute entre les aiguilles d’une cathédrale mécanique : description conservée et refus visible en Runner (F16).
 - Une édition qui combine le passage à la nuit et une ombre détachable qui résout des énigmes est refusée en entier. La partie d’origine reste disponible (F29).
 
-Les trois essais supplémentaires du bouton Generate avec saisie vide ou ne contenant que des espaces restent sur le formulaire, avec une indication visible et le mode sélectionné.
+Sur le build du 10 décembre, les trois essais avec saisie vide ou ne contenant que des espaces restaient sur le formulaire. Le correctif du 11 décembre permet désormais le démarrage de la partie. [Vérification du parcours actuel](../entree-createur/README.md)
 
 Les régressions de butin ont aussi été rejouées dans Phaser. Shooter Arena vérifie énergie, bouclier, tir triple, cadence rapide et perforation. Action Quest vérifie énergie, épée de puissance, brûlure et arcs électriques. Le contrôle de brûlure utilisait initialement un délai mural de 4,5 secondes sur le navigateur logiciel. L’observation a montré un premier dégât appliqué et le second encore programmé. Le test vérifie désormais la perte exacte des deux points sur l’horloge du jeu, après les deux périodes de 600 ms. Les règles de dégâts du jeu sont identiques sur les deux builds.
 
