@@ -17,7 +17,7 @@ export async function testImage(spec,repeat=false){
   }
   return (await sharp(pixels,{raw:{width,height,channels:4}}).png().toBuffer()).toString('base64');
 }
-export function fixture({approved=true,reject=false,repeated=false,planOverride,providerRefusal,providerNames=['gemma','flux','gemini','pixellab'],geminiOnly=false,cap=Infinity}={}){
+export function fixture({approved=true,reject=false,repeated=false,planOverride,providerRefusal,providerNames=['gemma','flux','gemini','pixellab'],geminiOnly=false,cap=Infinity,cacheScope=null}={}){
   const rows=new Map(),holds=new Map(),leases=new Set(),log=[];
   const settings=Object.fromEntries(providerNames.map(p=>[p,{enabled:true,reuseTerms:'TEST ONLY',maxAnimationMicrousd:30}]));
   const providers={
@@ -55,7 +55,7 @@ export function fixture({approved=true,reject=false,repeated=false,planOverride,
       holds.set(id,ceiling);
     },settle:async(id,actual)=>holds.set(id,actual)
   };
-  const broker=createArtBroker({secret:'test-only-signing-key',settings,storage,providers,geminiOnly});
+  const broker=createArtBroker({secret:'test-only-signing-key',settings,storage,providers,geminiOnly,cacheScope});
   return {broker,rows,log,holds,settings,storage,providers};
 }
 if(process.argv.includes('--stdio')){

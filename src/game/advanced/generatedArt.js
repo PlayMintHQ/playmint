@@ -3,6 +3,7 @@ import {ART_REVISION} from './artContract.js';
 import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY,isLegacyRunnerRoleSet,hasLegacyShooterHeavy} from './geminiArt.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 import {requestVisualComponent} from './visualRetry.js';
+import {artworkCacheSession} from './cacheSession.js';
 import {ARENA_THREE_QUARTER,isThreeQuarter} from './arenaPerspective.js';
 
 export const openArtKey=(mode,prompt,family,bossEnabled,referenceIdentity,arenaPerspective)=>JSON.stringify(['generative-art',ART_REVISION,mode,referenceIdentity?'private-reference':prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[]),...(referenceIdentity?['references',referenceIdentity]:[]),...(mode==='shooter' && arenaPerspective===ARENA_THREE_QUARTER?[ARENA_THREE_QUARTER]:[])]);
@@ -40,7 +41,7 @@ async function post(body,token){
   const poll=setInterval(()=>{if(token?.cancelled)controller.abort();},200);
   const timeout=setTimeout(()=>controller.abort(),300000);
   try{
-    const headers={'Content-Type':'application/json'};
+    const headers={'Content-Type':'application/json','x-pm-art-cache':artworkCacheSession()};
     {
       const {getSupabase}=await import('../../auth/supabaseClient.js');
       const client=await getSupabase();

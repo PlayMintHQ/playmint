@@ -2,6 +2,7 @@ import process from 'node:process';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
 import {providerBackend,providerSettings,providerRoutes,betaCallSettings} from '../server/artProviders.js';
 import {createArtBroker,guestKey} from '../server/artBroker.js';
+import {artworkCacheScope} from '../server/geminiReuse.js';
 import {referencesEnabled,referenceUser,referenceEntitlement,referenceOwner,createReferenceService} from '../server/promptReferences.js';
 
 export default async function handler(req,res) {
@@ -46,7 +47,8 @@ export default async function handler(req,res) {
       // Check ownership and expiry on render requests too; the UI is never an entitlement gate.
       await referenceService.resolve(req.body.referenceToken,owner,req.body.mode);
     }
-    const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage,providers,referenceService});
+    const cacheScope=artworkCacheScope(secret,owner,req.headers['x-pm-art-cache']);
+    const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage,providers,referenceService,cacheScope});
     const ip=req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'guest';
     return res.status(200).json(await broker(req.body,owner || guestKey(secret,String(ip).split(',')[0])));
   }catch(error){
