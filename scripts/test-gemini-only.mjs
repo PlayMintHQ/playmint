@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {fixture} from './art-provider-double.mjs';
+import {geminiRoles,surpriseBrief,pixelDirection} from '../src/game/advanced/geminiArt.js';
+import {currentGeneratedEntry} from '../src/game/advanced/generatedArt.js';
+import {geminiQuickEdit} from '../src/game/advanced/quickEdits.js';
+
+const settings=['Samurai in modern city with monsters','Cyborg war','Ninja in japan city','Space ship world',
+  'An orchard on a comet with glass beekeepers','Des archivistes sous un océan de nuages','A village of ceramic moths',
+  'Une mine de sel dans une baleine mécanique','A floating greenhouse patrolled by owls',
+  'Un théâtre de papier dans les dunes','An observatory inside a frozen volcano','Une capitale sur des rails de cuivre',
+  'An abandoned tide-powered clock','Des méduses dans un palais de basalte'];
+const samples=['lava runner','ice quest','forest sprint'];
+const guest='private-simulated-visitor';
+const lab=fixture({geminiOnly:true});
+lab.storage.search=async()=>assert.fail('Catalog lookup attempted');
+const original=lab.providers.json;
+lab.providers.json=async(provider,instruction,...rest)=>{
+  assert.equal(provider,'gemini');
+  if(!rest[0]){
+    const ctx=JSON.parse(instruction.split('\n').at(-1));
+    assert.deepEqual(ctx.catalog,{});assert.deepEqual(ctx.reviewedAssets,[]);
+    if(!ctx.artFamily)assert.ok(instruction.includes(pixelDirection));
+  }
+  return original(provider,instruction,...rest);
+};
+let fresh=0,prepared=0,empty=0;
+for(const [mode,roles] of Object.entries(geminiRoles)){
+  for(const family of ['pixel','illustrated','cinematic']){
+    for(const text of [...settings,...samples,'']){
+      const prompt=text || surpriseBrief(mode);
+      const body={action:'plan',run:randomUUID(),mode,...(family==='pixel'?{}:{artFamily:family}),prompt,
+        slots:Object.fromEntries(roles.map(role=>[role,null])),missing:[{role:'art-direction',subject:prompt}]};
+      const plan=await lab.broker(body,guest),repeat=await lab.broker({...body,run:randomUUID()},guest);
+      assert.equal(plan.calls.length,1);assert.deepEqual(repeat.calls,[]);
+      assert.deepEqual(plan.reuse,[]);assert.deepEqual(plan.assets.map(a=>a.slot),roles);
+      if(!text)empty++;else if(samples.includes(text))prepared++;else fresh++;
+    }
+  }
+}
+
+const mode='platformer',prompt=settings[0],roles=geminiRoles[mode];
+const req={action:'plan',run:randomUUID(),prompt,mode,artFamily:'cinematic',
+  slots:Object.fromEntries(roles.map(k=>[k,null])),missing:[{role:'art-direction',subject:prompt}]};
+const plan=await lab.broker(req,guest);
+const slots={},images={};
+for(const job of plan.assets){
+  const body={action:'render',run:req.run,ticket:job.ticket};
+  const {asset}=await lab.broker(body,guest);
+  const hit=await lab.broker(body,guest);
+  assert.deepEqual(hit.calls,[]);assert.equal(hit.asset.hash,asset.hash);
+  assert.ok(asset.provenance.every(p=>p.provider==='gemini'));
+  slots[job.slot]=asset;images[job.slot]=new Blob([Buffer.from(asset.data,'base64')]);
+}
+const entry={sourcePrompt:prompt,config:{gameType:mode},images,assetMeta:{artFamily:'cinematic',generatorRevision:1,slots,assetPlan:{required:roles}}};
+const brief={prompt,mode,artFamily:'cinematic'};
+assert.ok(await currentGeneratedEntry(entry,brief));
+for(const invalid of [{origin:'playmint'},{rights:[]},{provenance:[{provider:'flux',operation:'image',model:'test'}]},
+  {artFamily:'illustrated'},{mode:'runner'},{role:'boss'},{qa:{...slots.player.qa,motion:false}}]){
+  const changed={...entry,assetMeta:{...entry.assetMeta,slots:{...slots,player:{...slots.player,...invalid}}}};
+  assert.equal(await currentGeneratedEntry(changed,brief),false);
+}
+assert.equal(await currentGeneratedEntry({...entry,images:{...images,player:new Blob(['corrupt'])}},brief),false);
+assert.equal(await currentGeneratedEntry({...entry,images:{...images,hazard:images.player}},brief),false);
+const edit={...req,run:randomUUID(),slots:{...req.slots,player:'knight-side'},missing:[{role:'edit',subject:'New player'}]};
+await assert.rejects(lab.broker(edit,guest),/verified Gemini/);
+const dishonest=fixture({geminiOnly:true,planOverride:(_,p)=>({...p,reuse:[{slot:'player',id:'knight-side',addresses:[0]}]})});
+await assert.rejects(dishonest.broker(req,guest),/catalog selection/);
+const denied=fixture({geminiOnly:true,approved:false});
+await assert.rejects(denied.broker(req,guest),/budget/);assert.deepEqual(denied.log,[]);
+for(const family of ['pixel','illustrated','cinematic']){
+  const cfg={gameType:mode,artFamily:family,sourcePrompt:prompt};
+  for(const instruction of ['Replace enemies with skeletons','Change the exit to an amethyst portal','Change the world to forest']){
+    const edit=geminiQuickEdit(cfg,instruction);
+    assert.ok(edit.artEdit?.includes(instruction));assert.deepEqual(edit.changes,{});
+  }
+  const combined=geminiQuickEdit(cfg,'Replace my hero with a blue fox and give me 6 hearts');
+  assert.equal(combined.changes.playerHearts,6);assert.ok(combined.artEdit.includes('blue fox'));
+}
+console.log('Simulated Gemini plans and exact replays:',{fresh,prepared,empty});
+console.log('Ten reviewed simulated components, cache integrity, source isolation, budget refusal and Quick Edit passed.');

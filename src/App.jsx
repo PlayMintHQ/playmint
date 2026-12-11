@@ -328,6 +328,7 @@ function App() {
         ...prev, // the link's config wins (it may carry post-generation tweaks)
         dynamicAssetUrls: true,
         gameId: libraryLink ? cached.config.gameId : id,
+        ...(cached.config?.artPolicy ? {artPolicy:cached.config.artPolicy,quickPlayer:undefined,quickEnemy:undefined,quickExit:undefined,quickBoss:undefined} : {}),
         preloadedImages: cached.preloadedImages,
         // The cache entry's own metadata is authoritative. The link's slim
         // metadata only fills fields an older/partial entry is missing — the

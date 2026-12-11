@@ -1,4 +1,4 @@
-import {GEMINI_ART_POLICY} from './advanced/geminiArt.js';
+import {GEMINI_ART_POLICY,approvedGeminiArt,geminiRoles} from './advanced/geminiArt.js';
 import {addComposedScenery} from './assetPipeline/modularPromptWorld.js';
 import {preloadBossMotion} from './bosses/motion.js';
 import {preloadActorEdits,applyPlayerEdit,applyEnemyEdit,alignEditedFacing} from './advanced/actorEdits.js';
@@ -346,6 +346,19 @@ export default class GameManagerScene extends Phaser.Scene {
     this.anims.resumeAll();
     this._createTime = this.time.now;
     console.log(`[BOOT#${this._bootId}] GameManagerScene.create() — START`);
+
+    if(this.gameConfig.artPolicy===GEMINI_ART_POLICY){
+      const {gameType,artFamily,assetMeta,preloadedImages}=this.gameConfig;
+      const ready=geminiRoles[gameType]?.every(slot=>{
+        const meta=assetMeta?.slots?.[slot],image=preloadedImages?.[slot];
+        return approvedGeminiArt(meta,slot,gameType,artFamily) && image?.naturalWidth===meta.width && image?.naturalHeight===meta.height;
+      });
+      if(!ready){
+        this.scene.pause();
+        window.dispatchEvent(new CustomEvent('playmint-error',{detail:{message:'This game is missing verified Gemini artwork. Open the creator to resume.'}}));
+        return;
+      }
+    }
 
     // Boots without preloadedImages (share links / presets) have no dyn_* textures
     // at all, and dynamicAssetUrls truthiness routes EVERY texture pick to dyn_*

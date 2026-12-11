@@ -22,11 +22,15 @@ ready="""()=>{const s=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
 with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gemini'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as server,sync_playwright() as pw:
     with pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-webgl']) as browser:
         ctx=browser.new_context(viewport={'width':390,'height':800},has_touch=True,is_mobile=True,service_workers='block')
-        actions=[];errors=[]
+        actions=[];errors=[];legacy=[];block=False
         def intercept(route):
             url=route.request.url
+            if any(path in url for path in ['/assets/themes/','/assets/advanced/','/assets/bosses/','/assets/atlas/','/comparisons/gemini-preview/library/']):
+                legacy.append(url);route.abort();return
             if url==origin+'/api/art':
                 body=route.request.post_data_json;actions.append(body)
+                if block:
+                    route.fulfill(status=403,json={'error':'Preview budget reached','code':'art_reservation_denied'});return
                 server.stdin.write(json.dumps(body)+'\n');server.stdin.flush()
                 reply=json.loads(server.stdout.readline())
                 route.fulfill(status=reply['status'],json=reply['response'])
@@ -36,14 +40,14 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
         page=ctx.new_page();logs=[]
         page.on('console',lambda msg:logs.append(msg.text) if len(msg.text)<800 else None)
         page.on('pageerror',lambda e:errors.append(str(e)))
-        def create(mode,family,text):
+        def create(mode,family,text,button='Generate'):
             begin=len(actions)
             page.goto(origin+'/create')
             btn=page.locator('.mode-bubble.playable').filter(has_text=modes[mode])
             if btn.get_attribute('aria-pressed')!='true':btn.click()
             page.locator('.pm-visual-profile').filter(has_text=styles[family]).click()
             page.get_by_role('textbox',name='Describe your game').fill(text)
-            page.get_by_role('button',name='Generate',exact=True).click()
+            page.get_by_role('button',name=button,exact=True).click()
             try:page.wait_for_function(ready,timeout=45000)
             except Exception:
                 print(mode,family,text,page.locator('body').inner_text(),actions[begin:][:1],logs[-25:],errors,flush=True);raise
@@ -59,7 +63,7 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
                 out,act=create(mode,family,'')
                 assert act and act[0]['action']=='plan' and all(v is None for v in act[0]['slots'].values()),act[:1]
                 assert all(v.startswith('generated-') for v in out['ids'].values()),out
-                warm,hits=create(mode,family,'')
+                warm,hits=create(mode,family,'','Quick Start')
                 assert not hits and warm['ids']==out['ids'] and warm['cost']==0
                 if opts.captures:page.screenshot(path=str(opts.captures/f'{mode}-{family}.jpg'))
                 print('EMPTY GEMINI SIMULATION + EXACT REPLAY',mode,family,flush=True)
@@ -80,4 +84,13 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
             assert actions[begin]['action']=='plan' and actions[begin].get('artFamily','pixel')==family
             assert page.evaluate("window.__PHASER_GAME.scene.getScene('GameManagerScene').gameConfig.assetMeta.slots.background_far.id")==out['ids']['background_far']
             print('QUICK EDIT',family,flush=True)
+        block=True
+        page.goto(origin+'/create')
+        text='A stained glass city on a moving iceberg'
+        page.get_by_role('textbox',name='Describe your game').fill(text)
+        page.get_by_role('button',name='Generate',exact=True).click()
+        page.get_by_text('Preview budget reached',exact=False).first.wait_for(timeout=15000)
+        assert page.get_by_role('textbox',name='Describe your game').input_value()==text
+        assert not legacy,legacy
         assert not errors,errors
+        print('BUDGET STOP retains prompt; no legacy gameplay asset requests',flush=True)

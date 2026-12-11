@@ -17,7 +17,7 @@ export async function currentGeneratedEntry(entry,brief){
   if(entry?.assetMeta?.generatorRevision!==ART_REVISION || entry.sourcePrompt!==brief.prompt || entry.config?.gameType!==brief.mode)return false;
   const slots=entry.assetMeta.slots || {},required=entry.assetMeta.assetPlan?.required;
   if(!Array.isArray(required) || required.length!==geminiRoles[brief.mode].length ||
-    Object.keys(slots).length!==required.length || !geminiRoles[brief.mode].every(k=>required.includes(k)))return false;
+    Object.keys(slots).length!==required.length || Object.keys(entry.images || {}).length!==required.length || !geminiRoles[brief.mode].every(k=>required.includes(k)))return false;
   for(const slot of required){
     const meta=slots[slot],blob=entry.images?.[slot];
     if(!blob?.size || !approvedGeminiArt(meta,slot,brief.mode,family))return false;
