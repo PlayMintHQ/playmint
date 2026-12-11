@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {fixture} from './art-provider-double.mjs';
 import {geminiRoles,surpriseBrief,pixelDirection} from '../src/game/advanced/geminiArt.js';
-import {currentGeneratedEntry} from '../src/game/advanced/generatedArt.js';
+import {currentGeneratedEntry,openArtKey} from '../src/game/advanced/generatedArt.js';
 import {geminiQuickEdit} from '../src/game/advanced/quickEdits.js';
 
 const settings=['Samurai in modern city with monsters','Cyborg war','Ninja in japan city','Space ship world',
@@ -107,3 +107,12 @@ await quick.broker(blank,guest);
 assert.deepEqual((await quick.broker(quickBody(blank),'another-visitor')).calls,[]);
 await assert.rejects(quick.broker(quickBody({...blank,artFamily:'illustrated'}),'another-visitor'),isMiss);
 console.log('Quick Start: cold, incomplete, warm and visitor-scoped cache; zero calls and reservations during playback.');
+
+for(const mode of ['platformer','shooter']){
+  const roles=geminiRoles[mode].filter(role=>role!=='boss');
+  const body={...req,mode,bossEnabled:false,run:randomUUID(),slots:Object.fromEntries(roles.map(role=>[role,null]))};
+  const plan=await lab.broker(body,guest);
+  assert.deepEqual(plan.assets.map(a=>a.slot),roles);
+  await assert.rejects(lab.broker({...body,run:randomUUID(),bossEnabled:true},guest),/complete Gemini art plan/);
+  assert.notEqual(openArtKey(mode,prompt,'cinematic',false),openArtKey(mode,prompt,'cinematic'));
+}

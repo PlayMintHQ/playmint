@@ -2,7 +2,7 @@ import {artFamilies,paintedFamily} from '../src/game/advanced/artFamilyStyles.js
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
 import {slotContract,modes,normalizedSpec,ART_REVISION} from '../src/game/advanced/artContract.js';
-import {geminiRoles,surpriseBrief,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection} from '../src/game/advanced/geminiArt.js';
+import {requiredGeminiRoles,surpriseBrief,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection} from '../src/game/advanced/geminiArt.js';
 import {digest,optimizeArt} from './artQuality.js';
 import {providerRoutes} from './artProviders.js';
 import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
@@ -13,7 +13,7 @@ const cacheMiss=()=>Object.assign(fail('No complete matching Gemini game is cach
 const string=(v,n)=>typeof v==='string' && v.trim().length>0 && v.length<=n;
 const hashObject=v=>digest(JSON.stringify(v));
 const sig=(secret,data)=>createHmac('sha256',secret).update(data).digest('hex');
-export const publishedPlanKey=(mode,prompt,family)=>hashObject(['published-plan',ART_REVISION,GEMINI_ART_POLICY,mode,prompt.trim().normalize('NFC'),family || 'pixel']);
+export const publishedPlanKey=(mode,prompt,family,bossEnabled)=>hashObject(['published-plan',ART_REVISION,GEMINI_ART_POLICY,mode,prompt.trim().normalize('NFC'),family || 'pixel',...(bossEnabled===false?['boss-off']:[])]);
 export const guestKey=(secret,ip)=>sig(secret,'guest:'+ip);
 const checked=(value,message)=>{if(!value)throw fail(message,422);};
 const failedReviewChecks=verdict=>['subject','style','view','usable','motion'].filter(k=>verdict?.[k]!==true);
@@ -106,9 +106,9 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
     if(!/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(run))throw fail('Invalid creation id.');
     if(input.action==='plan'){
       validateContext(input);
-      const context={mode:input.mode,prompt:input.prompt,slots:input.slots,missing:input.missing,...(paintedFamily(input.artFamily)?{artFamily:input.artFamily}:{})};
+      const context={mode:input.mode,prompt:input.prompt,slots:input.slots,missing:input.missing,...(paintedFamily(input.artFamily)?{artFamily:input.artFamily}:{}),...(input.bossEnabled===false && input.mode!=='runner'?{bossEnabled:false}:{})};
       if(geminiOnly){
-        const roles=geminiRoles[context.mode];
+        const roles=requiredGeminiRoles(context.mode,context.bossEnabled);
         checked(Object.keys(context.slots).length===roles.length && roles.every(slot=>Object.hasOwn(context.slots,slot)),'This game needs a complete Gemini art plan.');
         for(const [role,id] of Object.entries(context.slots)){
           if(id===null)continue;
@@ -127,7 +127,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       let plan=await storage.get(key),calls=[];
       if(!plan && publicKey)plan=await storage.get(publicKey);
       if(!plan && geminiOnly && context.missing.length===1 && context.missing[0].role==='art-direction' && Object.values(context.slots).every(v=>v===null))
-        plan=await storage.get(publishedPlanKey(context.mode,context.prompt,context.artFamily));
+        plan=await storage.get(publishedPlanKey(context.mode,context.prompt,context.artFamily,context.bossEnabled));
       if(!plan && readOnly)throw cacheMiss();
       if(!plan){
         const index=geminiOnly?[]:(await storage.search(context.prompt,context.mode)).filter(job=>Object.hasOwn(context.slots,job.slot) &&

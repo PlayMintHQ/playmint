@@ -1388,17 +1388,22 @@ function App() {
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
           if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};
           const changes={...request.changes};
+          const addBossArt=strictArt && changes.bossEnabled===true && !base.assetMeta.slots?.boss;
           if (request.enemy) changes.quickEnemy=request.enemy;
           if (request.player) changes.quickPlayer=request.player;
           const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
-          const restart=request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
+          const restart=addBossArt || request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
           if (!restart && !request.enemy && !request.player && !changes.quickExit) {
             applyLiveEdit(changes);
             return {applied:true,notice:'Applied to this game.'};
           }
           let next={...base,...changes};
-          if (request.world) {
-            const art=await generateOrRestoreAssets({config:{...base,visualProfile:'advanced'},userPrompt:request.world,artEdit:request.artEdit,cancelToken:token,
+          if (request.world || addBossArt) {
+            const bossSetting=typeof changes.bossEnabled==='boolean'?{
+              bossEnabled:changes.bossEnabled,progression:{...base.progression,bossEnabled:changes.bossEnabled}
+            }:{};
+            const art=await generateOrRestoreAssets({config:{...base,...bossSetting,visualProfile:'advanced'},
+              userPrompt:request.world || base.sourcePrompt,artEdit:request.artEdit || (addBossArt?raw:undefined),cancelToken:token,
               onProgress:(log,percent)=>report(log,percent)});
             if (!current()) return {applied:false,summary:'Edit cancelled.'};
             const brief=art.assetMeta?.advancedWorld?.brief;

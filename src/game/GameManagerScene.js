@@ -1,4 +1,4 @@
-import {GEMINI_ART_POLICY,approvedGeminiArt,geminiRoles} from './advanced/geminiArt.js';
+import {GEMINI_ART_POLICY,approvedGeminiArt,requiredGeminiRoles} from './advanced/geminiArt.js';
 import {addComposedScenery} from './assetPipeline/modularPromptWorld.js';
 import {preloadBossMotion} from './bosses/motion.js';
 import {preloadActorEdits,applyPlayerEdit,applyEnemyEdit,alignEditedFacing} from './advanced/actorEdits.js';
@@ -349,7 +349,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
     if(this.gameConfig.artPolicy===GEMINI_ART_POLICY){
       const {gameType,artFamily,assetMeta,preloadedImages}=this.gameConfig;
-      const ready=geminiRoles[gameType]?.every(slot=>{
+      const ready=requiredGeminiRoles(gameType,this.gameConfig.bossEnabled===false || this.gameConfig.progression?.bossEnabled===false?false:undefined)?.every(slot=>{
         const meta=assetMeta?.slots?.[slot],image=preloadedImages?.[slot];
         return approvedGeminiArt(meta,slot,gameType,artFamily) && image?.naturalWidth===meta.width && image?.naturalHeight===meta.height;
       });

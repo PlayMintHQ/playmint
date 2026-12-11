@@ -6,6 +6,10 @@ export const geminiRoles={
   runner:['background_far','projectile','player','enemy','floor','obstacle','collectible','exit_exit'],
   shooter:['background_far','projectile','player','enemy','heavy','boss','cover','collectible']
 };
+export function requiredGeminiRoles(mode,bossEnabled){
+  const roles=geminiRoles[mode];
+  return bossEnabled===false && roles?.includes('boss')?roles.filter(role=>role!=='boss'):roles;
+}
 export const pixelDirection='Detailed hand-pixelled environments with crisp pixel clusters, atmospheric depth, deliberate lighting and a consistent pixel scale across scenery, characters and terrain. Keep the setting and palette specific to the brief.';
 export const surpriseBrief=mode=>'Invent an original setting, cast and atmosphere for a '+({platformer:'side-view Action Quest',runner:'side-view Runner',shooter:'top-down Shooter Arena'}[mode])+'. Choose the art direction within the selected style.';
 

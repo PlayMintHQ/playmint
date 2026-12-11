@@ -13,12 +13,13 @@ export function hybridCacheKey(brief){
 export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit,quickStart=false}){
   const mode=config.gameType,family=config.artFamily || 'pixel';
   const prompt=input?.trim() || surpriseBrief(mode);
-  const brief={mode,prompt,artFamily:family,view:mode==='shooter'?'top':'side',layers:['background_far'],
+  const bossOff=mode!=='runner' && (config.bossEnabled===false || config.progression?.bossEnabled===false);
+  const brief={mode,prompt,artFamily:family,...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
     terrain:geminiRoles[mode].filter(role=>['floor','platform','cover'].includes(role)),scenery:[],
     missing:[{role:artEdit?'edit':'art-direction',subject:artEdit || prompt}]};
   const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
   check();
-  let key=openArtKey(mode,prompt,family);
+  let key=openArtKey(mode,prompt,family,brief.bossEnabled);
   if(artEdit)key+=JSON.stringify(Object.entries(config.assetMeta.slots).map(([role,meta])=>[role,meta.hash]));
   const cached=await restoreExact(key,brief,null,currentGeneratedEntry);
   check();

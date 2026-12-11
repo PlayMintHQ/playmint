@@ -1,9 +1,9 @@
 import {paintedFamily} from './artFamilyStyles.js';
 import {ART_REVISION} from './artContract.js';
-import {approvedGeminiArt,geminiRoles,GEMINI_ART_POLICY} from './geminiArt.js';
+import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY} from './geminiArt.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 
-export const openArtKey=(mode,prompt,family)=>JSON.stringify(['generative-art',ART_REVISION,mode,prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[])]);
+export const openArtKey=(mode,prompt,family,bossEnabled)=>JSON.stringify(['generative-art',ART_REVISION,mode,prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[])]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
 export function missingError(brief,message){
   const requested=brief.missing.find(m=>!m.technical && m.subject!=='unspecified')?.subject || brief.prompt;
@@ -16,8 +16,9 @@ export async function currentGeneratedEntry(entry,brief){
   if((entry?.assetMeta?.artFamily || 'pixel')!==family)return false;
   if(entry?.assetMeta?.generatorRevision!==ART_REVISION || entry.sourcePrompt!==brief.prompt || entry.config?.gameType!==brief.mode)return false;
   const slots=entry.assetMeta.slots || {},required=entry.assetMeta.assetPlan?.required;
-  if(!Array.isArray(required) || required.length!==geminiRoles[brief.mode].length ||
-    Object.keys(slots).length!==required.length || Object.keys(entry.images || {}).length!==required.length || !geminiRoles[brief.mode].every(k=>required.includes(k)))return false;
+  const roles=requiredGeminiRoles(brief.mode,brief.bossEnabled);
+  if(!Array.isArray(required) || required.length!==roles.length ||
+    Object.keys(slots).length!==required.length || Object.keys(entry.images || {}).length!==required.length || !roles.every(k=>required.includes(k)))return false;
   for(const slot of required){
     const meta=slots[slot],blob=entry.images?.[slot];
     if(!blob?.size || !approvedGeminiArt(meta,slot,brief.mode,family))return false;
@@ -42,7 +43,7 @@ async function post(body,token){
 }
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post,cacheOnly=false}={}){
   const family=brief.artFamily || 'pixel';
-  const ids=Object.fromEntries(geminiRoles[brief.mode].map(role=>[role,null]));
+  const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled).map(role=>[role,null]));
   const run=crypto.randomUUID(),calls=[],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
   let artworkStep='';
   try{
@@ -54,7 +55,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     }
     check(cancelToken);
     onProgress?.('[ART] Interpreting the missing artwork in the context of this game.',77);
-    const plan=await request({action:'plan',run,...(cacheOnly?{cacheOnly:true}:{}),mode:brief.mode,...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
+    const plan=await request({action:'plan',run,...(cacheOnly?{cacheOnly:true}:{}),...(brief.bossEnabled===false?{bossEnabled:false}:{}),mode:brief.mode,...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
     calls.push(...plan.calls);
     if(plan.reuse?.length)throw Error('This plan contains unverified artwork.');
     for(const [index,job] of plan.assets.entries()){

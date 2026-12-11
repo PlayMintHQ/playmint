@@ -18,10 +18,13 @@ async function qualify(){
   assert.equal(env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
   const storage=betaStorage(env);
   assert.equal(Number((await storage.readWallet()).approved_micro),3000000);
-  const old=await storage.get(sourceKey);
+  const saved=await storage.get(sourceKey);
+  const bossOff=process.argv.includes('--without-boss');
+  if(bossOff)assert.ok(['platformer','shooter'].includes(mode) && saved.assets.some(a=>a.slot==='boss'));
+  const old=bossOff?{...saved,assets:saved.assets.filter(a=>a.slot!=='boss')}:saved;
   assert.ok(old?.assets?.length && old.assets.every(a=>a.mode===mode && (a.artFamily || 'pixel')===artFamily));
   const slots=Object.fromEntries([...old.assets.map(a=>[a.slot,null]),...old.reuse.map(a=>[a.slot,a.id])]);
-  const context={mode,prompt,slots,missing:[{role:'art-direction',subject:prompt}],...(artFamily!=='pixel'?{artFamily}:{})};
+  const context={mode,prompt,slots,missing:[{role:'art-direction',subject:prompt}],...(artFamily!=='pixel'?{artFamily}:{}),...(bossOff?{bossEnabled:false}:{})};
   const run=randomUUID(),guest=guestKey(storage.ticketSecret,'preview-world-qualification');
   const activeKey=hash(['plan',ART_REVISION,GEMINI_ART_POLICY,guest,context]);
   // Use the explicitly supplied plan for this run without copying it between visitor caches.
@@ -37,7 +40,7 @@ async function qualify(){
     };
   }
   const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:upstream});
-  const plan=await broker({action:'plan',run,...context},guest);
+  const plan=await broker({action:'plan',run,...context,...(bossOff?{cacheOnly:true}:{})},guest);
   assert.equal(plan.calls.length,0);
   console.log('WORLD START',run,plan.assets.length);
   const root='dist/qualified-world',assets={};
@@ -62,7 +65,7 @@ async function qualify(){
   if(Object.keys(assets).length===plan.assets.length){
     // The operator explicitly qualified this entire world for public preview.
     assert.equal(plan.reuse.length,0);
-    await storage.put(publishedPlanKey(mode,prompt,artFamily),old);
+    await storage.put(publishedPlanKey(mode,prompt,artFamily,context.bossEnabled),old);
     const replayRun=randomUUID(),visitor=guestKey(storage.ticketSecret,'fresh-preview-visitor-'+replayRun);
     const reader=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage,providers:{}});
     const replay=await reader({action:'plan',run:replayRun,cacheOnly:true,...context},visitor);
@@ -74,7 +77,7 @@ async function qualify(){
       assert.equal(response.asset.hash,assets[entry.slot].hash);
     }
     console.log('WORLD REPLAY',replay.assets.length,'fresh guest, exact cache, zero provider calls');
-    await writeFile(root+'/world.json',JSON.stringify({mode,artFamily,prompt,world:plan.world,style:plan.style,reuse:plan.reuse,assets}));
+    await writeFile(root+'/world.json',JSON.stringify({mode,artFamily,prompt,...(bossOff?{bossEnabled:false}:{}),world:plan.world,style:plan.style,reuse:plan.reuse,assets}));
   }
 }
 await qualify();

@@ -155,7 +155,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const [visualProfile, setVisualProfile] = useState(() => (familySelector || (isOverlay ? currentConfig?.visualProfile === "advanced" : offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced")) ? "advanced" : "standard");
   const [campaignLevels,setCampaignLevels]=useState("");
   const [runnerFormat,setRunnerFormat]=useState("");
-  const [bossChoice,setBossChoice]=useState("");
+  const [bossChoice,setBossChoice]=useState(()=>replay?.bossEnabled===false?"no":"");
   const campaignOptions={levelCount:campaignLevels?Number(campaignLevels):undefined,runnerFormat:runnerFormat||undefined,bossEnabled:bossChoice?bossChoice==="yes":undefined};
   const [transitionPhase, setTransitionPhase] = useState('idle'); // idle | compiling | fading | done
   const inheritMode=!offlineArtPreview || isOverlay || !!currentConfig?.remixBase;
