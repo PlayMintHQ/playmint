@@ -35,7 +35,7 @@ export function markerTheme(config, hasGeneratedArt) {
 const points = (pairs) => pairs.map(([x, y]) => ({ x, y }));
 
 export function createLevelMarker(scene, x, floorY, kind) {
-  const theme = markerTheme(scene.gameConfig, !!scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_bg_far'));
+  const theme = markerTheme(scene.gameConfig, scene.usesGeneratedArt);
   const { stone, edge, light, crown } = styles[theme];
   const entrance = kind === 'boss';
   const trim = entrance ? 0xffbe70 : light;
