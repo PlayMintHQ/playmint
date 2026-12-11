@@ -191,6 +191,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       const instruction=['Create production-ready game art in this visual style: '+familyStyle+' For a '+job.mode+' game. World: '+job.world+'. Style: '+job.style+'.',
         'Component: '+job.slot+'. Subject: '+job.subject+'. Camera: '+spec.view+'.',
         skeleton?'One centered biped, full body facing right, ready to run.':spec.layout,
+        job.slot==='player'?'Make the player recognizable at mobile game size by the defining silhouette, equipment or markings specified for this subject. Show the signature details in the neutral and advancing poses as well as the attack. Separate dark clothing or armor into readable material planes with directional key light and a restrained edge light; retain the requested palette. Frame the whole figure prominently with clear padding between poses.':'',
         job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
         target.cutout?BG_CLAUSE(chroma):'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
@@ -210,6 +211,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       const reviewPrompt=['Inspect the actual final game texture for this design: '+JSON.stringify(job)+'.',
           skeleton?'The strip has eight stride frames, idle and jump.':spec.layout,
           'Required art family: '+familyStyle+'. Reject a mismatch even if the subject is correct.',
+          job.slot==='player'?'Assess the identity using the visible standing and moving poses, including the defining features named in the subject. Reject subject or usable when the figure could pass for a generic dark silhouette and those features are indistinct at play size.':'',
           'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean,feedback:string}. Briefly identify the specific visible defect when rejecting.',
           'Reject substitutes, wrong palette/lighting, blurry, clipped, unreadable art, wrong projection, leftover matte, UI or watermark.',
           'For sheets also verify the same character throughout, right-facing orientation and genuinely different correct poses. For static art set motion true.'].join(' ');

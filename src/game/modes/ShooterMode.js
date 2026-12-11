@@ -1,3 +1,4 @@
+import { fitGeminiActor } from '../visualQuality/actorReadability.js';
 import {fitAdvancedPickup,pickupSizes} from '../loot/pickupSize.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
@@ -555,6 +556,7 @@ export default class ShooterMode extends BaseMode {
         enemy.body.setSize(20, 42);
         enemy.body.setOffset(6, 6);
       }
+      fitGeminiActor(enemy);
       applyEnemyEdit(this.scene,enemy);
       enemy.rotation = -Math.PI / 2;
     }

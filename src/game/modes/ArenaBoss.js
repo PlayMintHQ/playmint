@@ -1,3 +1,4 @@
+import { fitGeminiActor } from '../visualQuality/actorReadability.js';
 import { BossMotion,bossMotionTexture } from '../bosses/motion.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import { installHostileProjectile } from '../visualQuality/projectileArt.js';
@@ -30,6 +31,7 @@ export default class ArenaBoss {
       const diameter = profile.collision.width / boss.scaleX;
       const inset = (boss.width - diameter) / 2;
       boss.body.setAllowGravity(false).setCircle(diameter / 2, inset, inset);
+      fitGeminiActor(boss);
       boss.setDepth(3).setCollideWorldBounds(true);
       this.tuning = bossTuning(profile, scene.gameConfig.difficulty);
       boss.health = this.tuning.health;

@@ -30,7 +30,9 @@ export function slotContract(slot,mode,artFamily) {
     return {slot,view,width:448,height:252,frames,cutout:true,
       layout:'One professional eight-pose side-scrolling animation sheet, FOUR equally spaced columns by TWO rows. The same full right-facing creature at the same scale in each cell. First row: leading left-foot contact, passing stance, leading right-foot contact, opposite passing stance. Second row: neutral idle, crouched wind-up, extended strike, recoiling after impact. Strongly distinguish the poses. Center every whole figure in its own cell on one baseline. No labels or grid lines.'};
   }
-  const size=boss?[576,480]:actor?[384,384]:paintedIcon || sizes[slot];
+  const paintedHero=slot==='player' && ['illustrated','cinematic'].includes(artFamily);
+  const frames=paintedHero?{...actorFrames,frameWidth:160,frameHeight:160}:actorFrames;
+  const size=boss?[576,480]:actor?[frames.frameWidth*frames.cols,frames.frameHeight*frames.rows]:paintedIcon || sizes[slot];
   if(!size || !modes.includes(mode))throw Error('Unsupported render slot.');
   const placement=({
     background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant sky, atmosphere and landmarks. Other layers supply the playable foreground. Leave out characters, rewards, platforms, ledges and ground contact edges.',
@@ -42,7 +44,7 @@ export function slotContract(slot,mode,artFamily) {
   })[slot] || 'One centered isolated game object.';
   return {slot,view,width:size[0],height:size[1],cutout:cutouts.includes(slot)||slot.startsWith('scenery_'),
     layout:boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement,
-    ...(boss?{frames:{cols:6,rows:5,frameWidth:96,frameHeight:96,runFrameCount:8}}:actor?{frames:actorFrames}:{})};
+    ...(boss?{frames:{cols:6,rows:5,frameWidth:96,frameHeight:96,runFrameCount:8}}:actor?{frames}:{})};
 }
 
 export function acceptsLibraryArt(slot, record, frames, mode) {

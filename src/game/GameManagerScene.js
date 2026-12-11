@@ -12,6 +12,7 @@ import { planBoss } from './bosses/profile.js';
 import { bossLoaderPath } from './bosses/loaderPath.js';
 import { applyActorMotion, triggerActorMotion } from './actorMotion.js';
 import Phaser from 'phaser';
+import { lightActorSheet, fitGeminiActor } from './visualQuality/actorReadability.js';
 
 let sceneBootCount = 0;
 import { DEFAULT_CONFIG, questProjectilesEnabled } from '../gameConfig';
@@ -290,7 +291,8 @@ export default class GameManagerScene extends Phaser.Scene {
       if (this.gameConfig.visualProfile === 'advanced') for (const [slot,key] of Object.entries(textureMap)) {
         if (!preloaded[slot] && this.textures.exists(key)) this.textures.remove(key);
       }
-      Object.entries(preloaded).forEach(([key, img]) => {
+      Object.entries(preloaded).forEach(([key, source]) => {
+        const img = lightActorSheet(this.gameConfig, key, source);
         const textureKey = textureMap[key] || key;
         if (this.textures.exists(textureKey)) {
           this.textures.remove(textureKey);
@@ -625,6 +627,7 @@ export default class GameManagerScene extends Phaser.Scene {
         ? 'follow-target'
         : 'fixed-arena'; // covers 'shooter' explicitly and any future unset default
     this.cameraManager.setMode(cameraMode, this.player);
+    fitGeminiActor(this.player);
 
     // Core game mode handling
     this.gameModeManager.setMode(this.gameConfig.gameType);
@@ -1105,6 +1108,8 @@ export default class GameManagerScene extends Phaser.Scene {
       if (this.gameModeManager && this.gameModeManager.handleResize) {
         this.gameModeManager.handleResize({ width, height });
       }
+      fitGeminiActor(this.player);
+      this.gameModeManager?.activeMode?.enemies?.getChildren().forEach(fitGeminiActor);
 
     }, 150);
   }

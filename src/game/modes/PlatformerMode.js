@@ -1,3 +1,4 @@
+import { fitGeminiActor } from '../visualQuality/actorReadability.js';
 import {fitAdvancedPickup,pickupSizes} from '../loot/pickupSize.js';
 import QuestEnemyCombat from './QuestEnemyCombat.js';
 import {BossMotion,bossMotionTexture} from '../bosses/motion.js';
@@ -382,6 +383,7 @@ export default class PlatformerMode extends BaseMode {
       if (!animated) fighter.setTint(0xe38cff);
       this.bossTuning=bossProfile('platformer',scene.gameConfig.difficulty);
     }
+    fitGeminiActor(fighter);
     fighter.health=this.bossTuning.health;fighter.setGravityY(this.gravity).setCollideWorldBounds(true);
     const solids=this.platforms.getChildren().map(b=>b.body);const support=scene.floor.body;
     let lane;
@@ -580,6 +582,7 @@ export default class PlatformerMode extends BaseMode {
         if (enemy.body.velocity.x > 0 && eX > p.rightEdge - 10) {
           enemy.setVelocityX(-50);
         } else if (enemy.body.velocity.x < 0 && eX < p.leftEdge + 10) {
+          fitGeminiActor(enemy);
           enemy.setVelocityX(50);
         }
       }
