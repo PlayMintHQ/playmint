@@ -28,6 +28,14 @@ async function qualify(){
   const source={...storage,get:key=>key===activeKey?Promise.resolve(old):storage.get(key)};
   const settings=providerSettings(env),callSettings=betaCallSettings(settings);
   const upstream=providerBackend(env,callSettings,{meteredLite:process.argv.includes('--metered-lite')});
+  if(process.argv.includes('--review-only')){
+    assert.ok(upstream.measuredCeiling);
+    const quote=upstream.measuredCeiling;
+    upstream.measuredCeiling=(operation,...args)=>{
+      assert.equal(operation,'review','This retry can only review an existing Gemini image.');
+      return quote(operation,...args);
+    };
+  }
   const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:upstream});
   const plan=await broker({action:'plan',run,...context},guest);
   assert.equal(plan.calls.length,0);
