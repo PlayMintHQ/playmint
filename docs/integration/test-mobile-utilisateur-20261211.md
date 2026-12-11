@@ -22,8 +22,10 @@ Cette preuve concerne la jouabilité d'une démonstration existante sur le tél�
 
 Aucun blocage certain n'est visible sur cette séquence. La transition du niveau 1 au niveau 2 fonctionne ; l'état bref « Complete » ne doit pas être enregistré comme un blocage de progression. L'enregistrement ne montre pas la fin de la campagne entière.
 
-## Prochaine vérification utilisateur utile
+## Confirmation complémentaire de l'utilisateur
 
-Dans la même démo, ouvrir **Quick Edit**, saisir « Points de vie du joueur : cinq, garde les personnages et le décor. », puis **Apply**. Vérifier la capacité de cinq vies et les graphismes inchangés. Actualiser ensuite l'onglet actuel, qui conserve l'adresse de la partie modifiée, pour vérifier la réouverture avec le même réglage. Rouvrir le lien initial ne testerait pas cette conservation.
+Le 11 décembre, l'utilisateur confirme avoir déjà effectué avec succès la suite demandée : retouche à cinq vies et rechargement de la partie. Ces deux contrôles sont donc enregistrés comme **réussis sur déclaration de l'utilisateur**, distincte des observations de la vidéo. Il n'est pas nécessaire de lui demander de les répéter.
 
-Les déplacements et le passage au niveau 2 n'ont pas besoin d'être répétés pour terminer ce retour utilisateur. Une mort et Restart pourront être vérifiés séparément ; aucune nouvelle génération n'est nécessaire pour ces contrôles.
+Son retour suivant signale des collectibles étranges dont l'apparence ne correspond pas à l'objet ou à son effet. La lecture du code et l'inspection de la démo confirment que les deux chemins de bonus Gemini utilisent tous la même texture `dyn_collectible` pour des effets différents. Ce raccord visuel devient la correction ciblée suivante.
+
+La mort et Restart ne sont pas démontrés dans cet extrait. Ils restent un contrôle distinct ; les déplacements, le passage au niveau 2, la retouche des vies et le rechargement n'ont pas besoin d'être répétés pour cette correction visuelle.
