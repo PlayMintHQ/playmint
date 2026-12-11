@@ -1,7 +1,7 @@
 // Explicit, one-off provider qualification. Never part of npm build or test.
 import assert from 'node:assert/strict';
 import {Buffer} from 'node:buffer';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {GoogleGenAI} from '@google/genai';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
@@ -15,7 +15,7 @@ const env=process.env;
 const mode='platformer';
 const original='Forest with spiders';
 const edit='Replace only the distant background with a pixel-art panorama of violet amethyst spires and a large turquoise moon. Keep the hero, enemies, terrain and all other layers.';
-const run='2bab58ac-cbb4-4cc7-81f2-4ed47f84f604';
+const run=randomUUID();
 let phase='configuration';
 async function qualify(){
   assert.ok(betaBranch(env) && env.PM_ART_BROKER_ENABLED==='1' && env.PM_ART_PAID_APPROVED==='1');

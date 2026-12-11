@@ -17,13 +17,14 @@ export async function testImage(spec,repeat=false){
   }
   return (await sharp(pixels,{raw:{width,height,channels:4}}).png().toBuffer()).toString('base64');
 }
-export function fixture({approved=true,reject=false,repeated=false,planOverride,cap=Infinity}={}){
+export function fixture({approved=true,reject=false,repeated=false,planOverride,providerRefusal,cap=Infinity}={}){
   const rows=new Map(),holds=new Map(),leases=new Set(),log=[];
   const settings=Object.fromEntries(['gemma','flux','gemini','pixellab'].map(p=>[p,{enabled:true,reuseTerms:'TEST ONLY',maxAnimationMicrousd:30}]));
   const providers={
     ceiling:(provider,op)=>op==='image'?7:op==='animation'?30:2,
     async json(provider,instruction,image){
       log.push(provider+':'+(image?'review':'plan'));
+      if(providerRefusal===(image?'review':'plan'))throw Object.assign(Error('Prepayment declined'),{unbilledRefusal:true});
       if(image)return {value:{subject:!reject,style:true,usable:true,view:true,motion:true},cost:1,model:'fixture-vision'};
       const ctx=JSON.parse(instruction.split('\n').at(-1));
       const edit=ctx.missing.some(m=>m.role==='edit');

@@ -56,6 +56,14 @@ Le jeu reste accessible aux invités. Les tables, les réservations et le catalo
 
 Les commandes de qualification sont `npm run test:unified`, `npm run test:generative` et `npm run build`. Le test mobile simulé utilise un build local avec `PM_ART_PREVIEW=1 PM_ART_BROKER_ENABLED=1`, puis `python scripts/test-generative-guest.py --url http://127.0.0.1:4262` sur le serveur de preview local. Les doubles de fournisseurs résident exclusivement dans les scripts de test.
 
+## Premier essai réel du 11 décembre
+
+Après redéploiement, la préproduction a lu le portefeuille isolé et confirmé une configuration autorisée. Le test ciblait le remplacement du seul fond lointain d’une forêt d’Action Quest par des aiguilles d’améthyste sous une lune turquoise. Les modèles Gemini de planification et de dessin ont répondu à la vérification de disponibilité. Lors du premier appel de planification, Google a retourné HTTP 402 et indiqué que les crédits prépayés du projet étaient épuisés. Le dessin et la revue visuelle n’ont donc pas été appelés. La remise en cache d’un véritable visuel reste à vérifier.
+
+La réservation de planification de 0,410010 $ a été soldée à 0 $ sur cet essai. Les refus explicites de prépaiement sont désormais affichés au créateur et libèrent automatiquement la partie inutilisée de la réservation. Quand un dessin a déjà été produit avant le refus de la revue, sa consommation reste comptée. Les tests de transport et de registre couvrent les deux étapes.
+
+Le script ponctuel `scripts/verify-gemini-preview.mjs` utilise le courtier réel, les fournisseurs de la branche et le portefeuille cumulatif. Il ne fait pas partie du build normal. Après rétablissement du crédit Google, lancer le pilote sur un build de préproduction avec `npm run build && node scripts/verify-gemini-preview.mjs --approved-1.40-usd`. Il vérifie la provenance et le contrôle visuel du PNG puis exige que la seconde demande restitue exactement son empreinte sans nouvel appel.
+
 ## Limites à mesurer sur la bêta
 
 La prochaine qualification artistique doit observer de véritables sorties sur des prompts inédits, notamment un personnage en mouvement et un décor hors catalogue. La vérification visuelle automatisée dépend du modèle et peut se tromper. Les routes de transport ont été testées en simulation. Les identifiants, les délais, les tarifs des comptes et la qualité des modèles en service restent à vérifier avant d’ouvrir les dépenses.

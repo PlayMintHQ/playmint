@@ -36,5 +36,9 @@ try{
   assert.equal(clip.spec.frames.runFrameCount,8);
   await assert.rejects(optimizeArt(clip.value,clip.spec),/repeated/);
   assert.equal(responses.length,5);
+  globalThis.fetch=async()=>Response.json({error:{code:402,message:'Your prepayment credits are depleted.'}},{status:402});
+  await assert.rejects(providers.json('gemini','Plan one scene'),error=>error.status===402 && error.unbilledRefusal===true);
+  globalThis.fetch=async()=>Response.json({error:{code:500,message:'Internal server error.'}},{status:500});
+  await assert.rejects(providers.json('gemini','Plan one scene'),error=>!error.unbilledRefusal);
   console.log('PASS simulated HTTP: Gemini SDK image/vision, PixelLab skeleton, animation submission, polling and rejection of ten identical frames.');
 }finally{globalThis.fetch=original;}

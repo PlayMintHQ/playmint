@@ -62,6 +62,13 @@ assert.equal(partial.background_far,null);assert.equal(partial.player,'cyborg-sc
 assert.equal(acceptsLibraryArt('background_far',{hash:'ok',width:16,height:16},null,mode),false);
 const p=request(),dry=fixture({approved:false});
 await assert.rejects(dry.broker(p,guest),/budget/);assert.deepEqual(dry.log,[]);
+const deniedPlan=fixture({providerRefusal:'plan'});
+await assert.rejects(deniedPlan.broker(p,guest),/Prepayment declined/);
+assert.deepEqual([...deniedPlan.holds.values()],[0]);
+const deniedReview=fixture({providerRefusal:'review'});
+const planned=await deniedReview.broker(p,guest);
+await assert.rejects(deniedReview.broker(render(p,planned),guest),/Prepayment declined/);
+assert.deepEqual([...deniedReview.holds.values()],[1,3]); // Completed plan and image only.
 const f=fixture(),plan=await f.broker(p,guest),reply=await f.broker(render(p,plan),guest);
 assert.equal(reply.source,'generated');assert.equal(reply.asset.width,768);
 assert.deepEqual(f.log,['gemma:plan','flux:image','gemini:review']);

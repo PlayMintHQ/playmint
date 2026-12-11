@@ -50,7 +50,15 @@ export function providerBackend(env,settings) {
   };
   const ai=()=>new GoogleGenAI({apiKey:env.GEMINI_API_KEY,httpOptions:{timeout:60000,retryOptions:{attempts:1}}});
   const gemini=async (model,parts,config,image)=>{
-    const response=await ai().models.generateContent({model,contents:[{parts}],config});
+    let response;
+    try{
+      response=await ai().models.generateContent({model,contents:[{parts}],config});
+    }catch(error){
+      if(error.status===402 && /prepayment credits are depleted/i.test(error.message)){
+        throw Object.assign(Error('New artwork is temporarily unavailable because the preview’s Gemini credits are depleted. Your description is kept.'),{status:402,unbilledRefusal:true});
+      }
+      throw error;
+    }
     return {response,cost:geminiBudgetSettlement(response,model,image).p_estimate};
   };
   return {

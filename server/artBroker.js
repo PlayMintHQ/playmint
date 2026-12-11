@@ -74,10 +74,17 @@ export function createArtBroker({secret,settings,storage,providers,now=Date.now}
       calls.push({provider:s.provider,model:result.model,operation:s.operation,estimateMicrousd:measured?result.cost:null,ceilingMicrousd:s.ceiling});
       return result.value;
     };
-    // A lost response or failed QA keeps the full hold, including if settlement is unavailable.
-    const value=await invoke(record);
-    const accounted=calls.reduce((n,c)=>n+(c.estimateMicrousd??c.ceilingMicrousd),0);
-    if(calls.length===steps.length)await storage.settle(id,accounted).catch(()=>{});
+    const settlement=()=>storage.settle(id,calls.reduce((sum,c)=>sum+(c.estimateMicrousd??c.ceilingMicrousd),0)).catch(()=>{});
+    let value;
+    try{
+      value=await invoke(record);
+    }catch(error){
+      // A confirmed refusal before inference leaves only earlier completed calls to settle.
+      // An ambiguous provider response still retains its full reservation.
+      if(error.unbilledRefusal)await settlement();
+      throw error;
+    }
+    if(calls.length===steps.length)await settlement();
     return {value,calls};
   }
   function step(provider,operation,spec){return {provider,operation,ceiling:providers.ceiling(provider,operation,spec)};}
