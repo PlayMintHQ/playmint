@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-11",
+  "timezone": "Europe/Paris",
+  "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
+  "deployment": {
+    "id": "dpl_D36eDiJQuGiecbzc7qgMa61haRUa",
+    "url": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+    "state": "READY",
+    "target": "staging"
+  },
+  "httpChecks": {
+    "references": {
+      "status": 200,
+      "state": "coming-soon"
+    },
+    "art": {
+      "status": 200,
+      "state": "awaiting-budget",
+      "exactCache": true
+    },
+    "dashboard": {
+      "status": 200,
+      "commitMatches": true
+    }
+  },
+  "cachedDemo": {
+    "assets": 9,
+    "providerCalls": 0,
+    "source": "Vercel build logs: WORLD REPLAY 9 fresh guest, exact cache, zero provider calls"
+  },
+  "realSemanticCheck": {
+    "run": "6ecfa081-25b8-4d99-8116-bc5b17fcd541",
+    "status": 200,
+    "elapsedMs": 6162,
+    "prompt": "Un samouraï dans une ville moderne. Le joueur dispose de sept vies, avec trois niveaux et sans boss.",
+    "mode": "platformer",
+    "response": {
+      "interpretation": {
+        "requests": [
+          {
+            "kind": "playerHearts",
+            "value": "7",
+            "evidence": "sept vies"
+          },
+          {
+            "kind": "levels",
+            "value": "3",
+            "evidence": "trois niveaux"
+          },
+          {
+            "kind": "boss",
+            "value": "false",
+            "evidence": "sans boss"
+          }
+        ]
+      },
+      "calls": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.1-flash-lite",
+          "operation": "gameplay",
+          "estimateMicrousd": 223,
+          "ceilingMicrousd": 29287
+        }
+      ]
+    }
+  },
+  "appliedSemanticPlan": {
+    "playerHearts": 7,
+    "levelCount": 3,
+    "bossEnabled": false,
+    "unsupported": []
+  },
+  "simulatedReferenceServerTests": {
+    "passed": 20,
+    "total": 20,
+    "realProviderCalls": 0
+  },
+  "localMobileReferences": {
+    "passed": true,
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "scope": "Real creation/Quick Edit components; local auth, reference analysis and generation boundary mocks",
+    "checks": [
+      "coming-soon no purchase promise",
+      "Free locked",
+      "Founder file picker by touch",
+      "image preview and roles",
+      "upload only on submit",
+      "server error retained",
+      "uncertainty blocks generation",
+      "creation transport",
+      "Quick Edit transport",
+      "invalid types/text length",
+      "removal",
+      "zero external/provider calls"
+    ],
+    "analysisRequests": 4,
+    "errors": [],
+    "forbidden": []
+  },
+  "limits": [
+    "No real attachment analysis or new image generation is qualified by this check.",
+    "The end-to-end account/save/share journey has not been rerun on this application commit.",
+    "The Gemini receipt is an estimated cost from reported usage, not a reconciled provider invoice."
+  ],
+  "deployedMobileSmoke": {
+    "deployment": "59eab6e",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "usesEnvironmentProxy": true,
+    "acceptsProxyCertificate": true,
+    "blockedArtPosts": 0,
+    "blockedReferencePosts": 0,
+    "otherWrites": [],
+    "jsErrors": [],
+    "httpErrors": [],
+    "comingSoonNoticeVisible": true,
+    "quickStartVisible": true,
+    "quickStartEnabled": true,
+    "quickStartStyle": {
+      "display": "block",
+      "width": 343.21875,
+      "height": 44
+    },
+    "quickStartTapped": true,
+    "scene": {
+      "mode": "platformer",
+      "style": "cinematic",
+      "prompt": "Samurai in modern city with monsters",
+      "policy": "gemini-exact-v1",
+      "slots": [
+        "background_far",
+        "projectile",
+        "player",
+        "enemy",
+        "floor",
+        "obstacle",
+        "collectible",
+        "platform",
+        "exit_exit"
+      ],
+      "playerTexture": "dyn_player",
+      "position": {
+        "x": 150,
+        "y": 1001.6888888888889
+      },
+      "renderer": 2
+    },
+    "attachmentLabelBeforeStatus": "Joindre une référence — Vérification…",
+    "attachmentLabelObservedInCapture": "Joindre une référence — Bientôt disponible",
+    "quickStartUsableAfterScroll": true,
+    "cssFixRequired": false,
+    "verifiedAt": "2026-12-11T14:00:41.633Z",
+    "scope": "Initial cached scene only, no playthrough; all browser POST/PUT/PATCH/DELETE requests blocked before navigation.",
+    "captures": [
+      "create-mobile.png",
+      "first-scene-mobile.png"
+    ],
+    "visualObservation": "Creation shows the coming-soon paperclip and no purchase promise. First scene shows the city, player and enemy, touch controls, Level 1/3 and 3/3 health."
+  }
+}

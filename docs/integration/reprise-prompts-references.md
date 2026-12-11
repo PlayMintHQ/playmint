@@ -78,3 +78,17 @@ PM_ART_PREVIEW=1 PM_ART_BROKER_ENABLED=1 npm run build
 4. Conserver les conditions d'ouverture de la bêta : génération inédite jouable, parcours invité → sauvegarde → réouverture → partage vérifié sur la version déployée. Le succès de la compilation ne suffit pas à lui seul.
 
 Les recommandations du brief restent centrées sur les retouches ciblées, la clarté des coûts, la cohérence du jeu et Create → Play → Share. Elles ne justifient pas de redessiner chaque exemple ou de relancer toutes les générations après chaque changement.
+
+## Contrôle du déploiement livré
+
+Version applicative contrôlée : `59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7`, sur la prévisualisation `playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app`.
+
+- Déploiement Vercel prêt. Les neuf images de la démonstration ont été préparées et relues depuis le cache, sans génération ni revue IA supplémentaire.
+- `GET /api/references` renvoie HTTP 200 et `coming-soon`. `GET /api/art?status=1` renvoie HTTP 200 et `awaiting-budget`, avec relecture exacte du cache disponible.
+- Le tableau de suivi est servi en HTTP 200 et affiche le même commit.
+- Un navigateur Chromium mobile 390 × 800 a ouvert le déploiement réel. Le trombone affiche bien « Bientôt disponible ». Le bouton Quick Start est visible et utilisable au toucher ; il ouvre la scène samouraï cinématique Action Quest avec les neuf éléments Gemini attendus, sans POST d'analyse ou de génération, sans écriture de compte et sans erreur JavaScript ou HTTP. Le jeu affichait le premier des trois niveaux, cinq ennemis et trois cœurs. Cette relecture ne remplace pas un essai sur téléphone physique ni une victoire complète.
+- Un appel réel `POST /api/art`, action `gameplay`, a analysé : « Un samouraï dans une ville moderne. Le joueur dispose de sept vies, avec trois niveaux et sans boss. » La réponse Gemini a correctement identifié les trois contraintes. Leur application par le directeur local donne sept vies, trois niveaux et `bossEnabled: false`, sans contrainte déclarée manquante.
+- Ce seul appel réel d'analyse a renvoyé un reçu de **223 microdollars estimés (0,000223 USD)** pour une réservation maximale de 29 287 microdollars. Il ne s'agit pas d'une facture Google rapprochée. Aucun plafond n'a été augmenté.
+- Ce contrôle confirme l'interprétation réelle et l'application du plan ; il ne valide pas une nouvelle création artistique complète ni l'analyse réelle de pièces jointes. Ces derniers jalons restent ceux décrits plus haut.
+
+Les détails reproductibles des résultats sont consignés dans `reprise-20261211-verification.json`. Ce complément de preuve concerne le commit applicatif cité ; il ne nécessite pas un nouveau déploiement du code.
