@@ -1,0 +1,598 @@
+{
+  "date": "2026-12-11",
+  "applicationCommit": "59eab6ee21fe43b3d47cefb1ce55d92b3f7629e7",
+  "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+  "scope": "Three actual Gemini creation attempts through the deployed mobile UI; no forced fresh generation or simulated responses.",
+  "viewport": {
+    "width": 390,
+    "height": 800
+  },
+  "budget": {
+    "approvedBeforeMicrousd": 3000000,
+    "approvedAfterMicrousd": 5000000,
+    "settledBeforeMicrousd": 1541950,
+    "unsettledBeforeMicrousd": 1411944,
+    "availableBeforeMicrousd": 2046106,
+    "estimatedTestMicrousd": 157547,
+    "availableAfterBaselineMicrousd": 1888559,
+    "newUnsettledMicrousd": 0
+  },
+  "excludedHarnessFailure": {
+    "status": 403,
+    "reason": "Default Chromium --disable-web-security suppressed the native Origin header. Removed from harness; no app guard changed.",
+    "providerCalls": 0
+  },
+  "cases": [
+    {
+      "name": "effective",
+      "prompt": "Une exploratrice en combinaison orange traverse une station lunaire abandonnée. De petits robots hostiles défendent les couloirs. Le joueur dispose de cinq vies. Trois niveaux, sans boss.",
+      "mode": "platformer",
+      "style": "cinematic",
+      "startedAt": "2026-12-11T14:47:43.432Z",
+      "finishedAt": "2026-12-11T14:48:19.991Z",
+      "outcome": "blocked",
+      "promptRetained": true,
+      "requests": [
+        {
+          "sequence": 2,
+          "at": "2026-12-11T14:47:43.546Z",
+          "action": "gameplay",
+          "run": "18426193-66cf-4b9d-afee-34c24e1b771a",
+          "mode": "platformer",
+          "prompt": "Une exploratrice en combinaison orange traverse une station lunaire abandonnée. De petits robots hostiles défendent les couloirs. Le joueur dispose de cinq vies. Trois niveaux, sans boss.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T14:47:46.893Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "gameplay",
+              "estimateMicrousd": 139,
+              "ceilingMicrousd": 29287
+            }
+          ],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "playerHearts",
+                "value": "5",
+                "evidence": "dispose de cinq vies"
+              },
+              {
+                "kind": "levels",
+                "value": "3",
+                "evidence": "Trois niveaux"
+              },
+              {
+                "kind": "boss",
+                "value": "false",
+                "evidence": "sans boss"
+              }
+            ],
+            "recoveredFrom": "staging semantic cache; no new model call"
+          }
+        },
+        {
+          "sequence": 3,
+          "at": "2026-12-11T14:47:47.016Z",
+          "action": "plan",
+          "run": "1c7e96d3-79de-47f0-9ee7-bb0cee326d3c",
+          "mode": "platformer",
+          "artFamily": "cinematic",
+          "prompt": "Une exploratrice en combinaison orange traverse une station lunaire abandonnée. De petits robots hostiles défendent les couloirs. Le joueur dispose de cinq vies. Trois niveaux, sans boss.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "floor",
+            "obstacle",
+            "collectible",
+            "platform",
+            "exit_exit"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T14:47:52.288Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "plan",
+              "estimateMicrousd": 1096,
+              "ceilingMicrousd": 410010
+            }
+          ]
+        },
+        {
+          "sequence": 4,
+          "at": "2026-12-11T14:47:52.287Z",
+          "action": "render",
+          "run": "1c7e96d3-79de-47f0-9ee7-bb0cee326d3c",
+          "slot": "background_far",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T14:48:08.185Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 92192,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 411,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 768,
+            "height": 432,
+            "hash": "889b678d93ca321c887d112d0232bb38186667cb05766fadcba06b4f9d925236",
+            "artFamily": "cinematic",
+            "origin": "generated",
+            "role": "background_far",
+            "subject": "Panoramic view of a desolate lunar crater under a star-filled void, seen through cracked, reinforced reinforced glass portals.",
+            "style": "Palette of slate greys, oxidized copper, and high-contrast electric orange accents. Lighting is cold and flickering, sourced from overhead recessed fluorescent strips casting sharp, elongated shadows that emphasize the mechanical geometry of the environment.",
+            "world": "A decaying, industrial lunar research station featuring pressurized corridors, exposed cabling, and panoramic views of a cratered lunar landscape.",
+            "view": "side",
+            "mode": "platformer",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 5,
+          "at": "2026-12-11T14:48:08.225Z",
+          "action": "render",
+          "run": "1c7e96d3-79de-47f0-9ee7-bb0cee326d3c",
+          "slot": "projectile",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T14:48:18.936Z",
+          "pending": false,
+          "calls": [],
+          "error": "Artwork did not pass the visual review (style)."
+        }
+      ],
+      "pageErrors": [],
+      "ledger": [
+        {
+          "run_id": "18426193-66cf-4b9d-afee-34c24e1b771a",
+          "attempts": 1,
+          "charged_micro": "139",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 14:47:44.758509+00",
+          "last_started": "2026-12-11 14:47:44.758509+00"
+        },
+        {
+          "run_id": "1c7e96d3-79de-47f0-9ee7-bb0cee326d3c",
+          "attempts": 5,
+          "charged_micro": "155274",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 14:47:48.288136+00",
+          "last_started": "2026-12-11 14:48:16.555533+00"
+        }
+      ],
+      "estimatedMicrousd": 155413,
+      "unsettledMicrousd": 0
+    },
+    {
+      "name": "runner",
+      "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+      "mode": "runner",
+      "style": "illustrated",
+      "startedAt": "2026-12-11T14:50:54.865Z",
+      "finishedAt": "2026-12-11T14:51:03.345Z",
+      "outcome": "blocked",
+      "promptRetained": true,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T14:50:54.995Z",
+          "action": "gameplay",
+          "run": "60b7a00b-09bc-462d-9d10-8199de722d66",
+          "mode": "runner",
+          "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T14:50:58.675Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "gameplay",
+              "estimateMicrousd": 322,
+              "ceilingMicrousd": 29287
+            }
+          ],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "finiteRunner",
+                "value": "true",
+                "evidence": "runner terminable en deux niveaux"
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "terminable en deux niveaux"
+              },
+              {
+                "kind": "playerSpeed",
+                "value": "300",
+                "evidence": "vitesse du joueur de 300"
+              },
+              {
+                "kind": "obstacleDelay",
+                "value": "1400",
+                "evidence": "délai des obstacles de 1400"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T14:50:58.748Z",
+          "action": "plan",
+          "run": "c0ca417a-1aca-43aa-adf0-3b851be3600e",
+          "mode": "runner",
+          "artFamily": "illustrated",
+          "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "floor",
+            "obstacle",
+            "collectible",
+            "exit_exit"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T14:51:02.710Z",
+          "pending": false,
+          "calls": [],
+          "error": "This request includes a change outside the current game engine."
+        }
+      ],
+      "pageErrors": [],
+      "ledger": [
+        {
+          "run_id": "60b7a00b-09bc-462d-9d10-8199de722d66",
+          "attempts": 1,
+          "charged_micro": "322",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 14:50:56.228451+00",
+          "last_started": "2026-12-11 14:50:56.228451+00"
+        },
+        {
+          "run_id": "c0ca417a-1aca-43aa-adf0-3b851be3600e",
+          "attempts": 1,
+          "charged_micro": "783",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 14:50:59.918247+00",
+          "last_started": "2026-12-11 14:50:59.918247+00"
+        }
+      ],
+      "estimatedMicrousd": 1105,
+      "unsettledMicrousd": 0
+    },
+    {
+      "name": "shooter",
+      "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+      "mode": "shooter",
+      "style": "pixel",
+      "startedAt": "2026-12-11T14:53:04.523Z",
+      "finishedAt": "2026-12-11T14:53:11.900Z",
+      "outcome": "blocked",
+      "promptRetained": true,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T14:53:04.657Z",
+          "action": "gameplay",
+          "run": "1478a847-7570-4667-b34f-52c7a6108713",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T14:53:07.672Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "gameplay",
+              "estimateMicrousd": 241,
+              "ceilingMicrousd": 29287
+            }
+          ],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "playerHearts",
+                "value": "4",
+                "evidence": "Le joueur possède quatre points de vie."
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "Deux niveaux"
+              },
+              {
+                "kind": "boss",
+                "value": "false",
+                "evidence": "sans boss."
+              },
+              {
+                "kind": "waveCount",
+                "value": "3",
+                "evidence": "Nombre de vagues : trois."
+              },
+              {
+                "kind": "enemiesPerWave",
+                "value": "4",
+                "evidence": "Quatre ennemis par vague."
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T14:53:07.748Z",
+          "action": "plan",
+          "run": "931c107b-3828-4a58-8a73-393c0e93ae53",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "heavy",
+            "cover",
+            "collectible"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T14:53:11.273Z",
+          "pending": false,
+          "calls": [],
+          "error": "The proposed artwork does not cover the whole request."
+        }
+      ],
+      "pageErrors": [],
+      "ledger": [
+        {
+          "run_id": "1478a847-7570-4667-b34f-52c7a6108713",
+          "attempts": 1,
+          "charged_micro": "241",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 14:53:05.827961+00",
+          "last_started": "2026-12-11 14:53:05.827961+00"
+        },
+        {
+          "run_id": "931c107b-3828-4a58-8a73-393c0e93ae53",
+          "attempts": 1,
+          "charged_micro": "788",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 14:53:08.843701+00",
+          "last_started": "2026-12-11 14:53:08.843701+00"
+        }
+      ],
+      "estimatedMicrousd": 1029,
+      "unsettledMicrousd": 0
+    }
+  ],
+  "cachedEditCheck": {
+    "deployment": "https://playmint-1dydc434u-floriandjondo-7216s-projects.vercel.app",
+    "commit": "59eab6e",
+    "prompt": "Samurai in modern city with monsters",
+    "mode": "platformer",
+    "style": "cinematic",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "generateClicks": 0,
+    "requests": [],
+    "pageErrors": [],
+    "outcome": "success",
+    "blockedArtPosts": [],
+    "quickStartClicks": 1,
+    "startedAt": "2026-12-11T14:56:54.226Z",
+    "quickEdit": {
+      "prompt": "Points de vie du joueur : cinq, garde les personnages et le décor.",
+      "expected": {
+        "key": "playerHearts",
+        "value": 5
+      },
+      "afterGameplay": {
+        "runSpeed": 400,
+        "obstacleDelay": 1200,
+        "playerHearts": 5,
+        "bossEnabled": false,
+        "shooterWaveCount": 6,
+        "shooterEnemiesPerWave": 5
+      },
+      "afterHealth": {
+        "hearts": 5,
+        "max": 5,
+        "invulnerableUntil": 0,
+        "shield": false
+      },
+      "afterActiveMode": {
+        "moveSpeed": 420
+      },
+      "artPostCount": 0,
+      "hashesUnchanged": true,
+      "beforeHashes": {
+        "background_far": "27cb94bfcf4986149b994721482920a77fec0cde8654b0ee49d75ef106b7544d",
+        "projectile": "b72942c9c6bf3cf0e59e0da7787094d84a3acf65d475b46ee30bf72b16456b1d",
+        "player": "c13d3838b5e54524cdfcdea52ada9d789ebc65a3c7eb3e6b3b57adc760b2bfd9",
+        "enemy": "78d304bc7491d7c8f90f46d9807a9a54590d1a13df6c9eff3eacadc618ef4c64",
+        "floor": "3daa3096a5dc478198b6bd69b240fcc8f64964475203e6ab27a88770ca99fa02",
+        "obstacle": "cfd0adadfa30186059ce51bdf064765b8d5c7efea7ef1398e8d98bc8ad3c4e13",
+        "collectible": "a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4",
+        "platform": "91848bf60a26e83b4bce0c090781437d6cc570809f14ad618af94450d7740dcc",
+        "exit_exit": "d9df03bf19111607fdc43acad07b5b939696fc49a7df95d807c3a3d0daea4e06"
+      },
+      "afterHashes": {
+        "background_far": "27cb94bfcf4986149b994721482920a77fec0cde8654b0ee49d75ef106b7544d",
+        "projectile": "b72942c9c6bf3cf0e59e0da7787094d84a3acf65d475b46ee30bf72b16456b1d",
+        "player": "c13d3838b5e54524cdfcdea52ada9d789ebc65a3c7eb3e6b3b57adc760b2bfd9",
+        "enemy": "78d304bc7491d7c8f90f46d9807a9a54590d1a13df6c9eff3eacadc618ef4c64",
+        "floor": "3daa3096a5dc478198b6bd69b240fcc8f64964475203e6ab27a88770ca99fa02",
+        "obstacle": "cfd0adadfa30186059ce51bdf064765b8d5c7efea7ef1398e8d98bc8ad3c4e13",
+        "collectible": "a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4",
+        "platform": "91848bf60a26e83b4bce0c090781437d6cc570809f14ad618af94450d7740dcc",
+        "exit_exit": "d9df03bf19111607fdc43acad07b5b939696fc49a7df95d807c3a3d0daea4e06"
+      }
+    },
+    "outOfRange": {
+      "prompt": "Points de vie du joueur : onze, garde les personnages et le décor.",
+      "alert": "points de vie du joueur supports whole numbers from 1–10.",
+      "health": {
+        "hearts": 4,
+        "max": 5,
+        "invulnerableUntil": 38572.7,
+        "shield": false
+      },
+      "configGameplay": {
+        "runSpeed": 400,
+        "obstacleDelay": 1200,
+        "playerHearts": 5,
+        "bossEnabled": false,
+        "shooterWaveCount": 6,
+        "shooterEnemiesPerWave": 5
+      },
+      "valueUnchanged": true,
+      "hashesUnchanged": true,
+      "artPostCount": 0
+    },
+    "finishedAt": "2026-12-11T14:57:00.572Z",
+    "testCategory": "Free cached demo + local text edits, excluded from new AI-creation sample",
+    "totalCostMicroUsd": 0,
+    "screenshotTimingNote": "The immediate runtime read after the edit reports 5/5 health. A normal combat hit lands between that read and the screenshot, which shows 4/5. The rejected eleven-heart edit leaves configured/max health at 5 and all nine asset hashes identical; current hearts are not used as an invariant across active combat.",
+    "firstScene": {
+      "booted": true,
+      "mode": "platformer",
+      "playerHearts": 3,
+      "progress": {
+        "stage": 1,
+        "levels": 3,
+        "bossEnabled": false,
+        "maxHearts": 3,
+        "hearts": 3
+      },
+      "health": {
+        "hearts": 3,
+        "max": 3,
+        "invulnerableUntil": 0,
+        "shield": false
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ Progression is built in four layers. The shared scene owns health, score, result
 
 ## Create and replay
 
-Create offers Endless or Finite Runner and a choice of one to three levels for finite campaigns. Combat campaigns have a final boss even when set to one level. Shooter Arena partitions the configured total waves across the chosen stages and uses fewer stages when necessary to give each stage a wave. It keeps the configured base enemy count and existing per-wave increase.
+Create offers Endless or Finite Runner and a choice of one to three levels for finite campaigns. Combat campaigns have a final boss even when set to one level. Shooter Arena partitions the configured total waves across the chosen stages and uses fewer stages when necessary to give each stage a wave. Each wave now uses exactly the configured enemy count, matching the prompt and the Enemies Per Wave control. This removes the historical extra enemy on each successive wave; enemy speed, firing cadence and starting hearts are unchanged.
 
 The numeric difficulty slider is unchanged. Values 1–3 are Easy with five hearts, 4–6 are Normal with three, 7–8 are Hard with two and 9–10 are Ultra Hard with one. New combat games default to 5 unless explicitly set. Difficulty and movement settings are resolved after artwork restoration, so custom prompts, Quick Start and cache hits use the same settings. Changes to the in-game difficulty apply to starting hearts on the next retry. The current run keeps its remaining health.
 

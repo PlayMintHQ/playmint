@@ -4,22 +4,24 @@
 const object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const text=description=>({type:'string',description});
 
-export function artPlanSchema(context){
+export function artPlanSchema(context,{geminiOnly=false}={}){
   const count=context.missing.length,slots=Object.keys(context.slots);
+  const requiredAssets=geminiOnly?slots.filter(slot=>context.slots[slot]===null).length:0;
+  const wholeNewBrief=geminiOnly && requiredAssets===slots.length && count===1 && context.missing[0].role==='art-direction';
   const slot={type:'string',enum:slots};
-  const addresses={type:'array',maxItems:count,items:{type:'integer',minimum:0,...(count?{maximum:count-1}:{})},
-    description:'Zero-based indices of missing requests this entry resolves. Use [] when none.'};
+  const addresses={type:'array',...(wholeNewBrief?{minItems:1}:{}),maxItems:count,items:{type:'integer',minimum:0,...(count?{maximum:count-1}:{})},
+    description:wholeNewBrief?'Use [0]: every component fulfills the single new art-direction brief.':'Zero-based indices of missing requests this entry resolves. Use [] when none.'};
   return object({
     world:text('A concise nonempty setting name, at most 160 characters. Plain string, not an object.'),
     style:text('One concise shared palette, light and silhouette direction, at most 360 characters. Plain string, not an object.'),
-    unsupported:{type:'array',maxItems:30,items:text('An unsupported user request, quoted faithfully.'),description:'Use [] when every request is supported.'},
-    reuse:{type:'array',maxItems:slots.length,items:object({
+    unsupported:{type:'array',maxItems:30,items:text('An explicit request that cannot be met by the supplied engine capabilities or artwork component contract, quoted faithfully.'),description:'Use [] when every request is supported. Gameplay settings with valid values in engineGameplayCapabilities are handled by the engine, not by drawing new mechanics.'},
+    reuse:{type:'array',maxItems:geminiOnly?0:slots.length,items:object({
       slot,id:text('An exact compatible ID from the supplied catalog or reviewedAssets, at most 120 characters.'),addresses
     })},
-    assets:{type:'array',maxItems:slots.length,items:object({
+    assets:{type:'array',...(requiredAssets?{minItems:requiredAssets}:{}),maxItems:slots.length,items:object({
       slot,subject:text('A concrete standalone design brief for this component, nonempty and at most 500 characters.'),
       body:{type:'string',enum:['biped','other']},addresses
-    }),description:'Only components requiring new artwork. Use [] if catalog reuse resolves everything.'}
+    }),description:geminiOnly?'Include every null slot exactly once. For an edit, include only components requiring new artwork.':'Only components requiring new artwork. Use [] if catalog reuse resolves everything.'}
   });
 }
 

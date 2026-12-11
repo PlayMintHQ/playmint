@@ -53,7 +53,8 @@ export default async function handler(req,res) {
     const status=[400,401,402,403,409,413,422,503,504].includes(error.status)?error.status:502;
     const showReason=error.referenceError || (status===402 && error.unbilledRefusal) || [403,409,422].includes(status);
     return res.status(status).json({error:showReason?error.message:'Artwork generation could not complete. Your description is kept.',
-      ...(['art_reservation_denied','art_cache_miss'].includes(error.code)?{code:error.code}:{})});
+      ...(['art_reservation_denied','art_cache_miss','art_plan_unsupported','art_plan_incomplete'].includes(error.code)?{code:error.code}:{}),
+      ...(['art_plan_unsupported','art_plan_incomplete'].includes(error.code) && error.artPlanDiagnostic?{diagnostic:error.artPlanDiagnostic}:{})});
   }
 }
 

@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:gameplay": "node scripts/test-game-director.mjs && node scripts/test-visual-profiles.mjs && node scripts/test-contextual-audio.mjs && node scripts/test-motion-contract.mjs && node scripts/test-level-finish.mjs && node scripts/test-campaign-restore.mjs && node scripts/test-actor-motion.mjs && node scripts/test-boss-motion.mjs",
+    "test:gameplay": "node scripts/test-game-director.mjs && node scripts/test-visual-profiles.mjs && node scripts/test-contextual-audio.mjs && node scripts/test-motion-contract.mjs && node scripts/test-level-finish.mjs && node scripts/test-campaign-restore.mjs && node scripts/test-shooter-waves.mjs && node scripts/test-actor-motion.mjs && node scripts/test-boss-motion.mjs",
     "prebuild": "npm run test:gameplay && npm run test:prompt && npm run test:references",
     "test:prompt": "node scripts/test-prompt-contract.mjs && node scripts/test-gameplay-intent-server.mjs && node scripts/test-gameplay-intent-client.mjs",
     "test:references": "node scripts/test-prompt-references.mjs && node scripts/test-reference-privacy.mjs",

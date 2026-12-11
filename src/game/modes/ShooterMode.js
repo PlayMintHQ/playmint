@@ -508,7 +508,7 @@ export default class ShooterMode extends BaseMode {
   // camera's current framing, clamped inside the world bounds.
   spawnWave() {
     const { scene } = this;
-    const count = this.enemiesPerWave + this.currentWave;
+    const count = this.enemiesPerWave;
     const centerX = this.worldWidth / 2;
     const centerY = this.worldHeight / 2;
     const radius = Math.min(this.worldWidth, this.worldHeight) / 2 - 40;

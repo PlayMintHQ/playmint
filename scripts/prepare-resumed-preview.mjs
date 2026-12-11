@@ -14,11 +14,11 @@ assert.match(sha,/^[a-f0-9]{40}$/,'A deployed commit SHA is required.');
 const root=fileURLToPath(new URL('../',import.meta.url));
 await access(new URL('../dist/index.html',import.meta.url));
 
-// The historical command still requires its original authorization argument.
+// The explicit authorization must match the current 5 USD staging wallet.
 // --without-boss forces cacheOnly and providers:{} inside that command, so no
 // provider can generate or review an image if an existing component is missing.
 execFileSync(process.execPath,[
-  'scripts/qualify-guest-world.mjs','--approved-3-usd',
+  'scripts/qualify-guest-world.mjs','--approved-5-usd',
   '09107acea9f3e5f7aba6483c2cc05c77a01a565414752cdf9b198ccc64ea50a1',
   'platformer','cinematic','Samurai in modern city with monsters','--without-boss'
 ],{cwd:root,env,stdio:'inherit'});
