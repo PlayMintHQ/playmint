@@ -1,10 +1,11 @@
+import QuestEnemyCombat from './QuestEnemyCombat.js';
 import {BossMotion,bossMotionTexture} from '../bosses/motion.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { createLevelMarker } from './levelMarker.js';
 import { bossProfile } from '../progression.js';
 import { bossNotice,bossTuning } from '../bosses/profile.js';
 import ContextBossCombat,{compatibleBossTexture} from '../bosses/Combat.js';
-import {findSurfaceLane,placeEnemy} from './platformerPlacement.js';
+import {findSurfaceLane,placeEnemy,visibleBounds} from './platformerPlacement.js';
 import {segmentClear} from './arenaNav';
 import {combatItems} from '../loot/combatDrops.js';
 import Phaser from 'phaser';
@@ -114,6 +115,8 @@ export default class PlatformerMode extends BaseMode {
     });
 
     this.buildLevel1(height);
+    const cfg=this.scene.gameConfig;
+    this.questCombat=cfg.visualProfile==='advanced' && cfg.assetMeta?.advancedWorld ? new QuestEnemyCombat(this) : null;
 
     this.spawnEnemiesForPlatforms();
     
@@ -475,9 +478,11 @@ export default class PlatformerMode extends BaseMode {
 
     // Enemy Patrol Logic
     this.updateCampaignBoss(time,delta);
+    this.questCombat?.beginFrame();
     this.enemies.children.iterate((enemy) => {
       if (!enemy || !enemy.active || enemy===this.boss) return;
       
+      if(this.questCombat){this.questCombat.update(enemy);return;}
       const cfg=this.scene.gameConfig;
       const center=player.body.center, ec=enemy.body.center;
       const close=Math.abs(center.x-ec.x)<=74 && Math.abs(center.y-ec.y)<=58;
@@ -751,6 +756,7 @@ export default class PlatformerMode extends BaseMode {
 
   refreshEnemies() {
     if (!this.enemies||this.boss) return;
+    this.questCombat?.clearShots();
     this.enemies.clear(true, true);
     this.spawnEnemiesForPlatforms();
   }
@@ -809,6 +815,14 @@ export default class PlatformerMode extends BaseMode {
         enemy.setScale(50 / h);
         enemy.body.setSize(enemy.width, enemy.height);
         enemy.body.setOffset(0, 0);
+        if(this.questCombat){
+          enemy.setFrame(0);
+          const bounds=visibleBounds(enemy.frame);
+          const w=Math.min(bounds.right-bounds.left,enemy.width*.52);
+          const h=bounds.bottom-bounds.top;
+          enemy.body.setSize(w,h,false);
+          enemy.body.setOffset((bounds.left+bounds.right-w)/2,bounds.top);
+        }
       } else if (enemyTexture === 'fox') {
         enemy.setScale(1.5);
         const enemyAnim = theme?.enemyAnim || 'slug_walk';
@@ -841,6 +855,7 @@ export default class PlatformerMode extends BaseMode {
   }
 
   cleanup() {
+    this.questCombat?.destroy();
     if (this.resizeTimeout) {
       clearTimeout(this.resizeTimeout);
     }
