@@ -260,7 +260,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.progress=continuation?.progress||createRunProgress(this.gameConfig);
     this.campaignContinuation=continuation;
     this.stageComplete=false;this.bossVitals=null;this.stageWave=null;
-    this.contextualBoss=this.gameConfig.artPolicy===GEMINI_ART_POLICY?null:planBoss(this.gameConfig);
+    this.contextualBoss=planBoss(this.gameConfig);
     if(this.gameConfig.gameType==='platformer'&&this.progress.stage>1){const cfg=this.gameConfig;this.gameConfig={...cfg,layoutArray:generateProceduralLayout(cfg.sourcePrompt||'', 'action_quest',cfg.worldWidth||4000,cfg.difficulty||5,{walkSpeed:cfg.actionWalkSpeed,jumpHeight:cfg.actionJumpHeight,gravity:cfg.actionGravity},stageRandom(cfg.layoutSeed||cfg.sourcePrompt||'quest',this.progress.stage))};}
     // Register preloaded HTML images into Phaser's Texture Manager
     const preloaded = this.gameConfig?.preloadedImages;

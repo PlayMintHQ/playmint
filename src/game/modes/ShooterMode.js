@@ -957,6 +957,11 @@ export default class ShooterMode extends BaseMode {
   }
 
   handlePlayerEnemyCollision(player, enemy) {
+    if(enemy===this.boss?.fighter && this.boss.context?.profile.generated){
+      const combat=this.boss.context;
+      if(combat.phase==='attack' && combat.pattern==='charge'){this.scene.damagePlayer();combat.remaining=0;}
+      return;
+    }
     if (enemy._dying) return;
     this.scene.hitObstacle(player, enemy, 'hit');
   }

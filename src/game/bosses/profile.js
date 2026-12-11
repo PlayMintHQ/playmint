@@ -1,3 +1,4 @@
+import {approvedGeminiArt,GEMINI_ART_POLICY} from '../advanced/geminiArt.js';
 const readArtDirection = config => config.assetMeta?.design?.styleGuide ? {palette:config.assetMeta.design.styleGuide.colorPalette} : null;
 import { bossProfile as campaignTuning, createRunProgress, healthPreset } from '../progression.js';
 
@@ -89,10 +90,28 @@ function explicitBoss(prompt) {
   return label && { id: id ?? null, label, origin: 'explicit' };
 }
 
+function generatedBoss(config) {
+  const boss=config.assetMeta?.slots?.boss;
+  const mode=config.gameType;
+  if(!approvedGeminiArt(boss,'boss',mode,config.artFamily) || !boss.frames)return null;
+  const side=mode===quest;
+  // Old reviewed sets still use the standard clip order for their atlas.
+  const action=boss.encounter?.action || (side?'charge':'projectile');
+  const w=boss.frames.frameWidth,h=boss.frames.frameHeight;
+  const attacks=action==='projectile'?['charged-bolt']:action==='charge'?['charge','armored-strike']:['armored-strike'];
+  const name=boss.encounter?.name || boss.subject || boss.world;
+  return {gameType:mode,generated:true,verified:{id:boss.id,name,source:'gemini'},requested:{origin:'generated'},
+    attacks,category:'generated',movement:action==='projectile'?'ranged-pursuit':'melee-pursuit',
+    collision:{width:Math.round(w*.46),height:Math.round(h*.72)},
+    animation:{anchor:[Math.round(w*.28),side?-Math.round(h*.45):0]},
+    asset:{key:'dyn_boss',width:w,height:h}};
+}
+
 export function planBoss(config, { prompt = config.sourcePrompt || '' } = {}) {
   const { gameType, assetMeta } = config;
   if (typeof prompt !== 'string') prompt = '';
   if (!createRunProgress(config).bossEnabled) return null;
+  if(config.artPolicy===GEMINI_ART_POLICY)return generatedBoss(config);
   const perspective = gameType === arena ? 'topdown' : 'side';
   const tags = Array.isArray(assetMeta?.tags) ? assetMeta.tags.join(' ') : '';
   const theme = universe(tags) || universe(prompt) || themeKeys[config.themeKey] || 'unknown';
@@ -146,6 +165,7 @@ function bindBoss(config, requested, artDirection) {
 }
 
 export function resolveBoss(config) {
+  if(config.artPolicy===GEMINI_ART_POLICY)return planBoss(config);
   const saved = config.contextualBoss;
   if (saved?.version !== VERSION || saved.gameType !== config.gameType || !createRunProgress(config).bossEnabled) return null;
   const { requested, artDirection } = saved;
@@ -172,6 +192,7 @@ export function bossDescription(profile) {
 }
 
 export function bossNotice(profile, active) {
+  if(profile?.generated)return null;
   if (active) return 'Local boss artwork';
   return profile?.requested?.origin === 'explicit' && profile.requested.label
     ? 'Requested boss artwork unavailable' : null;
@@ -188,7 +209,7 @@ export function bossTuning(profile, difficulty) {
     cooldown: Math.max(base.cooldown, [2450, 2130, 1850, 1680][tier]),
     projectileSpeed: [205, 235, 260, 285][tier],
     spread: [1, 2, 3, 3][tier],
-    color: bossCatalog[profile.verified.id].color,
+    color: profile.generated?0xffbe86:bossCatalog[profile.verified.id].color,
     projectile: { width: 14, height: 14, maximumLive: 8, type: profile.category === 'monster' ? 'flame' : 'energy' },
   };
 }

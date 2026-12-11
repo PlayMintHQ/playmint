@@ -116,3 +116,9 @@ for(const mode of ['platformer','shooter']){
   await assert.rejects(lab.broker({...body,run:randomUUID(),bossEnabled:true},guest),/complete Gemini art plan/);
   assert.notEqual(openArtKey(mode,prompt,'cinematic',false),openArtKey(mode,prompt,'cinematic'));
 }
+const encounter=slots.boss.encounter;
+assert.equal(encounter.action,'strike');
+assert.equal(encounter.name,'Tide Sentinel');
+assert.deepEqual(slots.boss.frames.clips.prepare,[5]);
+assert.deepEqual(slots.boss.frames.clips.attack,[6]);
+assert.deepEqual(slots.boss.frames.clips.recover,[7]);

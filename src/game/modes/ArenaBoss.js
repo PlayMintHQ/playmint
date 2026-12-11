@@ -25,7 +25,8 @@ export default class ArenaBoss {
       const rooftop = usesRooftopArt(scene.gameConfig) && profile.requested?.origin === 'inferred';
       const key = animated || (rooftop ? 'dyn_boss' : profile.asset.key);
       const boss = mode.enemies.create(x,y,key,animated ? 0 : rooftop ? 4 : undefined);
-      if (rooftop || animated==='district-city') boss.setScale(138/boss.width);
+      if(profile.generated)boss.setScale(116/boss.width);
+      else if (rooftop || animated==='district-city') boss.setScale(138/boss.width);
       const diameter = profile.collision.width / boss.scaleX;
       const inset = (boss.width - diameter) / 2;
       boss.body.setAllowGravity(false).setCircle(diameter / 2, inset, inset);
@@ -122,7 +123,7 @@ export default class ArenaBoss {
     const { mode, fighter } = this;
     if (!fighter.active) return;
     if (this.context) {
-      this.context.update(delta, (distance) => this.navigate(distance, true));
+      this.context.update(delta, (distance,range) => this.navigate(distance, true,range));
       if (this.context.motion) this.context.motion.updateCombat(this.context,delta);
       else if (this.fighter.texture.key === 'dyn_boss') {
         this.mode.scene.playActorMotion(this.fighter,this.context.phase==='attack'?'attack':this.fighter.body.speed>2?'run':'idle');
@@ -178,13 +179,13 @@ export default class ArenaBoss {
     this.navigate(distance);
   }
 
-  navigate(distance, contextual = false) {
+  navigate(distance, contextual = false, range) {
     const { mode, fighter } = this;
     const { scene, navGrid, navDist, walkRects } = mode;
     const { player } = scene;
     const angle = Phaser.Math.Angle.Between(fighter.x, fighter.y, player.x, player.y);
     const inSight = mode.hasLineOfSight(fighter.x, fighter.y, player.x, player.y);
-    const attackRange = Phaser.Math.Clamp(mode.fireRange * 0.75, 140, 260);
+    const attackRange = range ?? Phaser.Math.Clamp(mode.fireRange * 0.75, 140, 260);
     const speed = Phaser.Math.Clamp(mode.enemySpeed * 0.8, 68, 138);
     if (distance > attackRange || !inSight) {
       const target = navDist ? steerPoint(navGrid, navDist, walkRects,

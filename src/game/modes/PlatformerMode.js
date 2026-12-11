@@ -368,6 +368,7 @@ export default class PlatformerMode extends BaseMode {
     const key=animated || (contextual ? profile.asset.key : enemyKey);
     const fighter=this.enemies.create(this.winZone.x,scene.floor.body.top-100,key,animated?0:undefined);
     if (contextual) {
+      if(profile.generated)fighter.setScale(116/fighter.height);
       fighter.body.setSize(profile.collision.width,profile.collision.height,true);
       this.bossTuning=bossTuning(profile,scene.gameConfig.difficulty);
     } else {
@@ -380,7 +381,15 @@ export default class PlatformerMode extends BaseMode {
     }
     fighter.health=this.bossTuning.health;fighter.setGravityY(this.gravity).setCollideWorldBounds(true);
     const solids=this.platforms.getChildren().map(b=>b.body);const support=scene.floor.body;
-    let lane=placeEnemy(fighter,support,solids,Math.max(100,this.winZone.x-220));
+    let lane;
+    if(profile?.generated && this.exitPlatform){
+      const top=this.exitPlatform.body;
+      const playerX=scene.player.body.center.x;
+      // Enter the fight on the player's exit ledge when it has room for a chase.
+      const candidate=placeEnemy(fighter,top,solids,playerX+(playerX<(top.left+top.right)/2?1:-1)*168);
+      if(candidate && Math.abs(candidate.x-playerX)>75 && Math.abs(scene.player.body.bottom-top.top)<90)lane=candidate;
+    }
+    if(!lane)lane=placeEnemy(fighter,support,solids,Math.max(100,this.winZone.x-220));
     if(!lane)lane=placeEnemy(fighter,this.exitPlatform.body,solids,this.winZone.x+45);
     if(!lane){fighter.destroy();scene.fx?.popText(this.winZone.x,this.winZone.y-35,'Boss arena unavailable','#ffad8b');return;}
     this.boss=fighter;this.bossLane=lane;this.bossPhase='approach';this.bossAt=scene.time.now+1000;
@@ -393,7 +402,7 @@ export default class PlatformerMode extends BaseMode {
     const b=this.boss,s=this.scene;if(!b?.active)return;
     const dir=Math.sign(s.player.x-b.x)||1,dist=Math.abs(s.player.x-b.x),lane=this.bossLane;
     const move=(speed,direction=dir)=>b.setVelocityX(direction*Phaser.Math.Clamp(((direction>0?lane.right-b.x:b.x-lane.left)-3)*8,0,speed));
-    if(this.contextBoss){this.contextBoss.update(delta,d=>{if(d>145)move(120);else if(d<115&&this.contextBoss.profile.movement==='ground-retreat')move(75,-dir);else b.setVelocityX(0);});
+    if(this.contextBoss){this.contextBoss.update(delta,(d,range)=>{if(d>range)move(120);else if(d<115&&this.contextBoss.profile.movement==='ground-retreat')move(75,-dir);else b.setVelocityX(0);});
       this.bossMotion?.updateCombat(this.contextBoss,delta);
       return;}
     b.setFlipX((this.bossMotion && ['windup','charge'].includes(this.bossPhase) ? this.bossDirection : dir)<0);
@@ -708,7 +717,9 @@ export default class PlatformerMode extends BaseMode {
   }
 
   handlePlayerEnemyCollision(player, enemy) {
-    if(enemy===this.boss){this.scene.damagePlayer();if(this.contextBoss?.pattern==='charge'&&this.contextBoss.phase==='attack')this.contextBoss.remaining=0;else if(this.bossPhase==='charge')this.bossAt=this.scene.time.now;}
+    if(enemy===this.boss){
+      if(this.contextBoss?.profile.generated && !(this.contextBoss.phase==='attack' && this.contextBoss.pattern==='charge'))return;
+      this.scene.damagePlayer();if(this.contextBoss?.pattern==='charge'&&this.contextBoss.phase==='attack')this.contextBoss.remaining=0;else if(this.bossPhase==='charge')this.bossAt=this.scene.time.now;}
     // Regular enemy damage happens at the end of the visible attack windup.
   }
 

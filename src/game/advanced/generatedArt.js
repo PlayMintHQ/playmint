@@ -90,7 +90,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     return {config:{...config,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickExit:undefined,quickBoss:undefined,advancedLibraryRevision:2,artFamily:family,sourcePrompt:brief.prompt,dynamicAssetUrls:true,
       themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},
       preloadedImages:images,assetMeta:{...(existing?.meta || {}),advancedWorld:{revision:2,brief:finalBrief,sources},generatorRevision:ART_REVISION,
-        ...(slots.boss?.origin==='generated'?{bossDesign:{name:slots.boss.subject}}:{}),
+        ...(slots.boss?.origin==='generated'?{bossDesign:{name:slots.boss.encounter?.name || slots.boss.subject}}:{}),
         view:brief.view==='top'?'topdown':'side',artFamily:family,tags:[finalBrief.environment],visualProfile:'advanced',slots,
         artEdits:edits.map(job=>job.slot),assetPlan:{route:'hybrid-generation',required,resolved:required.length,generatedSlots,missing:[],imageCalls},
         cost:{calls,imageCalls,visionCalls:calls.filter(c=>c.operation==='review').length,

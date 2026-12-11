@@ -61,3 +61,12 @@ assert.ok(previewQuickEdit({...base,gameType:'runner'},'Final boss: Cinderwing')
 assert.deepEqual(previewQuickEdit({...base,gameType:'shooter'},'Set player speed to 310').changes,{shooterMoveSpeed:310});
 assert.ok(previewQuickEdit(base,'5 enemies with flying hats').error);
 console.log('Boss cast, native frame sizes, movement, mode boundaries and atomic Quick Edit passed.');
+
+const dynamic={texture:{key:'dyn_boss'},body:{center:{x:0,y:0}},scene:{gameConfig:{assetMeta:{slots:{boss:{
+  frames:{clips:{idle:[4],walk:[1,3],prepare:[7,6],attack:[2,5],recover:[0,1]}}
+}}}}},frame:{name:0},setFrame(n){this.frame.name=n}};
+const mapped=new BossMotion(dynamic);
+for(const [phase,elapsed,expected] of [['prepare',0,7],['prepare',900,6],['attack',0,2],['attack',180,5],['recover',0,0],['recover',900,1]]){
+  mapped.update(37,phase,elapsed,phase==='attack'?200:1000);
+  assert.equal(dynamic.frame.name,expected);
+}

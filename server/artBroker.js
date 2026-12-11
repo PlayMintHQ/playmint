@@ -1,3 +1,4 @@
+import {performanceSchema,checkedPerformance,bossContactSheet} from './bossPerformance.js';
 import {artFamilies,paintedFamily} from '../src/game/advanced/artFamilyStyles.js';
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
@@ -141,6 +142,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           'Resolve every numbered missing request in context, respecting role, perspective, art style, animation and gameplay readability.',
           ...(geminiOnly?[]:['Compatible supplied asset IDs represent reviewed library art. Reuse those unless visually incompatible. Resolve every null slot. Search the supplied per-slot catalog and reviewedAssets index, reusing an id only for an exact match in subject, view, style, materials and quality.']),
           'For an edit preserve every unaffected element. Do not invent a setting in place of a named setting. Do not express unsupported mechanics through decorative images.',
+          'If a final boss is required, ground its body, materials, name and visible form of attack in the user’s setting, cast and explicit requests. Describe how it approaches the player and telegraphs its blow or shot. With an empty brief, use the world you designed.',
           'For side-view games, assign each landmark to a single depth layer. Specify the same light source and material palette for terrain, the hero and enemies when those slots need changes. Keep walkable surfaces in the floor and platform slots.',
           'Respond with JSON {world,style,unsupported:[],reuse:[{slot,id,addresses:[]}],assets:[{slot,subject,body:"biped" or "other",addresses:[zero-based missing indices]}]}.',
           'Give one coherent palette, light and silhouette direction in style. Subject is a concrete standalone design brief for this component. Include only slots requiring new art. List unsupported requests verbatim.',
@@ -214,7 +216,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       async function inspect(record,optimized) {
         return record(0,await providers.json(review,reviewPrompt,optimized.data,ART_REVIEW_SCHEMA));
       }
-      let optimized,verdict,calls,provenance,draftKey;
+      let optimized,verdict,calls,provenance,draftKey,performance;
       if(!skeleton && generator==='gemini' && review==='gemini' && Object.keys(callSettings).length===1){
         // Keep measured spend and the rights-bound intermediate between the two
         // paid steps. A budget stop before QA must not cause another image call.
@@ -236,6 +238,12 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
             }
           }
         }
+        const mapBoss=job.slot==='boss' && !!spec.frames && geminiOnly;
+        if(mapBoss && draft?.failedChecks?.length===1 && draft.failedChecks[0]==='motion' &&
+           !draft.mapped && draft.rejectedImage?.hash===digest(Buffer.from(draft.rejectedImage?.data || '', 'base64')) &&
+           draft.calls?.some(c=>c.operation==='image' && c.provider==='gemini')){
+          draft={image:draft.rejectedImage,calls:draft.calls};
+        }
         if(!draft?.image){
           const prompt=drawingPrompt(draft?.failedChecks,draft?.feedback);
           if(providers.measuredCeiling)steps[0].ceiling=await providers.measuredCeiling('image',prompt);
@@ -245,14 +253,42 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           calls.push(...imageRun.calls);
         }
         optimized=draft.image;
-        if(providers.measuredCeiling)steps[1].ceiling=await providers.measuredCeiling('review',reviewPrompt,optimized.data,ART_REVIEW_SCHEMA);
-        const reviewed=await reserved(run,guest,key,[steps[1]],record=>inspect(record,optimized));
+        let proof=optimized.data,criteria=reviewPrompt;
+        if(mapBoss){
+          const schema=performanceSchema(optimized.frames);
+          if(!draft.performance){
+            const cue='Act as a game animator. Inspect this actual '+spec.frames.cols+' by '+spec.frames.rows+
+              ' sheet; number cells from zero in row-major order. Design a short encounter for this boss: '+JSON.stringify(job)+
+              '. Choose the visually supported combat action, preserving any explicit requested attack. Choose original frames in playback order for idle, a cyclic advancing walk, preparation, impact/attack and recovery. Each phase must read clearly when the boss approaches and aims at the player. A charge needs a visible change of pose and a lunge; running alone is insufficient. Report usable:false if any essential phase is missing. Do not invent poses.';
+            const cost=step(review,'review');
+            if(providers.measuredCeiling)cost.ceiling=await providers.measuredCeiling('review',cue,optimized.data,schema);
+            const mapped=await reserved(run,guest,hashObject(['boss-performance',key,optimized.hash]),[cost],
+              record=>providers.json(review,cue,optimized.data,schema).then(reply=>record(0,reply)));
+            calls.push(...mapped.calls);
+            try{performance=checkedPerformance(mapped.value,optimized.frames);}
+            catch(error){
+              await storage.put(draftKey,{rejected:true,mapped:true,failedChecks:['motion'],feedback:error.message,rejectedImage:optimized,calls:draft.calls});
+              throw error;
+            }
+            draft={...draft,performance,calls:[...draft.calls,...mapped.calls]};
+            await storage.put(draftKey,draft);
+          }
+          performance=draft.performance;
+          proof=await bossContactSheet(optimized,performance.clips);
+          criteria=['Independently review the actual frames PlayMint will display for this boss: '+JSON.stringify(job)+'.',
+            'Required style: '+familyStyle+'. Attack type: '+performance.action+'.',
+            'Rows top to bottom: idle, advancing walk cycle, telegraphed preparation, attack impact, recovery. Read each row left to right, ignoring empty trailing space.',
+            'Reject incorrect subject/style/projection, clipped or illegible actors, an unchanged walking silhouette, or an attack whose anticipation, impact and recovery cannot be told apart. Movement of the entire sprite alone is insufficient. Give a specific reason for any rejection.'].join(' ');
+        }
+        if(providers.measuredCeiling)steps[1].ceiling=await providers.measuredCeiling('review',criteria,proof,ART_REVIEW_SCHEMA);
+        const reviewed=await reserved(run,guest,key,[steps[1]],record=>
+          providers.json(review,criteria,proof,ART_REVIEW_SCHEMA).then(reply=>record(0,reply)));
         verdict=reviewed.value;
         calls.push(...reviewed.calls);
         provenance=[...draft.calls,...reviewed.calls];
         if(failedReviewChecks(verdict).length)
           await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict),
-            calls:draft.calls,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
+            calls:draft.calls,mapped:!!performance,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);
@@ -263,7 +299,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       }
       const failed=failedReviewChecks(verdict);
       checked(!failed.length,'Artwork did not pass the visual review ('+failed.join(', ')+').');
-      const asset={...optimized,...(job.artFamily?{artFamily:job.artFamily}:{}),id:'generated-'+key,origin:'generated',
+      const asset={...optimized,...(performance?{encounter:{name:performance.name,action:performance.action},
+          frames:{...optimized.frames,clips:{...optimized.frames.clips,...performance.clips,run:performance.clips.walk}}}:{}),...(job.artFamily?{artFamily:job.artFamily}:{}),id:'generated-'+key,origin:'generated',
         role:job.slot,subject:job.subject,style:job.style,world:job.world,view:spec.view,
         mode:job.mode,body:job.body,revision:ART_REVISION,qa:verdict,rights:route.steps.slice(0,-1).map(provider=>({provider,terms:settings[provider].reuseTerms})),
         ...(optimized.frames?{facingVerified:true}:{}),provenance:provenance.map(({provider,model,operation})=>({provider,model,operation}))};

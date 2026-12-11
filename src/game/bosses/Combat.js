@@ -132,7 +132,8 @@ export default class ContextBossCombat {
       return;
     }
 
-    navigate(distance);
+    const approachRange=pattern==='armored-strike'?70:pattern==='charge'?125:lane?145:190;
+    navigate(distance,approachRange);
     this.setPhase(Math.abs(fighter.body.velocity.x) + Math.abs(fighter.body.velocity.y) > 5 ? 'move' : 'idle');
   }
 
@@ -157,6 +158,10 @@ export default class ContextBossCombat {
       return;
     }
     const { x, y } = this.muzzle();
+    if(this.pattern==='charge' && !this.lane){
+      this.markers.lineStyle(5,this.tuning.color,.75).lineBetween(x,y,x+Math.cos(this.aim)*155,y+Math.sin(this.aim)*155);
+      return;
+    }
     if (this.pattern === 'charge') {
       const stop = Phaser.Math.Clamp(this.fighter.x + this.facing * 155, this.lane.left, this.lane.right);
       this.markers.fillStyle(this.tuning.color, 0.34).fillRect(Math.min(x, stop), this.lane.y - 6, Math.abs(stop - x), 6);
@@ -195,8 +200,9 @@ export default class ContextBossCombat {
       const x = Phaser.Math.Clamp(hitZone.x, player.left, player.right);
       const y = Phaser.Math.Clamp(hitZone.y, player.top, player.bottom);
       if (Math.hypot(x - hitZone.x, y - hitZone.y) <= hitZone.radius &&
-          (pattern !== 'armored-strike' || (this.facing * (player.center.x - hitZone.x) >= 0 &&
-            !scene.physics.world.intersects(fighter.body, player))) &&
+          (pattern !== 'armored-strike' || (this.profile.generated && !this.lane) ||
+           (this.facing * (player.center.x - hitZone.x) >= 0 &&
+            (this.profile.generated || !scene.physics.world.intersects(fighter.body, player)))) &&
           segmentClear(hitZone.x, hitZone.y, x, y, this.solids())) scene.damagePlayer();
       scene.fx?.burst(hitZone.x, hitZone.y, { color: this.tuning.color, count: 10, speed: 105 });
     } else {
@@ -221,6 +227,13 @@ export default class ContextBossCombat {
 
   updateCharge() {
     const { fighter, facing, lane } = this;
+    if(!lane){
+      const vx=Math.cos(this.aim),vy=Math.sin(this.aim);
+      if(!segmentClear(fighter.x,fighter.y,fighter.x+vx*15,fighter.y+vy*15,this.solids(),18)){
+        fighter.body.setVelocity(0,0);this.remaining=0;return;
+      }
+      fighter.body.setVelocity(vx*CHARGE_SPEED,vy*CHARGE_SPEED);return;
+    }
     const distance = facing > 0 ? lane.right - fighter.x : fighter.x - lane.left;
     fighter.body.setVelocityX(facing * Phaser.Math.Clamp((distance - 4) * 8, 0, CHARGE_SPEED));
   }

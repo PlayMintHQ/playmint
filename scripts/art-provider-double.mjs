@@ -22,9 +22,10 @@ export function fixture({approved=true,reject=false,repeated=false,planOverride,
   const settings=Object.fromEntries(providerNames.map(p=>[p,{enabled:true,reuseTerms:'TEST ONLY',maxAnimationMicrousd:30}]));
   const providers={
     ceiling:(provider,op)=>op==='image'?7:op==='animation'?30:2,
-    async json(provider,instruction,image){
+    async json(provider,instruction,image,schema){
       log.push(provider+':'+(image?'review':'plan'));
       if(providerRefusal===(image?'review':'plan'))throw Object.assign(Error('Prepayment declined'),{unbilledRefusal:true});
+      if(image && schema?.properties?.prepare)return {value:{usable:true,name:'Tide Sentinel',action:'strike',idle:[4],walk:[0,1,2,3],prepare:[5],attack:[6],recover:[7]},cost:1,model:'fixture-review'};
       if(image)return {value:{subject:!reject,style:true,usable:true,view:true,motion:true},cost:1,model:'fixture-vision'};
       const ctx=JSON.parse(instruction.split('\n').at(-1));
       const edit=ctx.missing.some(m=>m.role==='edit');
