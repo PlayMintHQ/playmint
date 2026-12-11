@@ -37,6 +37,12 @@ export async function qualifyGuest(browser,origin){
   await page.waitForFunction(()=>window.__PHASER_GAME?.scene.getScene('GameManagerScene')?.gameConfig.difficulty<=3);
   const easier=await readWorld(page);
   assert.deepEqual(easier.hashes,original.hashes);assert(easier.difficulty<original.difficulty);assert(easier.hearts>original.hearts);
+  await edit(page,'Règle la vitesse du joueur à 300');
+  await page.waitForFunction(()=>window.__PHASER_GAME.scene.getScene('GameManagerScene').gameModeManager.activeMode.moveSpeed===300);
+  await edit(page,'Points de vie du joueur à 6');
+  await page.waitForFunction(()=>window.__PHASER_GAME.scene.getScene('GameManagerScene').combatHealth.max===6);
+  assert.deepEqual((await readWorld(page)).hashes,original.hashes);
+  console.log('RC local edits applied to live physics: movement speed 300 and maximum health 6, same assets.');
   for (const instruction of ['Agrandis le personnage','Rapproche la caméra']) {
     const modal=await edit(page,instruction);
     await modal.getByText(/cannot change character size or camera/i).waitFor();

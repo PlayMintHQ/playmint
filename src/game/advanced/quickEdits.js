@@ -284,6 +284,18 @@ export function planOpenEdit(config,instruction,local){
   return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes,restart:true};
 }
 
+const speedChange=/^(augmente|reduis|diminue|increase|decrease) (?:la vitesse (?:du joueur|du personnage)|(?:the )?player speed)$/;
+function engineEdit(config,part) {
+  const text=normal(part);
+  if (/^(?:rends? (?:le|ce) jeu plus facile|make (?:it|the game) easier)$/.test(text)) return {changes:easierSettings(config)};
+  const speed=speedChange.exec(text);
+  if(speed) return artOrSpeed(config,/^(augmente|increase)$/.test(speed[1])?'faster':'slower',true);
+  const step=parsePart(config,part,true);
+  if(step.unrecognized && /\b(?:camera|vitesse|speed|difficulty|difficulte|multijoueur|multiplayer|gravite|gravity|health|points de vie)\b/.test(text))
+    return {error:'Quick Edit could not apply this gameplay setting. Try a supported numeric value. Your game is kept.'};
+  return step;
+}
+
 function easierSettings(config) {
   const difficulty=Math.max(1,Math.min(3,(config.difficulty || 5)-2));
   if (config.gameType==='runner') return {difficulty,obstacleDelay:Math.min(3000,Math.round((config.obstacleDelay || 1200)*1.25))};
@@ -302,8 +314,7 @@ export function geminiQuickEdit(config,instruction){
   const parts=/^(?:rename|renomme)\b/i.test(edit.trim())?[edit]:edit.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
   const changes={},art=[];
   for(const part of parts){
-    const simpler=/^(?:rends? (?:le|ce) jeu plus facile|make (?:it|the game) easier)$/i.test(normal(part));
-    const step=simpler ? {changes:easierSettings(config)} : parsePart({...config,...changes},part,true);
+    const step=engineEdit({...config,...changes},part);
     if(step.error && !step.unrecognized)return step;
     if(!step.changes || step.changes.quickBoss){art.push(part);continue;}
     for(const [key,value] of Object.entries(step.changes)){

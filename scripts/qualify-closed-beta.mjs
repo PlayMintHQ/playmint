@@ -23,6 +23,7 @@ run(process.execPath,['scripts/qualify-guest-world.mjs','--approved-3-usd','0910
 const work=await mkdtemp(join(tmpdir(),'playmint-browser-'));
 const cleanEnv={PATH:process.env.PATH,HOME:work,TMPDIR:work};
 let server,browser,fixtureId,admin;
+let qualified=false;
 try {
   // Only a newly provisioned, ordinary staging identity is used in browsers.
   // The server-side credential never leaves the staging origin or enters Chromium.
@@ -82,6 +83,7 @@ try {
   const {qualifyGuest,qualifyAccount}=await import('./closed-beta-browser.mjs');
   const guest=await qualifyGuest(browser,origin);
   await qualifyAccount(browser,origin,guest,{email,password});
+  qualified=true;
   console.log('CLOSED BETA qualification completed',sha);
 } catch(error) {
   // A missing human or service check must remain visible on a deployable candidate.
@@ -96,3 +98,10 @@ try {
   if(server) await new Promise(resolve=>server.httpServer.close(resolve));
   await rm(work,{recursive:true,force:true});
 }
+
+assert(/^[a-f0-9]{40}$/.test(sha));
+const dashboard=await readFile('docs/integration/beta-fermee.html','utf8');
+await writeFile('dist/comparisons/gemini-preview/beta.html', dashboard
+  .replaceAll('{{SHA}}',sha)
+  .replaceAll('{{CHECK}}',qualified?'parcours automatique complet réussi sur ce build':'parcours automatique incomplet sur ce build')
+  .replaceAll('{{STATE}}',qualified?'Validé avec preuve sur ce build':'Vérification manquante sur ce build'));

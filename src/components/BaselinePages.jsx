@@ -38,7 +38,7 @@ function BetaPricing() {
       <div className="pm-beta-pricing-grid">
         <article className="pm-beta-price pm-beta-price-active">
           <IconRemix />
-          <h3>Public Beta</h3>
+          <h3>{import.meta.env.PLAYMINT_UNIFIED_CREATOR ? 'Closed Beta' : 'Public Beta'}</h3>
           <p>Generate and play as a guest. Sign in to save and publish your games.</p>
           <BetaLink to="/create" className="pm-btn pm-btn-primary">Start creating</BetaLink>
         </article>
