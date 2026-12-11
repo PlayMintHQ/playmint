@@ -3,6 +3,7 @@ import {readPaintedSlots} from '../advanced/paintedLibrary.js';
 // Adapt the contextual creator's exact-restore / per-slot / missing-art
 // routes to the Advanced runtime. Only the beta broker may dispatch providers.
 import {brokerEnabled} from '../advanced/environment.js';
+import {replayRequest} from '../advanced/qualifiedReplay.js';
 import {candidateSlots,composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {resolveArtBrief} from '../advanced/semantics.js';
 import {resolveArtSlots,buildAdvancedLibrary,currentLibraryEntry,readLibrarySlots} from '../advanced/library.js';
@@ -78,7 +79,8 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
       existing.images={...existing.images,...active.images};
       existing.slots={...existing.slots,...active.slots};
     }
-    game=await composeGenerated(config,brief,{onProgress,cancelToken,existing});
+    const request=artEdit?undefined:await replayRequest(brief,family);
+    game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request});
   }
   check();
   assertOpenCreationResult(game.config,{gameType:config.gameType,family,prompt});

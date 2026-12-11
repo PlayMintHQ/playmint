@@ -164,8 +164,11 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
         target.cutout?BG_CLAUSE(chroma):'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
-      async function produce(record) {
-        let image=record(0,await providers.image(generator,instruction,target)),layout=spec;
+      async function produce(record,failedChecks=[]) {
+        const repair=failedChecks.length?' The previous drawing was rejected for '+failedChecks.join(', ')+'. Correct those features in the new drawing.':'';
+        const motion=failedChecks.includes('motion') && spec.frames ?
+          ' Make a hand-keyed animation contact sheet. Use exactly the requested grid. Hold the camera, scale, baseline, costume and direction constant. Show distinct silhouettes, not palette or lighting changes. For walking alternate near and far limb contacts and passing poses; for attack show anticipation, extension and recoil; for hurt show a clear flinch. For a many-legged monster alternate opposing leg groups. Show the limbs and the entire silhouette in every cell.':'';
+        let image=record(0,await providers.image(generator,instruction+repair+motion,target)),layout=spec;
         if(skeleton){
           const animation=await providers.animate(image,job.subject);image=record(1,animation);layout=animation.spec;
         }
@@ -189,7 +192,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         let draft=await storage.get(draftKey);
         calls=[];
         if(!draft?.image){
-          const imageRun=await reserved(run,guest,draftKey,[steps[0]],produce);
+          const imageRun=await reserved(run,guest,draftKey,[steps[0]],record=>produce(record,draft?.failedChecks));
           draft={image:imageRun.value,calls:imageRun.calls};
           await storage.put(draftKey,draft);
           calls.push(...imageRun.calls);

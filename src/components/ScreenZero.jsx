@@ -1,6 +1,7 @@
 import {artFamilies,paintedFamily,paintedStarts,matchesPaintedStart} from '../game/advanced/artFamilies.js';
 import {describedMode,gameModeKeys,starterIdea} from '../game/advanced/creatorIntent.js';
 import { offlineArtPreview } from '../game/advanced/environment.js';
+import {qualifiedSelection} from '../game/advanced/qualifiedReplay.js';
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { GAME_PRESETS } from '../gameConfig';
 import { normalizeRunnerPacing, generateProceduralLayout } from '../game/promptUtils';
@@ -145,10 +146,11 @@ const WORLDS = [
 ];
 
 const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError, onCancelBoot, onStartTransition, onCompleteTransition, currentConfig, onMyGames }) => {
-  const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
+  const [replay]=useState(()=>!isOverlay && qualifiedSelection());
+  const [prompt, setPrompt] = useState(() => replay?.prompt || currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
   const familySelector=Boolean(import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS);
-  const [family,setFamily]=useState(()=>isOverlay && paintedFamily(currentConfig?.artFamily)?currentConfig.artFamily:'pixel');
+  const [family,setFamily]=useState(()=>replay?.artFamily || (isOverlay && paintedFamily(currentConfig?.artFamily)?currentConfig.artFamily:'pixel'));
   const [visualProfile, setVisualProfile] = useState(() => (isOverlay ? currentConfig?.visualProfile === "advanced" : (familySelector || offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced")) ? "advanced" : "standard");
   const [campaignLevels,setCampaignLevels]=useState("");
   const [runnerFormat,setRunnerFormat]=useState("");
@@ -157,6 +159,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const [transitionPhase, setTransitionPhase] = useState('idle'); // idle | compiling | fading | done
   const inheritMode=!offlineArtPreview || isOverlay || !!currentConfig?.remixBase;
   const [selectedMode, setSelectedMode] = useState(() => {
+    if(replay)return gameModeKeys[replay.mode];
     if (inheritMode && currentConfig?.gameType && gameModeKeys[currentConfig.gameType]) {
       return gameModeKeys[currentConfig.gameType];
     }
