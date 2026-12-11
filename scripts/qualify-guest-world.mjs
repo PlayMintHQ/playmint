@@ -1,0 +1,57 @@
+// Explicit, protected preview qualification. Builds of the creator never run this command.
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {betaBranch,betaStorage} from '../server/artLedger.js';
+import {betaCallSettings,providerBackend,providerSettings} from '../server/artProviders.js';
+import {createArtBroker,guestKey} from '../server/artBroker.js';
+import {ART_REVISION,normalizedSpec} from '../src/game/advanced/artContract.js';
+
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const env=process.env;
+async function qualify(){
+  const [cap,sourceKey,mode,artFamily,prompt]=process.argv.slice(2);
+  assert.equal(cap,'--approved-3-usd');
+  assert.match(sourceKey,/^[a-f0-9]{64}$/);
+  assert.ok(betaBranch(env) && env.PM_ART_BROKER_ENABLED==='1' && env.PM_ART_PAID_APPROVED==='1');
+  assert.equal(env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
+  const storage=betaStorage(env);
+  assert.equal(Number((await storage.readWallet()).approved_micro),3000000);
+  const old=await storage.get(sourceKey);
+  assert.ok(old?.assets?.length && old.assets.every(a=>a.mode===mode && (a.artFamily || 'pixel')===artFamily));
+  const slots=Object.fromEntries([...old.assets.map(a=>[a.slot,null]),...old.reuse.map(a=>[a.slot,a.id])]);
+  const context={mode,prompt,slots,missing:[{role:'art-direction',subject:prompt}],...(artFamily!=='pixel'?{artFamily}:{})};
+  const run=randomUUID(),guest=guestKey(storage.ticketSecret,'preview-world-qualification');
+  const activeKey=hash(['plan',ART_REVISION,guest,context]);
+  // Use the explicitly supplied plan for this run without copying it between visitor caches.
+  const source={...storage,get:key=>key===activeKey?Promise.resolve(old):storage.get(key)};
+  const settings=providerSettings(env),callSettings=betaCallSettings(settings);
+  const upstream=providerBackend(env,callSettings);
+  const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:upstream});
+  const plan=await broker({action:'plan',run,...context},guest);
+  assert.equal(plan.calls.length,0);
+  console.log('WORLD START',run,plan.assets.length);
+  const root='dist/qualified-world',assets={};
+  await mkdir(root,{recursive:true});
+  let failures=0;
+  for(const item of plan.assets){
+    try{
+      const answer=await broker({action:'render',run,ticket:item.ticket},guest);
+      assert.ok(answer.asset?.qa?.usable && answer.asset?.qa?.style);
+      const {data,...meta}=answer.asset;
+      assert.equal(meta.id,'generated-'+hash(normalizedSpec(old.assets.find(a=>a.slot===item.slot))));
+      await writeFile(root+'/'+meta.hash+'.png',Buffer.from(data,'base64'));
+      assets[item.slot]=meta;
+      console.log('WORLD ASSET',item.slot,answer.source,meta.hash);
+    }catch(error){
+      console.log('WORLD STOP',item.slot,error.status || 'error',String(error.message).replace(/https?:\/\/\S+|AIza[\w-]+|sb_secret_[\w-]+/g,'[redacted]').slice(0,200));
+      if(error.status!==422 || ++failures>=2)break;
+    }
+  }
+  const wallet=await storage.readWallet();
+  console.log('WORLD SUMMARY',Object.keys(assets).length,plan.assets.length,wallet.held_micro,run);
+  if(Object.keys(assets).length===plan.assets.length){
+    await writeFile(root+'/world.json',JSON.stringify({mode,artFamily,prompt,world:plan.world,style:plan.style,reuse:plan.reuse,assets}));
+  }
+}
+await qualify();
