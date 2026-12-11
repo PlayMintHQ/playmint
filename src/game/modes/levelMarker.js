@@ -65,15 +65,21 @@ export function createLevelMarker(scene, x, floorY, kind) {
     graphics.fillStyle(0x9f3c35).fillRect(-50,-76,12,76).fillRect(38,-76,12,76).fillRect(-58,-78,116,8);
     graphics.fillStyle(0x30252d).fillPoints(points([[-65,-99],[-46,-94],[0,-90],[46,-94],[65,-99],[59,-88],[0,-81],[-59,-88]]),true);
   }
-  const label = scene.add.text(0, -68, entrance ? 'BOSS ARENA' : kind === 'finish' ? 'FINISH' : 'EXIT', {
-    fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: '13px', color: '#fff8ed',
-    backgroundColor: '#171120', padding: { x: 6, y: 4 },
-  }).setOrigin(0.5);
+  const cfg=scene.gameConfig;
+  const custom=cfg.visualProfile==='advanced' && cfg.quickExit && 'exit-design-'+cfg.quickExit;
+  const key=custom && scene.textures.exists(custom) ? custom : 'exit_exit';
+  const advancedQuest=cfg.visualProfile==='advanced' && cfg.gameType==='platformer';
   let artwork=graphics;
-  if(!entrance && scene.gameConfig.assetMeta?.slots?.exit_exit && scene.textures.exists('exit_exit')){
-    const source=scene.add.image(0,0,'exit_exit').setOrigin(.5,1);
+  if((advancedQuest || !entrance) && (key===custom || cfg.assetMeta?.slots?.exit_exit) && scene.textures.exists(key)){
+    const source=scene.add.image(0,0,key).setOrigin(.5,1);
     source.setScale(Math.min(112/source.width,105/source.height));
-    graphics.destroy();artwork=source;
+    graphics.destroy();
+    artwork=source;
   }
+  const label = scene.add.text(0, advancedQuest ? -(artwork.displayHeight || 110)-8 : -68,
+    entrance ? 'BOSS ARENA' : kind === 'finish' ? 'FINISH' : 'EXIT', {
+    fontFamily:'sans-serif', fontStyle:'bold', fontSize:advancedQuest?'11px':'13px', color:'#fff8ed',
+    ...(advancedQuest ? {stroke:'#201b31',strokeThickness:3} : {backgroundColor:'#171120',padding:{x:6,y:4}}),
+  }).setOrigin(.5);
   return scene.add.container(x, floorY, [artwork, label]).setDepth(-0.25).setName(`${kind}-${theme}-marker`);
 }

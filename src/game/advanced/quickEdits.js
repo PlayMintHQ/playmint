@@ -1,3 +1,4 @@
+import {exitDesignFor} from './exitDesigns.js';
 import {availableWorlds} from './creatorIntent.js';
 import { actorSheetId } from './actorLibrary.js';
 import { readCastInstruction } from './castIntent.js';
@@ -106,6 +107,11 @@ function parsePart(config, phrase) {
   const text=normal(phrase);
   const rename=/^(?:rename (?:the game )?(?:to )?|renomme (?:le jeu )?(?:en )?)(.+)$/i.exec(phrase.trim());
   if (rename) return rename[1].trim().length<=60 ? {changes:{gameName:rename[1].trim()}} : {error:'Use a title of 60 characters or fewer.'};
+  const exit=/^(?:change|replace|swap|remplace[rz]?|changez?) (?:the |my |la |le )?(?:exit(?: door| gate)?|porte de sortie|sortie|portail de sortie) (?:with|to|for|par|en) (?:a |an |the |un |une |le |la )?(.+)$/.exec(text);
+  if(exit && config.gameType==='platformer' && config.visualProfile==='advanced'){
+    const id=exitDesignFor(exit[1]);
+    return id ? {changes:{quickExit:id}} : note(phrase);
+  }
   const cast=readCastInstruction(text,config);
   if(cast)return cast;
   const role=/^(?:replace|change|swap|remplace|changez?) (?:the |my |mon |le |la |les )?(player|hero|joueur|heros|personnage|coins|gems|pieces|gemmes|collectibles|objets) (?:with|to|for|par|en) (?:a |an |un |une |des |les )?(.+)$/.exec(text);

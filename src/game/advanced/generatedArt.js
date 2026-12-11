@@ -72,6 +72,7 @@ async function post(body,token){
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post}={}){
   const ids=existing?Object.fromEntries(Object.entries(existing.slots).map(([k,m])=>[k,m.id])):candidateSlots(brief);
   if(existing && brief.mode!=='runner' && /\b(?:boss|guardian|gardien)\b/i.test(brief.missing[0]?.subject || ''))ids.boss??=null;
+  if(existing && brief.mode==='platformer' && /\b(?:exit|door|gate|portal|sortie|porte|portail|arche)\b/i.test(brief.missing[0]?.subject || ''))ids.exit_exit??=null;
   const run=crypto.randomUUID(),calls=[],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
   try{
     // Check candidate files before asking the planner. A damaged source is a targeted miss.

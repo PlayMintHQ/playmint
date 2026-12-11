@@ -24,10 +24,10 @@
   },
   "amethyst-exit": {
     "file": "amethyst-exit.webp",
-    "hash": "1b30a956b7a22ccf239cbdb4d5811003e943ed66b659a9a7d87a0db4e9441fd7",
-    "height": 104,
+    "hash": "d4aa7593cc44afd9adfd4c3e75753abbf74b8c041c48bb890ed405439d0909f1",
+    "height": 112,
     "view": "side",
-    "width": 96
+    "width": 116
   },
   "amethyst-floor": {
     "derivedFrom": "35b4598e6338c47d48f3d5f45724ca9e54ae7783024f063edb1f85c1ade487f2",
@@ -1535,12 +1535,83 @@
     "width": 1024
   },
   "spider-amethyst-side": {
-    "derivedFrom": "a4fa3f99aa65d53c30b4d6d85000cf48939889a0a69079da4014807651edef40",
     "file": "spider-amethyst-side.webp",
-    "hash": "bfffdb3da6e7c2014930d1f719700cc8601b9a76bfee427b558c6a231e16e3cd",
-    "height": 192,
+    "frames": {
+      "clips": {
+        "attack": [
+          21,
+          22,
+          23,
+          24
+        ],
+        "cast": [
+          25,
+          26,
+          27,
+          28,
+          29
+        ],
+        "hurt": [
+          32,
+          33,
+          34
+        ],
+        "idle": [
+          8,
+          9,
+          10,
+          11
+        ],
+        "jump": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "prepare": [
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "recover": [
+          30,
+          31
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "walk": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "cols": 8,
+      "frameHeight": 56,
+      "frameWidth": 88,
+      "idleFrameIndex": 8,
+      "jumpFrameIndex": 13,
+      "rows": 5,
+      "runFrameCount": 8
+    },
+    "hash": "263f6292bc71470f90f52606d853560f8338190f79ebc0bad73a35974e54ba0e",
+    "height": 280,
     "view": "side",
-    "width": 288
+    "width": 704
   },
   "spider-side": {
     "file": "spider-side.png",

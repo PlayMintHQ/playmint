@@ -1,3 +1,4 @@
+import {exitDesigns} from '../advanced/exitDesigns.js';
 import {sourceSettings,sourceComponent} from './unifiedSourceLibrary.js';
 
 // Compose the preserved Advanced cast with registered native environment and
@@ -44,7 +45,7 @@ export function planLibraryFirst(brief,advanced){
   }
   if(side){
     for(const subject of brief.scenery || [])slots['scenery_'+subject.replaceAll(' ','_')]=sourceComponent(subject,'scenery','side');
-    if(brief.exit)slots.exit_exit=sourceComponent(brief.exit,'exit','side');
+    if(brief.exit)slots.exit_exit=exitDesigns[brief.exit]?.id;
   }
   return slots;
 }

@@ -4,6 +4,8 @@ from hashlib import sha256
 from pathlib import Path
 from random import Random
 
+from amethyst_encounter import FRAMES, lunar_arch, spider_sheet
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -124,17 +126,6 @@ def surface(height):
     return im
 
 
-def gate():
-    im=Image.new('RGBA',(96,104));d=ImageDraw.Draw(im)
-    d.polygon([(12,97),(17,48),(32,30),(48,19),(66,30),(83,48),(87,97)],fill=(14,16,42,235))
-    for sign in (-1,1):
-        for dx,y,w,h in [(32,98,15,51),(24,67,13,38),(15,45,11,26),(8,31,9,15)]:
-            shard(d,48+dx*sign,y,w,h)
-    d.line([(30,78),(31,48),(39,37),(48,31),(58,38),(65,48),(65,78)],fill='#578899',width=2)
-    d.line([(41,88),(48,84),(55,88)],fill='#8ddfd4',width=2)
-    return im
-
-
 def crystal():
     im=Image.new('RGBA',(56,48));d=ImageDraw.Draw(im)
     for x,y,w,h in [(11,43,13,21),(32,43,14,30),(22,46,16,41),(46,44,10,19)]:
@@ -146,48 +137,35 @@ def relight(name):
     """Preserve the source atlas, alpha, pose registration and animation timing."""
     original=Image.open(ART/(name+'.png')).convert('RGBA')
     px=np.array(original); rgb=px[:,:,:3].astype(float)
-    if name=='knight-side':
-        r,g,b=rgb.transpose(2,0,1)
-        metal=(b>=r)&(g>=r)
-        cloth=(r>g*1.6)&(g<b*1.48)
-        y=.24*r+.56*g+.2*b
-        colors=('#111329','#283053','#484d81','#717bb3','#a6b3db','#d7ecf2')
-        ramp=np.array([list(bytes.fromhex(c[1:])) for c in colors])
-        ramp_at=[18,64,92,115,142,188]
-        for ch in range(3):
-            px[:,:,ch][metal]=np.interp(y[metal],ramp_at,ramp[:,ch])
-        px[:,:,:3][cloth]=np.stack((40+.38*r,20+.20*r,61+.48*r),axis=2)[cloth].clip(0,255)
-        # Directional cool edge light on exposed upper left edges of steel.
-        mask=px[:,:,3]>195
-        up=np.zeros_like(mask);up[1:]=mask[:-1]
-        left=np.zeros_like(mask);left[:,1:]=mask[:,:-1]
-        px[:,:,:3][metal&mask&(~up|~left)&(y>35)]=[150,210,220]
-        # Light the brow over the original face in each pose, including reversed
-        # and tilted helmets. Work only inside existing opaque steel pixels.
-        for top in range(0,px.shape[0],96):
-            for left_x in range(0,px.shape[1],96):
-                sl=np.s_[top:top+96,left_x:left_x+96]
-                skin=(r[sl]>g[sl]*1.18)&(g[sl]>b[sl]*1.1)&(r[sl]>145)&mask[sl]
-                sy,sx=np.where(skin)
-                if len(sy)<5:continue
-                cy,cx=int(np.percentile(sy,24))-2,int(np.median(sx))
-                yy,xx=np.indices((96,96)); dx=xx-cx; dy=yy-cy
-                crest=metal[sl]&mask[sl]&(abs(dx+5)+abs(dy+7)<4)
-                visor=metal[sl]&mask[sl]&(dy>=-2)&(dy<=0)&(abs(dx)<9)
-                px[sl][:,:,:3][crest]=[123,110,211]
-                px[sl][:,:,:3][visor]=[150,248,237]
-    else:
-        for src,target in [((24,27,51),(25,16,46)),((131,87,123),(124,74,175)),
-                           ((223,152,137),(190,157,222)),((255,206,107),(129,255,234))]:
-            px[:,:,:3][np.all(rgb==src,axis=2)]=target
-        mask=np.all(rgb==(131,87,123),axis=2)
-        yy,xx=np.indices(mask.shape)
-        # Local facets follow the shell of each pose, including the attack and hurt rows.
-        xx=xx%48;yy=yy%48
-        glint=mask & (xx>=6)&(xx<23)&(yy>13)&(yy<27)&((2*xx+yy)%17<3)
-        px[:,:,:3][glint]=[174,128,212]
-        gem=mask & (abs(xx-14)+abs(yy-20)<4)
-        px[:,:,:3][gem]=[104,205,207]
+    r,g,b=rgb.transpose(2,0,1)
+    metal=(b>=r)&(g>=r)
+    cloth=(r>g*1.6)&(g<b*1.48)
+    y=.24*r+.56*g+.2*b
+    colors=('#111329','#283053','#484d81','#717bb3','#a6b3db','#d7ecf2')
+    ramp=np.array([list(bytes.fromhex(c[1:])) for c in colors])
+    ramp_at=[18,64,92,115,142,188]
+    for ch in range(3):
+        px[:,:,ch][metal]=np.interp(y[metal],ramp_at,ramp[:,ch])
+    px[:,:,:3][cloth]=np.stack((40+.38*r,20+.20*r,61+.48*r),axis=2)[cloth].clip(0,255)
+    # Directional cool edge light on exposed upper left edges of steel.
+    mask=px[:,:,3]>195
+    up=np.zeros_like(mask);up[1:]=mask[:-1]
+    left=np.zeros_like(mask);left[:,1:]=mask[:,:-1]
+    px[:,:,:3][metal&mask&(~up|~left)&(y>35)]=[150,210,220]
+    # Light the brow over the original face in each pose, including reversed
+    # and tilted helmets. Work only inside existing opaque steel pixels.
+    for top in range(0,px.shape[0],96):
+        for left_x in range(0,px.shape[1],96):
+            sl=np.s_[top:top+96,left_x:left_x+96]
+            skin=(r[sl]>g[sl]*1.18)&(g[sl]>b[sl]*1.1)&(r[sl]>145)&mask[sl]
+            sy,sx=np.where(skin)
+            if len(sy)<5:continue
+            cy,cx=int(np.percentile(sy,24))-2,int(np.median(sx))
+            yy,xx=np.indices((96,96)); dx=xx-cx; dy=yy-cy
+            crest=metal[sl]&mask[sl]&(abs(dx+5)+abs(dy+7)<4)
+            visor=metal[sl]&mask[sl]&(dy>=-2)&(dy<=0)&(abs(dx)<9)
+            px[sl][:,:,:3][crest]=[123,110,211]
+            px[sl][:,:,:3][visor]=[150,248,237]
     return Image.fromarray(px)
 
 
@@ -195,8 +173,8 @@ if __name__=='__main__':
     cat=ROOT/'src/game/advanced/assets.json'
     records=json.loads(cat.read_text())
     assets={'amethyst-sky':panorama(),'amethyst-near':understory(),'amethyst-floor':surface(80),
-            'amethyst-ledge':surface(31),'amethyst-exit':gate(),'amethyst-obstacle':crystal(),
-            'knight-amethyst-side':relight('knight-side'),'spider-amethyst-side':relight('spider-side')}
+            'amethyst-ledge':surface(31),'amethyst-exit':lunar_arch(),'amethyst-obstacle':crystal(),
+            'knight-amethyst-side':relight('knight-side'),'spider-amethyst-side':spider_sheet()}
     for name,im in assets.items():
         path=ART/(name+'.webp');im.save(path,lossless=True,method=6)
         row=dict(file=path.name,width=im.width,height=im.height,view='side',hash=sha256(path.read_bytes()).hexdigest())
@@ -205,6 +183,6 @@ if __name__=='__main__':
         if name=='amethyst-sky':row['cropAnchorX']=.22
         if name=='knight-amethyst-side':
             row.update(frames=records['knight-side']['frames'],derivedFrom=records['knight-side']['hash'],license='CC0-1.0')
-        if name=='spider-amethyst-side':row['derivedFrom']=records['spider-side']['hash']
+        if name=='spider-amethyst-side':row['frames']=FRAMES
         records[name]=row
     cat.write_text(json.dumps(records,indent=2,sort_keys=True)+'\n')

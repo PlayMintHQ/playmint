@@ -1393,7 +1393,7 @@ function App() {
           if (request.player) changes.quickPlayer=request.player;
           const scene=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
           const restart=request.restart || !scene?.player?.body || scene.isGameOver || isGameOver;
-          if (!restart && !request.enemy && !request.player) {
+          if (!restart && !request.enemy && !request.player && !changes.quickExit) {
             applyLiveEdit(changes);
             return {applied:true,notice:'Applied to this game.'};
           }
@@ -1403,6 +1403,7 @@ function App() {
               onProgress:(log,percent)=>report(log,percent)});
             if (!current()) return {applied:false,summary:'Edit cancelled.'};
             next={...base,...art.config,...changes,visualProfile:base.visualProfile,
+              quickExit:changes.quickExit || (request.artEdit && !art.assetMeta.artEdits?.includes('exit_exit') ? base.quickExit : undefined),
               quickBoss:changes.quickBoss || (base.assetMeta?.advancedWorld?.brief.environment===art.assetMeta?.advancedWorld?.brief.environment ? base.quickBoss : undefined),
               quickPlayer:request.player || (art.assetMeta?.advancedWorld?.brief?.player===base.assetMeta?.advancedWorld?.brief?.player?base.quickPlayer:undefined),
               quickEnemy:request.enemy || (request.explicitCast?undefined:base.quickEnemy),
@@ -1413,15 +1414,15 @@ function App() {
               next.quickEnemy=touched.includes('enemy')?undefined:base.quickEnemy;
               if(touched.includes('boss'))next.quickBoss=undefined;
             }
-          } else if ((request.enemy || request.player) && !restart) {
-            report('Loading character artwork',45);
+          } else if ((request.enemy || request.player || changes.quickExit) && !restart) {
+            report('Loading artwork',45);
             await prepareActorEdits(scene,request);
           }
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
           if (!restart) {
             const notice=enemyEditNotice(scene,request.enemy);
             applyLiveEdit(changes);
-            return {applied:true,notice:notice || [request.player?'Hero updated.':'',request.enemy?'Enemies updated.':''].filter(Boolean).join(' ')};
+            return {applied:true,notice:notice || [changes.quickExit?'Exit updated.':'',request.player?'Hero updated.':'',request.enemy?'Enemies updated.':''].filter(Boolean).join(' ')};
           }
           if ('levelCount' in changes || 'runnerFormat' in changes || 'bossEnabled' in changes) {
             next.progression={...base.progression,

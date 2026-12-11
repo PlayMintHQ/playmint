@@ -1,3 +1,4 @@
+import {exitDesigns} from '../advanced/exitDesigns.js';
 import records from '../advanced/assets.json' with {type:'json'};
 import {planCatalogReuse} from './universalCatalog.js';
 import {bestLibraryCandidates} from './librarySearch.js';
@@ -68,7 +69,8 @@ export function sourceRequest(text){
   const scenery=[];
   let exit=null,exitConflict=false;
   let remainder=withoutTerrain.replace(/\b(?:pine trees?|pins|sapins)\b/g,()=>{if(!scenery.includes('pine tree'))scenery.push('pine tree');return ' ';});
-  for(const [id,pattern] of [['stone gate',/\b(?:stone gate|porte de pierre)\b/g],['space airlock',/\b(?:space airlock|airlock|sas spatial)\b/g]]){
+  for(const [id,design] of Object.entries(exitDesigns)){
+    const pattern=new RegExp('\\b(?:'+design.terms.join('|')+')\\b','g');
     remainder=remainder.replace(pattern,()=>{if(exit && exit!==id)exitConflict=true;exit=id;return ' ';});
   }
   for(const [id,pattern] of Object.entries(sourceWorldTerms)){

@@ -308,7 +308,7 @@ export default class PlatformerMode extends BaseMode {
         block.hasEnemySpot = true;
       }
 
-      if (!p.hasEnemy && index % 2 === 0 && !rewardPlan.some(r=>r.index===index)) {
+      if (!(cfg.visualProfile==='advanced' && index===layout.length-1) && !p.hasEnemy && index % 2 === 0 && !rewardPlan.some(r=>r.index===index)) {
         const collectible = this.collectibles.create(p.x, p.y - 80, collectibleTexture);
         if (collectibleTexture === 'fox') {
           if (this.scene.anims.exists('star_spin')) {
@@ -703,6 +703,11 @@ export default class PlatformerMode extends BaseMode {
   }
 
   onConfigUpdate(newConfig, oldConfig) {
+    if(newConfig.quickExit!==oldConfig.quickExit && this.exitMarker?.active){
+      const p=this.scene.progress;
+      this.exitMarker.destroy();
+      this.exitMarker=createLevelMarker(this.scene,this.exitPlatform.x,this.exitPlatform.body.top,p.bossEnabled && p.stage===p.levels?'boss':'exit');
+    }
     this.jumpForce = newConfig.actionJumpHeight || 600;
     this.enemyCount = newConfig.actionEnemyCount ?? 5;
     this.projectilesEnabled = questProjectilesEnabled(newConfig);

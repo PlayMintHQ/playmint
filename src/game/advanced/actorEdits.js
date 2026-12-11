@@ -1,3 +1,4 @@
+import {exitDesigns} from './exitDesigns.js';
 import { actorSheetId,framesFor,sceneWorld } from './actorLibrary.js';
 import { enemyCatalog } from './enemyCatalog.js';
 import { visibleBounds } from '../modes/platformerPlacement.js';
@@ -12,6 +13,10 @@ function skinRecord(config,role,species) {
 
 export function preloadActorEdits(scene) {
   const {gameConfig:cfg}=scene;
+  if(Object.values(exitDesigns).some(d=>d.id===cfg.quickExit) && !scene.textures.exists('exit-design-'+cfg.quickExit)){
+    const record=records[cfg.quickExit];
+    scene.load.image('exit-design-'+cfg.quickExit,'assets/advanced/'+record.file+'?v='+record.hash);
+  }
   const queued=new Set();
   for(const [role,id] of [['player',cfg.quickPlayer],['enemy',cfg.quickEnemy]]){
     const skin=skinRecord(cfg,role,id);
@@ -25,6 +30,12 @@ export function preloadActorEdits(scene) {
 // library entry serves role changes, new games and repeated requests.
 export async function prepareActorEdits(scene,request) {
   const {loadActorSheet}=await import('./library.js');
+  const exit=request.changes?.quickExit;
+  if(exit && Object.values(exitDesigns).some(d=>d.id===exit) && !scene.textures.exists('exit-design-'+exit)){
+    const image=await loadActorSheet(exit);
+    if(!scene.sys?.isActive() || scene.isGameOver)throw Error('The active scene changed. Your edit is kept.');
+    if(!scene.textures.exists('exit-design-'+exit))scene.textures.addImage('exit-design-'+exit,image);
+  }
   const pending=new Map();
   for(const role of ['player','enemy']){
     if(!request[role])continue;
