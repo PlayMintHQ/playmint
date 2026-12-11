@@ -56,7 +56,8 @@ function geminiImageProfile(spec,model=imageModel){
 }
 export function providerBackend(env,settings,{meteredLite=false}={}) {
   const drawingModel=meteredLite?GEMINI_SLOT_MODEL:imageModel;
-  const contents=(prompt,image)=>[{parts:[{text:prompt},...(image?[{inlineData:{mimeType:'image/png',data:image}}]:[])]}];
+  const contents=(prompt,image,references=[])=>[{parts:[{text:prompt},...(image?[{inlineData:{mimeType:'image/png',data:image}}]:[]),
+    ...references.flatMap(ref=>[{text:'Creative reference role: '+ref.role},{inlineData:{mimeType:ref.mimeType,data:ref.data}}])]}];
   const cf=async request=>{
     const response=await executeCloudflareRequest(request,{env});
     return {response,cost:response.usageMetadata?.cloudflareEstimatedMicrousd};
@@ -81,7 +82,8 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
     ceiling(provider,operation,spec){
       if(provider==='pixellab')return settings.pixellab.maxAnimationMicrousd;
       if(provider==='gemma')return textCeiling;
-      if(provider==='gemini')return operation==='image'?geminiImageProfile(spec,drawingModel).ceiling:geminiBudgetProfile(PRICED_TEXT_MODEL).ceiling;
+      if(provider==='gemini')return operation==='image'?geminiImageProfile(spec,drawingModel).ceiling:
+        operation==='gameplay'?geminiBudgetProfile(PRICED_TEXT_MODEL,4096,32768,{thinkingDisabled:true}).ceiling:geminiBudgetProfile(PRICED_TEXT_MODEL).ceiling;
       return prepareCloudflareRequest({action:'image',prompt:'quote',aspectRatio:aspectRatio(spec),imageSize:'1K'}).ceiling;
     },
     ...(meteredLite?{
@@ -99,18 +101,25 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
         return geminiBudgetProfile(model,output,bound,{thinkingDisabled:true}).ceiling;
       }
     }:{}),
-    async json(provider,prompt,image,responseJsonSchema){
-      const [{parts}]=contents(prompt,image);
+    async referenceAnalysis(prompt,referenceParts,responseJsonSchema){
+      const {response,cost}=await gemini(PRICED_TEXT_MODEL,[{text:prompt},...referenceParts],
+        {responseMimeType:'application/json',responseJsonSchema,maxOutputTokens:4096,thinkingConfig:{thinkingBudget:0}},false);
+      return {value:JSON.parse(response.text),cost,model:PRICED_TEXT_MODEL};
+    },
+    async json(provider,prompt,image,responseJsonSchema,references=[]){
+      if(references.length && provider!=='gemini')throw unavailable();
+      const [{parts}]=contents(prompt,image,references);
       const {response,cost}=provider==='gemma'
         ?await cf(prepareCloudflareRequest({action:'json',prompt,...(image?{imageDataUrl:'data:image/png;base64,'+image}:{})}))
         :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',...(responseJsonSchema?{responseJsonSchema}:{}),maxOutputTokens:meteredLite?1024:4096,thinkingConfig:{thinkingBudget:0}},false);
       return {value:JSON.parse(response.text),cost,model:provider==='gemma'?CF_TEXT_MODEL:PRICED_TEXT_MODEL};
     },
-    async image(provider,prompt,spec){
+    async image(provider,prompt,spec,references=[]){
+      if(references.length && provider!=='gemini')throw unavailable();
       const aspect=aspectRatio(spec);
       const profile=geminiImageProfile(spec,drawingModel);
       const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
-        await gemini(drawingModel,[{text:prompt}],{...(meteredLite?{thinkingConfig:{thinkingBudget:0}}:{}),responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
+        await gemini(drawingModel,contents(prompt,undefined,references)[0].parts,{...(meteredLite?{thinkingConfig:{thinkingBudget:0}}:{}),responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
       const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
       if(!data)throw noOutput();
       return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:drawingModel};

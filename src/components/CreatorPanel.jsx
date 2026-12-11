@@ -10,6 +10,8 @@ import { resolveArenaRules } from '../game/modes/arenaHazards';
 import { shareLink, copyLink, gameShareUrl } from '../utils/shareUtils';
 import ConfirmDialog from './ConfirmDialog';
 import { setGameRemix } from '../game/savedGames';
+import PromptReferences from './PromptReferences.jsx';
+import { usePromptReferences } from '../game/usePromptReferences.js';
 
 // Typing a game name used to write liveParams on every keystroke, re-rendering
 // the whole app (and the Phaser shell) for each character. Keep the draft local
@@ -441,13 +443,14 @@ const CreatorPanel = ({
   const [promptText, setPromptText] = useState('');
   const [promptBusy, setPromptBusy] = useState(false);
   const [promptResult, setPromptResult] = useState(null);
+  const promptReferences = usePromptReferences({ active: isOpen });
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('GEMINI_API_KEY') || '');
   const commitGameName = useCallback((name) => {
     setLiveParams(prev => (prev.gameName === name ? prev : { ...prev, gameName: name }));
   }, [setLiveParams]);
 
   const handlePromptSubmit = async () => {
-    if (!promptText.trim() || !onPromptGenerate) return;
+    if (!promptText.trim() || !onPromptGenerate || promptBusy || promptReferences.busy) return;
 
     // Immediately blur the text input field synchronously before closing/unmounting the panel
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
@@ -457,12 +460,18 @@ const CreatorPanel = ({
     setPromptBusy(true);
     setPromptResult(null);
     try {
-      const result = await onPromptGenerate(promptText.trim());
-      setPromptText('');
+      const prepared = await promptReferences.prepare({ mode: liveParams.gameType, prompt: promptText.trim() });
+      const result = await onPromptGenerate(prepared.editPrompt || prepared.prompt, {
+        referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity, referenceCalls: prepared.referenceCalls,
+        referenceHasImages: prepared.referenceHasImages, referenceOriginalPrompt: promptText.trim(),
+      });
+      if (result?.applied !== false) { setPromptText(''); promptReferences.clear(); }
       // Live tweaks return a summary of what changed; full regenerations reboot the game
       if (result && result.summary) {
         setPromptResult({ ok: result.applied !== false, text: result.summary });
       }
+    } catch (error) {
+      if (error.name !== 'AbortError') setPromptResult({ ok: false, text: error.message || 'La modification n’a pas pu être appliquée. Votre demande est conservée.' });
     } finally {
       setPromptBusy(false);
     }
@@ -660,13 +669,14 @@ const CreatorPanel = ({
             <button
               className="pm-btn pm-btn-primary"
               onClick={handlePromptSubmit}
-              disabled={promptBusy}
+              disabled={promptBusy || promptReferences.busy}
               style={{ padding: '10px 14px', whiteSpace: 'nowrap', fontSize: '15px' }}
               title="Generate"
             >
               {promptBusy ? '…' : '▶'}
             </button>
           </div>
+          <PromptReferences controller={promptReferences} disabled={promptBusy} context="edit" />
           {promptResult && (
             <div style={{
               marginTop: '8px', fontSize: '12px', lineHeight: 1.4,

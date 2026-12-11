@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:gameplay": "node scripts/test-game-director.mjs && node scripts/test-visual-profiles.mjs && node scripts/test-contextual-audio.mjs && node scripts/test-motion-contract.mjs && node scripts/test-level-finish.mjs && node scripts/test-campaign-restore.mjs && node scripts/test-actor-motion.mjs && node scripts/test-boss-motion.mjs",
-    "prebuild": "npm run test:gameplay",
+    "prebuild": "npm run test:gameplay && npm run test:prompt && npm run test:references",
+    "test:prompt": "node scripts/test-prompt-contract.mjs && node scripts/test-gameplay-intent-server.mjs && node scripts/test-gameplay-intent-client.mjs",
+    "test:references": "node scripts/test-prompt-references.mjs && node scripts/test-reference-privacy.mjs",
     "test:generative": "node scripts/test-generative-art.mjs && node scripts/test-art-transports.mjs && node scripts/test-gemini-only.mjs && node scripts/test-metered-gemini.mjs",
     "test:unified": "node scripts/test-advanced-library.mjs && node scripts/test-quick-edit-intent.mjs && node scripts/test-unified-engine.mjs"
   },
@@ -17,6 +19,7 @@
     "@google/genai": "^2.15.0",
     "@supabase/supabase-js": "^2.109.0",
     "@vercel/blob": "^2.8.0",
+    "pdf-lib": "^1.17.1",
     "phaser": "^3.90.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

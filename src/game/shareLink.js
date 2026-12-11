@@ -41,8 +41,15 @@ export const stripForShare = (liveParams, { forRow = false } = {}) => {
     // and the in-memory remix target. Neither may travel in a link or a row.
     createdInSession: _created,
     remixBase: _remixBase,
+    referenceToken: _referenceToken,
+    referenceCalls: _referenceCalls,
+    referenceFiles: _referenceFiles,
+    referenceHasImages: _referenceHasImages,
+    referenceOriginalPrompt,
+    directorCalls: _directorCalls,
     ...config
   } = liveParams || {};
+  if(referenceOriginalPrompt!==undefined)config.sourcePrompt=referenceOriginalPrompt;
   // Ownership facts ride in share URLs (so F5 keeps them) but must never be
   // persisted into a saved row's config: a later remix would inherit the original
   // owner's id and the remixer would look like a visitor to their own game.

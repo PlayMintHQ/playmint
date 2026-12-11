@@ -1377,7 +1377,8 @@ function App() {
     try { window.history.replaceState(null,'','#config='+encodeShareConfig(next)); } catch { /* history unavailable */ }
   }
 
-  const handlePromptGenerate = async (promptText) => {
+  const handlePromptGenerate = async (promptText,referenceOptions={}) => {
+    referenceOptions=referenceOptions.referenceToken?referenceOptions:{};
     console.log('[App.jsx] handlePromptGenerate triggered with prompt:', promptText);
     // Synchronously blur active elements immediately before closing menu / updating config
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
@@ -1423,7 +1424,18 @@ function App() {
             onInterpret:()=>report('Interpreting your words on this device',24)});
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
           if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};
+          if(referenceOptions.referenceHasImages){
+            request.world=request.world || (base.sourcePrompt || '')+'\nEdit: '+raw;
+            request.artEdit=request.artEdit || raw;
+            request.restart=true;
+          }
           const changes={...request.changes};
+          if(referenceOptions.referenceCalls?.length){
+            const calls=referenceOptions.referenceCalls;
+            changes.assetMeta={...base.assetMeta,cost:{calls,imageCalls:0,visionCalls:0,
+              estUsd:calls.reduce((n,c)=>n+(c.estimateMicrousd??c.ceilingMicrousd),0)/1e6,
+              includesReservation:calls.some(c=>c.estimateMicrousd===null)}};
+          }
           const addBossArt=strictArt && changes.bossEnabled===true && !base.assetMeta.slots?.boss;
           if (request.enemy) changes.quickEnemy=request.enemy;
           if (request.player) changes.quickPlayer=request.player;
@@ -1438,7 +1450,8 @@ function App() {
             const bossSetting=typeof changes.bossEnabled==='boolean'?{
               bossEnabled:changes.bossEnabled,progression:{...base.progression,bossEnabled:changes.bossEnabled}
             }:{};
-            const art=await generateOrRestoreAssets({config:{...base,...bossSetting,visualProfile:'advanced'},
+            const art=await generateOrRestoreAssets({config:{...base,...bossSetting,...referenceOptions,
+                ...(referenceOptions.referenceToken?{referenceOriginalPrompt:(base.sourcePrompt || '')+'\nEdit: '+(referenceOptions.referenceOriginalPrompt || '')}:{}),visualProfile:'advanced'},
               userPrompt:request.world || base.sourcePrompt,artEdit:request.artEdit || (addBossArt?raw:undefined),cancelToken:token,
               onProgress:(log,percent)=>report(log,percent)});
             if (!current()) return {applied:false,summary:'Edit cancelled.'};
@@ -1637,7 +1650,7 @@ function App() {
         // Config is the fast local phase — cap it so asset progress (73+) takes over
         pushProgress(logText, Math.min(progressVal ?? 0, 70));
       }, { mode: hasStarted ? (MODE_FOR_TYPE[liveParams.gameType] || null) : null });
-      const updatedConfig = {...result.config, ...(hasStarted && liveParams.visualProfile ? {visualProfile:liveParams.visualProfile}: {})};
+      const updatedConfig = {...result.config, ...referenceOptions, directorCalls:result.directorCalls || [], ...(hasStarted && liveParams.visualProfile ? {visualProfile:liveParams.visualProfile}: {})};
       metrics.mark('config');
       metrics.annotate({ gameType: updatedConfig.gameType });
 
@@ -1955,6 +1968,7 @@ function App() {
           AuthDialog above. */}
       <QuickEditOverlay
         key={liveParams.saveRunId}
+        mode={liveParams.gameType}
         loading={!!regenState?.interactive}
         isOpen={isQuickEditOpen}
         onSubmit={handlePromptGenerate}

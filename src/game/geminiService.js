@@ -1,18 +1,20 @@
-import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils';
-import { generateAssetDirections } from './assetPipeline/promptDesigner';
-import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage';
+import { parsePromptKeywords, generateTitle, generateProceduralLayout, generateWaveConfig, normalizeRunnerPacing } from './promptUtils.js';
+import { generateAssetDirections } from './assetPipeline/promptDesigner.js';
+import { isGeminiConfigured, generateJson } from './assetPipeline/providers/geminiImage.js';
 import { compileDirector, directorPrompt, DIRECTOR_SCHEMA, applyDirector, assertDirector, applyCampaignOptions } from './gameDirector.js';
-import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig';
+import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig.js';
+import { offlineArtPreview,brokerEnabled } from './advanced/environment.js';
+import { requestGameplayIntent } from './advanced/gameplayIntent.js';
 
 /**
  * PlayMint Local Generation Service
- * Generates game configurations locally without any API calls
- * Uses deterministic algorithms and templates for instant generation.
+ * Builds game configurations locally, with optional structured Gemini intent
+ * extraction. Cache-only and Quick Start never make the interpretation call.
  * Asset prompt design and image generation live in ./assetPipeline.
  */
 
 /**
- * Generate game configuration locally without API calls
+ * Generate a bounded game configuration, optionally interpreting intent with Gemini.
  * @param {string} promptText - User prompt text
  * @param {Function} onProgress - Progress callback
  * @param {Object} [options] - Optional overrides
@@ -29,22 +31,36 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     const parsed = parsePromptKeywords(promptText);
     onProgress('[SYSTEM] Analyzing prompt keywords and modifiers...', 20);
 
-    // Determine game mode. A prompt that NAMES its mode wins over a sticky UI
-    // selection (the overlay initialises that selection from the running game);
-    // otherwise the explicit UI choice overrides the prompt's generic verbs.
+    // The user's explicit mode is authoritative, even when the prompt names a
+    // different genre. Prompt inference is only a fallback when no mode was set.
     const resolvedMode = options.mode || parsed.mode;
     const gameType = resolvedMode === 'action_quest' ? 'platformer'
       : resolvedMode === 'shooter_arena' ? 'shooter'
       : 'runner';
 
+    // Reject known contradictions/unsupported settings before spending an AI call.
+    const localPlan = applyCampaignOptions(compileDirector(options.director === false ? '' : promptText,gameType),options);
+    if(localPlan.unsupported.length)assertDirector(applyDirector({gameType},localPlan),localPlan);
+
     // One structured text call, never in Cache only / Quick Start.
     let interpretation = null;
-    let cacheOnly = false; try { cacheOnly = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch {}
-    if (options.director !== false && !cacheOnly && isGeminiConfigured() && promptText?.trim()) {
+    let interpretationUnavailable = false;
+    let directorCalls = [];
+    let cacheOnly = false; try { cacheOnly = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch { /* Storage can be unavailable in private sessions. */ }
+    const interpretGameplay=options.director!==false && !cacheOnly && promptText?.trim();
+    if (interpretGameplay && offlineArtPreview && brokerEnabled) {
+      onProgress('[DIRECTOR] Understanding requested gameplay...',25);
+      const result=await requestGameplayIntent(promptText,gameType,{signal:options.signal,cancelToken:options.cancelToken});
+      interpretation=result.interpretation;directorCalls=result.calls;
+    } else if (interpretGameplay && isGeminiConfigured()) {
       onProgress('[DIRECTOR] Understanding requested gameplay...', 25);
-      try { interpretation = await generateJson({prompt:directorPrompt(promptText,gameType),responseSchema:DIRECTOR_SCHEMA,label:'gameplay-director'}); } catch (e) { console.warn('[Director] Local rules used:',e?.kind || 'provider unavailable'); }
+      try { interpretation = await generateJson({prompt:directorPrompt(promptText,gameType),responseSchema:DIRECTOR_SCHEMA,label:'gameplay-director'}); } catch (e) { interpretationUnavailable=true; console.warn('[Director] Local rules used:',e?.kind || 'provider unavailable'); }
     }
     const plan = applyCampaignOptions(compileDirector(options.director === false ? '' : promptText,gameType,interpretation),options);
+    plan.coverage = interpretation ? 'model-assisted' : 'local-rules';
+    plan.warnings = interpretationUnavailable ? [{code:'gameplay_interpretation_fallback',message:'AI gameplay interpretation was unavailable. Only recognized local gameplay instructions were checked.'}] : [];
+    plan.calls = directorCalls;
+    if(plan.unsupported.length)assertDirector(applyDirector({gameType},plan),plan);
     // Theme may be null: prompts matching none of the predefined themes get their
     // art direction and title derived from the prompt text itself (no more
     // everything-defaults-to-ice).
@@ -124,13 +140,29 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
       actionEnemyCount = Math.min(actionEnemyCount * 2, 15);
     }
 
+    // Exact requested quantities win over broad words such as "fast" or "space".
+    // Apply them before creating geometry so the level uses its final physics.
+    ({runSpeed,jumpForce,gravity,obstacleDelay,actionWalkSpeed,actionJumpHeight,actionGravity,
+      actionEnemyCount,actionProjectileEnabled,worldWidth,difficulty,shooterMoveSpeed,
+      shooterFireRate,shooterProjectileSpeed,shooterFireRange,shooterEnemySpeed}={
+      runSpeed,jumpForce,gravity,obstacleDelay,actionWalkSpeed,actionJumpHeight,actionGravity,
+      actionEnemyCount,actionProjectileEnabled,worldWidth,difficulty,shooterMoveSpeed,
+      shooterFireRate,shooterProjectileSpeed,shooterFireRange,shooterEnemySpeed,...plan.changes
+    });
+
     // The runner obstacle interval is an interval in milliseconds and has to
     // stay above one jump's airtime or the level is unwinnable (no double
     // jump, and two obstacles never fit under one arc). Both the tuning table
     // and the modifier multipliers above can push a runSpeed as high as 800,
     // so this is re-checked against the FINAL physics — a difficulty keyword
     // shortens the interval, it never buys an impossible one.
-    obstacleDelay = normalizeRunnerPacing({ obstacleDelay, jumpForce, gravity }).obstacleDelay;
+    const pacing=normalizeRunnerPacing({ obstacleDelay, jumpForce, gravity });
+    if(gameType==='runner')for(const field of ['obstacleDelay','jumpForce']){
+      if(plan.changes[field]!==undefined && plan.changes[field]!==pacing[field])
+        plan.unsupported.push(field+' is incompatible with playable runner jump timing');
+    }
+    if(plan.unsupported.length)assertDirector(applyDirector({gameType},plan),plan);
+    ({obstacleDelay,jumpForce}=pacing);
 
     if (plan.changes.actionEnemyCount != null) actionEnemyCount = plan.changes.actionEnemyCount;
     // Wave/enemy-count scaling for Shooter Arena — analogous to the procedural
@@ -203,9 +235,8 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
       shooterEnemySpeed,
       shooterWaveCount: shooterWaves.waveCount,
       shooterEnemiesPerWave: shooterWaves.enemiesPerWave,
-      // AUTO aim is the default (client direction 2026-09-27): the player turns
-      // to the nearest enemy in range and fires on the cooldown, so the only
-      // input is "move". `true` restores the manual twin-stick/mouse scheme.
+      // Aim assist targets the nearest enemy; firing remains a separate player
+      // input. `true` restores manual twin-stick/mouse aiming.
       shooterManualAim: false,
       // Arena rules (edge / hazard pools) are NOT stamped here (2026-11-20). They
       // resolve at runtime from: explicit edits > the art director's verdict for
@@ -227,7 +258,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     config.dynamicAssetUrls = isGeminiConfigured() ? true : null;
 
     config = assertDirector(applyDirector({...config,animationRequired:options.director!==false},plan),plan);
-    onProgress('[DIRECTOR] Requested settings validated.', 90);
+    onProgress('[DIRECTOR] Recognized gameplay settings validated.', 90);
 
     console.log('[Local Generation] Final config:', config);
 
@@ -235,6 +266,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
       success: true,
       config,
       directorPlan: plan,
+      directorCalls,
       logs: [`Generated locally: ${gameName} (${theme || 'custom'} theme, difficulty ${difficulty})`]
     };
 

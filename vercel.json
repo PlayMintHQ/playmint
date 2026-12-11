@@ -17,6 +17,9 @@
     "api/art.js": {
       "maxDuration": 300
     },
+    "api/references.js": {
+      "maxDuration": 120
+    },
     "api/game-preview.js": {
       "includeFiles": "dist/index.html"
     }

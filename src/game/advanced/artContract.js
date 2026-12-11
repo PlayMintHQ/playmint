@@ -57,7 +57,8 @@ export function acceptsLibraryArt(slot, record, frames, mode) {
   return record.width>=8 && record.height>=8;
 }
 export function normalizedSpec(job) {
-  return [ART_REVISION,job.mode,job.slot,job.world,job.style,job.subject,job.body || 'other',...(job.artFamily && job.artFamily!=='pixel'?[job.artFamily]:[])]
+  return [ART_REVISION,job.mode,job.slot,job.world,job.style,job.subject,job.body || 'other',...(job.artFamily && job.artFamily!=='pixel'?[job.artFamily]:[]),
+    ...(job.referenceIdentity?['private-reference',job.referenceIdentity]:[])]
     .map(v=>String(v).normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase());
 }
 

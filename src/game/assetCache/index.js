@@ -24,6 +24,8 @@ import { matchCachedGame, localMatch, validateSemanticMatch } from './matcher.js
 import { mark as timeMark, annotate as timeAnnotate } from '../metrics.js';
 import { QUICK_START_WORLDS, makeQuickStartKey } from '../quickStart.js';
 import { visualCacheTier, sameVisualCacheTier, entryCacheTier, hasAdvancedArt, advancedRequiredSlots, advancedRedrawSlots, ADVANCED_CACHE_REV } from '../visualProfiles.js';
+import { generateTitle, parsePromptKeywords } from '../promptUtils.js';
+import { generateAssetDirections } from '../assetPipeline/promptDesigner.js';
 
 const SCHEMA_VERSION = 2;
 // Versions a SAVED game may restore from by id (2026-11-07). The stored layout
@@ -136,12 +138,37 @@ const rehydrateEntry = async (entry, cancelToken) => {
 // or an exemption flag, and a remix built from such an entry would UPDATE the
 // parent's library row.
 const SESSION_FIELDS = ['savedGameId', 'ownerId', 'rowId', 'autoSaveExempt', 'createdInSession',
-  'visibility', 'isPublicGame', 'saveRunId', 'remixBase', 'staticNotice', 'allowRemix'];
+  'visibility', 'isPublicGame', 'saveRunId', 'remixBase', 'staticNotice', 'allowRemix', 'referenceToken', 'referenceCalls', 'referenceFiles',
+  'referenceHasImages','referenceOriginalPrompt','directorCalls'];
 const artOnlyConfig = (config) => {
   const out = { ...(config || {}) };
   for (const f of SESSION_FIELDS) delete out[f];
   return out;
 };
+
+// Invoke only after artwork generation/validation, or on an exact restore.
+// The enriched reference brief is needed while drawing, but its derived title
+// and legacy asset directions must not travel into a cache record or public game.
+export function protectReferencePresentation(game, originalPrompt) {
+  if (originalPrompt === undefined) return game;
+  const publicPrompt = String(originalPrompt || '');
+  const config = game.config || {};
+  const mode = config.gameType === 'platformer' ? 'action_quest'
+    : config.gameType === 'shooter' ? 'shooter_arena' : 'standard';
+  const parsed = parsePromptKeywords(publicPrompt);
+  game.config = {
+    ...config,
+    sourcePrompt: publicPrompt,
+    gameName: generateTitle(publicPrompt, mode, parsed.themeKey),
+    assetDesignDirections: generateAssetDirections(parsed.themeKey, parsed.secondaryThemeKey || parsed.themeKey, publicPrompt, config.gameType),
+  };
+  const world = game.assetMeta?.advancedWorld;
+  if (world?.brief) game.assetMeta = {
+    ...game.assetMeta,
+    advancedWorld: { ...world, brief: { ...world.brief, prompt: publicPrompt } },
+  };
+  return game;
+}
 
 const newGameId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -763,12 +790,22 @@ async function generateActionMotionPilot({config,userPrompt,onProgress,cancelTok
 
 export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, artEdit, quickStart=false, restoreSaved=false }) {
   const t0 = performance.now();
+  // Authorizations and file bytes are transient; only the opaque cache identity
+  // can survive into a saved game. A share link never grants reference access.
+  const {referenceToken,referenceCalls=[],referenceFiles:unusedReferences,referenceHasImages:unusedImages,
+    referenceOriginalPrompt,directorCalls=[],...cleanConfig}=config || {};
+  config=cleanConfig;
+  void unusedReferences;
+  void unusedImages;
+  const analysisCalls=[...directorCalls,...referenceCalls];
+  const publicPrompt=referenceOriginalPrompt ?? userPrompt;
+  const protectReferenceBrief=game=>protectReferencePresentation(game,referenceOriginalPrompt);
   const cacheOnly = readCacheOnly();
   if (import.meta.env?.PLAYMINT_UNIFIED_CREATOR || offlineArtPreview && config?.visualProfile === 'advanced') {
     config={...config,visualProfile:'advanced'};
     const {generateHybridCreator}=await import('../assetPipeline/hybridCreator.js');
     return generateHybridCreator(config,userPrompt,{
-      onProgress,cancelToken,cacheOnly,artEdit,quickStart,restoreSaved,
+      onProgress,cancelToken,cacheOnly,artEdit,quickStart,restoreSaved,referenceToken,referenceCalls:analysisCalls,
       restoreExact:async(key,brief,theme,validate)=>{
         const entry=await backend.findByPromptKey(key);
         if (entry?.schemaVersion === SCHEMA_VERSION && await validate(entry,brief)) {
@@ -782,7 +819,12 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
               run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
             backend.touch(entry.id);
             bumpStats('exact');
-            return {config:{...config,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickBoss:undefined,quickExit:undefined,advancedLibraryRevision:2,artFamily:entry.assetMeta.artFamily || 'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+            if(analysisCalls.length){
+              const estUsd=analysisCalls.reduce((n,c)=>n+(c.estimateMicrousd??c.ceilingMicrousd),0)/1e6;
+              assetMeta.cost={...assetMeta.cost,calls:analysisCalls,estUsd,includesReservation:analysisCalls.some(c=>c.estimateMicrousd===null)};
+              assetMeta.run={...assetMeta.run,estUsd};
+            }
+            return protectReferenceBrief({config:{...config,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickBoss:undefined,quickExit:undefined,advancedLibraryRevision:2,artFamily:entry.assetMeta.artFamily || 'pixel',gameId:entry.id,sourcePrompt:publicPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true});
           } catch (error) {if(error.cancelled)throw error;}
         }
         return null;
@@ -794,7 +836,8 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
         game.assetMeta.cost={...zeroCost(),...game.assetMeta.cost};
         game.assetMeta.run=runInfo(game.assetMeta.generatorRevision?'hybrid':'library',t0,{reusedSlots:Object.keys(game.preloadedImages).filter(slot=>!generatedSlots.includes(slot)),generatedSlots,estUsd:game.assetMeta.cost.estUsd});
         assertMotion(game.config,game.preloadedImages,game.assetMeta);
-        await persistRun({id,promptKey:key,sourcePrompt:userPrompt,...game},{localOnly:true});
+        protectReferenceBrief(game);
+        await persistRun({id,promptKey:key,sourcePrompt:publicPrompt,...game},{localOnly:true});
       },
     });
   }

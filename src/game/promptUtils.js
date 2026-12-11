@@ -4,6 +4,7 @@
  */
 
 import { ACTION_PLATFORM_TILE_W, actionJumpReach, actionJumpRise, runnerMinJumpForce, runnerMinObstacleInterval } from '../gameConfig.js';
+import {normalizePrompt,affirmativeMatches} from './promptLanguage.js';
 
 // Automated mechanics tuning table mapping keywords to gameplay variables
 //
@@ -282,7 +283,8 @@ export function generateWaveConfig(difficulty = 5) {
  * Parses user prompts and builds a customized configuration
  */
 export function parsePromptKeywords(text) {
-  const lower = text.toLowerCase().trim();
+  const lower = normalizePrompt(text).trim();
+  const has = expression => affirmativeMatches(lower, expression).length > 0;
 
   let mode = null;
   let themeKey = null;
@@ -299,27 +301,25 @@ export function parsePromptKeywords(text) {
   let keywordsMatched = 0;
 
   // 1. Parse Mode Intent
-  // "modeExplicit" means the request NAMED a mode. It outranks a sticky UI
-  // selection: opening the prompt overlay on a runner and typing "action quest
-  // with skeletons" must not silently stay a runner. Generic words ("fight",
-  // "run") still lose to the user's explicit mode buttons.
+  // This is a hint only. generateGameConfig always gives an explicit mode
+  // selection precedence over both mode names and verbs found in the prompt.
   let modeExplicit = false;
-  if (lower.match(/(shooter arena|arena shooter|top[- ]?down shooter|twin[- ]?stick|bullet hell)/)) {
+  if (has(/\b(shooter arena|arena shooter|top[- ]?down shooter|twin[- ]?stick|bullet hell)\b/)) {
     mode = 'shooter_arena';
     modeExplicit = true;
     keywordsMatched++;
-  } else if (lower.match(/(action quest|platformer|side[- ]?scroll(?:ing)?|jump[- ]and[- ]run)/)) {
+  } else if (has(/\b(action quest|platformer|side[- ]?scroll(?:ing)?|jump[- ]and[- ]run)\b/)) {
     mode = 'action_quest';
     modeExplicit = true;
     keywordsMatched++;
-  } else if (lower.match(/(endless runner|auto[- ]?runner|runner game|running game)/)) {
+  } else if (has(/\b(endless runner|auto[- ]?runner|runner game|running game)\b/)) {
     mode = 'standard';
     modeExplicit = true;
     keywordsMatched++;
-  } else if (lower.match(/(action|quest|fight|enemies|shoot|kill|combat)/)) {
+  } else if (has(/\b(action|quest|fight|enemies|shoot|kill|combat)\b/)) {
     mode = 'action_quest';
     keywordsMatched++;
-  } else if (lower.match(/(run|dash|runner|dodge|sprint)/)) {
+  } else if (has(/\b(run|dash|runner|dodge|sprint)\b/)) {
     mode = 'standard';
     keywordsMatched++;
   }
@@ -343,9 +343,9 @@ export function parsePromptKeywords(text) {
   const strongMatches = [];
   const weakMatches = [];
   themeDefs.forEach(t => {
-    const sm = lower.match(t.strong);
+    const sm = affirmativeMatches(lower,t.strong)[0];
     if (sm) strongMatches.push({ key: t.key, index: sm.index });
-    const wm = t.weak ? lower.match(t.weak) : null;
+    const wm = t.weak ? affirmativeMatches(lower,t.weak)[0] : null;
     if (wm) weakMatches.push({ key: t.key, index: wm.index });
   });
   const matchedThemes = strongMatches.length ? strongMatches : weakMatches;
@@ -365,26 +365,28 @@ export function parsePromptKeywords(text) {
   }
 
   // 3. Match explicit mechanics modifier keywords
-  if (lower.match(/(high(er)? jump|big jump|jump higher|super jump|leap)/)) {
+  if (has(/\b(high(er)? jump|big jump|jump higher|super jump|leap|sauter plus haut|sauts? plus hauts?)\b/)) {
     modifiers.highJump = true;
     keywordsMatched++;
   }
-  if (lower.match(/(less speed|slow(er)?|chill|relaxed|easy)/)) {
+  if (has(/\b(less speed|slow(er)?|chill|relaxed|easy|plus lent|plus lentement|facile)\b/)) {
     modifiers.lessSpeed = true;
     modifiers.isSlow = true;
     keywordsMatched++;
   }
-  if (lower.match(/(more speed|fast(er)?|speed up|quick|zoom|turbo|rapid)/)) {
+  if (has(/\b(more speed|fast(er)?|speed up|quick|zoom|turbo|rapid|plus rapide|plus vite)\b/)) {
     modifiers.moreSpeed = true;
     modifiers.isFast = true;
     keywordsMatched++;
   }
-  if (lower.match(/(hardcore|insane|extreme|impossible|chaos|death)/)) {
+  if (has(/\b(hardcore|insane|extreme|impossible|chaos|death|tres difficile)\b/)) {
     modifiers.hardcore = true;
     modifiers.isHard = true;
     keywordsMatched++;
   }
-  if (lower.match(/(moon|float|space|fly|low gravity|zero gravity|weightless)/)) {
+  const normalGravity = /\b(?:no|not|without|sans|pas de)\s+(?:low gravity|zero gravity|faible gravite|gravite faible)\b/.test(lower)
+    || has(/\b(?:(?:normal|standard|earth) gravity|gravite (?:normale|terrestre))\b/);
+  if (!normalGravity && has(/\b(moon|float|space|low gravity|zero gravity|weightless|faible gravite|gravite faible)\b/)) {
     modifiers.isLowGravity = true;
     keywordsMatched++;
   }
@@ -393,7 +395,8 @@ export function parsePromptKeywords(text) {
   const tuningParams = {};
   const activeLabels = [];
   Object.keys(MECHANICS_TUNING_TABLE).forEach(kw => {
-    if (lower.includes(kw)) {
+    if(normalGravity && ['moon','float','space'].includes(kw))return;
+    if (has(new RegExp('\\b'+kw+'\\b'))) {
       Object.assign(tuningParams, MECHANICS_TUNING_TABLE[kw]);
       if (MECHANICS_TUNING_TABLE[kw].label) {
         activeLabels.push(MECHANICS_TUNING_TABLE[kw].label);

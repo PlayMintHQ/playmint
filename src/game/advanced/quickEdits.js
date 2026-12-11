@@ -7,6 +7,7 @@ import { readCastInstruction } from './castIntent.js';
 import { findEnemy, enemyTerms } from './enemyCatalog.js';
 import { catalogBossClause,planBoss } from '../bosses/profile.js';
 import { compileDirector,localRequests } from '../gameDirector.js';
+import { NUMBER_SOURCE,numberFromText } from '../promptLanguage.js';
 import { MECHANICS_TUNING_TABLE } from '../promptUtils.js';
 import { EDITABLE_FIELDS } from '../editorFields.js';
 import { interpretArt } from './brief.js';
@@ -88,9 +89,10 @@ const note=subject=>({unrecognized:true,error:'PlayMint could not match the whol
 const quantityWords=new Set(('the a an my your this game should be is are of to at on for and i d like want would could can you please put make give set change use have has equal exactly worth each per points point units px ms pixels '+
   'le la l les des de du un une mon ma ce jeu je j aimerais souhaite voudrais veux tu peux vous que soit sois soit a sur pour en regle regler fixe fixer mets mettre vaut vaille valent valoir donne donner points point pixels exactement').split(/\s+/));
 function readQuantity(config,text,source){
-  const values=[...text.matchAll(/\b\d+(?:\.\d+)?\b/g)];
-  if(values.length!==1 || /[-−%/]/.test(text.replace(/px\/s/gi,'px')))return null;
+  const values=[...text.matchAll(new RegExp('\\b('+NUMBER_SOURCE+')\\b','g'))];
+  if(values.length!==1)return null;
   const quantity=values[0];
+  if(/[-−%/]/.test(text.replace(quantity[0],'').replace(/px\/s/gi,'px')))return null;
   const options=settingPatterns.map(([type,pattern])=>[type,pattern.exec(text)]).filter(([,m])=>m)
     .sort((a,b)=>b[1][0].length-a[1][0].length);
   if(!options.length)return null;
@@ -100,7 +102,7 @@ function readQuantity(config,text,source){
   if(rest && rest.split(/\s+/).some(word=>!quantityWords.has(word)))return null;
   const key=modeFields[config.gameType]?.[type] || (commonFields.has(type) || modeExtras[config.gameType]?.includes(type)?type:null);
   if(!key)return note(source);
-  const spec=EDITABLE_FIELDS[key],value=Number(quantity[0]);
+  const spec=EDITABLE_FIELDS[key],value=numberFromText(quantity[0]);
   if(value<spec.min || value>spec.max || spec.int && !Number.isInteger(value))
     return {error:mention[0]+' supports '+(spec.int?'whole numbers from ':'')+spec.min+'–'+spec.max+'.'};
   return {changes:{[key]:value}};
@@ -184,7 +186,7 @@ function parsePart(config, phrase, geminiOnly=false) {
   const plan=compileDirector(directed,config.gameType);
   // Only succeed when the director accounted for the complete clause.
   const rest=localRequests(directed).reduce((s,r)=>s.replace(r.evidence,''),directed);
-  if(!rest.trim() || /^(?:sans boss|pas de boss|without a boss|no boss|sans ennemis|aucun ennemi|without enemies)$/.test(directed)){
+  if(!rest.replace(/[ ,;:.!?]/g,'').trim() || /^(?:sans boss|pas de boss|without a boss|no boss|sans ennemis|aucun ennemi|without enemies)$/.test(directed)){
     if(plan.unsupported.length)return {error:plan.unsupported.join(', ')+'.'};
     if(Object.keys(plan.changes).length)return {changes:plan.changes};
   }
@@ -287,6 +289,8 @@ export function planOpenEdit(config,instruction,local){
 const speedChange=/^(augmente|reduis|diminue|increase|decrease) (?:la vitesse (?:du joueur|du personnage)|(?:the )?player speed)$/;
 function engineEdit(config,part) {
   const text=normal(part);
+  const plan=compileDirector(text,config.gameType);
+  if(plan.unsupported.length)return {error:'Quick Edit cannot apply: '+plan.unsupported.join(', ')+'. Your game is kept.'};
   if (/^(?:rends? (?:le|ce) jeu plus facile|make (?:it|the game) easier)$/.test(text)) return {changes:easierSettings(config)};
   const speed=speedChange.exec(text);
   if(speed) return artOrSpeed(config,/^(augmente|increase)$/.test(speed[1])?'faster':'slower',true);

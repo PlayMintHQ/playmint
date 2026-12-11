@@ -1,0 +1,22 @@
+.pm-prompt-references { margin: 10px 0 14px; color: var(--pm-text-primary, #f5efff); font-size: 13px; }
+.pm-reference-attach { min-height: 44px; display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 11px; border: 1px solid #665078; background: #23182f; color: inherit; border-radius: 10px; cursor: pointer; font: inherit; text-align: left; }
+.pm-reference-attach small { color: #bfb0d0; font-size: 11px; }
+.pm-reference-attach:hover { border-color: #b093d0; }
+.pm-reference-attach:focus-visible, .pm-reference-remove:focus-visible, .pm-reference-signin:focus-visible, .pm-reference-file select:focus-visible { outline: 2px solid #75e6c4; outline-offset: 3px; }
+.pm-reference-inactive { background: #201925; border-color: #4b3b57; }
+.pm-reference-attach:disabled, .pm-reference-remove:disabled { opacity: .6; cursor: wait; }
+.pm-reference-help { margin-top: 8px; max-width: 640px; color: #c9bdd4; font-size: 12px; line-height: 1.5; }
+.pm-reference-help p { margin: 5px 0; }
+.pm-reference-signin { min-height: 44px; padding: 6px 10px; border: 1px solid #705781; border-radius: 8px; background: transparent; color: #e7d2fa; cursor: pointer; }
+.pm-reference-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 10px 0; }
+.pm-reference-file { display: flex; align-items: center; gap: 10px; min-width: 0; border: 1px solid #493750; background: #17101e; padding: 8px; border-radius: 10px; }
+.pm-reference-file img, .pm-reference-doc { width: 52px; height: 52px; flex-shrink: 0; border-radius: 6px; object-fit: contain; background: #2b2034; }
+.pm-reference-doc { display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.pm-reference-file-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.pm-reference-file-copy strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.pm-reference-file-copy small { color: #c1afcf; font-size: 11px; }
+.pm-reference-file-copy label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; }
+.pm-reference-file select { min-height: 32px; max-width: 100%; color: #f0e2fb; background: #2a1d35; border: 1px solid #6a4e7f; border-radius: 5px; padding: 4px; font: inherit; }
+.pm-reference-remove { align-self: flex-start; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #f0d7fa; font-size: 24px; cursor: pointer; }
+.pm-reference-note { color: #c8b7d7; font-size: 12px; line-height: 1.45; margin: 8px 0; }
+.pm-reference-error { color: #ffb9b9; font-size: 12px; line-height: 1.45; margin: 8px 0; }

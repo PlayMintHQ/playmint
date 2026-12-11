@@ -1,5 +1,7 @@
 import {brokerEnabled,offlineArtPreview} from '../game/advanced/environment.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import PromptReferences from './PromptReferences.jsx';
+import { usePromptReferences } from '../game/usePromptReferences.js';
 
 /**
  * A one-field prompt box over the running game. The full Creator Panel is a
@@ -8,7 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  * SAME App handler as the panel, so tweak / restyle / regenerate semantics are
  * identical — this component only collects the sentence.
  */
-const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
+const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading, mode }) => {
   const [text, setText] = useState('');
   const [notice,setNotice] = useState('');
   useEffect(()=>{
@@ -19,6 +21,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const inputRef = useRef(null);
+  const promptReferences = usePromptReferences({ active: isOpen && !loading });
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -35,24 +38,30 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
 
   const submit = useCallback(async (proposal) => {
     const value = (typeof proposal === 'string' ? proposal : text).trim();
-    if (!value || busy) return;
+    if (!value || busy || promptReferences.busy) return;
     setBusy(true);
     setMessage(null);
     try {
-      const result = await onSubmit(value);
+      const prepared = await promptReferences.prepare({ mode, prompt: value });
+      const result = await onSubmit(prepared.editPrompt || prepared.prompt, {
+        referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity,
+        referenceHasImages: prepared.referenceHasImages, referenceOriginalPrompt: value,
+        referenceCalls: prepared.referenceCalls,
+      });
       if (result && result.applied === false) {
         setMessage({ ok: false, text: result.summary || 'No changes were applied.', suggestions:result.suggestions, proposal:result.proposal });
         setBusy(false);
         return;
       }
       setText('');
+      promptReferences.clear();
       if (result?.notice) setNotice(result.notice);
       onClose?.();
     } catch (err) {
       setMessage({ ok: false, text: err?.message || 'Could not apply that change.' });
       setBusy(false);
     }
-  }, [text, busy, onSubmit, onClose]);
+  }, [text, busy, onSubmit, onClose, mode, promptReferences]);
 
   // React handlers never run inside [data-pm-modal] (App's capture guard stops
   // propagation before React's root listener), so Escape/Enter are native
@@ -157,6 +166,8 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading }) => {
           disabled={busy}
           autoComplete="off"
         />
+
+        <PromptReferences controller={promptReferences} disabled={busy} context="quick-edit" />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {['Make it night', 'Replace the enemies with robots', 'Change this into a fire world', 'Make the player faster'].map((chip) => (

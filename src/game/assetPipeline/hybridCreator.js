@@ -10,24 +10,25 @@ export function hybridCacheKey(brief){
   if(brief.scenery?.length || brief.exit)key.push({scenery:brief.scenery || [],exit:brief.exit || null});
   return JSON.stringify(key);
 }
-export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit,quickStart=false,restoreSaved=false}){
+export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit,quickStart=false,restoreSaved=false,referenceToken,referenceCalls=[]}){
   const mode=config.gameType,family=config.artFamily || 'pixel';
   const prompt=input?.trim() || surpriseBrief(mode);
   const bossOff=mode!=='runner' && (config.bossEnabled===false || config.progression?.bossEnabled===false);
-  const brief={mode,prompt,artFamily:family,...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
+  const brief={mode,prompt,artFamily:family,...(config.referenceIdentity?{referenceIdentity:config.referenceIdentity}:{}),...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
     terrain:geminiRoles[mode].filter(role=>['floor','platform','cover'].includes(role)),scenery:[],
     missing:[{role:artEdit?'edit':'art-direction',subject:artEdit || prompt}]};
   const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
   check();
-  let key=openArtKey(mode,prompt,family,brief.bossEnabled);
+  let key=openArtKey(mode,prompt,family,brief.bossEnabled,brief.referenceIdentity);
   if(artEdit)key+=JSON.stringify(Object.entries(config.assetMeta.slots).map(([role,meta])=>[role,meta.hash]));
   const cached=await restoreExact(key,brief,null,currentGeneratedEntry);
   check();
   if(cached)return cached;
+  if(brief.referenceIdentity && !referenceToken)throw missingError(brief,'The original references are private and are not included in this game. Reattach them to generate new artwork; existing artwork can still be played.');
   if(!brokerEnabled)throw missingError(brief,'The artwork service is unavailable in this preview.');
   const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages};
-  const request=artEdit?undefined:await replayRequest(brief,family,restoreSaved);
-  const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request,cacheOnly:cacheOnly || quickStart || restoreSaved});
+  const request=artEdit || brief.referenceIdentity?undefined:await replayRequest(brief,family,restoreSaved);
+  const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request,referenceToken,referenceCalls,cacheOnly:cacheOnly || quickStart || restoreSaved});
   check();
   assertOpenCreationResult(game.config,{gameType:mode,family,prompt});
   await save(key,game);

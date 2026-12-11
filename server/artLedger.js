@@ -40,6 +40,12 @@ export function betaStorage(env) {
     release:(k,worker)=>rpc('pm_art_release',{k,worker}),
     get:async id=>(await rest('pm_art_catalog?id=eq.'+id+'&select=payload'))[0]?.payload,
     put:(id,payload)=>rest('pm_art_catalog?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,payload})}),
+    // Ciphertext is unusable once expired. Wipe a bounded batch on subsequent
+    // reference activity; this uses existing UPDATE rights, never public reads.
+    cleanupReferences:async()=>{
+      const expired=await rest('pm_art_catalog?select=id&payload->>kind=eq.private-reference-v1&payload->>expiresAt=lt.'+Date.now()+'&limit=20');
+      for(const row of expired)await rest('pm_art_catalog?id=eq.'+row.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({payload:{kind:'expired-reference'}})});
+    },
     reserve:async ({id,run,guest,ceiling,route})=>{
       const limit=name=>{const value=Number(env[name]);return Number.isSafeInteger(value)&&value>0?Math.min(value,5_000_000):0;};
       if(env.PM_ART_PAID_APPROVED!=='1' || /^(1|true)$/i.test(env.PLAYMINT_PAID_AI_DISABLED || ''))throw disabled();

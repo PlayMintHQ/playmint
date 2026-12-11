@@ -2,6 +2,7 @@ import process from 'node:process';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
 import {providerBackend,providerSettings,providerRoutes,betaCallSettings} from '../server/artProviders.js';
 import {createArtBroker,guestKey} from '../server/artBroker.js';
+import {referencesEnabled,referenceUser,referenceEntitlement,referenceOwner,createReferenceService} from '../server/promptReferences.js';
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
@@ -34,12 +35,23 @@ export default async function handler(req,res) {
   try{
     if(JSON.stringify(req.body || {}).length>16000)return res.status(413).json({error:'Artwork request too large.'});
     const storage=betaStorage(process.env),settings=providerSettings(process.env),secret=storage.ticketSecret;
-    const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage,providers:providerBackend(process.env,settings)});
+    const providers=providerBackend(process.env,settings);
+    let referenceService,owner;
+    const user=req.headers.authorization?await referenceUser(req,process.env):null;
+    if(user)owner=referenceOwner(secret,user.id);
+    if(req.body?.referenceToken){
+      if(!referencesEnabled(process.env))return res.status(403).json({error:'Les références sont en préparation. Ton prompt est conservé.'});
+      if(!referenceEntitlement(user).eligible)return res.status(403).json({error:'Un compte Founder, Creator ou Premium actif est nécessaire pour utiliser ces références.'});
+      referenceService=createReferenceService({storage,providers});
+      // Check ownership and expiry on render requests too; the UI is never an entitlement gate.
+      await referenceService.resolve(req.body.referenceToken,owner,req.body.mode);
+    }
+    const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage,providers,referenceService});
     const ip=req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'guest';
-    return res.status(200).json(await broker(req.body,guestKey(secret,String(ip).split(',')[0])));
+    return res.status(200).json(await broker(req.body,owner || guestKey(secret,String(ip).split(',')[0])));
   }catch(error){
-    const status=[400,402,403,409,413,422,503,504].includes(error.status)?error.status:502;
-    const showReason=(status===402 && error.unbilledRefusal) || [403,409,422].includes(status);
+    const status=[400,401,402,403,409,413,422,503,504].includes(error.status)?error.status:502;
+    const showReason=error.referenceError || (status===402 && error.unbilledRefusal) || [403,409,422].includes(status);
     return res.status(status).json({error:showReason?error.message:'Artwork generation could not complete. Your description is kept.',
       ...(['art_reservation_denied','art_cache_miss'].includes(error.code)?{code:error.code}:{})});
   }
