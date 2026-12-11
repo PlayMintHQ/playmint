@@ -106,7 +106,7 @@ try{
   const rendered=await good.broker({action:'render',run:good.body.run,ticket:plan.assets[0].ticket},good.guest);
   assert.equal(rendered.source,'generated');
   assert.equal(rendered.asset.qa.usable,true);
-  assert.equal(good.storage.settlements.length,2);
+  assert.equal(good.storage.settlements.length,3);
   assert.ok(good.storage.reservations.every(row=>row.charged>0 && row.charged<row.ceiling));
   const beforeReplay=requests.length;
   assert.equal((await good.broker({action:'render',run:good.body.run,ticket:plan.assets[0].ticket},good.guest)).source,'generated-cache');
@@ -126,16 +126,26 @@ try{
   const rejected=fixture(),rejectedPlan=await rejected.broker(rejected.body,rejected.guest);
   await assert.rejects(rejected.broker({action:'render',run:rejected.body.run,ticket:rejectedPlan.assets[0].ticket},rejected.guest),
     error=>error.status===422 && /visual review/.test(error.message));
-  assert.equal(rejected.storage.settlements.length,2,'Completed image and failed QA verdict must both be accounted');
-  assert.equal(rejected.storage.reservations[1].charged,67425);
+  assert.equal(rejected.storage.settlements.length,3,'Completed image and failed QA verdict must both be accounted');
+  assert.equal(rejected.storage.reservations.slice(1).reduce((sum,r)=>sum+r.charged,0),67425);
 
   scenario='interrupted-review';
   const interrupted=fixture(),interruptedPlan=await interrupted.broker(interrupted.body,interrupted.guest);
   await assert.rejects(interrupted.broker({action:'render',run:interrupted.body.run,ticket:interruptedPlan.assets[0].ticket},interrupted.guest),
     /Simulated review interruption/);
-  assert.equal(interrupted.storage.reservations.length,2);
-  assert.equal(interrupted.storage.settlements.length,1,'An interrupted review must retain the full unresolved render reservation');
-  assert.equal(interrupted.storage.reservations[1].charged,null);
+  assert.equal(interrupted.storage.reservations.length,3);
+  assert.equal(interrupted.storage.settlements.length,2,'Only the interrupted review retains its reservation');
+  assert.equal(interrupted.storage.reservations[2].charged,null);
+
+  scenario='valid';
+  const retryBody={...interrupted.body,run:randomUUID()};
+  const retryPlan=await interrupted.broker(retryBody,interrupted.guest);
+  const retryFrom=requests.length;
+  const retry=await interrupted.broker({action:'render',run:retryBody.run,ticket:retryPlan.assets[0].ticket},interrupted.guest);
+  assert.equal(retry.asset.qa.usable,true);
+  assert.deepEqual(retry.calls.map(c=>c.operation),['review']);
+  assert.deepEqual(retry.asset.provenance.map(c=>c.operation),['image','review']);
+  assert.equal(requests.length,retryFrom+1);
 
   // The added Gemini schema argument must not change the existing Cloudflare wire protocol.
   globalThis.fetch=async (input,init)=>{

@@ -1,3 +1,4 @@
+import {paintedFamily} from './artFamilies.js';
 import {exitDesignFor,exitDesigns} from './exitDesigns.js';
 import {availableWorlds} from './creatorIntent.js';
 import { actorSheetId } from './actorLibrary.js';
@@ -262,16 +263,19 @@ export function previewQuickEdit(config, instruction) {
 // need the artwork planner; the caller commits everything after the assets load.
 export function planOpenEdit(config,instruction,local){
   const mayNeedArt=result=>result.unrecognized || /missing compatible|the library|available worlds|library world|compatible world/i.test(result.error || '');
-  if(!local.error || local.proposal || !mayNeedArt(local))return local;
+  const painted=paintedFamily(config.artFamily);
+  if(local.proposal || (local.error ? !mayNeedArt(local) : !painted))return local;
   const recognized=[],art=[];
   for(const part of editParts(config,instruction)){
     const step=previewQuickEdit(config,part);
     if(step.error && !mayNeedArt(step))return step;
     if(!step.error)recognized.push(part);
-    if(step.error || step.world || step.player || step.enemy)art.push(part);
+    if(step.error || step.world || step.player || step.enemy || (painted && step.changes?.quickExit))art.push(part);
   }
   if(!art.length)return local;
   const known=recognized.length?previewQuickEdit(config,recognized.join(' and ')):{changes:{}};
   if(known.error)return known;
-  return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes:known.changes,restart:true};
+  const changes={...known.changes};
+  if(painted)for(const key of ['quickExit','quickPlayer','quickEnemy'])delete changes[key];
+  return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes,restart:true};
 }

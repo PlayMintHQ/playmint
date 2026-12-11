@@ -1,3 +1,5 @@
+import {paintedFamily,paintedSlots} from './artFamilies.js';
+import {readPaintedSlots} from './paintedLibrary.js';
 import {acceptsLibraryArt,ART_REVISION} from './artContract.js';
 import {resolveArtSlots,readLibrarySlots} from './library.js';
 import {libraryChoices} from './artCatalog.js';
@@ -6,7 +8,7 @@ import {worldTheme} from '../assetPipeline/unifiedSourceLibrary.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 import records from './assets.json' with {type:'json'};
 
-export const openArtKey=(mode,prompt)=>JSON.stringify(['generative-art',ART_REVISION,mode,prompt.trim().normalize('NFC')]);
+export const openArtKey=(mode,prompt,family)=>JSON.stringify(['generative-art',ART_REVISION,mode,prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[])]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
 export function missingError(brief,message){
   const requested=brief.missing.find(m=>!m.technical && m.subject!=='unspecified')?.subject || brief.prompt;
@@ -15,6 +17,7 @@ export function missingError(brief,message){
   return Object.assign(Error((label?'Missing compatible art: “'+label+'”. ':'Missing compatible art. ')+message),{artMissing:true});
 }
 export function candidateSlots(brief) {
+  if(paintedFamily(brief.artFamily))return Object.fromEntries(Object.keys(paintedSlots(brief.mode,brief.artFamily)).map(role=>[role,null]));
   let ids;
   try{ids=resolveArtSlots(brief);}catch{
     // Incompatible source packs cannot supply a different projection. Keep common, role-bound art.
@@ -40,15 +43,20 @@ export function candidateSlots(brief) {
   return slots;
 }
 export async function currentGeneratedEntry(entry,brief){
+  const family=brief.artFamily || 'pixel';
+  if((entry?.assetMeta?.artFamily || 'pixel')!==family)return false;
   if(entry?.assetMeta?.generatorRevision!==ART_REVISION || entry.sourcePrompt!==brief.prompt || entry.config?.gameType!==brief.mode)return false;
   const slots=entry.assetMeta.slots || {},required=entry.assetMeta.assetPlan?.required;
-  if(!Array.isArray(required) || !required.includes('background_far') || !required.includes('player') || !required.includes('enemy') ||
+  if(!Array.isArray(required) || !required.includes('background_far') || !required.includes('player') || (!required.includes('enemy') && !(brief.mode==='runner' && paintedFamily(brief.artFamily))) ||
     required.length!==Object.keys(slots).length)return false;
   for(const slot of required){
     const meta=slots[slot],blob=entry.images?.[slot];
     if(!blob?.size || !meta?.hash)return false;
     if(meta.origin==='generated'){
-      if(!meta.rights?.length || !meta.qa?.usable || meta.revision!==ART_REVISION)return false;
+      if((meta.artFamily || 'pixel')!==family || !meta.rights?.length || !meta.qa?.usable || meta.revision!==ART_REVISION)return false;
+    }else if(paintedFamily(brief.artFamily)){
+      const record=paintedSlots(brief.mode,brief.artFamily)[slot];
+      if(record?.id!==meta.id || record.hash!==meta.hash)return false;
     }else if(records[meta.id]?.hash!==meta.hash)return false;
     if(await blobHash(blob)!==meta.hash)return false;
   }
@@ -70,6 +78,8 @@ async function post(body,token){
   }finally{clearInterval(poll);clearTimeout(timeout);}
 }
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post}={}){
+  const family=brief.artFamily || 'pixel';
+  const readSlots=ids=>paintedFamily(family)?readPaintedSlots(brief.mode,family,ids,cancelToken):readLibrarySlots(ids,brief.view,cancelToken);
   const ids=existing?Object.fromEntries(Object.entries(existing.slots).map(([k,m])=>[k,m.id])):candidateSlots(brief);
   if(existing && brief.mode!=='runner' && /\b(?:boss|guardian|gardien)\b/i.test(brief.missing[0]?.subject || ''))ids.boss??=null;
   if(existing && brief.mode==='platformer' && /\b(?:exit|door|gate|portal|sortie|porte|portail|arche)\b/i.test(brief.missing[0]?.subject || ''))ids.exit_exit??=null;
@@ -80,18 +90,18 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       if(!id)return;
       if(existing){images[slot]=existing.images[slot];slots[slot]={...existing.slots[slot],source:'cache'};return;}
       try{
-        const result=await readLibrarySlots({[slot]:id},brief.view,cancelToken);
+        const result=await readSlots({[slot]:id});
         images[slot]=result.images[slot];slots[slot]=result.slots[slot];
       }catch(error){if(error.cancelled)throw error;ids[slot]=null;}
     }));
     check(cancelToken);
     onProgress?.('[ART] Interpreting the missing artwork in the context of this game.',77);
-    const plan=await request({action:'plan',run,mode:brief.mode,prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
+    const plan=await request({action:'plan',run,mode:brief.mode,...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
     calls.push(...plan.calls);
-    const choices=libraryChoices(brief.mode,ids);
+    const choices=libraryChoices(brief.mode,ids,family);
     for(const {slot,id} of plan.reuse || []){
       if(!choices[slot]?.includes(id))throw Error('Incompatible library selection.');
-      const result=await readLibrarySlots({[slot]:id},brief.view,cancelToken);
+      const result=await readSlots({[slot]:id});
       slots[slot]=result.slots[slot];images[slot]=result.images[slot];
     }
     for(const [index,job] of plan.assets.entries()){
@@ -106,7 +116,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       if(result.pending)throw Error('Artwork is still being prepared by another creation.');
       const {asset,source,calls:usage}=result;
       const {data,...meta}=asset,url='data:image/png;base64,'+data;
-      if(!meta.rights?.length || !meta.qa?.usable || await blobHash(await (await fetch(url)).blob())!==meta.hash)throw Error('Artwork integrity check failed.');
+      if((meta.artFamily || 'pixel')!==family || !meta.rights?.length || !meta.qa?.usable || await blobHash(await (await fetch(url)).blob())!==meta.hash)throw Error('Artwork integrity check failed.');
       const image=await loadImage(url);
       if(image.naturalWidth!==meta.width || image.naturalHeight!==meta.height)throw Error('Invalid image dimensions.');
       slots[job.slot]={...meta,source};images[job.slot]=image;calls.push(...usage);
@@ -114,7 +124,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     check(cancelToken);
     if(!Object.keys(ids).every(k=>slots[k] && images[k]))throw Error('Incomplete artwork.');
     // Runner obstacles share the enemy atlas unless the user requested distinct obstacle art.
-    if(brief.mode==='runner' && slots.enemy.origin==='generated' && !plan.assets.some(a=>a.slot==='obstacle') &&
+    if(brief.mode==='runner' && slots.enemy?.origin==='generated' && !plan.assets.some(a=>a.slot==='obstacle') &&
       (ids.obstacle===ids.enemy || existing?.slots.obstacle?.id===existing?.slots.enemy?.id)){
       slots.obstacle={...slots.enemy,role:'obstacle',source:'cache'};images.obstacle=images.enemy;
     }
@@ -127,11 +137,11 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     const generatedSlots=Object.keys(slots).filter(s=>slots[s].source==='generated');
     const required=Object.keys(slots);
     const imageCalls=calls.filter(c=>['image','animation'].includes(c.operation)).length;
-    return {config:{...config,advancedLibraryRevision:2,artFamily:'pixel',sourcePrompt:brief.prompt,dynamicAssetUrls:true,
+    return {config:{...config,advancedLibraryRevision:2,artFamily:family,sourcePrompt:brief.prompt,dynamicAssetUrls:true,
       themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},
       preloadedImages:images,assetMeta:{...(existing?.meta || {}),advancedWorld:{revision:2,brief:finalBrief,sources},generatorRevision:ART_REVISION,
         ...(slots.boss?.origin==='generated'?{bossDesign:{name:slots.boss.subject}}:{}),
-        view:brief.view==='top'?'topdown':'side',artFamily:'pixel',tags:[finalBrief.environment],visualProfile:'advanced',slots,
+        view:brief.view==='top'?'topdown':'side',artFamily:family,tags:[finalBrief.environment],visualProfile:'advanced',slots,
         artEdits:edits.map(job=>job.slot),assetPlan:{route:'hybrid-generation',required,resolved:required.length,generatedSlots,missing:[],imageCalls},
         cost:{calls,imageCalls,visionCalls:calls.filter(c=>c.operation==='review').length,
           estUsd:calls.reduce((n,c)=>n+(c.estimateMicrousd??c.ceilingMicrousd),0)/1e6,

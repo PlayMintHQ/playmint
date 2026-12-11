@@ -30,7 +30,7 @@ export function fixture({approved=true,reject=false,repeated=false,planOverride,
       const edit=ctx.missing.some(m=>m.role==='edit');
       const targets=edit?['player']:Object.keys(ctx.slots).filter(k=>!ctx.slots[k]);
       if(!targets.length)targets.push('background_far');
-      const plan={world:'Pelagic observatory',style:'teal glass, coral highlights, readable pixel silhouettes',
+      const plan={world:'Pelagic observatory',style:ctx.artFamily ? 'teal glass, coral highlights, '+ctx.artFamily+' silhouettes' : 'teal glass, coral highlights, readable pixel silhouettes',
         unsupported:[],assets:targets.map(slot=>({slot,subject:slot==='player'?(edit?'clockwork heron':'coral diver'):slot+' of a pelagic observatory',
           body:'other',addresses:ctx.missing.map((_,i)=>i)}))};
       return {value:planOverride?.(ctx,plan) || plan,cost:1,model:'fixture-planner'};
@@ -53,7 +53,7 @@ export function fixture({approved=true,reject=false,repeated=false,planOverride,
   return {broker,rows,log,holds,settings,storage,providers};
 }
 if(process.argv.includes('--stdio')){
-  const {broker}=fixture();
+  const {broker}=fixture(process.argv.includes('--gemini')?{providerNames:['gemini']}:{});
   const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
   for await(const line of lines){
     try{const response=await broker(JSON.parse(line),'test-guest');console.log(JSON.stringify({status:200,response}));}

@@ -1,3 +1,4 @@
+import {artFamilies,paintedFamily,paintedStarts,matchesPaintedStart} from '../game/advanced/artFamilies.js';
 import {describedMode,gameModeKeys,starterIdea} from '../game/advanced/creatorIntent.js';
 import { offlineArtPreview } from '../game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -146,7 +147,9 @@ const WORLDS = [
 const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError, onCancelBoot, onStartTransition, onCompleteTransition, currentConfig, onMyGames }) => {
   const [prompt, setPrompt] = useState(() => currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [visualProfile, setVisualProfile] = useState(() => (isOverlay ? currentConfig?.visualProfile === "advanced" : offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced") ? "advanced" : "standard");
+  const familySelector=Boolean(import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS);
+  const [family,setFamily]=useState(()=>isOverlay && paintedFamily(currentConfig?.artFamily)?currentConfig.artFamily:'pixel');
+  const [visualProfile, setVisualProfile] = useState(() => (isOverlay ? currentConfig?.visualProfile === "advanced" : (familySelector || offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced")) ? "advanced" : "standard");
   const [campaignLevels,setCampaignLevels]=useState("");
   const [runnerFormat,setRunnerFormat]=useState("");
   const [bossChoice,setBossChoice]=useState("");
@@ -176,7 +179,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const [artIssue,setArtIssue]=useState(null);
   const issueRef=useRef(null);
   const issueId=useId();
-  const visibleArtIssue=artIssue?.prompt===prompt && artIssue?.mode===selectedMode && visualProfile==='advanced' ? artIssue.message : '';
+  const visibleArtIssue=artIssue?.prompt===prompt && artIssue?.mode===selectedMode && artIssue?.family===family && visualProfile==='advanced' ? artIssue.message : '';
   useEffect(()=>{
     if(visibleArtIssue && transitionPhase==='idle')issueRef.current?.scrollIntoView({block:'nearest'});
   },[visibleArtIssue,transitionPhase]);
@@ -330,7 +333,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const showCreationError = error => {
     if(error.artMissing && offlineArtPreview && visualProfile==='advanced'){
       setToastMessage('');
-      setArtIssue({prompt,mode:selectedMode,message:error.message});
+      setArtIssue({prompt,mode:selectedMode,family,message:error.message});
     }else showToast(error.message);
   };
 
@@ -663,7 +666,10 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     let text = input.trim();
     const advanced=offlineArtPreview && visualProfile==='advanced';
     let mode=selectedMode;
-    if(advanced && !mode)mode=gameModeKeys[describedMode(text)];
+    if(advanced && !mode){
+      const sampleMode=paintedFamily(family) && Object.keys(paintedStarts).find(id=>matchesPaintedStart(id,text));
+      mode=gameModeKeys[describedMode(text) || sampleMode];
+    }
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
@@ -692,7 +698,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       const historyKey='advanced-'+gameType;
       const idea=starterIdea(gameType,readRecent(historyKey));
       recordQuickStartPick(historyKey,idea.world);
-      text=idea.description;
+      text=paintedFamily(family)?paintedStarts[gameType].en:idea.description;
     }
 
     // Whole-word match only: a substring check silently rejected innocent prompts
@@ -725,7 +731,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
         }, { mode, ...campaignOptions });
-        overlayConfig = offlineArtPreview && visualProfile === 'advanced' ? {...result.config,visualProfile} : result.config;
+        overlayConfig = offlineArtPreview && visualProfile === 'advanced' ? {...result.config,visualProfile,artFamily:family} : result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
         setProgress(75);
@@ -798,7 +804,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         setProgress(Math.min(progressVal, 70));
       }, { mode, ...campaignOptions });
       const requestedProfile = remixBase ? null : visualProfile;
-      generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile } : result.config;
+      generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile,...(familySelector?{artFamily:family}:{}) } : result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
       metrics.mark('config');
@@ -1416,9 +1422,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
 
                   {!remixBase && !isOverlay && (
                     <fieldset className="pm-visual-profiles">
-                      <legend>Visual quality</legend>
+                      <legend>{familySelector?'Art style':'Visual quality'}</legend>
                       <div className="pm-visual-profile-grid">
-                        {VISUAL_PROFILES.map(profile => (
+                        {familySelector ? Object.entries(artFamilies).map(([id,style])=>(
+                          <button key={id} type="button" className="pm-visual-profile" aria-pressed={family===id}
+                            disabled={isGenerating} onClick={()=>{setFamily(id);setVisualProfile('advanced');setArtIssue(null);}}>
+                            <strong>{style.title}</strong><small>{style.description}</small>
+                          </button>
+                        )) : VISUAL_PROFILES.map(profile => (
                           <button key={profile.id} type="button" className="pm-visual-profile"
                             aria-pressed={visualProfile === profile.id}
                             disabled={isGenerating || !profile.available}
@@ -1473,7 +1484,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
 
                 {/* Suggestion Chips */}
                 <div className="pm-prompt-chips">
-                  {(offlineArtPreview && visualProfile==='advanced' ? ['lava runner','ice quest','forest sprint','Japanese city with robots','space quest'] : ['lava runner','ice quest','forest sprint','city runner lava','space quest']).map((example, i) => (
+                  {(paintedFamily(family) ? Object.entries(paintedStarts).filter(([id])=>!selectedMode || gameModeKeys[id]===selectedMode).map(([,s])=>s.en) : offlineArtPreview && visualProfile==='advanced' ? ['lava runner','ice quest','forest sprint','Japanese city with robots','space quest'] : ['lava runner','ice quest','forest sprint','city runner lava','space quest']).map((example, i) => (
                     <button
                       key={i}
                       type="button"

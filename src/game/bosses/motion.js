@@ -15,7 +15,7 @@ const biomes = {
 // Select only catalogued, same-perspective art. Keep authored Hybrid boss art.
 export function bossSheetFor(config, profile, progress) {
   if (!progress?.bossEnabled || !['shooter','platformer'].includes(config.gameType)) return null;
-  if(config.assetMeta?.slots?.boss?.origin==='generated')return null;
+  if(config.assetMeta?.slots?.boss?.origin==='generated' || config.assetMeta?.slots?.boss?.artFamily)return null;
   const arena = config.gameType === 'shooter';
   const id = profile?.verified?.id;
   if (config.visualProfile !== 'advanced' && id !== 'dragon') return null;
@@ -56,6 +56,8 @@ export function preloadBossMotion(scene) {
 export function bossMotionTexture(scene) {
   if (!offlineArtPreview) return null;
   if(scene.gameConfig.assetMeta?.slots?.boss?.origin==='generated' && scene.textures.exists('dyn_boss') && scene.textures.get('dyn_boss').has(29))return 'dyn_boss';
+  const authored=scene.gameConfig.assetMeta?.slots?.boss;
+  if(authored?.artFamily && authored.frames?.clips && scene.textures.exists('dyn_boss'))return 'dyn_boss';
   const sheet = bossSheetFor(scene.gameConfig,scene.contextualBoss,scene.progress);
   return sheet && scene.textures.exists(sheet.key) && scene.textures.get(sheet.key).has(29) ? sheet.key : null;
 }
@@ -70,6 +72,7 @@ export class BossMotion {
     this.overhead=overhead;
     this.travel=0;
     this.clock=0;
+    this.clips=fighter.texture?.key==='dyn_boss' && fighter.scene?.gameConfig.assetMeta?.slots?.boss?.frames?.clips;
     this.x=fighter.body.center.x;
     this.y=fighter.body.center.y;
   }
@@ -88,6 +91,11 @@ export class BossMotion {
     } else if (phase==='prepare') frame=14+phaseFrame(elapsed,duration,6);
     else if (phase==='attack') frame=20+phaseFrame(elapsed,duration,4);
     else if (phase==='recover' && elapsed<470) frame=24+phaseFrame(elapsed,470,6);
+    if(this.clips){
+      const clip=(phase==='prepare' || phase==='attack')?this.clips.attack:
+        phase==='move'?this.clips.walk || this.clips.run:this.clips.idle;
+      frame=clip?.length?clip[Math.floor(this.clock/120)%clip.length]:0;
+    }
     if (fighter.frame.name!==frame) fighter.setFrame(frame);
   }
 

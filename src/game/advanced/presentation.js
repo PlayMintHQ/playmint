@@ -42,6 +42,7 @@ export function addWorldAtmosphere(scene,brief) {
     camera.fadeIn(200,20,28,47);
     return;
   }
+  if(!scene.textures.exists('mote'))return;
   const emitter=scene.add.particles(0,0,'mote',{
     x:{min:0,max:1},y:{min:0,max:1},
     lifespan:forest?3800:2800,frequency:forest?260:380,quantity:1,maxParticles:22,

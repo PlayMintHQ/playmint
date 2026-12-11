@@ -780,7 +780,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
               run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
             backend.touch(entry.id);
             bumpStats('exact');
-            return {config:{...config,advancedLibraryRevision:2,artFamily:'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+            return {config:{...config,advancedLibraryRevision:2,artFamily:entry.assetMeta.artFamily || 'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
           } catch (error) {if(error.cancelled)throw error;}
         }
         return null;

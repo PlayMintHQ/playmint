@@ -216,7 +216,7 @@ export default class GameManagerScene extends Phaser.Scene {
         }
         const smoothScenery = this.gameConfig.assetMeta?.slots?.[key]?.visualRevision === 'adv3'
           && ['background_far','background_mid','background_near','floor','platform'].includes(key);
-        if ((smoothScenery || usesRooftopArt(this.gameConfig)) && this.textures.exists(textureKey)) {
+        if ((smoothScenery || ['illustrated','cinematic'].includes(this.gameConfig.assetMeta?.artFamily) || usesRooftopArt(this.gameConfig)) && this.textures.exists(textureKey)) {
           this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
         }
       });

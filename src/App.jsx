@@ -1,3 +1,4 @@
+import {paintedFamily} from './game/advanced/artFamilies.js';
 import {planOpenEdit} from './game/advanced/quickEdits.js';
 import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
@@ -1384,7 +1385,7 @@ function App() {
           let request=await resolveQuickEdit(base,raw,{signal:controller.signal,
             onInterpret:()=>report('Interpreting your words on this device',24)});
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
-          if(request.error && base.visualProfile==='advanced' && base.preloadedImages && base.assetMeta?.advancedWorld && brokerEnabled){
+          if((request.error || paintedFamily(base.artFamily)) && base.visualProfile==='advanced' && base.preloadedImages && base.assetMeta?.advancedWorld && (brokerEnabled || paintedFamily(base.artFamily))){
             request=planOpenEdit(base,raw,request);
           }
           if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};

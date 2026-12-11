@@ -1,3 +1,5 @@
+import {paintedFamily,paintedSlots,paintedStarts,matchesPaintedStart} from '../advanced/artFamilies.js';
+import {readPaintedSlots} from '../advanced/paintedLibrary.js';
 // Adapt the contextual creator's exact-restore / per-slot / missing-art
 // routes to the Advanced runtime. Only the beta broker may dispatch providers.
 import {brokerEnabled} from '../advanced/environment.js';
@@ -18,6 +20,30 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
     await resolveArtBrief(prompt,config.gameType);
   const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
   check();
+  const family=paintedFamily(config.artFamily)?config.artFamily:'pixel';
+  if(paintedFamily(family)){
+    brief.artFamily=family;
+    if(!artEdit && matchesPaintedStart(brief.mode,prompt)){
+      const mode=brief.mode,pack=paintedSlots(mode,family);
+      const key=openArtKey(mode,prompt,family)+'/library-v1';
+      const valid=entry=>entry.assetMeta?.artFamily===family && Object.entries(pack).every(([role,record])=>
+        entry.assetMeta.slots?.[role]?.hash===record.hash && entry.images?.[role]?.size>0);
+      const theme=paintedStarts[mode].theme;
+      const starterBrief={...brief,environment:theme,missing:[]};
+      const cached=await restoreExact(key,starterBrief,theme,valid);
+      if(cached){check();return cached;}
+      const ids=Object.fromEntries(Object.entries(pack).map(([role,record])=>[role,record.id]));
+      const {images,slots}=await readPaintedSlots(mode,family,ids,cancelToken);
+      const required=Object.keys(ids);
+      const game={config:{...config,artFamily:family,advancedLibraryRevision:2,sourcePrompt:prompt,dynamicAssetUrls:true,
+        themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},preloadedImages:images,
+        assetMeta:{visualProfile:'advanced',artFamily:family,view:mode==='shooter'?'topdown':'side',slots,
+          advancedWorld:{revision:2,brief:starterBrief,sources:{library:required.length}},
+          assetPlan:{route:'library-composition',required,resolved:required.length,generatedSlots:[],missing:[],imageCalls:0}}};
+      check();await save(key,game);check();return {...game,fromCache:false};
+    }
+    if(!artEdit)brief.missing=[{role:'art-direction',subject:prompt}];
+  }
   const ids=artEdit?{}:candidateSlots(brief);
   for(const [role,id] of Object.entries(ids)){
     if(!id && !brief.missing.some(m=>m.role===role))brief.missing.push({role,subject:'compatible '+role+' artwork',technical:true});
@@ -40,14 +66,14 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
     }
   }
   if(!game){
-    key=openArtKey(config.gameType,prompt);
+    key=openArtKey(config.gameType,prompt,family);
     if(artEdit)key+=JSON.stringify([config.quickPlayer,config.quickEnemy,...(config.quickExit?[config.quickExit]:[]),...Object.entries(config.assetMeta.slots).map(([k,m])=>[k,m.hash])]);
     game=await restoreExact(key,brief,null,currentGeneratedEntry);
     if(game){check();return game;}
     if(!brokerEnabled || cacheOnly)throw missingError(brief,cacheOnly?'Cache only is enabled. Your description is kept.':
       'New AI artwork is off in this preview. You can edit your description.');
     const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages,meta:config.assetMeta};
-    if(existing && config.quickExit && brief.mode==='platformer'){
+    if(existing && family==='pixel' && config.quickExit && brief.mode==='platformer'){
       const active=await readLibrarySlots({exit_exit:config.quickExit},brief.view,cancelToken);
       existing.images={...existing.images,...active.images};
       existing.slots={...existing.slots,...active.slots};
@@ -55,7 +81,7 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
     game=await composeGenerated(config,brief,{onProgress,cancelToken,existing});
   }
   check();
-  assertOpenCreationResult(game.config,{gameType:config.gameType,family:'pixel',prompt});
+  assertOpenCreationResult(game.config,{gameType:config.gameType,family,prompt});
   await save(key,game);
   check();
   return {...game,fromCache:false};

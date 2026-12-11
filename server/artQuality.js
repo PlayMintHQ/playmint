@@ -14,7 +14,7 @@ export async function optimizeArt(input,spec) {
   // FLUX and Gemini can return a square for a wide scene. Crop scenery only.
   if(spec.frames && Math.abs(info.width/info.height-spec.width/spec.height)>0.08)throw bad('sprite grid aspect ratio');
   const {width,height}=spec;
-  const raw=await source.resize(width,height,{fit:spec.frames?'fill':spec.cutout?'contain':'cover',background:'#00000000',kernel:'nearest'}).toColourspace('srgb').ensureAlpha().raw().toBuffer();
+  const raw=await source.resize(width,height,{fit:spec.frames?'fill':spec.cutout?'contain':'cover',background:'#00000000',kernel:['illustrated','cinematic'].includes(spec.artFamily)?'lanczos3':'nearest'}).toColourspace('srgb').ensureAlpha().raw().toBuffer();
   const colors=new Set();
   for(let i=0;i<raw.length;i+=4){
     if(spec.cutout && raw[i]>185 && raw[i+1]<90 && raw[i+2]>185)raw.fill(0,i,i+4);

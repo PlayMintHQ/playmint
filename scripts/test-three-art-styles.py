@@ -1,0 +1,79 @@
+"""Mobile guest creation with the real renderer and a loopback-only fake Gemini API."""
+import argparse
+import json
+import subprocess
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--url',required=True)
+parser.add_argument('--captures',type=Path)
+opts=parser.parse_args()
+origin=opts.url.rstrip('/')
+assert urlparse(origin).hostname in ['localhost','127.0.0.1']
+if opts.captures:opts.captures.mkdir(parents=True,exist_ok=True)
+modes={'platformer':'Action Quest','runner':'Runner','shooter':'Shooter Arena'}
+styles={'pixel':'Pixel Art','illustrated':'Illustrated','cinematic':'Cinematic'}
+prompt='A glass observatory beneath a bioluminescent sea'
+ready="""()=>{const s=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
+  if(!s?.player?.body || !s.gameConfig.assetMeta?.advancedWorld || window.__GAME_IS_TRANSITIONING)return false;
+  window.s=s;return true}"""
+with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gemini'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as server,sync_playwright() as pw:
+    with pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-webgl']) as browser:
+        ctx=browser.new_context(viewport={'width':390,'height':800},has_touch=True,is_mobile=True,service_workers='block')
+        actions=[];errors=[]
+        def intercept(route):
+            url=route.request.url
+            if url==origin+'/api/art':
+                body=route.request.post_data_json;actions.append(body)
+                server.stdin.write(json.dumps(body)+'\n');server.stdin.flush()
+                reply=json.loads(server.stdout.readline())
+                route.fulfill(status=reply['status'],json=reply['response'])
+            elif url.startswith(origin+'/') and '/api/' not in url or url.startswith(('blob:','data:')):route.continue_()
+            else:route.abort()
+        ctx.route('**/*',intercept)
+        page=ctx.new_page();logs=[]
+        page.on('console',lambda msg:logs.append(msg.text) if len(msg.text)<800 else None)
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        def create(mode,family,text):
+            begin=len(actions)
+            page.goto(origin+'/create')
+            btn=page.locator('.mode-bubble.playable').filter(has_text=modes[mode])
+            if btn.get_attribute('aria-pressed')!='true':btn.click()
+            page.locator('.pm-visual-profile').filter(has_text=styles[family]).click()
+            page.get_by_role('textbox',name='Describe your game').fill(text)
+            page.get_by_role('button',name='Generate',exact=True).click()
+            try:page.wait_for_function(ready,timeout=45000)
+            except Exception:
+                print(mode,family,text,page.locator('body').inner_text(),actions[begin:][:1],logs[-25:],errors,flush=True);raise
+            result=page.evaluate("""()=>{const c=s.gameConfig,m=c.assetMeta;return {mode:c.gameType,family:c.artFamily,metadata:m.artFamily,
+              prompt:c.sourcePrompt,player:s.player.texture.key,route:m.run.tier,ids:Object.fromEntries(Object.entries(m.slots).map(([k,v])=>[k,v.id])),
+              cost:m.cost.estUsd}}""")
+            assert (result['mode'],result['family'],result['metadata'],result['player'])==(mode,family,family,'dyn_player'),result
+            assert not text or result['prompt']==text,result
+            return result,actions[begin:]
+        for family in styles:
+            for mode in modes:
+                out,act=create(mode,family,'')
+                assert not act and out['cost']==0,(out,act)
+                if opts.captures:page.screenshot(path=str(opts.captures/f'{mode}-{family}.jpg'))
+                print('LIBRARY',mode,family,flush=True)
+        for family in styles:
+            for mode in modes:
+                out,act=create(mode,family,prompt)
+                assert act and act[0]['prompt']==prompt and act[0].get('artFamily','pixel')==family and act[0]['mode']==mode
+                assert out['ids']['background_far'].startswith('generated-') and out['route']=='hybrid'
+                replay,act=create(mode,family,prompt)
+                assert not act and replay['route']=='exact' and replay['ids']==out['ids']
+                print('SIMULATED + EXACT REPLAY',mode,family,flush=True)
+            page.get_by_role('button',name='Quick Edit',exact=True).click()
+            modal=page.get_by_role('dialog',name='Quick edit')
+            modal.get_by_role('textbox').fill('Replace my hero with a clockwork heron and give me 6 hearts')
+            begin=len(actions);modal.get_by_role('button',name='Apply',exact=True).click()
+            page.wait_for_function("""()=>{const s=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
+              return s?.player?.body && s.gameConfig.assetMeta?.slots.player.subject==='clockwork heron' && s.gameConfig.playerHearts===6}""",timeout=45000)
+            assert actions[begin]['action']=='plan' and actions[begin].get('artFamily','pixel')==family
+            assert page.evaluate("window.__PHASER_GAME.scene.getScene('GameManagerScene').gameConfig.assetMeta.slots.background_far.id")==out['ids']['background_far']
+            print('QUICK EDIT',family,flush=True)
+        assert not errors,errors
