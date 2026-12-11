@@ -56,3 +56,22 @@ La démo, la création invitée et Quick Edit utilisent désormais la même comp
 Dans Chromium tactile (390 × 800 et 844 × 390), les contrôles vérifient les textures liées aux corps physiques, le saut, le projectile, la mêlée et la reprise de partie. Le parcours invité accepte le nom français du monde. Depuis une forêt ordinaire, Quick Edit applique une demande combinée de forêt d’améthyste et de plateformes de glace. Les parcours s’exécutent sans requête au courtier. [Test reproductible](../../scripts/test-amethyst-scene.py)
 
 Les 1 305 cas du corpus de cohérence ont retrouvé les décisions attendues. Les suites de gameplay, de bibliothèque et de génération simulée passent. Pour les générations futures, le contrat transmis au dessin et à la revue des fonds latéraux réserve les personnages et les surfaces jouables à leurs propres couches. La validation visuelle en jeu décrite ici concerne la forêt d’améthyste. La correction réemploie le PNG du pilote et a coûté 0 USD en nouveaux appels IA.
+
+## Rencontre dans la forêt d’améthyste
+
+La première version du pilote recolorait un petit atlas d’araignée et faisait patrouiller les ennemis entre les deux bords de leur plateforme. La version corrigée utilise un atlas original avec huit poses de marche, des poses de préparation, de morsure et de lancer. Les araignées peuvent quitter un perchoir pour rejoindre le héros. Le projectile vise la position du héros au moment de la préparation. Les plateformes arrêtent le tir et le réglage de désactivation des attaques reste disponible.
+
+La sortie d’améthyste est une arche de racines et de cristaux dont l’ouverture laisse voir le paysage. La dernière plateforme lui réserve son emplacement. Le créateur et Quick Edit partagent six dessins nommés pour les sorties d’Action Quest Advanced. Un changement de porte en cours de jeu conserve le niveau et sa zone de sortie. Exemple testé en français : « Remplace la porte de sortie par un sas spatial ».
+
+| Vérification | Résultat et portée |
+| --- | --- |
+| Démonstration préparée | La comparaison utilise le même prompt, la même graine et deux builds du même jeu. Les captures proviennent du rendu Phaser en portrait. |
+| Combat isolé dans le niveau | Le test place le héros sous une plateforme et laisse agir l’ennemi et la physique. Deux autres rencontres placent le héros à portée de lancer, d’abord au sol puis sur une plateforme. Le tir en hauteur atteint le héros depuis le flanc. Les assertions portent sur l’atterrissage, les poses, la perte de vie et le réglage des attaques. |
+| Créateur et Quick Edit | Le parcours invité change la porte en français et en anglais. Le test vérifie l’identité de la scène et de la zone de victoire après chaque changement. |
+| Compositions supplémentaires | Les 36 combinaisons de six décors et six sorties ont associé le bon visuel de sortie et conservé le décor demandé. Vérification du résolveur, sans inspection manuelle de 36 parties. |
+| Corpus historique | 1 305 décisions conformes, dont les refus attendus. Cette mesure porte sur l’interprétation du prompt et la composition des assets. |
+| Coût de cette correction | 0 USD de nouveaux appels IA. Le test de génération simulée utilise un fournisseur de test. L’arrière-plan provient du pilote Gemini antérieur. |
+
+Les parcours de rendu sont exécutés dans Chromium avec un écran tactile simulé. La forme de la marche et des attaques dépend des poses disponibles pour chaque espèce. Le comportement ne construit pas d’itinéraire complet sur une succession de plateformes.
+
+[Comparaison au même endroit](../../public/comparisons/gemini-preview/rencontre-avant-apres.jpg) · [Capture animée des combats](../../public/comparisons/gemini-preview/combat.webp) · [Test de la rencontre et de la modification de la porte](../../scripts/test-quest-encounter.py)
