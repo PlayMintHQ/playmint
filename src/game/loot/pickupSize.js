@@ -23,7 +23,9 @@ export function pickupSize(cfg, kind) {
 export function fitAdvancedPickup(pickup, kind) {
   const cfg=pickup.scene.gameConfig;
   if(cfg.visualProfile!=='advanced')return;
-  const {left,right,top,bottom}=pickup.texture?.pmPickupSourceBounds || visibleBounds(pickup.frame);
+  // Fit the painted symbol itself. The old case bounds leave standalone icons
+  // less than half their intended size and give them an unrelated hit area.
+  const {left,right,top,bottom}=visibleBounds(pickup.frame);
   const width=right-left, height=bottom-top;
   if(width<=0 || height<=0)return;
   const target=pickupSize(cfg,kind);

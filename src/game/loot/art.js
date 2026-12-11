@@ -113,7 +113,7 @@ function drawBonus(ctx,rows,color) {
 }
 
 // Functional pickups are transparent engine symbols, without a case or disk.
-// The reviewed world collectible remains the sizing reference and score object.
+// The reviewed world collectible remains the provenance reference and score object.
 function geminiPickupTexture(scene,skin,type){
   const cfg=scene.gameConfig,meta=cfg.assetMeta?.slots?.collectible;
   if(!Object.hasOwn(icons,type) || !approvedGeminiArt(meta,'collectible',cfg.gameType,cfg.artFamily || 'pixel') ||
@@ -133,7 +133,7 @@ function geminiPickupTexture(scene,skin,type){
       '#'+combatItems[type].color.toString(16).padStart(6,'0');
     const blade=['melee','ember','arc'].includes(type),modifier=['ember','arc'].includes(type);
     const size=Math.min(w,h)*.90,cx=(bounds.left+bounds.right)/2,cy=(bounds.top+bounds.bottom)/2;
-    // Keep symbols inside the existing pickup's footprint; everything else stays transparent.
+    // Draw on a transparent canvas; fitAdvancedPickup sizes the painted symbol.
     ctx.save();ctx.beginPath();ctx.rect(bounds.left,bounds.top,w,h);ctx.clip();
     const glyph=(rows,x,y,extent,bonus=false)=>{
       const cols=Math.max(...rows.map(row=>row.length)),unit=extent/Math.max(cols,rows.length);
@@ -162,8 +162,7 @@ function geminiPickupTexture(scene,skin,type){
       glyph(icons[type],mx,my,size*.40);
     }
     ctx.restore();
-    // Fit and collision geometry use the original Gemini silhouette, never UI.
-    texture.pmPickupSourceBounds={...bounds};
+    // Keep provenance while sizing and collision follow the visible symbol.
     texture.pmPickupSourceHash=meta.hash;
     texture.refresh();return key;
   }catch(error){scene.textures.remove(key);throw error;}

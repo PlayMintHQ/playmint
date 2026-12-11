@@ -1,0 +1,545 @@
+{
+  "createdAt": "2026-12-11T16:43:43.155Z",
+  "finishedAt": "2026-12-11T16:43:49.087Z",
+  "status": "passed",
+  "scope": "Local Phaser at 390x844, using the nine previously verified Samurai Gemini PNGs. Prior V2 PNGs and recorded display geometry form the small baseline; the current fit function produces the enlarged column.",
+  "sourceFiles": {
+    "src/game/loot/art.js": "810f138ed750671d53d0a9e13b80eb28e6225e3512bab8cbc4081ba82c1f5979",
+    "src/game/loot/pickupSize.js": "b9bf360485a5d223d6a6f9da631a85601ac678868f39c0f9e24733a52b0c6911"
+  },
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "verifiedGeminiAssetCount": 9,
+  "assetsVerified": true,
+  "pngsUnchanged": true,
+  "transparentSurrounding": true,
+  "targetVisibleSizesReached": true,
+  "collisionsFitSymbols": true,
+  "metrics": [
+    {
+      "type": "heart",
+      "kind": "bonus",
+      "visibleBefore": {
+        "width": 18,
+        "height": 14.399999999999999
+      },
+      "visibleAfter": {
+        "width": 42,
+        "height": 33.599999999999994
+      },
+      "targetMaxVisible": 42,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 112,
+        "height": 112,
+        "scaleX": 1.4,
+        "scaleY": 1.4,
+        "displayOriginX": 40,
+        "displayOriginY": 40,
+        "originX": 0.5,
+        "originY": 0.5,
+        "bodyWidth": 42,
+        "bodyHeight": 33.599999999999994,
+        "bodyOffsetX": 25,
+        "bodyOffsetY": 28,
+        "bodyRelativeX": -21,
+        "bodyRelativeY": -16.799999999999997,
+        "isCircle": false,
+        "radius": 0
+      }
+    },
+    {
+      "type": "shield",
+      "kind": "bonus",
+      "visibleBefore": {
+        "width": 15.6,
+        "height": 16.8
+      },
+      "visibleAfter": {
+        "width": 39,
+        "height": 42
+      },
+      "targetMaxVisible": 42,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 120,
+        "height": 120,
+        "scaleX": 1.5,
+        "scaleY": 1.5,
+        "displayOriginX": 40,
+        "displayOriginY": 40,
+        "originX": 0.5,
+        "originY": 0.5,
+        "bodyWidth": 39,
+        "bodyHeight": 42,
+        "bodyOffsetX": 27,
+        "bodyOffsetY": 26,
+        "bodyRelativeX": -19.5,
+        "bodyRelativeY": -21,
+        "isCircle": false,
+        "radius": 0
+      }
+    },
+    {
+      "type": "gem",
+      "kind": "bonus",
+      "visibleBefore": {
+        "width": 18,
+        "height": 13.2
+      },
+      "visibleAfter": {
+        "width": 42,
+        "height": 30.799999999999997
+      },
+      "targetMaxVisible": 42,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 112,
+        "height": 112,
+        "scaleX": 1.4,
+        "scaleY": 1.4,
+        "displayOriginX": 40,
+        "displayOriginY": 40,
+        "originX": 0.5,
+        "originY": 0.5,
+        "bodyWidth": 42,
+        "bodyHeight": 30.799999999999997,
+        "bodyOffsetX": 25,
+        "bodyOffsetY": 29,
+        "bodyRelativeX": -21,
+        "bodyRelativeY": -15.399999999999999,
+        "isCircle": false,
+        "radius": 0
+      }
+    },
+    {
+      "type": "melee",
+      "kind": "bonus",
+      "visibleBefore": {
+        "width": 15.6,
+        "height": 16.8
+      },
+      "visibleAfter": {
+        "width": 39,
+        "height": 42
+      },
+      "targetMaxVisible": 42,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 120,
+        "height": 120,
+        "scaleX": 1.5,
+        "scaleY": 1.5,
+        "displayOriginX": 40,
+        "displayOriginY": 40,
+        "originX": 0.5,
+        "originY": 0.5,
+        "bodyWidth": 39,
+        "bodyHeight": 42,
+        "bodyOffsetX": 27,
+        "bodyOffsetY": 26,
+        "bodyRelativeX": -19.5,
+        "bodyRelativeY": -21,
+        "isCircle": false,
+        "radius": 0
+      }
+    },
+    {
+      "type": "ember",
+      "kind": "drop",
+      "visibleBefore": {
+        "width": 24.84285714285714,
+        "height": 18.799999999999997
+      },
+      "visibleAfter": {
+        "width": 47,
+        "height": 35.567567567567565
+      },
+      "targetMaxVisible": 47,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 101.62162162162161,
+        "height": 101.62162162162161,
+        "scaleX": 1.2702702702702702,
+        "scaleY": 1.2702702702702702,
+        "displayOriginX": 39.5,
+        "displayOriginY": 40,
+        "originX": 0.49375,
+        "originY": 0.5,
+        "bodyWidth": 35.567567567567565,
+        "bodyHeight": 35.567567567567565,
+        "bodyOffsetX": 25.5,
+        "bodyOffsetY": 26,
+        "bodyRelativeX": -17.783783783783782,
+        "bodyRelativeY": -17.783783783783782,
+        "isCircle": true,
+        "radius": 14
+      }
+    },
+    {
+      "type": "arc",
+      "kind": "drop",
+      "visibleBefore": {
+        "width": 24.84285714285714,
+        "height": 18.799999999999997
+      },
+      "visibleAfter": {
+        "width": 47,
+        "height": 35.567567567567565
+      },
+      "targetMaxVisible": 47,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 101.62162162162161,
+        "height": 101.62162162162161,
+        "scaleX": 1.2702702702702702,
+        "scaleY": 1.2702702702702702,
+        "displayOriginX": 39.5,
+        "displayOriginY": 40,
+        "originX": 0.49375,
+        "originY": 0.5,
+        "bodyWidth": 35.567567567567565,
+        "bodyHeight": 35.567567567567565,
+        "bodyOffsetX": 25.5,
+        "bodyOffsetY": 26,
+        "bodyRelativeX": -17.783783783783782,
+        "bodyRelativeY": -17.783783783783782,
+        "isCircle": true,
+        "radius": 14
+      }
+    },
+    {
+      "type": "energy",
+      "kind": "drop",
+      "visibleBefore": {
+        "width": 13.428571428571427,
+        "height": 17.457142857142856
+      },
+      "visibleAfter": {
+        "width": 36.15384615384615,
+        "height": 47
+      },
+      "targetMaxVisible": 47,
+      "targetReached": true,
+      "collisionFitsSymbol": true,
+      "bodyAfter": {
+        "width": 144.6153846153846,
+        "height": 144.6153846153846,
+        "scaleX": 1.8076923076923077,
+        "scaleY": 1.8076923076923077,
+        "displayOriginX": 40,
+        "displayOriginY": 40,
+        "originX": 0.5,
+        "originY": 0.5,
+        "bodyWidth": 36.15384615384615,
+        "bodyHeight": 36.15384615384615,
+        "bodyOffsetX": 30,
+        "bodyOffsetY": 30,
+        "bodyRelativeX": -18.076923076923077,
+        "bodyRelativeY": -18.076923076923077,
+        "isCircle": true,
+        "radius": 10
+      }
+    }
+  ],
+  "ordinaryScoreItems": [
+    {
+      "type": "score",
+      "texture": "dyn_collectible",
+      "x": 2384,
+      "y": 838,
+      "visibleWidth": 35,
+      "visibleHeight": 20,
+      "bodyWidth": 35,
+      "bodyHeight": 20
+    },
+    {
+      "type": "score",
+      "texture": "dyn_collectible",
+      "x": 2984,
+      "y": 835,
+      "visibleWidth": 35,
+      "visibleHeight": 20,
+      "bodyWidth": 35,
+      "bodyHeight": 20
+    }
+  ],
+  "effects": [
+    {
+      "type": "heart",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-heart-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 2,
+        "max": 3,
+        "shield": false,
+        "score": 10,
+        "weapon": null,
+        "remaining": 0,
+        "powerSwordUntil": 0,
+        "sceneTime": 4334.3
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": false
+        },
+        "score": 10,
+        "weapon": {
+          "drops": 0,
+          "weapons": 0,
+          "weapon": null,
+          "remaining": 0
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4734.3,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    },
+    {
+      "type": "shield",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-shield-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 3,
+        "max": 3,
+        "shield": false,
+        "score": 10,
+        "weapon": null,
+        "remaining": 0,
+        "powerSwordUntil": 0,
+        "sceneTime": 4751
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": true
+        },
+        "score": 10,
+        "weapon": {
+          "drops": 0,
+          "weapons": 0,
+          "weapon": null,
+          "remaining": 0
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4767.6,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    },
+    {
+      "type": "gem",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-gem-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 3,
+        "max": 3,
+        "shield": true,
+        "score": 10,
+        "weapon": null,
+        "remaining": 0,
+        "powerSwordUntil": 0,
+        "sceneTime": 4767.6
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": true
+        },
+        "score": 110,
+        "weapon": {
+          "drops": 0,
+          "weapons": 0,
+          "weapon": null,
+          "remaining": 0
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4784.3,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    },
+    {
+      "type": "melee",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-melee-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 3,
+        "max": 3,
+        "shield": true,
+        "score": 110,
+        "weapon": null,
+        "remaining": 0,
+        "powerSwordUntil": 0,
+        "sceneTime": 4784.3
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": true
+        },
+        "score": 110,
+        "weapon": {
+          "drops": 0,
+          "weapons": 0,
+          "weapon": "melee",
+          "remaining": 14983.343333333334
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4800.9,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    },
+    {
+      "type": "ember",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-ember-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 3,
+        "max": 3,
+        "shield": true,
+        "score": 110,
+        "weapon": "melee",
+        "remaining": 14983.343333333334,
+        "powerSwordUntil": 0,
+        "sceneTime": 4800.9
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": true
+        },
+        "score": 110,
+        "weapon": {
+          "drops": 1,
+          "weapons": 2,
+          "weapon": "ember",
+          "remaining": 14983.333333333334
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4817.6,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    },
+    {
+      "type": "arc",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-arc-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 3,
+        "max": 3,
+        "shield": true,
+        "score": 110,
+        "weapon": "ember",
+        "remaining": 14983.333333333334,
+        "powerSwordUntil": 0,
+        "sceneTime": 4817.6
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": true
+        },
+        "score": 110,
+        "weapon": {
+          "drops": 1,
+          "weapons": 3,
+          "weapon": "arc",
+          "remaining": 14983.33
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4834.3,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    },
+    {
+      "type": "energy",
+      "texture": "pickup-symbol-v2-platformer-cinematic-future-energy-a8d3b3a7434c3f25d0c8bed41ec9e70aa7684903cefd614b26a99bb794708be4-1",
+      "before": {
+        "hearts": 2,
+        "max": 3,
+        "shield": false,
+        "score": 110,
+        "weapon": "arc",
+        "remaining": 14983.33,
+        "powerSwordUntil": 0,
+        "sceneTime": 4834.3
+      },
+      "method": "Move real active pickup onto player; registered Arcade overlap handles effect.",
+      "after": {
+        "health": {
+          "hearts": 3,
+          "max": 3,
+          "invulnerableUntil": 0,
+          "shield": false
+        },
+        "score": 110,
+        "weapon": {
+          "drops": 1,
+          "weapons": 0,
+          "weapon": "arc",
+          "remaining": 14966.66
+        },
+        "powerSwordUntil": 0,
+        "sceneTime": 4850.9,
+        "paused": false,
+        "gameOver": false,
+        "stageComplete": false
+      },
+      "passed": true
+    }
+  ],
+  "network": {
+    "generateClicks": 0,
+    "artRequests": [],
+    "blockedRequests": [],
+    "providerCalls": 0
+  },
+  "errors": [],
+  "captures": {
+    "comparison": "playtests/collectibles-agrandis-20261211.png",
+    "scene": "playtests/collectibles-agrandis-scene-20261211.png"
+  },
+  "limits": [
+    "Deterministic local pickup placement exercises the registered Arcade overlaps; this is not a full playthrough.",
+    "Shield activation is verified, not absorption of an enemy hit.",
+    "Seven platformer bonus types are checked; no other mode or fresh Gemini generation is part of this control."
+  ]
+}
