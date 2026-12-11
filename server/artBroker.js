@@ -2,13 +2,14 @@ import {artFamilies,paintedFamily} from '../src/game/advanced/artFamilyStyles.js
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
 import {slotContract,modes,normalizedSpec,ART_REVISION} from '../src/game/advanced/artContract.js';
-import {geminiRoles,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection} from '../src/game/advanced/geminiArt.js';
+import {geminiRoles,surpriseBrief,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection} from '../src/game/advanced/geminiArt.js';
 import {digest,optimizeArt} from './artQuality.js';
 import {providerRoutes} from './artProviders.js';
 import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
 import {BG_CLAUSE} from '../src/game/assetPipeline/slotSpecs.js';
 
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
+const cacheMiss=()=>Object.assign(fail('No complete matching Gemini game is cached.',409),{code:'art_cache_miss'});
 const string=(v,n)=>typeof v==='string' && v.trim().length>0 && v.length<=n;
 const hashObject=v=>digest(JSON.stringify(v));
 const sig=(secret,data)=>createHmac('sha256',secret).update(data).digest('hex');
@@ -73,7 +74,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
     if(rest.length || !/^[a-f0-9]{64}$/.test(mac||'') || !timingSafeEqual(Buffer.from(mac),Buffer.from(sig(secret,data))))throw fail('Invalid artwork ticket.',403);
     const payload=JSON.parse(Buffer.from(data,'base64url').toString());
     if((geminiOnly && payload.policy!==GEMINI_ART_POLICY) || payload.run!==run || payload.guest!==guest || payload.exp<now())throw fail('Artwork ticket expired.',403);
-    return payload.job;
+    return payload;
   }
   async function reserved(run,guest,key,steps,invoke){
     const ceiling=steps.reduce((n,s)=>n+s.ceiling,0),route=steps.map(s=>s.provider).join('+');
@@ -117,7 +118,14 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         }
       }
       const key=hashObject(['plan',ART_REVISION,...(geminiOnly?[GEMINI_ART_POLICY]:[]),guest,context]);
+      const readOnly=input.cacheOnly===true;
+      const sharedDefault=geminiOnly && context.prompt===surpriseBrief(context.mode) &&
+        Object.values(context.slots).every(id=>id===null) && context.missing.length===1 &&
+        context.missing[0].role==='art-direction' && context.missing[0].subject===context.prompt;
+      const publicKey=sharedDefault && hashObject(['default-plan',ART_REVISION,GEMINI_ART_POLICY,context]);
       let plan=await storage.get(key),calls=[];
+      if(!plan && publicKey)plan=await storage.get(publicKey);
+      if(!plan && readOnly)throw cacheMiss();
       if(!plan){
         const index=geminiOnly?[]:(await storage.search(context.prompt,context.mode)).filter(job=>Object.hasOwn(context.slots,job.slot) &&
           job.id==='generated-'+hashObject(normalizedSpec({...job,artFamily:context.artFamily})) &&
@@ -141,13 +149,14 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         plan=result.value;calls=result.calls;
         // A plan contains the user's creative direction. Reuse only within this visitor's session scope.
         await storage.put(key,plan);
+        if(publicKey)await storage.put(publicKey,plan);
       }
       if(geminiOnly)checked(!plan.reuse?.length && plan.assets.every(a=>Object.hasOwn(context.slots,a.slot) && a.mode===context.mode && a.artFamily===context.artFamily),'Unverified cached art plan.');
       return {world:plan.world,style:plan.style,reuse:plan.reuse,calls,assets:plan.assets.map(job=>({slot:job.slot,
-        ticket:sign({run,guest,job,...(geminiOnly?{policy:GEMINI_ART_POLICY}:{}),exp:now()+60*60*1000})}))};
+        ticket:sign({run,guest,job,...(readOnly?{readOnly:true}:{}),...(geminiOnly?{policy:GEMINI_ART_POLICY}:{}),exp:now()+60*60*1000})}))};
     }
     if(input.action!=='render')throw fail('Unknown artwork operation.');
-    const job=verify(input.ticket,run,guest),spec=slotContract(job.slot,job.mode,job.artFamily);
+    const {job,readOnly}=verify(input.ticket,run,guest),spec=slotContract(job.slot,job.mode,job.artFamily);
     const key=hashObject(normalizedSpec(job));
     async function cachedResult(){
       const asset=await storage.get(key);
@@ -156,6 +165,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       return {asset,source:'generated-cache',calls:[]};
     }
     const hit=await cachedResult();if(hit)return hit;
+    if(readOnly)throw cacheMiss();
     const worker=randomUUID();
     if(!await storage.claim(key,worker))return {pending:true};
     try{

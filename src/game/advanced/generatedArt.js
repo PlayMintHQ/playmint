@@ -40,7 +40,7 @@ async function post(body,token){
     return result;
   }finally{clearInterval(poll);clearTimeout(timeout);}
 }
-export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post}={}){
+export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post,cacheOnly=false}={}){
   const family=brief.artFamily || 'pixel';
   const ids=Object.fromEntries(geminiRoles[brief.mode].map(role=>[role,null]));
   const run=crypto.randomUUID(),calls=[],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
@@ -54,7 +54,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     }
     check(cancelToken);
     onProgress?.('[ART] Interpreting the missing artwork in the context of this game.',77);
-    const plan=await request({action:'plan',run,mode:brief.mode,...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
+    const plan=await request({action:'plan',run,...(cacheOnly?{cacheOnly:true}:{}),mode:brief.mode,...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
     calls.push(...plan.calls);
     if(plan.reuse?.length)throw Error('This plan contains unverified artwork.');
     for(const [index,job] of plan.assets.entries()){
@@ -97,6 +97,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
           includesReservation:calls.some(c=>c.estimateMicrousd===null)}}};
   }catch(error){
     check(cancelToken);
+    if(error.code==='art_cache_miss')throw Object.assign(Error('No completed Gemini game is cached for this description, mode and style. No AI call was made. Generate can create missing artwork when budget is available.'),{artMissing:true,code:error.code});
     if(error.code==='art_reservation_denied')throw Object.assign(Error(artworkStep+error.message+' Your prompt is kept.'),{artMissing:true,code:error.code});
     throw missingError(brief,error.message);
   }

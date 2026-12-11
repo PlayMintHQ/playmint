@@ -79,3 +79,31 @@ for(const family of ['pixel','illustrated','cinematic']){
 }
 console.log('Simulated Gemini plans and exact replays:',{fresh,prepared,empty});
 console.log('Ten reviewed simulated components, cache integrity, source isolation, budget refusal and Quick Edit passed.');
+
+// A cold Quick Start cannot reserve money. Its signed render tickets retain that
+// restriction even if an asset disappears between the plan and the image request.
+const quick=fixture({geminiOnly:true});
+const isMiss=e=>e.code==='art_cache_miss' && e.status===409;
+const quickBody=(body)=>({...body,cacheOnly:true,run:randomUUID()});
+const cold=quickBody(req);
+await assert.rejects(quick.broker(cold,guest),isMiss);
+assert.equal(quick.log.length,0);assert.equal(quick.holds.size,0);
+const build=await quick.broker(req,guest);
+const partial=await quick.broker(cold,guest);
+const before=quick.log.length,held=quick.holds.size;
+await assert.rejects(quick.broker({action:'render',run:cold.run,ticket:partial.assets[0].ticket,cacheOnly:false},guest),isMiss);
+assert.equal(quick.log.length,before);assert.equal(quick.holds.size,held);
+await assert.rejects(quick.broker(quickBody(req),'another-visitor'),isMiss);
+for(const item of build.assets)await quick.broker({action:'render',run:req.run,ticket:item.ticket},guest);
+const cached=await quick.broker(cold,guest),calls=quick.log.length,holds=quick.holds.size;
+for(const item of cached.assets){
+  const hit=await quick.broker({action:'render',run:cold.run,ticket:item.ticket},guest);
+  assert.equal(hit.source,'generated-cache');assert.deepEqual(hit.calls,[]);
+}
+assert.equal(quick.log.length,calls);assert.equal(quick.holds.size,holds);
+const basic=surpriseBrief(req.mode);
+const blank={...req,run:randomUUID(),prompt:basic,missing:[{role:'art-direction',subject:basic}]};
+await quick.broker(blank,guest);
+assert.deepEqual((await quick.broker(quickBody(blank),'another-visitor')).calls,[]);
+await assert.rejects(quick.broker(quickBody({...blank,artFamily:'illustrated'}),'another-visitor'),isMiss);
+console.log('Quick Start: cold, incomplete, warm and visitor-scoped cache; zero calls and reservations during playback.');

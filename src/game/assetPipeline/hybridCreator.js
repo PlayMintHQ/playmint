@@ -10,7 +10,7 @@ export function hybridCacheKey(brief){
   if(brief.scenery?.length || brief.exit)key.push({scenery:brief.scenery || [],exit:brief.exit || null});
   return JSON.stringify(key);
 }
-export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit}){
+export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit,quickStart=false}){
   const mode=config.gameType,family=config.artFamily || 'pixel';
   const prompt=input?.trim() || surpriseBrief(mode);
   const brief={mode,prompt,artFamily:family,view:mode==='shooter'?'top':'side',layers:['background_far'],
@@ -23,10 +23,10 @@ export async function generateHybridCreator(config,input,{onProgress,cancelToken
   const cached=await restoreExact(key,brief,null,currentGeneratedEntry);
   check();
   if(cached)return cached;
-  if(!brokerEnabled || cacheOnly)throw missingError(brief,cacheOnly?'Cache only is enabled. Your description is kept.':'Gemini artwork is unavailable in this preview.');
+  if(!brokerEnabled)throw missingError(brief,'The artwork service is unavailable in this preview.');
   const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages};
   const request=artEdit?undefined:await replayRequest(brief,family);
-  const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request});
+  const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request,cacheOnly:cacheOnly || quickStart});
   check();
   assertOpenCreationResult(game.config,{gameType:mode,family,prompt});
   await save(key,game);

@@ -761,14 +761,14 @@ async function generateActionMotionPilot({config,userPrompt,onProgress,cancelTok
  return {config:resultConfig(id),preloadedImages:upgraded.images,assetMeta:nextMeta,fromCache:false};
 }
 
-export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, artEdit }) {
+export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, artEdit, quickStart=false }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
   if (import.meta.env?.PLAYMINT_UNIFIED_CREATOR || offlineArtPreview && config?.visualProfile === 'advanced') {
     config={...config,visualProfile:'advanced'};
     const {generateHybridCreator}=await import('../assetPipeline/hybridCreator.js');
     return generateHybridCreator(config,userPrompt,{
-      onProgress,cancelToken,cacheOnly,artEdit,
+      onProgress,cancelToken,cacheOnly,artEdit,quickStart,
       restoreExact:async(key,brief,theme,validate)=>{
         const entry=await backend.findByPromptKey(key);
         if (entry?.schemaVersion === SCHEMA_VERSION && await validate(entry,brief)) {

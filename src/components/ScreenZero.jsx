@@ -386,7 +386,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
 
   const handleQuickStart = (event) => {
     gameAudio.prepare(event?.nativeEvent);
-    if (offlineArtPreview && visualProfile==='advanced') processPrompt(prompt).catch(console.error);
+    if (offlineArtPreview && visualProfile==='advanced') processPrompt(prompt,{quickStart:true}).catch(console.error);
     else generateRandom();
   };
 
@@ -666,7 +666,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     requestAnimationFrame(() => setTimeout(resolve, 0));
   });
 
-  const processPrompt = async (input) => {
+  const processPrompt = async (input,{quickStart=false}={}) => {
     let text = input.trim();
     const advanced=offlineArtPreview && visualProfile==='advanced';
     let mode=selectedMode;
@@ -730,13 +730,13 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         const result = await generateGameConfig(text, (logText, progressVal) => {
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
-        }, { mode, ...campaignOptions });
+        }, { mode, ...campaignOptions,...(quickStart?{director:false}:{}) });
         overlayConfig = offlineArtPreview && visualProfile === 'advanced' ? {...result.config,visualProfile,artFamily:family} : result.config;
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
         setProgress(75);
         const gen = await generateOrRestoreAssets({
-          config: overlayConfig,
+          config: overlayConfig,quickStart,
           userPrompt: text,
           promptKey: makePromptKey(text, result.config.gameType),
           onProgress: assetProgressHandler,
@@ -779,12 +779,12 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       return;
     }
 
-    await generateFromPrompt(text,mode);
+    await generateFromPrompt(text,mode,quickStart);
   };
 
   // The first-run (non-overlay) prompt generation: config → assets → boot, with
   // the built-in-world fallback. Also the remix's fallback path.
-  const generateFromPrompt = async (text,mode=selectedMode) => {
+  const generateFromPrompt = async (text,mode=selectedMode,quickStart=false) => {
     console.log('[ScreenZero] Starting processPrompt compilation with prompt:', text);
     metrics.beginRun('generate', { via: 'prompt', promptChars: text.length });
     setIsGenerating(true);
@@ -802,7 +802,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         console.log(`[ScreenZero Progress Callback] Log: "${logText}", Progress: ${progressVal}%`);
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
-      }, { mode, ...campaignOptions });
+      }, { mode, ...campaignOptions,...(quickStart?{director:false}:{}) });
       const requestedProfile = remixBase && !familySelector ? null : visualProfile;
       generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile,...(familySelector?{artFamily:family}:{}) } : result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
@@ -814,7 +814,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       setProgress(75);
 
       const gen = await generateOrRestoreAssets({
-        config: generatedConfig,
+        config: generatedConfig,quickStart,
         userPrompt: text,
         promptKey: makePromptKey(text, generatedConfig.gameType, requestedProfile),
         onProgress: assetProgressHandler,
@@ -1441,7 +1441,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                         ))}
                       </div>
                       {import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS && <p><a href="/comparisons/gemini-preview/premium.html">Compare the two Gemini Premium art styles</a></p>}
-                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Gemini creates the artwork within the preview budget. An exact cache match uses the approved Gemini artwork again.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Generate creates missing Gemini artwork within the preview budget. Quick Start opens a completed match from the cache for free.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button
@@ -1456,7 +1456,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                     onClick={handleQuickStart}
                     className="pm-btn pm-btn-outline"
                     disabled={isGenerating || (!offlineArtPreview && visualProfile === 'advanced')}
-                    title={offlineArtPreview && visualProfile==='advanced' ? 'Start with the selected mode and artwork' : undefined}
+                    title={offlineArtPreview && visualProfile==='advanced' ? 'Open an exact cached game for this description, mode and style' : undefined}
                   >
                     Quick Start
                   </button>

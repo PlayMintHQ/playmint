@@ -57,6 +57,6 @@ if(process.argv.includes('--stdio')){
   const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
   for await(const line of lines){
     try{const response=await broker(JSON.parse(line),'test-guest');console.log(JSON.stringify({status:200,response}));}
-    catch(e){console.log(JSON.stringify({status:e.status || 422,response:{error:e.message}}));}
+    catch(e){console.log(JSON.stringify({status:e.status || 422,response:{error:e.message,code:e.code}}));}
   }
 }

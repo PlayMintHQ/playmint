@@ -67,6 +67,21 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
             page.keyboard.down('ArrowRight')
             try:page.wait_for_function('previous=>s.player.x>previous+3',arg=x,timeout=5000)
             finally:page.keyboard.up('ArrowRight')
+        # First click on a fresh browser, before this visitor has created any game.
+        samurai='Samurai in modern city with monsters'
+        for family in styles:
+            for text in [samurai,'']:
+                begin=len(actions);page.goto(origin+'/create')
+                btn=page.locator('.mode-bubble.playable').filter(has_text='Action Quest')
+                if btn.get_attribute('aria-pressed')!='true':btn.click()
+                page.locator('.pm-visual-profile').filter(has_text=styles[family]).click()
+                box=page.get_by_role('textbox',name='Describe your game');box.fill(text)
+                page.get_by_role('button',name='Quick Start',exact=True).click()
+                page.get_by_text('No completed Gemini game is cached',exact=False).first.wait_for(timeout=15000)
+                assert box.input_value()==text
+                assert len(actions[begin:])==1 and actions[begin]['cacheOnly'] is True
+                assert actions[begin]['mode']=='platformer' and actions[begin].get('artFamily','pixel')==family
+        print('COLD QUICK START: six cache misses, zero budget requests, prompt preserved',flush=True)
         for family in styles:
             for mode in modes:
                 out,act=create(mode,family,'')

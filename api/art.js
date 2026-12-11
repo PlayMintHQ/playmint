@@ -38,10 +38,10 @@ export default async function handler(req,res) {
     const ip=req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'guest';
     return res.status(200).json(await broker(req.body,guestKey(secret,String(ip).split(',')[0])));
   }catch(error){
-    const status=[400,402,403,413,422,503,504].includes(error.status)?error.status:502;
-    const showReason=(status===402 && error.unbilledRefusal) || [403,422].includes(status);
+    const status=[400,402,403,409,413,422,503,504].includes(error.status)?error.status:502;
+    const showReason=(status===402 && error.unbilledRefusal) || [403,409,422].includes(status);
     return res.status(status).json({error:showReason?error.message:'Artwork generation could not complete. Your description is kept.',
-      ...(error.code==='art_reservation_denied'?{code:error.code}:{})});
+      ...(['art_reservation_denied','art_cache_miss'].includes(error.code)?{code:error.code}:{})});
   }
 }
 
