@@ -828,5 +828,32 @@
   ],
   "outcome": "passed",
   "finishedAt": "2026-12-11T16:15:55.741Z",
-  "comparisonImage": "playtests/collectibles-fonctionnels-20261211.png"
+  "comparisonImage": "playtests/collectibles-fonctionnels-20261211.png",
+  "deployedCheck": {
+    "createdAt": "2026-12-11T16:19:22.254Z",
+    "origin": "https://playmint-6az9llpce-floriandjondo-7216s-projects.vercel.app",
+    "commit": "36285255ef4960dd1077a6564b55f666f84f7884",
+    "generateClicks": 0,
+    "quickStartClicks": 1,
+    "artRequests": [],
+    "blockedMutations": [],
+    "errors": [],
+    "finishedAt": "2026-12-11T16:20:04.536Z",
+    "finalValidation": {
+      "nineOriginalHashesUnchanged": true,
+      "fourDistinctBonusKeys": true,
+      "scoreTextureUnchanged": true,
+      "bonusSourcesMatch": true,
+      "markedPixelsMatchLocal": {
+        "heart": true,
+        "shield": true,
+        "melee": true,
+        "gem": true
+      },
+      "basePixelsUnchanged": true,
+      "zeroArtRequests": true,
+      "zeroMutations": true,
+      "zeroErrors": true
+    }
+  }
 }

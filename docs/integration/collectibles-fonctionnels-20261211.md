@@ -44,3 +44,9 @@ Pour ces sept types, taille, échelle, origine, offsets et géométrie des colli
 **Aucun appel `/api/art`, aucune requête externe et aucune erreur dans ce contrôle local.** Aucune nouvelle génération, aucune augmentation de budget et aucune modification de production. Les symboles de tir utilisent le même raccord, mais cette vérification de gameplay porte sur les sept objets de la scène Action Quest ; elle ne constitue pas un nouveau parcours Shooter complet.
 
 Les données observées sont conservées dans [le rapport JSON](collectibles-fonctionnels-20261211.json). Cette correction ne résout pas les rejets de génération des nouveaux scénarios documentés dans [l'échantillon Gemini](echantillon-reel-20261211.md).
+
+## Contrôle après déploiement
+
+La prévisualisation protégée [playmint-6az9llpce](https://playmint-6az9llpce-floriandjondo-7216s-projects.vercel.app/create?replay=qualified&mode=platformer&style=cinematic&boss=off&prompt=Samurai%20in%20modern%20city%20with%20monsters) sert le commit `36285255ef4960dd1077a6564b55f666f84f7884`. Une ouverture Quick Start confirme les quatre bonus préplacés avec des signes différents et les points ordinaires sans modification. Les neuf empreintes originales sont inchangées ; les quatre textures marquées déployées sont identiques octet pour octet aux rendus locaux.
+
+Ce contrôle distant utilise un navigateur mobile émulé : un Quick Start, zéro Generate, zéro requête `/api/art`, zéro mutation et zéro erreur. Les effets ont été vérifiés dans la scène Phaser locale décrite plus haut ; ils n'ont pas fait l'objet d'une deuxième campagne distante complète.
