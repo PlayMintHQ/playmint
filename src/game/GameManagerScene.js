@@ -296,7 +296,12 @@ export default class GameManagerScene extends Phaser.Scene {
           this.textures.remove(textureKey);
         }
         const frames = this.gameConfig.assetMeta?.slots?.[key]?.frames;
-        if (frames) {
+        if(frames?.rects && frames.rects.length===frames.cols*frames.rows){
+          const texture=this.textures.addImage(textureKey,img);
+          frames.rects.forEach(({left,top,width,height,offsetX,offsetY},i)=>{
+            texture.add(i,0,left,top,width,height).setTrim(frames.frameWidth,frames.frameHeight,offsetX,offsetY,width,height);
+          });
+        } else if (frames) {
           this.textures.addSpriteSheet(textureKey, img, {
             frameWidth: frames.frameWidth,
             frameHeight: frames.frameHeight

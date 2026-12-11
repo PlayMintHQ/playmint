@@ -1,4 +1,4 @@
-import {performanceSchema,checkedPerformance,bossContactSheet} from './bossPerformance.js';
+import {performanceSchema,checkedPerformance,bossContactSheet,bossAtlasRects} from './bossPerformance.js';
 import {artFamilies,paintedFamily} from '../src/game/advanced/artFamilyStyles.js';
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
@@ -240,8 +240,10 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         }
         const mapBoss=job.slot==='boss' && !!spec.frames && geminiOnly;
         const oldSinglePoses=draft?.mapped && !draft.performanceVersion && /single (states|frames|poses)/i.test(draft.feedback);
-        const needsMotion=draft?.failedChecks?.length && draft.failedChecks.every(k=>k==='motion' || (oldSinglePoses && k==='usable'));
-        if(mapBoss && needsMotion && (!draft.mapped || oldSinglePoses) &&
+        const geometryCandidate=mapBoss && draft?.mapped && !draft.rejectedImage?.frames?.rects &&
+          draft.rejectedImage?.frames && /clipp|fragment/i.test(draft.feedback)?await bossAtlasRects(draft.rejectedImage):null;
+        const needsMotion=draft?.failedChecks?.length && draft.failedChecks.every(k=>k==='motion' || ((oldSinglePoses || geometryCandidate) && k==='usable'));
+        if(mapBoss && needsMotion && (!draft.mapped || oldSinglePoses || geometryCandidate) &&
            draft.rejectedImage?.hash===digest(Buffer.from(draft.rejectedImage?.data || '', 'base64')) &&
            draft.calls?.some(c=>c.operation==='image' && c.provider==='gemini')){
           draft={image:draft.rejectedImage,calls:draft.calls};
@@ -257,6 +259,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         optimized=draft.image;
         let proof=optimized.data,criteria=reviewPrompt;
         if(mapBoss){
+          const rects=optimized.frames.rects || geometryCandidate || await bossAtlasRects(optimized);
+          if(rects)optimized={...optimized,frames:{...optimized.frames,rects}};
           const schema=performanceSchema(optimized.frames);
           if(!draft.performance){
             const cue='Act as a game animator. Inspect this actual '+spec.frames.cols+' by '+spec.frames.rows+
@@ -272,7 +276,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
               await storage.put(draftKey,{rejected:true,mapped:true,performanceVersion:2,failedChecks:['motion'],feedback:error.message,rejectedImage:optimized,calls:draft.calls});
               throw error;
             }
-            draft={...draft,performance,calls:[...draft.calls,...mapped.calls]};
+            draft={...draft,image:optimized,performance,calls:[...draft.calls,...mapped.calls]};
             await storage.put(draftKey,draft);
           }
           performance=draft.performance;

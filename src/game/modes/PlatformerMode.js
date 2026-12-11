@@ -123,7 +123,10 @@ export default class PlatformerMode extends BaseMode {
     
     // Enable collision
     this.scene.physics.add.collider(this.scene.player, this.platforms);
-    this.scene.physics.add.collider(this.enemies, this.platforms);
+    this.scene.physics.add.collider(this.enemies, this.platforms,undefined,(enemy,platform)=>{
+      if(enemy!==this.boss || !this.bossJumpTarget)return true;
+      return Math.abs(platform.body.top-this.bossJumpTarget.y)<4 && enemy.body.velocity.y>=0 && enemy.body.prev.y+enemy.body.height<=platform.body.top+5;
+    });
     this.scene.physics.add.collider(this.enemies, this.scene.floor);
     this.scene.physics.add.collider(this.projectiles, this.platforms, (proj) => {
       this.scene.fx?.projectileImpact(proj.x, proj.y);
@@ -402,6 +405,7 @@ export default class PlatformerMode extends BaseMode {
     const b=this.boss,s=this.scene;if(!b?.active)return;
     const dir=Math.sign(s.player.x-b.x)||1,dist=Math.abs(s.player.x-b.x),lane=this.bossLane;
     const move=(speed,direction=dir)=>b.setVelocityX(direction*Phaser.Math.Clamp(((direction>0?lane.right-b.x:b.x-lane.left)-3)*8,0,speed));
+    if(this.contextBoss?.profile.generated && this.pursueBossElevation(time,delta))return;
     if(this.contextBoss){this.contextBoss.update(delta,(d,range)=>{if(d>range)move(120);else if(d<115&&this.contextBoss.profile.movement==='ground-retreat')move(75,-dir);else b.setVelocityX(0);});
       this.bossMotion?.updateCombat(this.contextBoss,delta);
       return;}
@@ -415,6 +419,44 @@ export default class PlatformerMode extends BaseMode {
       const duration=phase==='prepare'?this.bossTuning.windup:phase==='attack'?400:this.bossTuning.cooldown;
       this.bossMotion.update(delta,phase,duration-(this.bossAt-time),duration);
     }
+  }
+  // Jump to the player's support when an exit or an escape route puts them
+  // on another level. The boss uses Arcade gravity and lands on the platform.
+  pursueBossElevation(time,delta){
+    const boss=this.boss,scene=this.scene,player=scene.player,b=boss.body;
+    if(this.bossJumpTarget){
+      const target=this.bossJumpTarget;
+      const dx=target.x-b.center.x;
+      boss.setVelocityX(Phaser.Math.Clamp(dx*6,-235,235)).setFlipX(dx<0);
+      if(b.velocity.y>=0 && b.blocked.down){
+        this.bossLane=target;
+        this.contextBoss.lane=target;
+        this.bossJumpTarget=null;
+      }else if(time>target.deadline){
+        this.bossJumpTarget=null;
+      }
+      this.bossMotion?.update(delta,'move');
+      return true;
+    }
+    if(!b.blocked.down || ['prepare','attack'].includes(this.contextBoss.phase))return false;
+    const rise=b.bottom-player.body.bottom;
+    if(Math.abs(rise)<65 || rise>350 || Math.abs(b.center.x-player.body.center.x)>260)return false;
+    const solids=this.platforms.getChildren().map(p=>p.body);
+    const support=[...solids,scene.floor.body].find(p=>Math.abs(p.top-player.body.bottom)<12 &&
+      player.body.center.x>=p.left && player.body.center.x<=p.right);
+    if(!support)return false;
+    const footprint={left:-b.halfWidth,right:b.halfWidth,top:-b.height};
+    const lane=findSurfaceLane(support,solids,footprint,player.body.center.x);
+    if(!lane)return false;
+    const gravity=b.gravity.y+scene.physics.world.gravity.y;
+    if(rise<0){
+      const edge=player.x>boss.x?this.bossLane.right:this.bossLane.left;
+      // Leave the upper platform before trying to land on the floor.
+      if(Math.abs(boss.x-edge)>9){boss.setVelocityX(Math.sign(edge-boss.x)*145);this.bossMotion?.update(delta,'move');return true;}
+    }
+    this.bossJumpTarget={...lane,deadline:time+2400};
+    boss.setVelocityY(-Math.sqrt(2*Math.max(300,gravity)*(Math.max(0,rise)+65)));
+    return true;
   }
   jump() {
     if (this.scene.isGameOver||this.scene.stageComplete) return;
