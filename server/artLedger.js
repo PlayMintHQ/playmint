@@ -1,7 +1,21 @@
+import {Buffer} from 'node:buffer';
+
 const disabled=(message='Generation is awaiting a preproduction budget and provider authorization.')=>Object.assign(Error(message),{status:403});
 export const betaBranch=env=>env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='integration/playmint-unified-engine';
+// Use the existing Preview credential only if its project and role are explicitly
+// identifiable. Supabase authenticates it. Never send an unbound shared secret.
+function existingStagingKey(env,url){
+  if(!betaBranch(env) || url!=='https://fcvohqfyoxdwunqdsthc.supabase.co')return;
+  const token=env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!token || token.split('.').length!==3)return;
+  try{
+    const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
+    if(claims.role==='service_role' && claims.ref==='fcvohqfyoxdwunqdsthc')return token;
+  }catch{/* An opaque credential requires the dedicated staging variable. */}
+}
 export function betaStorage(env) {
-  const url=env.PM_ART_STAGING_DB_URL || '',key=env.PM_ART_STAGING_SERVICE_KEY;
+  const url=env.PM_ART_STAGING_DB_URL || '';
+  const key=env.PM_ART_STAGING_SERVICE_KEY || existingStagingKey(env,url);
   if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url) || url.includes('pxtpktbykarmrigrvkth') || !key || key.length<32)
     throw disabled('The isolated artwork ledger is unavailable.');
   async function rest(path,options={}) {
@@ -12,6 +26,12 @@ export function betaStorage(env) {
   }
   const rpc=(name,body)=>rest('rpc/'+name,{method:'POST',body:JSON.stringify(body)});
   return {
+    ticketSecret:key,
+    readWallet:async()=>{
+      const [row]=await rest('pm_art_wallet?singleton=eq.true&select=approved_micro,held_micro');
+      if(!row)throw disabled('The isolated artwork ledger is unavailable.');
+      return row;
+    },
     search:async(words,game_mode)=>(await rpc('pm_art_candidates',{words,game_mode})).map(row=>row.asset),
     claim:(k,worker)=>rpc('pm_art_claim',{k,worker}),
     release:(k,worker)=>rpc('pm_art_release',{k,worker}),

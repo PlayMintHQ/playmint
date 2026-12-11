@@ -1,18 +1,37 @@
 import process from 'node:process';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
-import {providerBackend,providerSettings} from '../server/artProviders.js';
+import {providerBackend,providerSettings,providerRoutes} from '../server/artProviders.js';
 import {createArtBroker,guestKey} from '../server/artBroker.js';
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
-  if(!betaBranch(process.env) || process.env.PM_ART_BROKER_ENABLED!=='1')return res.status(403).json({error:'AI artwork is awaiting beta activation. Your description is kept.'});
+  const paused=()=>res.status(403).json({error:'AI artwork is awaiting beta activation. Your description is kept.'});
+  if(!betaBranch(process.env))return paused();
+  // Read-only deployment probe. It never signs a ticket or invokes an AI service.
+  if(req.method==='GET' && req.query?.status==='1'){
+    try{
+      const ledger=betaStorage(process.env);
+      const wallet=await ledger.readWallet();
+      const policy=providerSettings(process.env);
+      const paid=process.env.PM_ART_PAID_APPROVED==='1' && !/^(1|true)$/i.test(process.env.PLAYMINT_PAID_AI_DISABLED || '');
+      const limits=[process.env.PM_ART_RUN_LIMIT_MICROUSD,process.env.PM_ART_GUEST_DAY_LIMIT_MICROUSD].map(Number);
+      if(process.env.PM_ART_BROKER_ENABLED!=='1')return res.status(200).json({state:'prepared'});
+      if(!paid || !limits.every(n=>Number.isSafeInteger(n) && n>0) || Number(wallet.approved_micro)<=Number(wallet.held_micro))
+        return res.status(200).json({state:'awaiting-budget'});
+      providerRoutes(policy,{subject:'background',style:'pixel art',mode:'platformer',slot:'background_far'},{});
+      return res.status(200).json({state:'configured'});
+    }catch(error){
+      return res.status(503).json({state:error.message.includes('provider')?'provider-unavailable':'ledger-unavailable'});
+    }
+  }
+  if(process.env.PM_ART_BROKER_ENABLED!=='1')return paused();
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
   let origin;
   try{origin=new URL(req.headers.origin);}catch{/* invalid */}
   if(origin?.protocol!=='https:' || origin.host!==req.headers.host || !/^application\/json\b/.test(req.headers['content-type']||''))return res.status(403).json({error:'Open the creator to request artwork.'});
   try{
     if(JSON.stringify(req.body || {}).length>16000)return res.status(413).json({error:'Artwork request too large.'});
-    const storage=betaStorage(process.env),settings=providerSettings(process.env),secret=process.env.PM_ART_STAGING_SERVICE_KEY;
+    const storage=betaStorage(process.env),settings=providerSettings(process.env),secret=storage.ticketSecret;
     const broker=createArtBroker({secret,settings,storage,providers:providerBackend(process.env,settings)});
     const ip=req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'guest';
     return res.status(200).json(await broker(req.body,guestKey(secret,String(ip).split(',')[0])));

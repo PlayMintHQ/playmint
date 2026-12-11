@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {Buffer} from 'node:buffer';
 import {randomUUID} from 'node:crypto';
 import {fixture,testImage} from './art-provider-double.mjs';
 import {slotContract,acceptsLibraryArt} from '../src/game/advanced/artContract.js';
@@ -16,6 +17,13 @@ const render=(p,plan)=>({action:'render',run:p.run,ticket:plan.assets[0].ticket}
 const guest='guest';
 assert.equal(betaBranch({VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'integration/playmint-unified-engine'}),false);
 assert.throws(()=>betaStorage({}),/isolated/);
+const stagedEnv={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'integration/playmint-unified-engine',PM_ART_STAGING_DB_URL:'https://fcvohqfyoxdwunqdsthc.supabase.co'};
+const testKey=(ref,role)=>'test.'+Buffer.from(JSON.stringify({role,ref})).toString('base64url')+'.test';
+for(const token of ['sb_secret_test',testKey('pxtpktbykarmrigrvkth','service_role'),testKey('fcvohqfyoxdwunqdsthc','anon')])
+  assert.throws(()=>betaStorage({...stagedEnv,SUPABASE_SERVICE_ROLE_KEY:token}),/isolated/);
+const stagingToken=testKey('fcvohqfyoxdwunqdsthc','service_role');
+assert.equal(betaStorage({...stagedEnv,SUPABASE_SERVICE_ROLE_KEY:stagingToken}).ticketSecret,stagingToken);
+assert.throws(()=>betaStorage({...stagedEnv,VERCEL_ENV:'production',SUPABASE_SERVICE_ROLE_KEY:stagingToken}),/isolated/);
 assert.deepEqual(providerSettings({GEMINI_API_KEY:'fake'}),{});
 const res={setHeader(){},status(code){this.code=code;return this;},json(v){this.value=v;}};
 await handler({method:'POST',headers:{},body:{}},res);assert.equal(res.code,403);
