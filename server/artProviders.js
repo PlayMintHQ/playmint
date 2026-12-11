@@ -78,7 +78,7 @@ export function providerBackend(env,settings) {
     async image(provider,prompt,spec){
       const aspect=aspectRatio(spec);
       const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
-        await gemini(imageModel,[{text:prompt}],{responseModalities:['IMAGE'],imageConfig:{aspectRatio:aspect,imageSize:'1K'}},true);
+        await gemini(imageModel,[{text:prompt}],{responseModalities:['IMAGE'],maxOutputTokens:geminiBudgetProfile(imageModel).maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:'1K'}},true);
       const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
       if(!data)throw noOutput();
       return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:imageModel};
@@ -117,4 +117,5 @@ export function providerBackend(env,settings) {
     }
   };
 }
+
 
