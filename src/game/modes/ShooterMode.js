@@ -1,5 +1,7 @@
 import { fitGeminiShot } from '../visualQuality/projectileArt.js';
 import { fitGeminiActor } from '../visualQuality/actorReadability.js';
+import {setupArenaFacing,arenaHeading,setArenaHeading,arenaVisualDepth,setArenaActorDepth} from './arenaFacing.js';
+import {isThreeQuarter} from '../advanced/arenaPerspective.js';
 import {fitAdvancedPickup,pickupSize} from '../loot/pickupSize.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
@@ -132,7 +134,9 @@ export default class ShooterMode extends BaseMode {
     player.setPosition(this.worldWidth / 2, this.worldHeight / 2);
     // Rotation 0 = facing RIGHT: the generated art is drawn (and QA-rotated) to
     // point right, and so are the placeholder SVGs. Spawn facing up.
-    player.rotation = -Math.PI / 2;
+    setupArenaFacing(player,'player');
+    setArenaHeading(player,-Math.PI / 2);
+    setArenaActorDepth(player,this.worldHeight);
 
     this.enemies = scene.physics.add.group();
     this.projectiles = scene.physics.add.group({
@@ -280,7 +284,7 @@ export default class ShooterMode extends BaseMode {
       const key = rooftop ? (index % 3 === 1 ? 'dyn_obstacle' : 'dyn_cover') : slab;
       const block = this.cover.create(p.x, p.y, key);
       block.setDisplaySize(COVER_BLOCK_PX,COVER_BLOCK_PX);
-      block.setDepth(1);
+      block.setDepth(isThreeQuarter(cover)?arenaVisualDepth(block.y,this.worldHeight):1);
       block.refreshBody();
       this.coverRects.push(new Phaser.Geom.Rectangle(
         block.x - block.displayWidth / 2, block.y - block.displayHeight / 2, block.displayWidth, block.displayHeight));
@@ -559,7 +563,9 @@ export default class ShooterMode extends BaseMode {
       }
       fitGeminiActor(enemy);
       applyEnemyEdit(this.scene,enemy);
-      enemy.rotation = -Math.PI / 2;
+      setupArenaFacing(enemy,heavy?'heavy':'enemy');
+      setArenaHeading(enemy,-Math.PI / 2);
+      setArenaActorDepth(enemy,this.worldHeight);
     }
 
     this.currentWave += 1;
@@ -630,18 +636,19 @@ export default class ShooterMode extends BaseMode {
     if (this.manualAim) {
       if (this.mouseAiming) {
         // Face the cursor every frame, independent of movement.
-        player.rotation = Phaser.Math.Angle.Between(player.x, player.y, pointer.worldX, pointer.worldY);
+        setArenaHeading(player,Phaser.Math.Angle.Between(player.x, player.y, pointer.worldX, pointer.worldY));
       } else if (this.stickAiming && this.lastAimAngle !== null) {
-        player.rotation = this.lastAimAngle;
+        setArenaHeading(player,this.lastAimAngle);
       } else if (travelAngle !== null) {
-        player.rotation = travelAngle;
+        setArenaHeading(player,travelAngle);
       }
     } else if (autoTarget) {
       const desired = Phaser.Math.Angle.Between(player.x, player.y, autoTarget.x, autoTarget.y);
-      player.rotation = Phaser.Math.Angle.RotateTo(player.rotation, desired, this.turnRate * dt);
+      setArenaHeading(player,Phaser.Math.Angle.RotateTo(arenaHeading(player),desired,this.turnRate * dt));
     } else if (travelAngle !== null) {
-      player.rotation = Phaser.Math.Angle.RotateTo(player.rotation, travelAngle, this.turnRate * dt);
+      setArenaHeading(player,Phaser.Math.Angle.RotateTo(arenaHeading(player),travelAngle,this.turnRate * dt));
     }
+    setArenaActorDepth(player,this.worldHeight);
     this.drawLockReticle(autoTarget);
 
     // Enemy AI: chase the player around cover (flow field, arenaNav.js), facing
@@ -652,7 +659,8 @@ export default class ShooterMode extends BaseMode {
     const enemies = this.enemies.getChildren().filter((e) => e && e.active && !e._dying);
     this.enemyCombat?.beginFrame(enemies);
     for (const enemy of enemies) {
-      if(enemy===this.boss?.fighter){this.boss.update(time,delta);continue;}
+      if(enemy===this.boss?.fighter){this.boss.update(time,delta);setArenaActorDepth(enemy,this.worldHeight);continue;}
+      setArenaActorDepth(enemy,this.worldHeight);
       const b = enemy.body;
       if (!b) continue;
       let tx = player.x, ty = player.y;
@@ -699,7 +707,7 @@ export default class ShooterMode extends BaseMode {
       const pace = armed ? enemy.encounter.weapon.speedScale : 1;
       const enemySpeed = this.enemySpeed * pace * (enemySurface ? (SURFACE[enemySurface]?.slow || 1) : 1);
       b.setVelocity(Math.cos(heading) * enemySpeed, Math.sin(heading) * enemySpeed);
-      enemy.rotation = heading;
+      setArenaHeading(enemy,heading);
       scene.playActorMotion(enemy,'run');
     }
 
@@ -739,7 +747,7 @@ export default class ShooterMode extends BaseMode {
     if ((triggerDown || triggerPressed) && canFire) {
       if (this.manualAim && this.mouseAiming) {
         // Desktop: an explicit cursor aim wins — a real shot along the facing.
-        this.fireInDirection(player.rotation);
+        this.fireInDirection(arenaHeading(player));
       } else {
         // ASSIST: the locked target (already computed this frame, and it is the
         // one the reticle is bracketing) — the projectile flies at its own
@@ -749,7 +757,7 @@ export default class ShooterMode extends BaseMode {
         // facing, because a trigger that does nothing reads as a broken button.
         const target = this.manualAim ? this.findTargetInRange(this.aimAssistCone) : autoTarget;
         if (target) this.fireAt(target);
-        else this.fireInDirection(player.rotation);
+        else this.fireInDirection(arenaHeading(player));
       }
       this.fireCooldown = scene.loot?.state.weapon==='rapid' ? Math.max(90,this.fireRate*.6) : this.fireRate;
     }
@@ -804,7 +812,7 @@ export default class ShooterMode extends BaseMode {
       if (!this.hasLineOfSight(player.x, player.y, enemy.x, enemy.y)) return;
       if (cone < Math.PI) {
         const toEnemy = Phaser.Math.Angle.Between(player.x, player.y, enemy.x, enemy.y);
-        if (Math.abs(Phaser.Math.Angle.Wrap(toEnemy - player.rotation)) > cone) return;
+        if (Math.abs(Phaser.Math.Angle.Wrap(toEnemy - arenaHeading(player))) > cone) return;
       }
       if (dist < nearestDist) {
         nearestDist = dist;

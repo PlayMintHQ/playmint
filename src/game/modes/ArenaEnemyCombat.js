@@ -1,3 +1,4 @@
+import {setArenaHeading} from './arenaFacing.js';
 import { fitGeminiShot } from '../visualQuality/projectileArt.js';
 // Top-down encounter timing, locked aim and pooled shots from PlayMint's
 // intelligent-enemies branch (c13231a), bound to the current library sprites.
@@ -61,7 +62,7 @@ export default class ArenaEnemyCombat {
       if (state.wait > 0 || this.windingUp >= this.tuning.simultaneous) {
         if (!weapon.ranged || distance > weapon.reach * .65) return false;
         enemy.body.stop();
-        enemy.rotation = Math.atan2(to.y-from.y,to.x-from.x);
+        setArenaHeading(enemy,Math.atan2(to.y-from.y,to.x-from.x));
         scene.playActorMotion(enemy,'idle');
         return true;
       }
@@ -70,7 +71,7 @@ export default class ArenaEnemyCombat {
       this.windingUp++;
     }
     const aim = state.aim;
-    enemy.rotation = Math.atan2(aim.y-from.y,aim.x-from.x);
+    setArenaHeading(enemy,Math.atan2(aim.y-from.y,aim.x-from.x));
     enemy.body.stop();
     if (state.wait > 0) {
       const y = enemy.y - enemy.displayHeight * .42 - 9;

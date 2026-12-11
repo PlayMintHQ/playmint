@@ -3,8 +3,9 @@ import {ART_REVISION} from './artContract.js';
 import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY,isLegacyRunnerRoleSet,hasLegacyShooterHeavy} from './geminiArt.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 import {requestVisualComponent} from './visualRetry.js';
+import {ARENA_THREE_QUARTER,isThreeQuarter} from './arenaPerspective.js';
 
-export const openArtKey=(mode,prompt,family,bossEnabled,referenceIdentity)=>JSON.stringify(['generative-art',ART_REVISION,mode,referenceIdentity?'private-reference':prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[]),...(referenceIdentity?['references',referenceIdentity]:[])]);
+export const openArtKey=(mode,prompt,family,bossEnabled,referenceIdentity,arenaPerspective)=>JSON.stringify(['generative-art',ART_REVISION,mode,referenceIdentity?'private-reference':prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[]),...(referenceIdentity?['references',referenceIdentity]:[]),...(mode==='shooter' && arenaPerspective===ARENA_THREE_QUARTER?[ARENA_THREE_QUARTER]:[])]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
 export function missingError(brief,message){
   const requested=brief.missing.find(m=>!m.technical && m.subject!=='unspecified')?.subject || brief.prompt;
@@ -24,7 +25,7 @@ export async function currentGeneratedEntry(entry,brief){
     Object.keys(slots).length!==required.length || Object.keys(entry.images || {}).length!==required.length || !roles.every(k=>required.includes(k)))return false;
   for(const slot of required){
     const meta=slots[slot],blob=entry.images?.[slot];
-    if(!blob?.size || !approvedGeminiArt(meta,slot,brief.mode,family))return false;
+    if(!blob?.size || !approvedGeminiArt(meta,slot,brief.mode,family) || (brief.arenaPerspective && !isThreeQuarter(meta)))return false;
     if(await blobHash(blob)!==meta.hash)return false;
   }
   return true;
@@ -67,7 +68,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     }
     check(cancelToken);
     onProgress?.('[ART] Interpreting the missing artwork in the context of this game.',77);
-    const plan=await request({action:'plan',run,...(referenceToken?{referenceToken}:{}),...(cacheOnly?{cacheOnly:true}:{}),...(brief.bossEnabled===false?{bossEnabled:false}:{}),mode:brief.mode,...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
+    const plan=await request({action:'plan',run,...(referenceToken?{referenceToken}:{}),...(cacheOnly?{cacheOnly:true}:{}),...(brief.bossEnabled===false?{bossEnabled:false}:{}),mode:brief.mode,...(brief.arenaPerspective?{arenaPerspective:brief.arenaPerspective}:{}),...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
     calls.push(...plan.calls);
     if(plan.reuse?.length)throw Error('This plan contains unverified artwork.');
     for(const [index,job] of plan.assets.entries()){
@@ -88,7 +89,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       if(result.pending)throw Error('Artwork is still being prepared by another creation.');
       const {asset,source,calls:usage}=result;
       const {data,...meta}=asset,url='data:image/png;base64,'+data;
-      if(!Object.hasOwn(ids,job.slot) || !approvedGeminiArt(meta,job.slot,brief.mode,family) || await blobHash(await (await fetch(url)).blob())!==meta.hash)throw Error('Artwork integrity check failed.');
+      if(!Object.hasOwn(ids,job.slot) || !approvedGeminiArt(meta,job.slot,brief.mode,family) || (brief.arenaPerspective && !isThreeQuarter(meta)) || await blobHash(await (await fetch(url)).blob())!==meta.hash)throw Error('Artwork integrity check failed.');
       const image=await loadImage(url);
       if(image.naturalWidth!==meta.width || image.naturalHeight!==meta.height)throw Error('Invalid image dimensions.');
       slots[job.slot]={...meta,source};images[job.slot]=image;calls.push(...usage);

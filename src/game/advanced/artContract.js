@@ -1,3 +1,4 @@
+import {ARENA_THREE_QUARTER,arenaSlotLayout} from './arenaPerspective.js';
 export const ART_REVISION = 1;
 export const modes = ['platformer', 'runner', 'shooter'];
 export const actorSlots = ['player', 'enemy', 'heavy', 'boss'];
@@ -7,7 +8,7 @@ const actorFrames = {
   clips:{run:[0,1,2,3],walk:[0,1,2,3],idle:[4,5],jump:[6,7],attack:[8,9,10,11],hurt:[12,13,14,15]}
 };
 const paintedIconSizes={collectible:[128,128],projectile:[96,96],mote:[48,48]};
-export function slotContract(slot,mode,artFamily) {
+export function slotContract(slot,mode,artFamily,arenaPerspective) {
   const view=mode==='shooter'?'top':'side';
   const sizes={background_far:view==='top'?[768,768]:[768,432],background_mid:[768,288],background_near:[768,288],
     floor:[256,80],platform:[256,64],cover:[96,96],obstacle:[96,96],projectile:[32,32],collectible:[32,32],mote:[16,16],
@@ -42,8 +43,9 @@ export function slotContract(slot,mode,artFamily) {
     cover:'Isolated solid cover seen from directly above.',surround:'Non-walkable surrounding scenery viewed from above.',
     exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'
   })[slot] || 'One centered isolated game object.';
+  const layout=boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement;
   return {slot,view,width:size[0],height:size[1],cutout:cutouts.includes(slot)||slot.startsWith('scenery_'),
-    layout:boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement,
+    layout:mode==='shooter' && arenaPerspective===ARENA_THREE_QUARTER?arenaSlotLayout(slot,layout):layout,
     ...(boss?{frames:{cols:6,rows:5,frameWidth:96,frameHeight:96,runFrameCount:8}}:actor?{frames}:{})};
 }
 
@@ -58,7 +60,7 @@ export function acceptsLibraryArt(slot, record, frames, mode) {
 }
 export function normalizedSpec(job) {
   return [ART_REVISION,job.mode,job.slot,job.world,job.style,job.subject,job.body || 'other',...(job.artFamily && job.artFamily!=='pixel'?[job.artFamily]:[]),
-    ...(job.referenceIdentity?['private-reference',job.referenceIdentity]:[])]
+    ...(job.referenceIdentity?['private-reference',job.referenceIdentity]:[]),...(job.mode==='shooter' && job.arenaPerspective===ARENA_THREE_QUARTER?[ARENA_THREE_QUARTER]:[])]
     .map(v=>String(v).normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase());
 }
 

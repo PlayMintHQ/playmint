@@ -1,3 +1,4 @@
+import {setupArenaFacing,setArenaHeading} from './arenaFacing.js';
 import { fitGeminiActor } from '../visualQuality/actorReadability.js';
 import { BossMotion,bossMotionTexture } from '../bosses/motion.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
@@ -36,6 +37,7 @@ export default class ArenaBoss {
       this.tuning = bossTuning(profile, scene.gameConfig.difficulty);
       boss.health = this.tuning.health;
       this.fighter = boss;
+      setupArenaFacing(boss,'boss');
       this.side = 1;
       this.context = new ContextBossCombat(scene, boss, profile, this.tuning, {
         solids: () => mode.walkRects, collisionTargets: mode.cover ? [mode.cover] : [],
@@ -68,6 +70,7 @@ export default class ArenaBoss {
     boss.health = this.tuning.health;
     fitGeminiActor(boss);
     this.fighter = boss;
+      setupArenaFacing(boss,'boss');
     this.nextAttack = scene.time.now + 1200;
     this.side = 1;
     this.tell = scene.add.graphics().setDepth(4);
@@ -171,7 +174,7 @@ export default class ArenaBoss {
       return;
     }
 
-    fighter.rotation = angle;
+    setArenaHeading(fighter,angle);
     if (time >= this.nextAttack && inSight && distance >= 105 && distance <= 440) {
       this.aim = angle;
       this.releaseAt = time + this.tuning.windup;

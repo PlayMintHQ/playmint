@@ -3,6 +3,7 @@ import {replayRequest} from '../advanced/qualifiedReplay.js';
 import {composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {assertOpenCreationResult} from './openPromptPolicy.js';
 import {geminiRoles,surpriseBrief,hasLegacyShooterHeavy} from '../advanced/geminiArt.js';
+import {ARENA_THREE_QUARTER,isThreeQuarter} from '../advanced/arenaPerspective.js';
 
 export function hybridCacheKey(brief){
   const key=['advanced-world-v2',brief.mode,brief.environment,brief.player,brief.enemy,brief.collectible,brief.atmosphere];
@@ -14,12 +15,13 @@ export async function generateHybridCreator(config,input,{onProgress,cancelToken
   const mode=config.gameType,family=config.artFamily || 'pixel';
   const prompt=input?.trim() || surpriseBrief(mode);
   const bossOff=mode!=='runner' && (config.bossEnabled===false || config.progression?.bossEnabled===false);
-  const brief={mode,prompt,artFamily:family,...(hasLegacyShooterHeavy(config)?{keepLegacyHeavy:true}:{}),...(config.referenceIdentity?{referenceIdentity:config.referenceIdentity}:{}),...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
+  const threeQuarter=mode==='shooter' && ((!restoreSaved && !artEdit && !quickStart) || isThreeQuarter(config.assetMeta?.slots?.player));
+  const brief={mode,prompt,artFamily:family,...(threeQuarter?{arenaPerspective:ARENA_THREE_QUARTER}:{}),...(hasLegacyShooterHeavy(config)?{keepLegacyHeavy:true}:{}),...(config.referenceIdentity?{referenceIdentity:config.referenceIdentity}:{}),...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
     terrain:geminiRoles[mode].filter(role=>['floor','platform','cover'].includes(role)),scenery:[],
     missing:[{role:artEdit?'edit':'art-direction',subject:artEdit || prompt}]};
   const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
   check();
-  let key=openArtKey(mode,prompt,family,brief.bossEnabled,brief.referenceIdentity);
+  let key=openArtKey(mode,prompt,family,brief.bossEnabled,brief.referenceIdentity,brief.arenaPerspective);
   if(artEdit)key+=JSON.stringify(Object.entries(config.assetMeta.slots).map(([role,meta])=>[role,meta.hash]));
   const cached=await restoreExact(key,brief,null,currentGeneratedEntry);
   check();
