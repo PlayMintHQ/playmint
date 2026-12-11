@@ -1,9 +1,8 @@
-import {paintedFamily} from './game/advanced/artFamilies.js';
-import {planOpenEdit} from './game/advanced/quickEdits.js';
+import {geminiQuickEdit} from './game/advanced/quickEdits.js';
 import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
-import {brokerEnabled,offlineArtPreview} from './game/advanced/environment.js';
+import {offlineArtPreview} from './game/advanced/environment.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
@@ -1136,7 +1135,7 @@ function App() {
   const hasLiveArt = !!liveParams.preloadedImages;
   useEffect(() => {
     const params = liveParamsRef.current;
-    if (!params || !hasStarted) return;
+    if (!params || !hasStarted || params.artPolicy==='gemini-exact-v1') return;
     // One attempt per GAME, keyed by the per-boot identity rather than a bare
     // boolean: a boolean reset effect runs in the same commit as this one (and
     // would clear a guard this effect had just set), while a keyed check
@@ -1382,12 +1381,10 @@ function App() {
         // while actual work is pending and never hold the result for the gamelet.
         indicator=setTimeout(()=>{if(current())setRegenState(progress);},180);
         const apply=async()=>{
-          let request=await resolveQuickEdit(base,raw,{signal:controller.signal,
+          const strictArt=base.visualProfile==='advanced' && !!base.assetMeta?.advancedWorld;
+          const request=strictArt?geminiQuickEdit(base,raw):await resolveQuickEdit(base,raw,{signal:controller.signal,
             onInterpret:()=>report('Interpreting your words on this device',24)});
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
-          if((request.error || paintedFamily(base.artFamily)) && base.visualProfile==='advanced' && base.preloadedImages && base.assetMeta?.advancedWorld && (brokerEnabled || paintedFamily(base.artFamily))){
-            request=planOpenEdit(base,raw,request);
-          }
           if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};
           const changes={...request.changes};
           if (request.enemy) changes.quickEnemy=request.enemy;
@@ -1412,7 +1409,9 @@ function App() {
               quickPlayer:request.player || (art.assetMeta?.advancedWorld?.brief?.player===base.assetMeta?.advancedWorld?.brief?.player?base.quickPlayer:undefined),
               quickEnemy:request.enemy || (request.explicitCast?undefined:base.quickEnemy),
               preloadedImages:art.preloadedImages,assetMeta:art.assetMeta};
-            if(request.artEdit){
+            if(strictArt){
+              for(const key of ['quickPlayer','quickEnemy','quickExit','quickBoss'])delete next[key];
+            }else if(request.artEdit){
               const touched=art.assetMeta.artEdits || [];
               next.quickPlayer=touched.includes('player')?undefined:base.quickPlayer;
               next.quickEnemy=touched.includes('enemy')?undefined:base.quickEnemy;

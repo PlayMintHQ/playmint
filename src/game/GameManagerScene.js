@@ -1,3 +1,4 @@
+import {GEMINI_ART_POLICY} from './advanced/geminiArt.js';
 import {addComposedScenery} from './assetPipeline/modularPromptWorld.js';
 import {preloadBossMotion} from './bosses/motion.js';
 import {preloadActorEdits,applyPlayerEdit,applyEnemyEdit,alignEditedFacing} from './advanced/actorEdits.js';
@@ -32,6 +33,110 @@ export default class GameManagerScene extends Phaser.Scene {
     super({ key: 'GameManagerScene' });
   }
 
+  createLegacyAnimations(){
+    if (!this.anims.exists('run')) {
+      this.anims.create({
+        key: 'run',
+        frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
+        frameRate: 10,
+        repeat: -1
+      });
+    }
+
+    // Fox animations
+    if (!this.anims.exists('fox_run')) {
+      this.anims.create({
+        key: 'fox_run',
+        frames: this.anims.generateFrameNames('fox', { prefix: 'run-', start: 1, end: 8 }),
+        frameRate: 12,
+        repeat: -1
+      });
+    }
+    if (!this.anims.exists('fox_idle')) {
+      this.anims.create({
+        key: 'fox_idle',
+        frames: this.anims.generateFrameNames('fox', { prefix: 'idle-', start: 1, end: 4 }),
+        frameRate: 6,
+        repeat: -1
+      });
+    }
+    if (!this.anims.exists('fox_jump')) {
+      this.anims.create({
+        key: 'fox_jump',
+        frames: this.anims.generateFrameNames('fox', { prefix: 'jump-', start: 1, end: 5 }),
+        frameRate: 10,
+        repeat: 0
+      });
+    }
+    if (!this.anims.exists('star_spin')) {
+      try {
+        const frames = this.anims.generateFrameNames('fox', { prefix: 'star/star-', start: 1, end: 4 });
+        if (frames && frames.length > 0) {
+          this.anims.create({
+            key: 'star_spin',
+            frames: frames,
+            frameRate: 8,
+            repeat: -1
+          });
+        }
+      } catch (e) {
+        console.warn('Could not load star atlas frames, skipping anim creation');
+      }
+    }
+    if (!this.anims.exists('slug_walk')) {
+      try {
+        let frames = this.anims.generateFrameNames('fox', { prefix: 'slug/slug-', start: 1, end: 2 });
+        if (!frames || frames.length === 0) {
+          // Fallback to walk frames which are present in the atlas
+          frames = this.anims.generateFrameNames('fox', { prefix: 'walk-', start: 1, end: 4 });
+        }
+        if (frames && frames.length > 0) {
+          this.anims.create({
+            key: 'slug_walk',
+            frames: frames,
+            frameRate: 6,
+            repeat: -1
+          });
+        }
+      } catch (e) {
+        console.warn('Could not load slug atlas frames');
+      }
+    }
+    if (!this.anims.exists('yeti_walk')) {
+      try {
+        const frames = this.anims.generateFrameNames('fox', { prefix: 'yeti-', start: 1, end: 8 });
+        if (frames && frames.length > 0) {
+          this.anims.create({
+            key: 'yeti_walk',
+            frames: frames,
+            frameRate: 8,
+            repeat: -1
+          });
+        }
+      } catch (e) {
+        console.warn('Could not load yeti atlas frames');
+      }
+    }
+
+    // Melee slash animation — 6 SVG textures cycled as individual frames
+    if (!this.anims.exists('slash_anim')) {
+      this.anims.create({
+        key: 'slash_anim',
+        frames: [
+          { key: 'slash_f0' },
+          { key: 'slash_f1' },
+          { key: 'slash_f2' },
+          { key: 'slash_f3' },
+          { key: 'slash_f4' },
+          { key: 'slash_f5' },
+        ],
+        frameRate: 18,  // ~333 ms total — snappy but readable
+        repeat: 0        // play once then fire ANIMATION_COMPLETE
+      });
+    }
+
+  }
+
   preload() {
     // Absolute asset root. Every load below is written as 'assets/…' (relative),
     // which resolved against the PAGE path — fine while the app only lived at
@@ -41,6 +146,7 @@ export default class GameManagerScene extends Phaser.Scene {
     // unaffected. Do NOT use <base href> instead: it would retarget App's
     // relative '#config=' replaceState.
     this.load.setPath('/');
+    if(this.gameConfig.artPolicy===GEMINI_ART_POLICY)return;
     preloadActorEdits(this);
     preloadBossMotion(this);
     const bossAsset=this.contextualBoss?.asset;
@@ -154,7 +260,7 @@ export default class GameManagerScene extends Phaser.Scene {
     this.progress=continuation?.progress||createRunProgress(this.gameConfig);
     this.campaignContinuation=continuation;
     this.stageComplete=false;this.bossVitals=null;this.stageWave=null;
-    this.contextualBoss=planBoss(this.gameConfig);
+    this.contextualBoss=this.gameConfig.artPolicy===GEMINI_ART_POLICY?null:planBoss(this.gameConfig);
     if(this.gameConfig.gameType==='platformer'&&this.progress.stage>1){const cfg=this.gameConfig;this.gameConfig={...cfg,layoutArray:generateProceduralLayout(cfg.sourcePrompt||'', 'action_quest',cfg.worldWidth||4000,cfg.difficulty||5,{walkSpeed:cfg.actionWalkSpeed,jumpHeight:cfg.actionJumpHeight,gravity:cfg.actionGravity},stageRandom(cfg.layoutSeed||cfg.sourcePrompt||'quest',this.progress.stage))};}
     // Register preloaded HTML images into Phaser's Texture Manager
     const preloaded = this.gameConfig?.preloadedImages;
@@ -396,106 +502,7 @@ export default class GameManagerScene extends Phaser.Scene {
       });
     }
 
-    if (!this.anims.exists('run')) {
-      this.anims.create({
-        key: 'run',
-        frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
-        frameRate: 10,
-        repeat: -1
-      });
-    }
-
-    // Fox animations
-    if (!this.anims.exists('fox_run')) {
-      this.anims.create({
-        key: 'fox_run',
-        frames: this.anims.generateFrameNames('fox', { prefix: 'run-', start: 1, end: 8 }),
-        frameRate: 12,
-        repeat: -1
-      });
-    }
-    if (!this.anims.exists('fox_idle')) {
-      this.anims.create({
-        key: 'fox_idle',
-        frames: this.anims.generateFrameNames('fox', { prefix: 'idle-', start: 1, end: 4 }),
-        frameRate: 6,
-        repeat: -1
-      });
-    }
-    if (!this.anims.exists('fox_jump')) {
-      this.anims.create({
-        key: 'fox_jump',
-        frames: this.anims.generateFrameNames('fox', { prefix: 'jump-', start: 1, end: 5 }),
-        frameRate: 10,
-        repeat: 0
-      });
-    }
-    if (!this.anims.exists('star_spin')) {
-      try {
-        const frames = this.anims.generateFrameNames('fox', { prefix: 'star/star-', start: 1, end: 4 });
-        if (frames && frames.length > 0) {
-          this.anims.create({
-            key: 'star_spin',
-            frames: frames,
-            frameRate: 8,
-            repeat: -1
-          });
-        }
-      } catch (e) {
-        console.warn('Could not load star atlas frames, skipping anim creation');
-      }
-    }
-    if (!this.anims.exists('slug_walk')) {
-      try {
-        let frames = this.anims.generateFrameNames('fox', { prefix: 'slug/slug-', start: 1, end: 2 });
-        if (!frames || frames.length === 0) {
-          // Fallback to walk frames which are present in the atlas
-          frames = this.anims.generateFrameNames('fox', { prefix: 'walk-', start: 1, end: 4 });
-        }
-        if (frames && frames.length > 0) {
-          this.anims.create({
-            key: 'slug_walk',
-            frames: frames,
-            frameRate: 6,
-            repeat: -1
-          });
-        }
-      } catch (e) {
-        console.warn('Could not load slug atlas frames');
-      }
-    }
-    if (!this.anims.exists('yeti_walk')) {
-      try {
-        const frames = this.anims.generateFrameNames('fox', { prefix: 'yeti-', start: 1, end: 8 });
-        if (frames && frames.length > 0) {
-          this.anims.create({
-            key: 'yeti_walk',
-            frames: frames,
-            frameRate: 8,
-            repeat: -1
-          });
-        }
-      } catch (e) {
-        console.warn('Could not load yeti atlas frames');
-      }
-    }
-
-    // Melee slash animation — 6 SVG textures cycled as individual frames
-    if (!this.anims.exists('slash_anim')) {
-      this.anims.create({
-        key: 'slash_anim',
-        frames: [
-          { key: 'slash_f0' },
-          { key: 'slash_f1' },
-          { key: 'slash_f2' },
-          { key: 'slash_f3' },
-          { key: 'slash_f4' },
-          { key: 'slash_f5' },
-        ],
-        frameRate: 18,  // ~333 ms total — snappy but readable
-        repeat: 0        // play once then fire ANIMATION_COMPLETE
-      });
-    }
+    if(this.gameConfig.artPolicy!==GEMINI_ART_POLICY)this.createLegacyAnimations();
 
     // Player Base Logic
     const playerYOffset = 150;

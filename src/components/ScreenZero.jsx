@@ -1,5 +1,6 @@
-import {artFamilies,paintedFamily,paintedStarts,matchesPaintedStart} from '../game/advanced/artFamilies.js';
-import {describedMode,gameModeKeys,starterIdea} from '../game/advanced/creatorIntent.js';
+import {artFamilies,paintedFamily} from '../game/advanced/artFamilyStyles.js';
+import {surpriseBrief} from '../game/advanced/geminiArt.js';
+import {describedMode,gameModeKeys} from '../game/advanced/creatorIntent.js';
 import { offlineArtPreview } from '../game/advanced/environment.js';
 import {qualifiedSelection} from '../game/advanced/qualifiedReplay.js';
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -149,9 +150,9 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   const [replay]=useState(()=>!isOverlay && qualifiedSelection());
   const [prompt, setPrompt] = useState(() => replay?.prompt || currentConfig?.sourcePrompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
-  const familySelector=Boolean(import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS);
+  const familySelector=Boolean(import.meta.env.PLAYMINT_UNIFIED_CREATOR);
   const [family,setFamily]=useState(()=>replay?.artFamily || (isOverlay && paintedFamily(currentConfig?.artFamily)?currentConfig.artFamily:'pixel'));
-  const [visualProfile, setVisualProfile] = useState(() => (isOverlay ? currentConfig?.visualProfile === "advanced" : (familySelector || offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced")) ? "advanced" : "standard");
+  const [visualProfile, setVisualProfile] = useState(() => (familySelector || (isOverlay ? currentConfig?.visualProfile === "advanced" : offlineArtPreview && new URLSearchParams(window.location.search).get("profile") === "advanced")) ? "advanced" : "standard");
   const [campaignLevels,setCampaignLevels]=useState("");
   const [runnerFormat,setRunnerFormat]=useState("");
   const [bossChoice,setBossChoice]=useState("");
@@ -499,7 +500,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       setFirstFrameReady(false);
       setTerminalLogs([
         `[PROMPT] Input -> ${promptText ? `"${String(promptText).substring(0, 32)}"` : 'Quick Start Preset'}`,
-        `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`
+        `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : familySelector?'verified Gemini cache and artwork service':'built-in theme artwork (no API key)'}...`
       ]);
       setProgress(10);
       try {
@@ -572,7 +573,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       `[THEME]  Mapping assets -> [${themeName} THEME, ${modeName}]`,
       `[PHYSIC] ${physicsLine}`,
       "[ENGINE] Synchronizing WebGL canvas & establishing world gate...",
-      `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`
+      `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : familySelector?'verified Gemini cache and artwork service':'built-in theme artwork (no API key)'}...`
     ]);
     setProgress(75);
 
@@ -670,15 +671,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     const advanced=offlineArtPreview && visualProfile==='advanced';
     let mode=selectedMode;
     if(advanced && !mode){
-      const sampleMode=paintedFamily(family) && Object.keys(paintedStarts).find(id=>matchesPaintedStart(id,text));
-      mode=gameModeKeys[describedMode(text) || sampleMode];
+      mode=gameModeKeys[describedMode(text)];
     }
     // A pasted link is not a game description.
     if (text && !text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim()) {
       showToast('That looks like a link — describe the game you want instead.');
       return;
     }
-    if (remixBase && (remixBase.artId || remixBase.config)) {
+    if (!advanced && remixBase && (remixBase.artId || remixBase.config)) {
       // Never fall into the random Quick Start for an empty remix box: an empty
       // remix is a copy of the parent.
       const isUnsafeRemix = text && BANNED_WORDS.some(word => new RegExp(`\\b${word}\\b`, 'i').test(text));
@@ -698,10 +698,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       if (!advanced) return generateRandom();
       mode=getRandomMode(mode);
       const gameType=Object.keys(gameModeKeys).find(key=>gameModeKeys[key]===mode);
-      const historyKey='advanced-'+gameType;
-      const idea=starterIdea(gameType,readRecent(historyKey));
-      recordQuickStartPick(historyKey,idea.world);
-      text=paintedFamily(family)?paintedStarts[gameType].en:idea.description;
+      text=surpriseBrief(gameType);
     }
 
     // Whole-word match only: a substring check silently rejected innocent prompts
@@ -724,7 +721,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
       setFirstFrameReady(false);
       setTerminalLogs([
         `[PROMPT] Input -> "${text.substring(0, 32)}"`,
-        `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`
+        `[ASSETS] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : familySelector?'verified Gemini cache and artwork service':'built-in theme artwork (no API key)'}...`
       ]);
       setProgress(5);
       await nextPaint();
@@ -806,14 +803,14 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
       }, { mode, ...campaignOptions });
-      const requestedProfile = remixBase ? null : visualProfile;
+      const requestedProfile = remixBase && !familySelector ? null : visualProfile;
       generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile,...(familySelector?{artFamily:family}:{}) } : result.config;
       // Prompt parsing used to sit entirely OUTSIDE the measurement — the old
       // clock started inside generateOrRestoreAssets, after this line.
       metrics.mark('config');
       metrics.annotate({ gameType: result.config.gameType });
 
-      setTerminalLogs(prev => [...prev, `[ENGINE] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : 'built-in theme artwork (no API key)'}...`]);
+      setTerminalLogs(prev => [...prev, `[ENGINE] Starting asset generation via ${isGeminiConfigured() ? 'Gemini AI' : familySelector?'verified Gemini cache and artwork service':'built-in theme artwork (no API key)'}...`]);
       setProgress(75);
 
       const gen = await generateOrRestoreAssets({
@@ -1444,7 +1441,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                         ))}
                       </div>
                       {import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS && <p><a href="/comparisons/gemini-preview/premium.html">Compare the two Gemini Premium art styles</a></p>}
-                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Missing artwork uses the configured generation budget.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Gemini creates the artwork within the preview budget. An exact cache match uses the approved Gemini artwork again.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button
@@ -1487,7 +1484,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
 
                 {/* Suggestion Chips */}
                 <div className="pm-prompt-chips">
-                  {(paintedFamily(family) ? Object.entries(paintedStarts).filter(([id])=>!selectedMode || gameModeKeys[id]===selectedMode).map(([,s])=>s.en) : offlineArtPreview && visualProfile==='advanced' ? ['lava runner','ice quest','forest sprint','Japanese city with robots','space quest'] : ['lava runner','ice quest','forest sprint','city runner lava','space quest']).map((example, i) => (
+                  {(offlineArtPreview && visualProfile==='advanced' ? ['lava runner','ice quest','forest sprint','Japanese city with robots','space quest'] : ['lava runner','ice quest','forest sprint','city runner lava','space quest']).map((example, i) => (
                     <button
                       key={i}
                       type="button"

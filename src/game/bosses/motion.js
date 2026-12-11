@@ -58,6 +58,7 @@ export function bossMotionTexture(scene) {
   if(scene.gameConfig.assetMeta?.slots?.boss?.origin==='generated' && scene.textures.exists('dyn_boss') && scene.textures.get('dyn_boss').has(29))return 'dyn_boss';
   const authored=scene.gameConfig.assetMeta?.slots?.boss;
   if(authored?.artFamily && authored.frames?.clips && scene.textures.exists('dyn_boss'))return 'dyn_boss';
+  if(scene.gameConfig.artPolicy==='gemini-exact-v1')return null;
   const sheet = bossSheetFor(scene.gameConfig,scene.contextualBoss,scene.progress);
   return sheet && scene.textures.exists(sheet.key) && scene.textures.get(sheet.key).has(29) ? sheet.key : null;
 }

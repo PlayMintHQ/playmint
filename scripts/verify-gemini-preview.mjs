@@ -8,7 +8,7 @@ import {betaBranch,betaStorage} from '../server/artLedger.js';
 import {providerBackend,providerSettings} from '../server/artProviders.js';
 import {createArtBroker,guestKey} from '../server/artBroker.js';
 import {interpretArt} from '../src/game/advanced/brief.js';
-import {candidateSlots} from '../src/game/advanced/generatedArt.js';
+import {candidateSlots} from '../src/game/advanced/libraryCandidates.js';
 import {PRICED_TEXT_MODEL} from '../server/geminiBudgetPricing.js';
 
 const env=process.env;

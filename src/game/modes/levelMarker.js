@@ -35,6 +35,13 @@ export function markerTheme(config, hasGeneratedArt) {
 const points = (pairs) => pairs.map(([x, y]) => ({ x, y }));
 
 export function createLevelMarker(scene, x, floorY, kind) {
+  if(scene.gameConfig.artPolicy==='gemini-exact-v1'){
+    const art=scene.add.image(0,0,'exit_exit').setOrigin(.5,1);
+    art.setScale(Math.min(112/art.width,105/art.height));
+    const label=scene.add.text(0,-art.displayHeight-8,kind==='boss'?'BOSS ARENA':kind==='finish'?'FINISH':'EXIT',
+      {fontFamily:'sans-serif',fontSize:'11px',color:'#fff8ed',stroke:'#201b31',strokeThickness:3}).setOrigin(.5);
+    return scene.add.container(x,floorY,[art,label]).setDepth(-.25).setName(kind+'-gemini-marker');
+  }
   const theme = markerTheme(scene.gameConfig, scene.usesGeneratedArt);
   const { stone, edge, light, crown } = styles[theme];
   const entrance = kind === 'boss';

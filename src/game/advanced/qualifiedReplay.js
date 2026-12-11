@@ -1,5 +1,5 @@
 import {offlineArtPreview} from './environment.js';
-import {artFamilies} from './artFamilies.js';
+import {artFamilies} from './artFamilyStyles.js';
 import {modes} from './artContract.js';
 
 export function qualifiedSelection(){

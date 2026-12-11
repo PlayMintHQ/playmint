@@ -1,11 +1,6 @@
 import packs from './paintedAssets.json' with {type:'json'};
 
-export const artFamilies = {
-  pixel:{title:'Pixel Art · Advanced',description:'Detailed pixel art, layered scenery and crisp sprites.'},
-  illustrated:{title:'Illustrated',description:'Hand-painted illustration, ink contours, matte gouache and grouped shadows.'},
-  cinematic:{title:'Cinematic',description:'Semi-realistic materials, atmospheric depth and directional cinematic lighting.'},
-};
-export const paintedFamily = value => value === 'illustrated' || value === 'cinematic';
+export {artFamilies,paintedFamily} from './artFamilyStyles.js';
 export const paintedStarts = {
   runner:{pack:'runner',theme:'lava',en:'A fox running through a volcanic canyon',fr:'Un renard court dans un canyon volcanique'},
   platformer:{pack:'quest',theme:'forest',en:'Armored guardians in woodland ruins',fr:'Des gardiens en armure dans des ruines forestières'},

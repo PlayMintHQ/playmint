@@ -1,3 +1,4 @@
+import {GEMINI_ART_POLICY} from '../advanced/geminiArt.js';
 import Phaser from 'phaser';
 
 // The chest anchors the drawing and the physical swing, even during a jump.
@@ -8,7 +9,9 @@ const bladeRow={melee:1,ember:2,arc:3};
 
 export default class MeleeAttack extends Phaser.Physics.Arcade.Sprite {
   constructor(scene,x,y) {
-    super(scene,x,y,'quest-blades',0);
+    const gemini=scene.gameConfig.artPolicy===GEMINI_ART_POLICY;
+    super(scene,x,y,gemini?'__WHITE':'quest-blades',0);
+    this.actorAttack=gemini;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.body.setAllowGravity(false);
@@ -20,14 +23,15 @@ export default class MeleeAttack extends Phaser.Physics.Arcade.Sprite {
     this.elapsed=0;
     this.hasHit=false;
     this.row=bladeRow[this.weapon] || 0;
-    this.setActive(true).setVisible(true).setFlipX(this.left).setDepth(player.depth+1);
+    this.setActive(true).setVisible(!this.actorAttack).setFlipX(this.left).setDepth(player.depth+1);
     this.pose();
   }
 
   pose() {
     const frame=Math.min(5,Math.floor(this.elapsed/55));
     const {x,y}=this.wielder.body.center;
-    this.setFrame(this.row*6+frame).setPosition(x,y);
+    if(!this.actorAttack)this.setFrame(this.row*6+frame);
+    this.setPosition(x,y);
     this.body.enable=reach[frame]>0 && !this.hasHit;
     if (!this.body.enable) return;
     // Keep visual world coordinates and the Arcade body on the same actor.

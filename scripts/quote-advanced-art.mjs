@@ -1,7 +1,7 @@
 // Calculate prospective holds locally. This command never reads credentials or invokes a provider.
 import process from 'node:process';
 import {interpretArt} from '../src/game/advanced/brief.js';
-import {candidateSlots} from '../src/game/advanced/generatedArt.js';
+import {candidateSlots} from '../src/game/advanced/libraryCandidates.js';
 import {slotContract} from '../src/game/advanced/artContract.js';
 import {providerRoutes,providerBackend} from '../server/artProviders.js';
 

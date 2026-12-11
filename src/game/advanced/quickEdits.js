@@ -1,4 +1,4 @@
-import {paintedFamily} from './artFamilies.js';
+import {paintedFamily} from './artFamilyStyles.js';
 import {exitDesignFor,exitDesigns} from './exitDesigns.js';
 import {availableWorlds} from './creatorIntent.js';
 import { actorSheetId } from './actorLibrary.js';
@@ -20,7 +20,7 @@ const worlds = {
 };
 const speeds = {shooter:['shooterMoveSpeed',260,100,500],platformer:['actionWalkSpeed',420,200,600],runner:['runSpeed',350,150,800]};
 
-function artOrSpeed(config, instruction) {
+function artOrSpeed(config, instruction, geminiOnly=false) {
   const text=normal(instruction);
   if (/^(?:(?:make|turn|set) (?:it |the game )?(?:to )?|(?:mets?|passe|mettre) (?:le jeu )?(?:a |en |de )?(?:la |le )?)?(night(?:time)?|nuit|jour|day(?:time)?)$/.test(text))
     return {changes:{quickLighting:/night|nuit/.test(text)?'night':'day'}};
@@ -35,6 +35,7 @@ function artOrSpeed(config, instruction) {
     const value=Math.min(max,Math.max(min,Math.round(current*(/faster|rapide/.test(speed[1])?1.3:.7))));
     return current===value?{error:'This speed limit has already been reached.'}:{changes:{[field]:value}};
   }
+  if(geminiOnly)return null;
   const enemy=/^(?:(?:replace|change|swap) (?:the )?enem(?:y|ies) (?:with|to|for)|(?:remplace[rz]?|change[rz]?) (?:les )?ennemis (?:par|en)) (?:des |les |some )?(.+)$/.exec(text);
   if (enemy) {
     const species=findEnemy(enemy[1].trim());
@@ -104,27 +105,29 @@ function readQuantity(config,text,source){
   return {changes:{[key]:value}};
 }
 
-function parsePart(config, phrase) {
+function parsePart(config, phrase, geminiOnly=false) {
   const text=normal(phrase);
   const rename=/^(?:rename (?:the game )?(?:to )?|renomme (?:le jeu )?(?:en )?)(.+)$/i.exec(phrase.trim());
   if (rename) return rename[1].trim().length<=60 ? {changes:{gameName:rename[1].trim()}} : {error:'Use a title of 60 characters or fewer.'};
-  const exit=/^(?:change|replace|swap|remplace[rz]?|changez?) (?:the |my |la |le )?(?:exit(?: door| gate)?|porte de sortie|sortie|portail de sortie) (?:with|to|for|par|en) (?:a |an |the |un |une |le |la )?(.+)$/.exec(text);
-  if(exit && config.gameType==='platformer' && config.visualProfile==='advanced'){
-    const id=exitDesignFor(exit[1]);
-    return id ? {changes:{quickExit:id}} : note(phrase);
-  }
-  const cast=readCastInstruction(text,config);
-  if(cast)return cast;
-  const role=/^(?:replace|change|swap|remplace|changez?) (?:the |my |mon |le |la |les )?(player|hero|joueur|heros|personnage|coins|gems|pieces|gemmes|collectibles|objets) (?:with|to|for|par|en) (?:a |an |un |une |des |les )?(.+)$/.exec(text);
-  if(role){
-    const player=/^(?:player|hero|joueur|heros|personnage)$/.test(role[1]);
-    if(player)return {error:'Missing compatible player artwork: '+role[2]+'.'};
-    return {role:'collectible',subject:role[2]};
-  }
-  const named=catalogBossClause(text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: '));
-  if(named && /^(?:(?:change|replace|set|remplace) .+|(?:final boss|boss)\b.*)$/.test(text)) {
-    const cleaned=text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: ');
-    if(cleaned===named.evidence) return {changes:{quickBoss:named.label,bossEnabled:true}};
+  if(!geminiOnly){
+    const exit=/^(?:change|replace|swap|remplace[rz]?|changez?) (?:the |my |la |le )?(?:exit(?: door| gate)?|porte de sortie|sortie|portail de sortie) (?:with|to|for|par|en) (?:a |an |the |un |une |le |la )?(.+)$/.exec(text);
+    if(exit && config.gameType==='platformer' && config.visualProfile==='advanced'){
+      const id=exitDesignFor(exit[1]);
+      return id ? {changes:{quickExit:id}} : note(phrase);
+    }
+    const cast=readCastInstruction(text,config);
+    if(cast)return cast;
+    const role=/^(?:replace|change|swap|remplace|changez?) (?:the |my |mon |le |la |les )?(player|hero|joueur|heros|personnage|coins|gems|pieces|gemmes|collectibles|objets) (?:with|to|for|par|en) (?:a |an |un |une |des |les )?(.+)$/.exec(text);
+    if(role){
+      const player=/^(?:player|hero|joueur|heros|personnage)$/.test(role[1]);
+      if(player)return {error:'Missing compatible player artwork: '+role[2]+'.'};
+      return {role:'collectible',subject:role[2]};
+    }
+    const named=catalogBossClause(text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: '));
+    if(named && /^(?:(?:change|replace|set|remplace) .+|(?:final boss|boss)\b.*)$/.test(text)) {
+      const cleaned=text.replace(/^(?:(?:change|replace|set) (?:the )?boss (?:to|with)|(?:remplace|change) le boss (?:par|en)) /,'final boss: ');
+      if(cleaned===named.evidence) return {changes:{quickBoss:named.label,bossEnabled:true}};
+    }
   }
   const normalized=text
     .replace(/^(?:mets?|mettre|ajoute|ajouter) (?:moi )?(?:des |les )?(.+) (?:comme|a la place des) ennemis$/,'remplace les ennemis par $1')
@@ -136,7 +139,7 @@ function parsePart(config, phrase) {
   const daylight=/^(?:(?:qu.il )?(?:fasse|fait) |(?:passe[rz]?|change[rz]?) (?:en |la |le )?|(?:set|switch) (?:it |lighting )?(?:to )?)?(?:mode )?(nuit|jour|daylight|nighttime)$/.exec(normalized);
   if(daylight)return {changes:{quickLighting:/nuit|nighttime/.test(daylight[1])?'night':'day'}};
   const travel=/^(?:jouer|emmene.moi|transporte.moi|play|take me) (?:dans |en |in |to )(?:un |une |la |le |l'|a |an |the )?(.+)$/.exec(normalized);
-  const first=artOrSpeed(config,travel?.[1] || normalized);
+  const first=artOrSpeed(config,travel?.[1] || normalized,geminiOnly);
   if (first && !first.error) return first;
 
   const numeric=readQuantity(config,text,phrase);
@@ -161,7 +164,7 @@ function parsePart(config, phrase) {
     return note(phrase);
   }
   const actor=/^(?:add|ajoute|ajouter|use|utilise|mets) (?:some |des |les )?(.+)$/.exec(text);
-  if(actor && findEnemy(actor[1]))return {enemy:findEnemy(actor[1])};
+  if(!geminiOnly && actor && findEnemy(actor[1]))return {enemy:findEnemy(actor[1])};
   if(config.gameType==='shooter') {
     const hazard=/^(?:add|put|ajoute|mets|remove|retire) (?:des |les |the |some )?(?:(lava|acid|water|fire|pit) (?:pools?|pits?)|(?:bassins?|flaques?) (?:de |d')?(lave|acide|eau|feu)|hazards?|dangers?)$/.exec(text);
     if(hazard){
@@ -278,4 +281,21 @@ export function planOpenEdit(config,instruction,local){
   const changes={...known.changes};
   if(painted)for(const key of ['quickExit','quickPlayer','quickEnemy'])delete changes[key];
   return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes,restart:true};
+}
+
+// Gameplay settings stay local. The staging visual editor has no catalog lookup.
+export function geminiQuickEdit(config,instruction){
+  const parts=/^(?:rename|renomme)\b/i.test(instruction.trim())?[instruction]:instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
+  const changes={},art=[];
+  for(const part of parts){
+    const step=parsePart({...config,...changes},part,true);
+    if(step.error && !step.unrecognized)return step;
+    if(!step.changes || step.changes.quickBoss){art.push(part);continue;}
+    for(const [key,value] of Object.entries(step.changes)){
+      if(Object.hasOwn(changes,key) && changes[key]!==value)return {error:'Two different values were requested for '+key+'.'};
+      changes[key]=value;
+    }
+  }
+  if(art.length)return {changes,artEdit:art.join(' and '),world:(config.sourcePrompt || '')+'\nEdit: '+instruction,restart:true};
+  return {changes,restart:Object.keys(changes).some(k=>restartFields.has(k))};
 }

@@ -33,6 +33,7 @@ export function lootSkin(config) {
 }
 
 export function combatPickupTexture(scene, skin, type) {
+  if(scene.gameConfig.artPolicy==='gemini-exact-v1')return 'dyn_collectible';
   const key = `drop-${skin}-${type}`;
   if (scene.textures.exists(key)) return key;
   const texture=scene.textures.createCanvas(key,64,64), ctx=texture.context;
@@ -107,6 +108,7 @@ function drawBonus(ctx,rows,color) {
 }
 
 export function pickupTexture(scene, skin, type) {
+  if(scene.gameConfig.artPolicy==='gemini-exact-v1')return 'dyn_collectible';
   const slot='loot_'+type;
   const advanced=scene.gameConfig.visualProfile==='advanced';
   if((scene.coherentWorld || advanced) && scene.gameConfig.assetMeta?.slots?.[slot] && scene.textures.exists(slot))return slot;

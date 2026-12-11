@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {candidateSlots} from '../src/game/advanced/generatedArt.js';
+import {candidateSlots} from '../src/game/advanced/libraryCandidates.js';
 import {availableWorlds, worldsForMode} from '../src/game/advanced/creatorIntent.js';
 import {resolveArtBrief} from '../src/game/advanced/semantics.js';
 import {interpretArt} from '../src/game/advanced/brief.js';

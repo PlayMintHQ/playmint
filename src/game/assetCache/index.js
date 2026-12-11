@@ -1,3 +1,4 @@
+import {GEMINI_ART_POLICY} from '../advanced/geminiArt.js';
 import { offlineArtPreview } from '../advanced/environment.js';
 import { requiresMotion, hasRunSheet, assertMotion } from '../motionContract.js';
 // Asset cache orchestration (added 2026-08-11, the "cached assets" client direction).
@@ -763,7 +764,8 @@ async function generateActionMotionPilot({config,userPrompt,onProgress,cancelTok
 export async function generateOrRestoreAssets({ config, userPrompt = '', promptKey = null, onProgress, cancelToken, artEdit }) {
   const t0 = performance.now();
   const cacheOnly = readCacheOnly();
-  if (offlineArtPreview && config?.visualProfile === 'advanced') {
+  if (import.meta.env?.PLAYMINT_UNIFIED_CREATOR || offlineArtPreview && config?.visualProfile === 'advanced') {
+    config={...config,visualProfile:'advanced'};
     const {generateHybridCreator}=await import('../assetPipeline/hybridCreator.js');
     return generateHybridCreator(config,userPrompt,{
       onProgress,cancelToken,cacheOnly,artEdit,
@@ -780,7 +782,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
               run:runInfo('exact',t0,{matchedGameId:entry.id,reusedSlots:Object.keys(slots),generatedSlots:[],estUsd:0})};
             backend.touch(entry.id);
             bumpStats('exact');
-            return {config:{...config,advancedLibraryRevision:2,artFamily:entry.assetMeta.artFamily || 'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
+            return {config:{...config,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickBoss:undefined,quickExit:undefined,advancedLibraryRevision:2,artFamily:entry.assetMeta.artFamily || 'pixel',gameId:entry.id,sourcePrompt:userPrompt,dynamicAssetUrls:true,themeKey:theme ?? entry.config.themeKey,secondaryThemeKey:theme ?? entry.config.secondaryThemeKey,quickStartWorld:null},preloadedImages,assetMeta,fromCache:true};
           } catch (error) {if(error.cancelled)throw error;}
         }
         return null;

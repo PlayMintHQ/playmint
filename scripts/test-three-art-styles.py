@@ -57,9 +57,12 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
         for family in styles:
             for mode in modes:
                 out,act=create(mode,family,'')
-                assert not act and out['cost']==0,(out,act)
+                assert act and act[0]['action']=='plan' and all(v is None for v in act[0]['slots'].values()),act[:1]
+                assert all(v.startswith('generated-') for v in out['ids'].values()),out
+                warm,hits=create(mode,family,'')
+                assert not hits and warm['ids']==out['ids'] and warm['cost']==0
                 if opts.captures:page.screenshot(path=str(opts.captures/f'{mode}-{family}.jpg'))
-                print('LIBRARY',mode,family,flush=True)
+                print('EMPTY GEMINI SIMULATION + EXACT REPLAY',mode,family,flush=True)
         for family in styles:
             for mode in modes:
                 out,act=create(mode,family,prompt)

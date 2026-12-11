@@ -5,6 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
 import {betaCallSettings,providerBackend,providerSettings} from '../server/artProviders.js';
 import {createArtBroker,guestKey} from '../server/artBroker.js';
+import {GEMINI_ART_POLICY} from '../src/game/advanced/geminiArt.js';
 import {ART_REVISION,normalizedSpec} from '../src/game/advanced/artContract.js';
 
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -22,7 +23,7 @@ async function qualify(){
   const slots=Object.fromEntries([...old.assets.map(a=>[a.slot,null]),...old.reuse.map(a=>[a.slot,a.id])]);
   const context={mode,prompt,slots,missing:[{role:'art-direction',subject:prompt}],...(artFamily!=='pixel'?{artFamily}:{})};
   const run=randomUUID(),guest=guestKey(storage.ticketSecret,'preview-world-qualification');
-  const activeKey=hash(['plan',ART_REVISION,guest,context]);
+  const activeKey=hash(['plan',ART_REVISION,GEMINI_ART_POLICY,guest,context]);
   // Use the explicitly supplied plan for this run without copying it between visitor caches.
   const source={...storage,get:key=>key===activeKey?Promise.resolve(old):storage.get(key)};
   const settings=providerSettings(env),callSettings=betaCallSettings(settings);

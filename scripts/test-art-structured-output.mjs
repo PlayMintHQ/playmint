@@ -40,7 +40,7 @@ function memory(){
 function fixture(){
   const storage=memory(),settings={gemini:{enabled:true,reuseTerms:'google-test-terms'}};
   const providers=providerBackend({GEMINI_API_KEY:'test-only'},settings);
-  const broker=createArtBroker({secret:'test-only-broker-secret',settings,storage,providers});
+  const broker=createArtBroker({secret:'test-only-broker-secret',settings,storage,providers,geminiOnly:false});
   const body={
     action:'plan',run:randomUUID(),mode:'platformer',prompt:'Forest with spiders. Replace only the distant background.',
     slots:{background_far:'forest-sky',player:'knight-side',enemy:'spider-side'},

@@ -344,7 +344,7 @@ export default class PlatformerMode extends BaseMode {
       }
       // Add win zone on the last block
       if (index === layout.length - 1) {
-        this.winZone = this.scene.physics.add.sprite(p.x, p.y - 100, 'crate').setVisible(false);
+        this.winZone = this.scene.physics.add.sprite(p.x, p.y - 100, '__WHITE').setVisible(false);
         this.winZone.body.setAllowGravity(false);
         this.winZone.body.setSize(100, 200);
         this.exitPlatform=block;
@@ -505,7 +505,7 @@ export default class PlatformerMode extends BaseMode {
           enemy.clearTint();this.scene.fx?.pulse(enemy,1.22,.92,100);
           this.scene.audio?.play('melee');
           const x=ec.x+(enemy.flipX?-28:28);
-          if(this.scene.anims.exists('slash_anim')){
+          if(!this.scene.gameConfig.artPolicy && this.scene.anims.exists('slash_anim')){
             const swing=this.scene.add.sprite(x,ec.y,'slash_f0').setFlipX(enemy.flipX).setScale(.65).setTint(0xffa66b).setDepth(enemy.depth+1);
             swing.once('animationcomplete',()=>swing.destroy());swing.play('slash_anim');
           }
