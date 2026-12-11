@@ -255,15 +255,15 @@ export function previewQuickEdit(config, instruction) {
 export function planOpenEdit(config,instruction,local){
   const mayNeedArt=result=>result.unrecognized || /missing compatible|the library|available worlds|library world|compatible world/i.test(result.error || '');
   if(!local.error || local.proposal || !mayNeedArt(local))return local;
-  const settings=[],art=[];
+  const recognized=[],art=[];
   for(const part of editParts(config,instruction)){
     const step=previewQuickEdit(config,part);
     if(step.error && !mayNeedArt(step))return step;
-    if(!step.error && !step.world && !step.player && !step.enemy)settings.push(part);
-    else art.push(part);
+    if(!step.error)recognized.push(part);
+    if(step.error || step.world || step.player || step.enemy)art.push(part);
   }
   if(!art.length)return local;
-  const known=settings.length?previewQuickEdit(config,settings.join(' and ')):{changes:{}};
+  const known=recognized.length?previewQuickEdit(config,recognized.join(' and ')):{changes:{}};
   if(known.error)return known;
   return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes:known.changes,restart:true};
 }

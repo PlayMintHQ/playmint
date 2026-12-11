@@ -29,7 +29,8 @@ export function starterIdea(mode,recent=[],random=Math.random){
   const compatible=worldsForMode(mode);
   const fresh=compatible.filter(id=>!recent.includes(id));
   const options=fresh.length?fresh:compatible;
-  const world=options[Math.floor(random()*options.length)];
+  // Preserve the established first arena when the player supplies only its genre.
+  const world=mode==='shooter' && !recent.length?'rooftop':options[Math.floor(random()*options.length)];
   const subject=availableWorlds[world];
   const item=random()<.5?'coins':'crystals';
   return {world,description:subject+' with '+item+(random()<.4?' at night':'')};

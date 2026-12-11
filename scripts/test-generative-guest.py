@@ -18,12 +18,13 @@ with subprocess.Popen(['node', 'scripts/art-provider-double.mjs', '--stdio'], cw
     try:
         browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
         ctx = browser.new_context(viewport={'width':390, 'height':844}, has_touch=True, is_mobile=True, service_workers='block')
-        actions, errors = [], []
+        actions, errors, plans = [], [], []
         def intercept(r):
             address = r.request.url
             if address == origin+'/api/art':
                 body = r.request.post_data_json
                 actions.append(body['action'])
+                if body['action']=='plan':plans.append(body)
                 server.stdin.write(json.dumps(body)+'\n')
                 server.stdin.flush()
                 result = json.loads(server.stdout.readline())
@@ -67,14 +68,17 @@ with subprocess.Popen(['node', 'scripts/art-provider-double.mjs', '--stdio'], cw
         assert hit['route']=='exact' and len(actions)==count and hit['calls']==0, (hit,actions)
         page.get_by_role('button',name='Quick Edit',exact=True).click()
         edit = page.get_by_role('dialog',name='Quick edit')
-        edit.get_by_role('textbox').fill('Replace my hero with a clockwork heron')
+        edit.get_by_role('textbox').fill('Replace my hero with a clockwork heron and give me 6 hearts and make it night')
         edit.get_by_role('button',name='Apply',exact=True).click()
         page.wait_for_function("""()=>{const sc=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
           if(sc?.gameConfig.assetMeta?.slots.player.subject!=='clockwork heron' || !sc.player?.body)return false;window.s=sc;return true}""",timeout=30000)
         assert actions[count:]==['plan','render'],actions[count:]
+        assert plans[-1]['missing']==[{'role':'edit','subject':'Replace my hero with a clockwork heron'}],plans[-1]['missing']
+        assert page.evaluate("s.gameConfig.playerHearts===6 && s.combatHealth.max===6 && s.gameConfig.quickLighting==='night' && s.gameConfig.gameType==='platformer'")
+
         assert page.evaluate('s.gameConfig.assetMeta.slots.background_far.id')==hit['slots']['background_far']
         assert not errors,errors
-        print('SIMULATED exact replay: zero calls; Quick Edit: hero replaced, scenery retained; no JavaScript errors.',flush=True)
+        print('SIMULATED exact replay: zero calls; Quick Edit: hero replaced, six hearts and night active, scenery retained; no JavaScript errors.',flush=True)
         browser.close()
     finally:
         server.stdin.close()

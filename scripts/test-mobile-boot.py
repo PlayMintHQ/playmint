@@ -34,7 +34,7 @@ with sync_playwright() as pw:
         def route(r):
             url = r.request.url
             path = urlsplit(url).path
-            if path == "/api/generate":
+            if path in ("/api/generate","/api/art","/api/animate"):
                 paid.append(path)
                 r.abort()
             elif url.startswith(origin+"/") or url.startswith(("blob:","data:")):
@@ -52,11 +52,6 @@ with sync_playwright() as pw:
         if policy == "normal":
             page.locator(".pm-visual-profile").filter(has_text="Advanced").tap()
             field.fill("   ")
-            button.tap()
-            page.get_by_text("Enter a description to test Advanced.",exact=True).wait_for()
-            assert not page.locator("canvas").count() and button.is_enabled()
-            page.locator(".pm-visual-profile").filter(has_text="Standard").tap()
-            field.fill("")
         if policy in ("canvas","none"):
             page.evaluate(context_override, policy)
         if policy == "delayed":
@@ -86,6 +81,8 @@ with sync_playwright() as pw:
         page.wait_for_function(f"{scene}?.player?.body && !window.__GAME_IS_TRANSITIONING",timeout=20000)
         game = page.evaluate(f"()=>({{mode:{scene}.gameConfig.gameType, renderer:{scene}.game.renderer.type}})")
         assert game["mode"] == {"Runner":"runner","Action Quest":"platformer","Shooter Arena":"shooter"}[mode],game
+        if policy == "normal":
+            assert page.evaluate(f"{scene}.gameConfig.visualProfile === 'advanced' && Boolean({scene}.gameConfig.assetMeta.advancedWorld)")
         assert game["renderer"] == (1 if policy=="canvas" else 2),game
         assert not errors and not paid,(errors,paid)
         print(mode,policy,game,flush=True)

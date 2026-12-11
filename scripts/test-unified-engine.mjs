@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {candidateSlots} from '../src/game/advanced/generatedArt.js';
+import {availableWorlds, worldsForMode} from '../src/game/advanced/creatorIntent.js';
+import {resolveArtBrief} from '../src/game/advanced/semantics.js';
 import {interpretArt} from '../src/game/advanced/brief.js';
-import {previewQuickEdit} from '../src/game/advanced/quickEdits.js';
+import {planOpenEdit,previewQuickEdit} from '../src/game/advanced/quickEdits.js';
 import {resolveArtSlots} from '../src/game/advanced/library.js';
 import {validateNativeActor} from '../src/game/assetPipeline/nativeAnimationLibrary.js';
 import {sourceComponent} from '../src/game/assetPipeline/unifiedSourceLibrary.js';
@@ -80,3 +83,30 @@ for(const phrase of ['A city in Japan','Japanese town','Ville japonaise','Ville 
 for(const phrase of ['Ninja in an underwater Japanese city','Japanese astronaut in a forest','A Japanese temple on Mars']){
   assert.ok(parse(phrase).missing.length,phrase);
 }
+
+const editWithMissingHero='Change this into a Japanese city with 6 hearts and replace my hero with a clockwork heron';
+const pending=planOpenEdit(urbanConfig,editWithMissingHero,previewQuickEdit(urbanConfig,editWithMissingHero));
+assert.equal(pending.changes.playerHearts,6);
+assert.ok(pending.artEdit.includes('clockwork heron'));
+const conflicting='Set player speed to 310 and set player speed to 500 and replace my hero with a clockwork heron';
+assert.ok(planOpenEdit(urbanConfig,conflicting,previewQuickEdit(urbanConfig,conflicting)).error);
+
+// A generated starter must resolve every mandatory slot in the selected view.
+let starters=0;
+for(const mode of ['runner','platformer','shooter']){
+  for(const world of worldsForMode(mode)){
+    for(const item of ['coins','crystals']){
+      for(const lighting of ['',' at night']){
+        const text=availableWorlds[world]+' with '+item+lighting;
+        const brief=await resolveArtBrief(text,mode);
+        assert.equal(brief.environment,world,text);
+        assert.deepEqual(brief.missing,[],text);
+        const slots=candidateSlots(brief);
+        assert.ok(slots.player && slots.enemy && slots.background_far,text);
+        assert.ok(Object.values(slots).every(Boolean),text);
+        starters++;
+      }
+    }
+  }
+}
+console.log('Verified '+starters+' genre-only starter compositions across the three playable modes.');
