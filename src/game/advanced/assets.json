@@ -22,6 +22,52 @@
     "height": 192,
     "width": 288
   },
+  "amethyst-exit": {
+    "file": "amethyst-exit.webp",
+    "hash": "1b30a956b7a22ccf239cbdb4d5811003e943ed66b659a9a7d87a0db4e9441fd7",
+    "height": 104,
+    "view": "side",
+    "width": 96
+  },
+  "amethyst-floor": {
+    "derivedFrom": "35b4598e6338c47d48f3d5f45724ca9e54ae7783024f063edb1f85c1ade487f2",
+    "file": "amethyst-floor.webp",
+    "hash": "49a5b35bc3632f63785f78ffe828873eb6c3ead3a61ccc3738b5abc2f5989898",
+    "height": 80,
+    "view": "side",
+    "width": 226
+  },
+  "amethyst-ledge": {
+    "derivedFrom": "35b4598e6338c47d48f3d5f45724ca9e54ae7783024f063edb1f85c1ade487f2",
+    "file": "amethyst-ledge.webp",
+    "hash": "52dad4fda9c8b3a1f8ba77ae229d00f625ccd265bc0c44a43a3451b192c098db",
+    "height": 31,
+    "view": "side",
+    "width": 226
+  },
+  "amethyst-near": {
+    "file": "amethyst-near.webp",
+    "hash": "b79fbcb4bca0326b4b4ea30e37370308a20102f9168cd6d8c5d397f9e4bd4634",
+    "height": 288,
+    "view": "side",
+    "width": 768
+  },
+  "amethyst-obstacle": {
+    "file": "amethyst-obstacle.webp",
+    "hash": "fed75c283c84feff3879abd7c548d7d2889b3dea97930ae8d53fe3656fecbfed",
+    "height": 48,
+    "view": "side",
+    "width": 56
+  },
+  "amethyst-sky": {
+    "cropAnchorX": 0.22,
+    "derivedFrom": "35b4598e6338c47d48f3d5f45724ca9e54ae7783024f063edb1f85c1ade487f2",
+    "file": "amethyst-sky.webp",
+    "hash": "a50cf1db6a34831d41f690fa71814308e2fafcb8c24abff0f8f3c1c9f6fd9661",
+    "height": 588,
+    "view": "side",
+    "width": 768
+  },
   "astronaut-side": {
     "file": "astronaut-side.png",
     "hash": "529bf47ad4d7970c1860b22b3b4f6db463b510eae119e9ee512f2b35682ff42b",
@@ -291,6 +337,66 @@
     "hash": "5cbac4a43b857be680bddd24e695c7de565c83a0a48aae16fc92776007877839",
     "height": 192,
     "width": 288
+  },
+  "knight-amethyst-side": {
+    "derivedFrom": "6c4ea93a20160923e5d7ffe3a120883989a0be9bd6134c3ca6842f35b2474cc3",
+    "file": "knight-amethyst-side.webp",
+    "frames": {
+      "clips": {
+        "attack": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "death": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "hurt": [
+          19,
+          20,
+          21
+        ],
+        "idle": [
+          6,
+          7,
+          8
+        ],
+        "jump": [
+          9,
+          10,
+          11
+        ],
+        "run": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "walk": [
+          16,
+          17,
+          18
+        ]
+      },
+      "cols": 7,
+      "frameHeight": 96,
+      "frameWidth": 96,
+      "idleFrameIndex": 6,
+      "jumpFrameIndex": 10,
+      "rows": 4,
+      "runFrameCount": 6
+    },
+    "hash": "3a26ec3e0c1e17c7d05dc4eb3553f5ba89636fb5a07caf8403d4de4a9c721437",
+    "height": 384,
+    "license": "CC0-1.0",
+    "view": "side",
+    "width": 672
   },
   "knight-side": {
     "file": "knight-side.png",
@@ -1427,6 +1533,14 @@
     "hash": "f472111247b9efab35cb96529562349b445e48b18031e7354e68c5c24d039d80",
     "height": 576,
     "width": 1024
+  },
+  "spider-amethyst-side": {
+    "derivedFrom": "a4fa3f99aa65d53c30b4d6d85000cf48939889a0a69079da4014807651edef40",
+    "file": "spider-amethyst-side.webp",
+    "hash": "bfffdb3da6e7c2014930d1f719700cc8601b9a76bfee427b558c6a231e16e3cd",
+    "height": 192,
+    "view": "side",
+    "width": 288
   },
   "spider-side": {
     "file": "spider-side.png",

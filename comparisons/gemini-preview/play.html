@@ -18,7 +18,7 @@
     h1 { margin: 0 auto 0 0; font-size: clamp(15px, 3.8vw, 21px); font-weight: 750; }
     header a { color: #c9ede9; font-size: 13px; text-underline-offset: 3px; }
     #restart { border: 1px solid #766390; border-radius: 9px; padding: 6px 10px; background: #30223f; color: white; font-size: 13px; }
-    #game-shell { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; background: #221938 url('/comparisons/gemini-preview/art.png') center / cover no-repeat; }
+    #game-shell { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; background: #221938 url('/assets/advanced/amethyst-sky.webp') 22% center / cover no-repeat; }
     #game, #controls { position: absolute; inset: 0; }
     #game { touch-action: none; }
     canvas { display: block; }
@@ -73,10 +73,9 @@
     import {generateProceduralLayout} from '../../src/game/promptUtils.js';
     import {stageRandom} from '../../src/game/progression.js';
     import {buildAdvancedLibrary} from '../../src/game/advanced/library.js';
-    import {loadImage} from '../../src/game/assetPipeline/postprocess.js';
     import MobileControls from '../../src/components/MobileControls.jsx';
 
-    const prompt = 'Forest with spiders';
+    const prompt = 'Amethyst forest with spiders';
     const play = document.getElementById('play');
     const restart = document.getElementById('restart');
     const loading = document.getElementById('loading');
@@ -116,32 +115,13 @@
         worldHeight: 1500,
         layoutSeed: 'gemini-preview-forest-2026'
       };
-      config.layoutArray = generateProceduralLayout(prompt, 'action_quest', 4000, 5,
+      config.layoutArray = generateProceduralLayout('Forest with spiders', 'action_quest', 4000, 5,
         {walkSpeed: 420, jumpHeight: 600, gravity: 1500}, stageRandom(config.layoutSeed, 1));
       config = assertDirector(applyDirector(config, plan), plan);
 
-      const [native, background] = await Promise.all([
-        buildAdvancedLibrary(config, prompt),
-        loadImage('/comparisons/gemini-preview/art.png')
-      ]);
-      if (background.naturalWidth !== 768 || background.naturalHeight !== 432) {
-        throw new Error('Unexpected published background dimensions');
-      }
+      const art = await buildAdvancedLibrary(config, prompt);
       window.__GAME_LIVE_CONFIG = {
-        ...native.config,
-        preloadedImages: {...native.preloadedImages, background_far: background},
-        assetMeta: {
-          ...native.assetMeta,
-          slots: {
-            ...native.assetMeta.slots,
-            background_far: {
-              id: 'generated-fc91ff495544ea6d07a665a87c52e6d8c8c7d352393d658e9e5e987373f00edc',
-              hash: '35b4598e6338c47d48f3d5f45724ca9e54ae7783024f063edb1f85c1ade487f2',
-              width: 768, height: 432, role: 'background_far', perspective: 'side',
-              source: 'generated', origin: 'generated'
-            }
-          }
-        }
+        ...art.config, preloadedImages: art.preloadedImages, assetMeta: art.assetMeta
       };
       window.__GAME_IS_TRANSITIONING = false;
       window.__PM_SHOULD_PAUSE = false;

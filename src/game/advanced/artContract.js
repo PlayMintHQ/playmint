@@ -16,8 +16,9 @@ export function slotContract(slot,mode) {
   const size=boss?[576,480]:actor?[384,384]:sizes[slot];
   if(!size || !modes.includes(mode))throw Error('Unsupported render slot.');
   const placement=({
-    background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant seamless panorama. Leave the play area legible.',
-    background_mid:'Isolated mid-distance silhouettes with open sky above.',background_near:'Foreground silhouettes along the bottom edge.',
+    background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant sky, atmosphere and landmarks. Other layers supply the playable foreground. Leave out characters, rewards, platforms, ledges and ground contact edges.',
+    background_mid:'Isolated mid-distance forms with open sky above. Follow the key light and haze of the distant scene.',
+    background_near:'Sparse silhouettes along the bottom edge, with broad transparent gaps. Keep the action and distant landmarks legible.',
     floor:'Seamless ground, walkable horizontal upper edge.',platform:'Isolated horizontal platform, walkable top edge.',
     cover:'Isolated solid cover seen from directly above.',surround:'Non-walkable surrounding scenery viewed from above.',
     exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'

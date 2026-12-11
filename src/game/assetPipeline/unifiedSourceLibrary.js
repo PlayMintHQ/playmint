@@ -27,7 +27,10 @@ export const sourceSettings={
   dungeon:{label:'Dungeon',theme:'lava',enemy:'skeleton',modes:['runner','platformer']},
   neoncity:{label:'Neon city',theme:'city',enemy:'robot',modes:['runner','platformer']},
   frostwood:{label:'Snowy forest',theme:'ice',enemy:'spider',modes:['runner','platformer']},
-  starship:{label:'Spaceship',theme:'space',enemy:'alien',modes:['runner','platformer','shooter'],
+  amethyst:{label:'Amethyst forest',theme:'forest',player:'knight',enemy:'spider',questExit:'amethyst-exit',modes:['runner','platformer'],
+    components:{side:{background_far:'amethyst-sky',background_near:'amethyst-near',
+      floor:'amethyst-floor',platform:'amethyst-ledge',obstacle:'amethyst-obstacle'}}},
+  starship:{label:'Spaceship',theme:'space',enemy:'alien',questExit:'airlock',modes:['runner','platformer','shooter'],
     components:{
       side:{background_far:'starship-orbit',background_mid:'starship-hull',background_near:'starship-consoles',
         floor:'starship-deck',platform:'starship-catwalk',obstacle:'starship-cargo'},
@@ -43,6 +46,7 @@ const article=String.raw`(?:(?:the|an?|un|le)\s+)?`;
 const settingTail=String.raw`(?=\s*(?:$|[.,;!?]|\b(?:interior|world|level|with|and|at|play|avec|et|de nuit)\b))`;
 const shipSetting=new RegExp(String.raw`(?:${location}${article}${vessel}\b|^\s*${article}${vessel}\b${settingTail})(?:\s+interior)?`, 'g');
 export const sourceWorldTerms={
+  amethyst:/\b(?:amethyst forest(?: under (?:a|the) turquoise moon)?|foret d['’]amethyste(?: sous (?:une|la) lune turquoise)?)\b/g,
   starship:shipSetting,
   frostwood:/\b(?:snowy forest|snow forest|winter forest|frozen forest|foret enneigee|foret de glace|foret hivernale)\b/g,
   dungeon:/\b(?:dungeons?|donjons?|volcanic ruins|ruines volcaniques)\b/g,

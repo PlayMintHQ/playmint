@@ -7,9 +7,12 @@ export function planLibraryFirst(brief,advanced){
   const restored=sourceSettings[world];
   const slots={...advanced};
   if(restored?.components){
+    // The setting owns its parallax stack. A painted canopy can supply its own middle distance.
+    delete slots.background_mid;
+    delete slots.background_near;
     Object.assign(slots,restored.components[brief.view]);
     if(brief.mode==='runner')slots.obstacle=slots.enemy;
-    if(world==='starship' && brief.mode==='platformer')slots.exit_exit=sourceComponent('space airlock','exit','side');
+    if(restored.questExit && brief.mode==='platformer')slots.exit_exit=restored.questExit;
   }else if(restored){
     const component=role=>{
       const id=sourceComponent(world,role,brief.view);

@@ -138,7 +138,7 @@ export function interpretArt(prompt, mode) {
   const opponents=explicitOpponents(castText,actorTerms);
   const rivals=creatures.filter(c=>c!==controlled || opponents.has(c));
   const defaultPlayer={ruins:format.view==='top'?'ranger':'knight',dungeon:'knight',neoncity:'robot',frostwood:'knight',rooftop:'robot',forest:format.view==='top'?'ranger':'knight'};
-  const player=controlled || hero[0] || (cyborgFactions?'cyborg':null) || regionalCities[world]?.player || defaultPlayer[world] || 'astronaut';
+  const player=controlled || hero[0] || (cyborgFactions?'cyborg':null) || regionalCities[world]?.player || sourceSettings[world]?.player || defaultPlayer[world] || 'astronaut';
   if(hero.length>1 || (controlled && hero.some(h=>h!==controlled)) || (player==='knight'&&format.view==='top') || (player==='ranger'&&format.view==='side')) missing.push({role:'player',subject:hero.join(' + ')||player});
   if (rivals.length > 1) missing.push({role:'enemy',subject:rivals.join(' + ')});
   if (items.length > 1) missing.push({role:'collectible',subject:items.join(' + ')});

@@ -109,6 +109,7 @@ export function createArtBroker({secret,settings,storage,providers,now=Date.now}
           'Resolve every numbered missing request in context, respecting role, perspective, art style, animation and gameplay readability.',
           'Compatible supplied asset IDs represent reviewed library art. Reuse those unless visually incompatible. Resolve every null slot. Search the supplied per-slot catalog and reviewedAssets index, reusing an id only for an exact match in subject, view, style, materials and quality.',
           'For an edit preserve every unaffected element. Do not invent a setting in place of a named setting. Do not express unsupported mechanics through decorative images.',
+          'For side-view games, assign each landmark to a single depth layer. Specify the same light source and material palette for terrain, the hero and enemies when those slots need changes. Keep walkable surfaces in the floor and platform slots.',
           'Respond with JSON {world,style,unsupported:[],reuse:[{slot,id,addresses:[]}],assets:[{slot,subject,body:"biped" or "other",addresses:[zero-based missing indices]}]}.',
           'Give one coherent palette, light and silhouette direction in style. Subject is a concrete standalone design brief for this component. Include only slots requiring new art. List unsupported requests verbatim.',
           'world and style must be nonempty plain strings, never objects. Limit world to 160 characters, style to 360, each asset subject to 500 and each reused id to 120. Keep the direction concise.',

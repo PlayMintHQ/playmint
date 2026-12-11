@@ -10,7 +10,7 @@ const styles = {
 };
 
 const tagTheme = new Map(Object.entries({
-  fantasy: 'fantasy', medieval: 'fantasy', 'medieval fantasy': 'fantasy', 'dark fantasy': 'fantasy',
+  fantasy: 'fantasy', medieval: 'fantasy', 'medieval fantasy': 'fantasy', 'dark fantasy': 'fantasy', amethyst: 'fantasy',
   forest: 'forest', jungle: 'forest', rainforest: 'forest', woodland: 'forest',
   cyberpunk: 'future', futuristic: 'future', neon: 'future', 'neon city': 'future', 'space station': 'future',
   snow: 'ice', winter: 'ice', ice: 'ice', arctic: 'ice',
@@ -70,7 +70,7 @@ export function createLevelMarker(scene, x, floorY, kind) {
     backgroundColor: '#171120', padding: { x: 6, y: 4 },
   }).setOrigin(0.5);
   let artwork=graphics;
-  if(!entrance && scene.gameConfig.assetMeta?.advancedWorld?.brief?.exit && scene.textures.exists('exit_exit')){
+  if(!entrance && scene.gameConfig.assetMeta?.slots?.exit_exit && scene.textures.exists('exit_exit')){
     const source=scene.add.image(0,0,'exit_exit').setOrigin(.5,1);
     source.setScale(Math.min(112/source.width,105/source.height));
     graphics.destroy();artwork=source;

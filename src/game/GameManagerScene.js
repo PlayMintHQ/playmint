@@ -965,6 +965,7 @@ export default class GameManagerScene extends Phaser.Scene {
 
       const finalScale = (layer.scale || 1) * baseScale;
       sprite.__layerScale = layer.scale || 1;
+      if(layer.key==='dyn_bg_far')sprite.cropAnchorX=this.gameConfig.assetMeta?.slots?.background_far?.cropAnchorX;
       sprite.setScale(finalScale);
       if (layer.alpha != null) {
         sprite.setAlpha(layer.alpha);
@@ -1313,7 +1314,8 @@ export default class GameManagerScene extends Phaser.Scene {
           layer.tilePositionX = (scrollX * (layer.__scrollSpeed || 0.1)) / (layer.tileScaleX || 1);
           layer.y = groundY;
         } else if (this.gameConfig.gameType === 'runner' || this.gameConfig.assetMeta?.advancedWorld) {
-          layer.x = screenWidth / 2;
+          const overflow=layer.cropAnchorX==null?0:Math.max(0,layer.displayWidth-screenWidth/this.cameras.main.zoom);
+          layer.x = screenWidth / 2 + overflow*(0.5-(layer.cropAnchorX ?? 0.5));
         } else {
           layer.x = (screenWidth / 2) - (scrollX * (layer.__scrollSpeed || 0.1));
         }

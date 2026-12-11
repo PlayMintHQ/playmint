@@ -25,6 +25,7 @@ export function framesFor(id){
 }
 
 export function actorSheetId(species,view,world,role){
+  if(world==='amethyst' && view==='side' && (species==='knight' || species==='spider'))return species+'-amethyst-side';
   if(species==='ninja' && world==='japan' && role==='enemy')return 'ninja-rival-'+view;
   if(species==='cyborg' && role==='player')return 'cyborg-scout-'+view;
   if(view==='top' && world==='rooftop' && species==='robot' && role==='player')return 'rooftop-player';
