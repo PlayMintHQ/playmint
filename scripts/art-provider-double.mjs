@@ -17,9 +17,9 @@ export async function testImage(spec,repeat=false){
   }
   return (await sharp(pixels,{raw:{width,height,channels:4}}).png().toBuffer()).toString('base64');
 }
-export function fixture({approved=true,reject=false,repeated=false,planOverride,providerRefusal,cap=Infinity}={}){
+export function fixture({approved=true,reject=false,repeated=false,planOverride,providerRefusal,providerNames=['gemma','flux','gemini','pixellab'],cap=Infinity}={}){
   const rows=new Map(),holds=new Map(),leases=new Set(),log=[];
-  const settings=Object.fromEntries(['gemma','flux','gemini','pixellab'].map(p=>[p,{enabled:true,reuseTerms:'TEST ONLY',maxAnimationMicrousd:30}]));
+  const settings=Object.fromEntries(providerNames.map(p=>[p,{enabled:true,reuseTerms:'TEST ONLY',maxAnimationMicrousd:30}]));
   const providers={
     ceiling:(provider,op)=>op==='image'?7:op==='animation'?30:2,
     async json(provider,instruction,image){

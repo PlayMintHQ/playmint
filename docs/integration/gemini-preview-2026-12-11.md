@@ -75,3 +75,19 @@ La sortie d’améthyste est une arche de racines et de cristaux dont l’ouvert
 Les parcours de rendu sont exécutés dans Chromium avec un écran tactile simulé. La forme de la marche et des attaques dépend des poses disponibles pour chaque espèce. Le comportement ne construit pas d’itinéraire complet sur une succession de plateformes.
 
 [Comparaison au même endroit](../../public/comparisons/gemini-preview/rencontre-avant-apres.jpg) · [Capture animée des combats](../../public/comparisons/gemini-preview/combat.webp) · [Test de la rencontre et de la modification de la porte](../../scripts/test-quest-encounter.py)
+
+## Lisibilité des objets à ramasser dans les trois modes Advanced
+
+Dans la forêt d’améthyste, le cœur et la gemme passaient à l’écran de 20,6 à 48 pixels sur leur plus grande dimension visible, avec le même prompt, la même graine et un écran tactile simulé de 390 × 800. Le contour du dessin détermine désormais la taille et la zone de ramassage. Les quatre bonus de plateforme ont des formes distinctes. Les objets de combat restent lisibles à côté des pièces en vue de dessus.
+
+| Parcours vérifié dans Phaser | Mesure sur cet écran |
+| --- | --- |
+| Action Quest, forêt d’améthyste préparée | Cœur et gemme de 48 px, soin et score attribués au contact |
+| Runner, création en invité « Space world aliens » | Pièce de 42 px, score attribué au contact |
+| Shooter Arena, même prompt | Pièce de 34 px et arme de 43 px après zoom de la caméra, deux emplacements et deux ramassages distincts |
+
+La suite de combat vérifie également l’énergie, le bouclier, les effets des armes, la réutilisation des objets, la pause et le passage au niveau suivant. Les limites des dessins sont mémorisées par texture. Le changement de taille intervient à l’apparition des objets.
+
+Le test de génération à fournisseur unique simule Gemini pour la planification, l’image et la revue dans chaque mode. Une deuxième demande identique du même invité restaure le plan et le rendu avec zéro appel. Le pilote réel antérieur avait mesuré 0,092086 USD pour un décor. Aucun nouveau fournisseur ni appel payant pour cette modification. Le coût moyen par jeu et le taux de cache en conditions bêta restent à mesurer.
+
+[Comparaison issue du jeu](../../public/comparisons/gemini-preview/collectibles-avant-apres.jpg) · [Test des tailles et du ramassage](../../scripts/test-pickup-size.py)

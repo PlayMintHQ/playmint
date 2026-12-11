@@ -16,7 +16,7 @@
     [hidden] { display: none !important; }
     header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); padding-top: max(10px, env(safe-area-inset-top)); background: #17112a; }
     h1 { margin: 0 auto 0 0; font-size: clamp(15px, 3.8vw, 21px); font-weight: 750; }
-    .captures { display: flex; justify-content: center; gap: 18px; margin-top: 12px; }
+    .captures { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; }
     .captures a, header a { color: #c9ede9; font-size: 13px; text-underline-offset: 3px; }
     #restart { border: 1px solid #766390; border-radius: 9px; padding: 6px 10px; background: #30223f; color: white; font-size: 13px; }
     #game-shell { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; background: #221938 url('/assets/advanced/amethyst-sky.webp') 22% center / cover no-repeat; }
@@ -61,7 +61,8 @@
         <button id="play" type="button" disabled>Jouer</button>
         <nav class="captures" aria-label="Captures de la rencontre">
           <a href="./combat.webp">Voir le combat</a>
-          <a href="./rencontre-avant-apres.jpg">Comparer avant et après</a>
+          <a href="./rencontre-avant-apres.jpg">Araignée et sortie</a>
+          <a href="./collectibles-avant-apres.jpg">Objets avant/après</a>
         </nav>
       </div>
     </section>

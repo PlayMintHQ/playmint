@@ -62,6 +62,21 @@ assert.equal(partial.background_far,null);assert.equal(partial.player,'cyborg-sc
 assert.equal(acceptsLibraryArt('background_far',{hash:'ok',width:16,height:16},null,mode),false);
 const p=request(),dry=fixture({approved:false});
 await assert.rejects(dry.broker(p,guest),/budget/);assert.deepEqual(dry.log,[]);
+// Beta option: a single remote provider, including quality review, backed by both caches.
+for(const gameType of ['runner','platformer','shooter']){
+  const single=fixture({providerNames:['gemini']});
+  const view=gameType==='shooter'?'top':'side';
+  const first=request({mode:gameType,slots:{player:'astronaut-'+view,enemy:'alien-'+view,background_far:null}});
+  const plan=await single.broker(first,guest);
+  const image=await single.broker(render(first,plan),guest);
+  const repeat={...first,run:randomUUID()};
+  const cachedPlan=await single.broker(repeat,guest);
+  const cachedImage=await single.broker(render(repeat,cachedPlan),guest);
+  assert.equal(image.source,'generated');
+  assert.equal(cachedImage.source,'generated-cache');
+  assert.deepEqual([...cachedPlan.calls,...cachedImage.calls],[]);
+  assert.deepEqual(single.log,['gemini:plan','gemini:image','gemini:review']);
+}
 const deniedPlan=fixture({providerRefusal:'plan'});
 await assert.rejects(deniedPlan.broker(p,guest),/Prepayment declined/);
 assert.deepEqual([...deniedPlan.holds.values()],[0]);
