@@ -59,15 +59,67 @@ export function combatPickupTexture(scene, skin, type) {
   texture.refresh();return key;
 }
 
+// Small pixel masters keep a distinct silhouette when bonuses are drawn at phone size.
+// Rows use outline, shadow, main colour, lit face and glint, in that order.
+const bonusPixels = {
+  heart: [
+    '   0000    0000   ', '  011220  012220  ', ' 0123332001233320 ',
+    '012344332223433320', '012443332233333320', '012333322233333320',
+    '012333222222233210', ' 0122222222222210 ', '  01222222222210  ',
+    '   012222222210   ', '    0112222210    ', '     01122210     ',
+    '      011210      ', '       0110       ', '        00        ',
+  ],
+  gem: [
+    '     00000000     ', '    0343333320    ', '   034233332120   ',
+    '  03222333211220  ', ' 0342222332112220 ', '044444433332222220',
+    ' 0322232222221110 ', '  03223222221110  ', '   032322221110   ',
+    '    0322221110    ', '     03221110     ', '      032110      ',
+    '       0210       ', '        00        ',
+  ],
+  shield: [
+    '        00        ', '     00033000     ', '  00033344333000  ',
+    ' 0344433222233330 ', ' 0322222331111120 ', ' 0322222331111120 ',
+    ' 0322222331111120 ', ' 0322333443311120 ', ' 0322222331111120 ',
+    '  03222233111120  ', '  03222233111120  ', '   032223311120   ',
+    '    0322331120    ', '     03233120     ', '      032320      ',
+    '       0320       ', '        00        ',
+  ],
+  melee: [
+    '              000 ', '             0340 ', '            03420 ',
+    '           034210 ', '          034210  ', '         034210   ',
+    '        034210    ', '   00  034210     ', '   032034210      ',
+    '    0324210       ', '     03210        ', '     012320       ',
+    '    01200320      ', '   0120  000      ', '  0130            ',
+    ' 0330             ', '  00              ',
+  ],
+};
+
+function drawBonus(ctx,rows,color) {
+  const palette=['#191524','#433451',color,'#e1f4ef','#ffffff'];
+  if(rows===bonusPixels.heart){
+    palette[1]='#8e2d51';palette[3]='#ffa2b0';palette[4]='#fff1dc';
+  }
+  const left=Math.floor((28-rows[0].length)/2), top=Math.floor((28-rows.length)/2);
+  for(const [y,row] of rows.entries())for(let x=0;x<row.length;x++){
+    if(row[x]===' ')continue;
+    ctx.fillStyle=palette[Number(row[x])];ctx.fillRect(left+x,top+y,1,1);
+  }
+}
+
 export function pickupTexture(scene, skin, type) {
   const slot='loot_'+type;
-  if(scene.coherentWorld&&slot&&scene.gameConfig.assetMeta?.slots?.[slot]&&scene.textures.exists(slot))return slot;
-  const key = `loot-${skin}-${type}`;
+  const advanced=scene.gameConfig.visualProfile==='advanced';
+  if((scene.coherentWorld || advanced) && scene.gameConfig.assetMeta?.slots?.[slot] && scene.textures.exists(slot))return slot;
+  const key = `loot-${skin}-${type}${advanced?'-advanced':''}`;
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, 28, 28);
   const ctx = tex.context;
   const palette = skins[skin];
   const color = { heart: '#ff688e', shield: palette.ward, gem: palette.gem }[type] || palette.boost;
+  if(advanced && bonusPixels[type]){
+    drawBonus(ctx,bonusPixels[type],color);
+    tex.refresh();return key;
+  }
   // Transparent silhouette, no opaque collectible card. Shared pixel outline.
   ctx.fillStyle = '#181528';
   const outline=icons[type];

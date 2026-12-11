@@ -20,6 +20,14 @@ console.log('PASS gameplay director, validation, health, timed attack contracts'
 
 const route=[{x:300,y:700,scaleX:2,hasEnemy:false},{x:500,y:700,scaleX:2,hasEnemy:true},{x:700,y:700,scaleX:2,hasEnemy:false},{x:900,y:700,scaleX:2,hasEnemy:false},{x:1100,y:700,scaleX:2,hasEnemy:false}];
 let r=planQuestRewards(route,{});assert.deepEqual(r.map(x=>x.type),['heart','shield','melee','gem']);assert.equal(new Set(r.map(x=>x.index+':'+x.offset)).size,4);assert(r.every(x=>x.index<route.length-1));
+for(const width of [128,208]){
+  const shelves=[{x:320,y:700,scaleX:width/64},{x:850,y:660,scaleX:2}];
+  const standard=planQuestRewards(shelves,{});
+  const larger=planQuestRewards(shelves,{visualProfile:'advanced'});
+  assert.deepEqual(larger.map(x=>x.type),standard.map(x=>x.type));
+  const xs=larger.map(x=>x.offset).sort((a,b)=>a-b);
+  assert(xs.every((x,i)=>Math.abs(x)<width/2 && (!i || x-xs[i-1]>=48)));
+}
 assert.deepEqual(planQuestRewards(route,{heartPickups:false,shieldPickups:false,weaponBoost:false,scoreBonus:false}),[]);
 let lootPlan=q('collect hearts and shield pickups');let lootConfig=applyDirector({gameType:'platformer',layoutArray:route},lootPlan);assert(validateDirector(lootConfig,lootPlan).ok);assert(!validateDirector({...lootConfig,layoutArray:[]},lootPlan).ok);assert(!validateDirector({...lootConfig,gameType:'runner'},lootPlan).ok);
 console.log('PASS reward coverage and selected-mode contract');
