@@ -19,7 +19,7 @@ Quick Edit utilise les commandes locales pour les demandes connues. Sur un jeu A
 
 ## Coûts et activation
 
-La préproduction publiée fonctionne avec **0 dollar de dépense IA autorisée**. Le serveur exige une autorisation explicite, un plafond global enregistré en base, des plafonds par création et par visiteur sur 24 heures, et les fournisseurs activés. Les contrôles s’appliquent aussi aux appels d’interprétation et de contrôle visuel. Une réponse ambiguë conserve une réservation. Une image rejetée peut donc avoir consommé du budget sans apparaître dans le jeu.
+La qualification initiale du 10 décembre utilisait un budget de 0 $. Le pilote du 11 décembre dispose d’une enveloppe cumulée de **1,40 $ chez Google Gemini**, test réel inclus, pour la seule préproduction unifiée. Le serveur exige une autorisation explicite, un plafond global enregistré en base, des plafonds par création et par visiteur sur 24 heures, et les fournisseurs activés. Les contrôles s’appliquent aussi aux appels d’interprétation et de contrôle visuel. Une réponse ambiguë conserve une réservation. Une image rejetée peut donc avoir consommé du budget sans apparaître dans le jeu.
 
 La commande suivante chiffre un scénario avant de solliciter une autorisation. Elle utilise les barèmes du dépôt et fonctionne hors ligne.
 
@@ -29,12 +29,14 @@ node scripts/quote-advanced-art.mjs shooter "underwater glass observatory"
 
 À titre de repère, pour un décor 1K de 1 024 × 576, le barème FLUX du dépôt donne 0,001148 $ estimé et 0,001435 $ réservé. Le plafond conservateur de l’interprétation Gemma est de 0,029512 $. Une revue Gemini peut réserver jusqu’à 0,410010 $ selon le profil de prix du dépôt. Le coût final dépend des modèles sélectionnés, de leur consommation et du nombre de composants réutilisés. Ces chiffres ne constituent pas une facture. La voie PixelLab reste inéligible tant que le coût maximal de l’estimation du squelette et de l’animation n’est pas confirmé.
 
-Pour une activation ultérieure sur la branche de préproduction, le serveur utilise les paramètres suivants. Aucun changement de schéma distant ni de configuration payante n’a été réalisé pendant cette livraison.
+Le portefeuille et le catalogue sont installés sur **PlayMint-Staging**. La somme autorisée est enregistrée en base et s’applique à l’ensemble des invités et des déploiements qui l’utilisent. Pour un élément 1K, le barème Gemini prévoit environ 0,07 à 0,10 $ selon les jetons. Les réservations maximales pour le plan, le dessin et la revue sont respectivement de 0,410010 $, 0,558695 $ et 0,410010 $. Une réservation incertaine reste comptabilisée.
+
+Le contrôle en lecture seule `GET /api/art?status=1` vérifie la connexion au registre sur la branche unifiée. Il n’appelle aucun modèle. L’état `configured` confirme la configuration et la présence d’un budget positif. Une génération suivie d’une relecture du même visuel est nécessaire pour qualifier le fonctionnement réel.
 
 | Paramètres | Effet |
 |---|---|
 | `PM_ART_BROKER_ENABLED=1` | Active le raccordement au build et la fonction `/api/art` sur la branche unifiée de préproduction. |
-| `PM_ART_STAGING_DB_URL`, `PM_ART_STAGING_SERVICE_KEY` | Désignent une base de préproduction isolée, avec le schéma de [unified_art_beta.sql](../../supabase/manual/unified_art_beta.sql). Le portefeuille démarre à zéro. |
+| `PM_ART_STAGING_DB_URL`, `PM_ART_STAGING_SERVICE_KEY` | Désignent une base de préproduction isolée, avec le schéma de [unified_art_beta.sql](../../supabase/manual/unified_art_beta.sql). La clé secrète `sb_secret_…` se configure sur cette branche Vercel uniquement. Le serveur accepte également un ancien jeton de service Preview explicitement rattaché à PlayMint-Staging. |
 | `PM_ART_PAID_APPROVED`, `PM_ART_RUN_LIMIT_MICROUSD`, `PM_ART_GUEST_DAY_LIMIT_MICROUSD` | Portes d’autorisation serveur et plafonds en millionièmes de dollar. Après accord du propriétaire, le montant autorisé est inscrit en millionièmes de dollar dans `pm_art_wallet.approved_micro` et le commutateur serveur prend la valeur `1`. Le portefeuille impose également un maximum absolu de 5 $. Le coupe-circuit `PLAYMINT_PAID_AI_DISABLED` est prioritaire. |
 | `PM_ART_PROVIDERS` | Objet JSON par nom de fournisseur parmi `gemma`, `flux`, `gemini` et `pixellab`. Chaque entrée activée porte `enabled: true`. La création d’images exige `reuseTerms`, une référence aux droits commerciaux et de redistribution vérifiés pour le compte et le modèle. PixelLab exige aussi `maxAnimationMicrousd`. |
 | Identifiants fournisseurs | Le serveur utilise `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `GEMINI_API_KEY` et `PIXELLAB_API_KEY` selon les routes autorisées. Le navigateur reçoit uniquement la capacité d’appeler le serveur. |

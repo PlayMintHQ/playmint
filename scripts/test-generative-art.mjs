@@ -24,6 +24,18 @@ for(const token of ['sb_secret_test',testKey('pxtpktbykarmrigrvkth','service_rol
 const stagingToken=testKey('fcvohqfyoxdwunqdsthc','service_role');
 assert.equal(betaStorage({...stagedEnv,SUPABASE_SERVICE_ROLE_KEY:stagingToken}).ticketSecret,stagingToken);
 assert.throws(()=>betaStorage({...stagedEnv,VERCEL_ENV:'production',SUPABASE_SERVICE_ROLE_KEY:stagingToken}),/isolated/);
+const previousFetch=globalThis.fetch;
+try{
+  for(const key of [stagingToken,'sb_secret_'+ 'x'.repeat(40)]){
+    globalThis.fetch=async (url,options)=>{
+      assert.equal(url,stagedEnv.PM_ART_STAGING_DB_URL+'/rest/v1/pm_art_wallet?singleton=eq.true&select=approved_micro,held_micro');
+      assert.equal(options.headers.apikey,key);
+      assert.equal(options.headers.Authorization,key===stagingToken?'Bearer '+key:undefined);
+      return Response.json([{approved_micro:1400000,held_micro:0}]);
+    };
+    assert.deepEqual(await betaStorage({...stagedEnv,PM_ART_STAGING_SERVICE_KEY:key}).readWallet(),{approved_micro:1400000,held_micro:0});
+  }
+}finally{globalThis.fetch=previousFetch;}
 assert.deepEqual(providerSettings({GEMINI_API_KEY:'fake'}),{});
 const res={setHeader(){},status(code){this.code=code;return this;},json(v){this.value=v;}};
 await handler({method:'POST',headers:{},body:{}},res);assert.equal(res.code,403);

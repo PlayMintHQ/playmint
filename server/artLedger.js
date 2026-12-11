@@ -18,9 +18,11 @@ export function betaStorage(env) {
   const key=env.PM_ART_STAGING_SERVICE_KEY || existingStagingKey(env,url);
   if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url) || url.includes('pxtpktbykarmrigrvkth') || !key || key.length<32)
     throw disabled('The isolated artwork ledger is unavailable.');
+  const headers={apikey:key,'Content-Type':'application/json'};
+  if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
   async function rest(path,options={}) {
     const res=await fetch(url+'/rest/v1/'+path,{...options,redirect:'error',signal:AbortSignal.timeout(8000),
-      headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',...options.headers}});
+      headers:{...headers,...options.headers}});
     if(!res.ok)throw Object.assign(Error('Artwork ledger unavailable.'),{status:503});
     return res.status===204 || res.headers.get('content-length')==='0'?null:res.text().then(text=>text?JSON.parse(text):null);
   }
