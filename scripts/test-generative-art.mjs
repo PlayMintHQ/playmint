@@ -3,7 +3,7 @@ import {Buffer} from 'node:buffer';
 import {randomUUID} from 'node:crypto';
 import {fixture,testImage} from './art-provider-double.mjs';
 import {slotContract,acceptsLibraryArt} from '../src/game/advanced/artContract.js';
-import {candidateSlots} from '../src/game/advanced/generatedArt.js';
+import {candidateSlots,composeGenerated} from '../src/game/advanced/generatedArt.js';
 import {interpretArt} from '../src/game/advanced/brief.js';
 import {optimizeArt} from '../server/artQuality.js';
 import {providerRoutes,providerSettings,betaCallSettings,providerBackend} from '../server/artProviders.js';
@@ -36,6 +36,26 @@ try{
     };
     assert.deepEqual(await betaStorage({...stagedEnv,PM_ART_STAGING_SERVICE_KEY:key}).readWallet(),{approved_micro:1400000,held_micro:0});
   }
+  const sampler=fixture({providerNames:['gemini']});
+  const ledger=betaStorage({...stagedEnv,SUPABASE_SERVICE_ROLE_KEY:stagingToken,PM_ART_PAID_APPROVED:'1',PM_ART_RUN_LIMIT_MICROUSD:'1400000',PM_ART_GUEST_DAY_LIMIT_MICROUSD:'1400000'});
+  const localReserve=sampler.storage.reserve;
+  sampler.storage.reserve=async op=>op.route==='gemini' && op.ceiling===558695?ledger.reserve(op):localReserve(op);
+  sampler.providers.ceiling=(_provider,operation)=>operation==='image'?558695:410010;
+  const brief={mode:'platformer',artFamily:'cinematic',prompt:'Samurai in modern city with monsters',missing:[{role:'art-direction',subject:'Samurai in modern city with monsters'}]};
+  for(const held of [921662,0]){
+    globalThis.fetch=async (url,options)=>{
+      if(url.endsWith('/rpc/pm_art_hold')){
+        assert.equal(JSON.parse(options.body).amount,558695);
+        return Response.json(false);
+      }
+      assert.match(url,/pm_art_wallet\?/);
+      return Response.json([{approved_micro:1400000,held_micro:held}]);
+    };
+    await assert.rejects(composeGenerated({},brief,{request:body=>sampler.broker(body,guest)}),e=>
+      e.code==='art_reservation_denied' && e.artMissing && e.message.startsWith('Your plan is ready. Artwork step 1 of 10 is paused.') &&
+      e.message.includes('$0.558695') && (held?e.message.includes('$0.478338 available'):e.message.includes('current generation limits')));
+  }
+  assert.deepEqual(sampler.log,['gemini:plan'],'The plan is reused and a refused reservation never dispatches a drawing');
 }finally{globalThis.fetch=previousFetch;}
 assert.deepEqual(providerSettings({GEMINI_API_KEY:'fake'}),{});
 const res={setHeader(){},status(code){this.code=code;return this;},json(v){this.value=v;}};

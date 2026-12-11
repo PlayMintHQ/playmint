@@ -145,10 +145,11 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
     if(!await storage.claim(key,worker))return {pending:true};
     try{
       const completed=await cachedResult();if(completed)return completed;
+      let denied;
       for(const route of providerRoutes(callSettings,job,spec)){
-        try{return await render(route);}catch(error){if(!error.capacity)throw error;}
+        try{return await render(route);}catch(error){if(!error.capacity)throw error;denied=error;}
       }
-      throw fail('This artwork exceeds the remaining authorized budget.',403);
+      throw denied;
     }finally{await storage.release(key,worker).catch(()=>{});}
 
     async function render(route){

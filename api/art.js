@@ -38,7 +38,8 @@ export default async function handler(req,res) {
   }catch(error){
     const status=[400,402,403,413,422,503,504].includes(error.status)?error.status:502;
     const showReason=(status===402 && error.unbilledRefusal) || [403,422].includes(status);
-    return res.status(status).json({error:showReason?error.message:'Artwork generation could not complete. Your description is kept.'});
+    return res.status(status).json({error:showReason?error.message:'Artwork generation could not complete. Your description is kept.',
+      ...(error.code==='art_reservation_denied'?{code:error.code}:{})});
   }
 }
 

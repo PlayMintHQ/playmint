@@ -73,7 +73,7 @@ async function post(body,token){
   const timeout=setTimeout(()=>controller.abort(),300000);
   try{
     const response=await fetch('/api/art',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
-    const result=await response.json();if(!response.ok)throw Error(result.error || 'Artwork service unavailable.');
+    const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error || 'Artwork service unavailable.'),{code:result.code});
     return result;
   }finally{clearInterval(poll);clearTimeout(timeout);}
 }
@@ -84,6 +84,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
   if(existing && brief.mode!=='runner' && /\b(?:boss|guardian|gardien)\b/i.test(brief.missing[0]?.subject || ''))ids.boss??=null;
   if(existing && brief.mode==='platformer' && /\b(?:exit|door|gate|portal|sortie|porte|portail|arche)\b/i.test(brief.missing[0]?.subject || ''))ids.exit_exit??=null;
   const run=crypto.randomUUID(),calls=[],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
+  let artworkStep='';
   try{
     // Check candidate files before asking the planner. A damaged source is a targeted miss.
     await Promise.all(Object.entries(ids).map(async ([slot,id])=>{
@@ -106,6 +107,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     }
     for(const [index,job] of plan.assets.entries()){
       check(cancelToken);
+      artworkStep='Your plan is ready. Artwork step '+(index+1)+' of '+plan.assets.length+' is paused. ';
       onProgress?.('[ART] Resolving and reviewing '+job.slot+'.',78+Math.round(index/plan.assets.length*17));
       const body={action:'render',run,ticket:job.ticket},deadline=Date.now()+360000;
       let result=await request(body,cancelToken);
@@ -146,6 +148,10 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
         cost:{calls,imageCalls,visionCalls:calls.filter(c=>c.operation==='review').length,
           estUsd:calls.reduce((n,c)=>n+(c.estimateMicrousd??c.ceilingMicrousd),0)/1e6,
           includesReservation:calls.some(c=>c.estimateMicrousd===null)}}};
-  }catch(error){check(cancelToken);throw missingError(brief,error.message);}
+  }catch(error){
+    check(cancelToken);
+    if(error.code==='art_reservation_denied')throw Object.assign(Error(artworkStep+error.message+' Your prompt is kept.'),{artMissing:true,code:error.code});
+    throw missingError(brief,error.message);
+  }
 }
 
