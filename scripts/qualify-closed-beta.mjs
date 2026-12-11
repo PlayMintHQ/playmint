@@ -1,7 +1,8 @@
 // Run only for an explicitly requested qualification on the closed beta branch.
 import assert from 'node:assert/strict';
 import {spawnSync, spawn} from 'node:child_process';
-import {mkdtemp, rm} from 'node:fs/promises';
+import {mkdtemp, rm, mkdir, writeFile, readFile, readdir} from 'node:fs/promises';
+import {brotliDecompressSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID, randomBytes} from 'node:crypto';
@@ -21,10 +22,47 @@ const work=await mkdtemp(join(tmpdir(),'playmint-browser-'));
 const cleanEnv={PATH:process.env.PATH,HOME:work,TMPDIR:work};
 let server,browser,fixtureId,admin;
 try {
+  // Only a newly provisioned, ordinary staging identity is used in browsers.
+  // The server-side credential never leaves the staging origin or enters Chromium.
+  admin=createClient(accounts.url,process.env.PM_ART_STAGING_SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const email='rc-'+randomUUID()+'@example.invalid',password=randomBytes(32).toString('hex');
+  const fixture=await admin.auth.admin.createUser({email,password,email_confirm:true});
+  if(fixture.error) throw Error('Could not provision the isolated staging test identity: '+fixture.error.code);
+  fixtureId=fixture.data.user.id;
+  const scoped=()=>createClient(accounts.url,accounts.key,{auth:{persistSession:false,autoRefreshToken:false}});
+  const signed=scoped(), visitor=scoped();
+  const login=await signed.auth.signInWithPassword({email,password});
+  assert(!login.error,'Ordinary password sign-in on staging failed');
+  const row=await signed.from('games').insert({title:'Closed beta verification',mode:'platformer',prompt:'Staging verification',config:{gameType:'platformer'}}).select('id').single();
+  assert(row.data?.id,'Private staging save failed: '+row.error?.code);
+  const own=await signed.from('games').select('id').eq('id',row.data.id).single();
+  assert.equal(own.data?.id,row.data.id);
+  const privateRead=await visitor.from('games').select('id').eq('id',row.data.id);
+  assert.deepEqual(privateRead.data,[]);
+  const published=await signed.from('games').update({visibility:'unlisted'}).eq('id',row.data.id).select('id').single();
+  assert.equal(published.data?.id,row.data.id);
+  const independent=await visitor.from('games').select('id').eq('id',row.data.id).single();
+  assert.equal(independent.data?.id,row.data.id);
+  const cleaned=await signed.from('games').delete().eq('id',row.data.id);
+  assert(!cleaned.error,'Could not remove the test row');
+  console.log('RC staging Auth and database: ordinary password login, owner-only save/read, private absent in independent session, unlisted record readable by id.');
   run('npm',['install','--prefix',work,'--no-save','--ignore-scripts','--no-fund','--no-audit','@sparticuz/chromium@131.0.1','playwright-core@1.49.1'],{env:cleanEnv});
   const {default:binary}=await import(join(work,'node_modules/@sparticuz/chromium/build/index.js'));
   const {chromium}=await import(join(work,'node_modules/playwright-core/index.mjs'));
-  browser=await chromium.launch({executablePath:await binary.executablePath(),args:binary.args.filter(a=>a!=='--single-process'),headless:true,env:{...cleanEnv,LD_LIBRARY_PATH:process.env.LD_LIBRARY_PATH || '',FONTCONFIG_PATH:process.env.FONTCONFIG_PATH || ''}});
+  // Vercel builds run outside Lambda, where the headless package normally
+  // extracts its Linux shared libraries automatically.
+  const libs=join(work,'linux-libs');
+  await mkdir(libs);
+  const tar=join(work,'libraries.tar');
+  await writeFile(tar,brotliDecompressSync(await readFile(join(work,'node_modules/@sparticuz/chromium/bin/al2023.tar.br'))));
+  run('tar',['xf',tar,'-C',libs]);
+  const entries=await readdir(libs,{recursive:true});
+  const directories=entries.filter(n=>n.endsWith('/lib') || n==='lib').map(n=>join(libs,n));
+  const executablePath=await binary.executablePath();
+  const browserEnv={...cleanEnv,LD_LIBRARY_PATH:[...directories,'/tmp',process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),FONTCONFIG_PATH:'/tmp/fonts'};
+  const deps=spawnSync('ldd',[executablePath],{env:browserEnv,encoding:'utf8'}).stdout || '';
+  if(deps.includes('not found'))throw Error('Missing Chromium libraries: '+deps.split('\n').filter(l=>l.includes('not found')).join(' '));
+  browser=await chromium.launch({executablePath,args:[...binary.args.filter(a=>a!=='--single-process'),'--disable-webgl'],headless:true,env:browserEnv});
   const origin='http://127.0.0.1:4417';
   server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4417','--strictPort'],{env:cleanEnv,stdio:'ignore'});
   let ready=false;
@@ -35,18 +73,11 @@ try {
   assert(ready,'Built creator is unavailable');
   const {qualifyGuest,qualifyAccount}=await import('./closed-beta-browser.mjs');
   const guest=await qualifyGuest(browser,origin);
-  // Only a newly provisioned, ordinary staging identity is used in browsers.
-  // The server-side credential never leaves the staging origin or enters Chromium.
-  admin=createClient(accounts.url,process.env.PM_ART_STAGING_SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-  const email='rc-'+randomUUID()+'@example.invalid',password=randomBytes(32).toString('hex');
-  const fixture=await admin.auth.admin.createUser({email,password,email_confirm:true});
-  if(fixture.error) throw Error('Could not provision the isolated staging test identity: '+fixture.error.code);
-  fixtureId=fixture.data.user.id;
   await qualifyAccount(browser,origin,guest,{email,password});
   console.log('CLOSED BETA qualification completed',sha);
 } catch(error) {
   // A missing human or service check must remain visible on a deployable candidate.
-  console.log('CLOSED BETA qualification pending:',String(error.message).split('\n').slice(0,4).join(' ').slice(0,600));
+  console.log('CLOSED BETA qualification pending:',String(error.message).split('\n').filter(l=>!l.includes('<launching>') && !l.includes('at async')).slice(0,10).join(' ').slice(0,1100));
 } finally {
   if(fixtureId){
     const removed=await admin.auth.admin.deleteUser(fixtureId);
