@@ -68,11 +68,11 @@ export function providerBackend(env,settings) {
       if(provider==='gemini')return geminiBudgetProfile(operation==='image'?imageModel:PRICED_TEXT_MODEL).ceiling;
       return prepareCloudflareRequest({action:'image',prompt:'quote',aspectRatio:aspectRatio(spec),imageSize:'1K'}).ceiling;
     },
-    async json(provider,prompt,image){
+    async json(provider,prompt,image,responseJsonSchema){
       const parts=[{text:prompt}];if(image)parts.push({inlineData:{mimeType:'image/png',data:image}});
       const {response,cost}=provider==='gemma'
         ?await cf(prepareCloudflareRequest({action:'json',prompt,...(image?{imageDataUrl:'data:image/png;base64,'+image}:{})}))
-        :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',maxOutputTokens:4096,thinkingConfig:{thinkingBudget:0}},false);
+        :await gemini(PRICED_TEXT_MODEL,parts,{responseMimeType:'application/json',...(responseJsonSchema?{responseJsonSchema}:{}),maxOutputTokens:4096,thinkingConfig:{thinkingBudget:0}},false);
       return {value:JSON.parse(response.text),cost,model:provider==='gemma'?CF_TEXT_MODEL:PRICED_TEXT_MODEL};
     },
     async image(provider,prompt,spec){

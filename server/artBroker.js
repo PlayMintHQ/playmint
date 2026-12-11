@@ -4,6 +4,7 @@ import {slotContract,modes,normalizedSpec,ART_REVISION} from '../src/game/advanc
 import {libraryChoices} from '../src/game/advanced/artCatalog.js';
 import {digest,optimizeArt} from './artQuality.js';
 import {providerRoutes} from './artProviders.js';
+import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
 
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 const string=(v,n)=>typeof v==='string' && v.trim().length>0 && v.length<=n;
@@ -24,7 +25,9 @@ function validateContext(input) {
 }
 function checkPlan(plan,context,index) {
   checked(plan && Array.isArray(plan.unsupported) && !plan.unsupported.length,'This request includes a change outside the current game engine.');
-  checked(string(plan.world,160) && string(plan.style,360) && Array.isArray(plan.assets),'Incomplete art direction.');
+  checked(string(plan.world,160),'Invalid art direction: world must be nonempty text of at most 160 characters.');
+  checked(string(plan.style,360),'Invalid art direction: style must be nonempty text of at most 360 characters.');
+  checked(Array.isArray(plan.assets),'Invalid art direction: assets must be an array.');
   const {slots,missing}=context,seen=new Set(),covered=new Set(),reuse=plan.reuse ?? [];
   checked(Array.isArray(reuse),'Invalid library selections.');
   const choices=libraryChoices(context.mode,slots);
@@ -79,9 +82,10 @@ export function createArtBroker({secret,settings,storage,providers,now=Date.now}
     try{
       value=await invoke(record);
     }catch(error){
-      // A confirmed refusal before inference leaves only earlier completed calls to settle.
-      // An ambiguous provider response still retains its full reservation.
-      if(error.unbilledRefusal)await settlement();
+      // A confirmed refusal or fully recorded response has known completed usage,
+      // even when the subsequent plan/quality validation rejects its content.
+      // An interrupted or otherwise ambiguous provider response keeps its reservation.
+      if(error.unbilledRefusal || calls.length===steps.length)await settlement();
       throw error;
     }
     if(calls.length===steps.length)await settlement();
@@ -107,10 +111,11 @@ export function createArtBroker({secret,settings,storage,providers,now=Date.now}
           'For an edit preserve every unaffected element. Do not invent a setting in place of a named setting. Do not express unsupported mechanics through decorative images.',
           'Respond with JSON {world,style,unsupported:[],reuse:[{slot,id,addresses:[]}],assets:[{slot,subject,body:"biped" or "other",addresses:[zero-based missing indices]}]}.',
           'Give one coherent palette, light and silhouette direction in style. Subject is a concrete standalone design brief for this component. Include only slots requiring new art. List unsupported requests verbatim.',
+          'world and style must be nonempty plain strings, never objects. Limit world to 160 characters, style to 360, each asset subject to 500 and each reused id to 120. Keep the direction concise.',
           JSON.stringify({...context,catalog:libraryChoices(context.mode,context.slots),reviewedAssets:index.map(({rights,...job})=>job)})
         ].join('\n');
         const result=await reserved(run,guest,key,[step(provider,'plan')],async record=>
-          checkPlan(record(0,await providers.json(provider,instruction)),context,index));
+          checkPlan(record(0,await providers.json(provider,instruction,undefined,artPlanSchema(context))),context,index));
         plan=result.value;calls=result.calls;
         // A plan contains the user's creative direction. Reuse only within this visitor's session scope.
         await storage.put(key,plan);
@@ -158,7 +163,7 @@ export function createArtBroker({secret,settings,storage,providers,now=Date.now}
           'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean}.',
           'Reject substitutes, wrong palette/lighting, blurry, clipped, unreadable art, wrong projection, leftover matte, UI or watermark.',
           'For sheets also verify the same character throughout, right-facing orientation and genuinely different correct poses. For static art set motion true.'].join(' ');
-        const verdict=record(steps.length-1,await providers.json(review,reviewPrompt,optimized.data));
+        const verdict=record(steps.length-1,await providers.json(review,reviewPrompt,optimized.data,ART_REVIEW_SCHEMA));
         checked(['subject','style','view','usable','motion'].every(k=>verdict?.[k]===true),'Artwork did not pass the visual review.');
         return {...optimized,id:'generated-'+key,origin:'generated',role:job.slot,subject:job.subject,style:job.style,world:job.world,view:spec.view,
           mode:job.mode,body:job.body,revision:ART_REVISION,qa:verdict,rights:route.steps.slice(0,-1).map(provider=>({provider,terms:settings[provider].reuseTerms})),
@@ -170,4 +175,5 @@ export function createArtBroker({secret,settings,storage,providers,now=Date.now}
     }
   };
 }
+
 
