@@ -2,6 +2,7 @@ import {paintedFamily} from './artFamilyStyles.js';
 import {ART_REVISION} from './artContract.js';
 import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY,isLegacyRunnerRoleSet,hasLegacyShooterHeavy} from './geminiArt.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
+import {requestVisualComponent} from './visualRetry.js';
 
 export const openArtKey=(mode,prompt,family,bossEnabled,referenceIdentity)=>JSON.stringify(['generative-art',ART_REVISION,mode,referenceIdentity?'private-reference':prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[]),...(referenceIdentity?['references',referenceIdentity]:[])]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
@@ -47,7 +48,7 @@ async function post(body,token){
       if(data?.session?.access_token)headers.Authorization='Bearer '+data.session.access_token;
     }
     const response=await fetch('/api/art',{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal});
-    const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error || 'Artwork service unavailable.'),{code:result.code});
+    const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error || 'Artwork service unavailable.'),{code:result.code,calls:result.calls});
     return result;
   }finally{clearInterval(poll);clearTimeout(timeout);}
 }
@@ -56,6 +57,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
   const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled,brief.keepLegacyHeavy || hasLegacyShooterHeavy(config,existing)).map(role=>[role,null]));
   const run=crypto.randomUUID(),calls=[...referenceCalls],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
   let artworkStep='';
+  const visualRetries={total:0,componentRetried:false};
   try{
     for(const slot of Object.keys(ids)){
       const meta=existing?.slots[slot],image=existing?.images?.[slot];
@@ -73,10 +75,15 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       artworkStep='Your plan is ready. Artwork step '+(index+1)+' of '+plan.assets.length+' is paused. ';
       onProgress?.('[ART] Resolving and reviewing '+job.slot+'.',78+Math.round(index/plan.assets.length*17));
       const body={action:'render',run,ticket:job.ticket,...(referenceToken?{referenceToken}: {})},deadline=Date.now()+360000;
-      let result=await request(body,cancelToken);
+      visualRetries.componentRetried=false;
+      const resolve=()=>requestVisualComponent(request,body,cancelToken,visualRetries,error=>{
+        if(Array.isArray(error.calls))calls.push(...error.calls);
+        onProgress?.('[ART] Correcting '+job.slot+' only; keeping the approved artwork.',78+Math.round(index/plan.assets.length*17));
+      },cacheOnly);
+      let result=await resolve();
       while(result.pending && Date.now()<deadline){
         await new Promise(resolve=>setTimeout(resolve,2000));
-        check(cancelToken);result=await request(body,cancelToken);
+        check(cancelToken);result=await resolve();
       }
       if(result.pending)throw Error('Artwork is still being prepared by another creation.');
       const {asset,source,calls:usage}=result;

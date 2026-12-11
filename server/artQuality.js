@@ -65,3 +65,11 @@ export async function optimizeArt(input,spec) {
   return {data:png.toString('base64'),width,height,hash:digest(png),...(spec.frames?{frames:spec.frames}:{})};
 }
 
+
+// Enlarge small final pixel textures for inspection without blurring their edges.
+// The optimized PNG remains the actual playable asset.
+export async function pixelReviewProof(asset){
+  const scale=Math.max(1,Math.floor(256/Math.max(asset.width,asset.height)));
+  if(scale===1)return asset.data;
+  return (await sharp(Buffer.from(asset.data,'base64')).resize(asset.width*scale,asset.height*scale,{kernel:'nearest'}).png().toBuffer()).toString('base64');
+}

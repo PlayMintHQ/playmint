@@ -4,7 +4,8 @@ import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
 import {slotContract,modes,normalizedSpec,ART_REVISION} from '../src/game/advanced/artContract.js';
 import {requiredGeminiRoles,surpriseBrief,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection,legacyRunnerGeminiRoles,intermediateRunnerGeminiRoles,sameGeminiRoleSet} from '../src/game/advanced/geminiArt.js';
-import {digest,optimizeArt} from './artQuality.js';
+import {digest,optimizeArt,pixelReviewProof} from './artQuality.js';
+import {ART_REVIEW_POLICY,roleStyleGuidance,smallPixelProof,allowLegacyStyleReview} from './artReviewPolicy.js';
 import {providerRoutes} from './artProviders.js';
 import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
 import {BG_CLAUSE} from '../src/game/assetPipeline/slotSpecs.js';
@@ -298,6 +299,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         skeleton?'One centered biped, full body facing right, ready to run.':spec.layout,
         job.slot==='player'?'Make the player recognizable at mobile game size by the defining silhouette, equipment or markings specified for this subject. Show the signature details in the neutral and advancing poses as well as the attack. Separate dark clothing or armor into readable material planes with directional key light and a restrained edge light; retain the requested palette. Frame the whole figure prominently with clear padding between poses.':'',
         job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
+        smallPixelProof(job,spec)?'Design for the final '+spec.width+' by '+spec.height+' pixel texture: one bold silhouette, deliberate hard pixel clusters, few grouped colors and clearly separated shapes. Do not use soft airbrush gradients, tiny details or diffuse edges.':'',
         target.cutout?BG_CLAUSE(chroma):'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
       function drawingPrompt(failedChecks=[],feedback='') {
@@ -315,14 +317,16 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       }
       const reviewPrompt=['Inspect the actual final game texture for this design: '+JSON.stringify(job)+'.',
           skeleton?'The strip has eight stride frames, idle and jump.':spec.layout,
-          'Required art family: '+familyStyle+'. Reject a mismatch even if the subject is correct.',
+          'Required art family: '+familyStyle+'. '+roleStyleGuidance(job,spec),
+          smallPixelProof(job,spec)?'This is the actual final '+spec.width+' by '+spec.height+' pixel texture enlarged by nearest-neighbor for inspection. Judge the intended small-scale game object, not the enlarged presentation.':'',
           referenceImages.length?'The FIRST image is the produced game texture. Subsequent images are the original creative references, labeled by role. Compare the defining requested subject/style/environment details with those references. Do not mistake a reference image for the generated result. Reject missing requested defining features.':'',
           job.slot==='player'?'Assess the identity using the visible standing and moving poses, including the defining features named in the subject. Reject subject or usable when the figure could pass for a generic dark silhouette and those features are indistinct at play size.':'',
           'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean,feedback:string}. Briefly identify the specific visible defect when rejecting.',
-          'Reject substitutes, wrong palette/lighting, blurry, clipped, unreadable art, wrong projection, leftover matte, UI or watermark.',
+          'Reject substitutes, materially inconsistent palette or lighting, blurry or clipped unreadable art, wrong projection, leftover matte, UI or watermark. Preserve defining requested features and never approve an unusable image.',
           'For sheets also verify the same character throughout, right-facing orientation and genuinely different correct poses. For static art set motion true.'].join(' ');
       async function inspect(record,optimized) {
-        return record(0,await providers.json(review,reviewPrompt,optimized.data,ART_REVIEW_SCHEMA,referenceImages));
+        const proof=smallPixelProof(job,spec)?await pixelReviewProof(optimized):optimized.data;
+        return record(0,await providers.json(review,reviewPrompt,proof,ART_REVIEW_SCHEMA,referenceImages));
       }
       let optimized,verdict,calls,provenance,draftKey,performance;
       if(!skeleton && generator==='gemini' && review==='gemini' && Object.keys(callSettings).length===1){
@@ -331,6 +335,11 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         draftKey=hashObject(['pending-image',key,settings.gemini.reuseTerms]);
         let draft=await storage.get(draftKey);
         calls=[];
+        // Re-review an already-paid legacy style-only failure once under the new rubric.
+        if(allowLegacyStyleReview(job,spec,draft) && draft.rejectedImage.hash===digest(Buffer.from(draft.rejectedImage.data || '', 'base64'))){
+          draft={image:draft.rejectedImage,calls:draft.calls,generationAttempt:draft.generationAttempt || 0};
+          await storage.put(draftKey,draft);
+        }
         // A guide-only rejection can be fixed on the original Gemini PNG.
         // Re-run the same independent visual review before caching the result.
         if(draft?.rejectedImage && !draft.repaired && draft.calls?.length===1 &&
@@ -359,15 +368,17 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           draft={image:draft.rejectedImage,calls:draft.calls};
         }
         if(!draft?.image){
+          const generationAttempt=job.slot==='boss'?0:draft?.rejected? (draft.generationAttempt || 0)+1 : 0;
           const prompt=drawingPrompt(draft?.failedChecks,draft?.feedback);
           if(providers.measuredCeiling && !referenceImages.length)steps[0].ceiling=await providers.measuredCeiling('image',prompt);
-          const imageRun=await reserved(run,guest,draftKey,[steps[0]],record=>produce(record,prompt));
-          draft={image:imageRun.value,calls:imageRun.calls};
+          const imageKey=generationAttempt?hashObject(['art-image-retry',draftKey,generationAttempt]):draftKey;
+          const imageRun=await reserved(run,guest,imageKey,[steps[0]],record=>produce(record,prompt));
+          draft={image:imageRun.value,calls:imageRun.calls,generationAttempt};
           await storage.put(draftKey,draft);
           calls.push(...imageRun.calls);
         }
         optimized=draft.image;
-        let proof=optimized.data,criteria=reviewPrompt;
+        let proof=smallPixelProof(job,spec)?await pixelReviewProof(optimized):optimized.data,criteria=reviewPrompt;
         if(mapBoss){
           const rects=optimized.frames.rects || geometryCandidate || await bossAtlasRects(optimized);
           if(rects)optimized={...optimized,frames:{...optimized.frames,rects}};
@@ -399,14 +410,15 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
             'Reject incorrect subject/style/projection, clipped or illegible actors, an unchanged walking silhouette, or an attack whose anticipation, impact and recovery cannot be told apart. Movement of the entire sprite alone is insufficient. Give a specific reason for any rejection.'].join(' ');
         }
         if(providers.measuredCeiling && !referenceImages.length)steps[1].ceiling=await providers.measuredCeiling('review',criteria,proof,ART_REVIEW_SCHEMA);
-        const reviewed=await reserved(run,guest,key,[steps[1]],record=>
+        const reviewKey=job.slot==='boss'?key:hashObject(['art-review',ART_REVIEW_POLICY,key,optimized.hash,draft.generationAttempt || 0]);
+        const reviewed=await reserved(run,guest,reviewKey,[steps[1]],record=>
           providers.json(review,criteria,proof,ART_REVIEW_SCHEMA,referenceImages).then(reply=>record(0,reply)));
         verdict=reviewed.value;
         calls.push(...reviewed.calls);
         provenance=[...draft.calls,...reviewed.calls];
         if(failedReviewChecks(verdict).length)
           await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict),
-            calls:draft.calls,mapped:!!performance,poseBoardReviewed:!!performance,performanceVersion:performance?2:undefined,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
+            calls:draft.calls,reviewPolicy:ART_REVIEW_POLICY,generationAttempt:draft.generationAttempt || 0,mapped:!!performance,poseBoardReviewed:!!performance,performanceVersion:performance?2:undefined,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);
@@ -416,7 +428,13 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         calls=provenance=result.calls;
       }
       const failed=failedReviewChecks(verdict);
-      checked(!failed.length,'Artwork did not pass the visual review ('+failed.join(', ')+').');
+      if(failed.length){
+        const error=fail('Artwork did not pass the visual review for '+job.slot+' ('+failed.join(', ')+'). Your approved artwork is kept.',422);
+        if(geminiOnly && draftKey && job.slot!=='boss' && !job.referenceIdentity){
+          error.code='art_visual_retryable';error.artCalls=calls;
+        }
+        throw error;
+      }
       const asset={...optimized,...(performance?{encounter:{name:performance.name,action:performance.action},
           frames:{...optimized.frames,clips:{...optimized.frames.clips,...performance.clips,run:performance.clips.walk}}}:{}),...(job.artFamily?{artFamily:job.artFamily}:{}),id:'generated-'+key,origin:'generated',
         role:job.slot,subject:job.subject,style:job.style,world:job.world,view:spec.view,
