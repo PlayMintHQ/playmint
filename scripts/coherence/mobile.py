@@ -12,6 +12,7 @@ parser.add_argument('--check',action='store_true',help='Exit nonzero if any gues
 suites=parser.add_mutually_exclusive_group()
 suites.add_argument('--open-worlds',action='store_true')
 suites.add_argument('--regional-cities',action='store_true')
+suites.add_argument('--starships',action='store_true')
 parser.add_argument('--case-id',action='append',help='Run only the listed case IDs')
 parser.add_argument('--url',default='http://127.0.0.1:4262')
 args=parser.parse_args()
@@ -19,6 +20,8 @@ if args.open_worlds:
     from open_worlds import cases
 if args.regional_cities:
     from regional_cities import cases
+if args.starships:
+    from starships import cases
 if args.case_id:
     assert set(args.case_id)<={c['id'] for c in cases}
     cases=[c for c in cases if c['id'] in args.case_id]
@@ -53,7 +56,8 @@ with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chrom
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.set_default_timeout(12000)
         try:
-            page.goto(args.url+'/create?profile=advanced')
+            entry=c.get('entry','/create')
+            page.goto(args.url+entry+'?profile=advanced')
             btn=page.locator('.mode-bubble.playable').filter(has_text=labels[c['mode']]).first
             if btn.get_attribute('aria-pressed')!='true':btn.tap()
             prompt=c['prompt'] if c['kind']=='create' else 'Forest with spiders'
@@ -79,11 +83,21 @@ with sync_playwright() as pw, pw.chromium.launch(executable_path='/usr/bin/chrom
                     page.wait_for_function(observe)
             if result['state']=='applied':
                 result['fields']=page.evaluate(read)
-                if args.regional_cities:
+                if args.regional_cities or args.starships:
                     page.wait_for_function("qaScene.player.active && !qaScene.cameras.main.fadeEffect.isRunning")
                     if c['mode']=='shooter':
                         assert page.evaluate("qaScene.arenaFloor?.texture?.key==='dyn_bg_far' && qaScene.gameModeManager.activeMode.cover.getChildren().every(o=>o.texture.key==='dyn_cover')"), 'The scene did not bind the authored arena floor and cover'
-                assert result['fields']['gameType']==c['mode'] and result['fields']['sourcePrompt']==prompt
+                assert result['fields']['gameType']==c['mode'], 'Selected mode changed'
+                assert result['fields']['sourcePrompt']==c['expected'].get('sourcePrompt',prompt), result['fields']['sourcePrompt']
+                if c.get('replay'):
+                    page.goto(args.url+'/create?profile=advanced')
+                    if btn.get_attribute('aria-pressed')!='true':btn.tap()
+                    box.fill(prompt)
+                    page.get_by_role('button',name='Generate',exact=True).tap()
+                    assert page.wait_for_function(observe).json_value()['state']=='applied'
+                    assert page.evaluate("qaScene.gameConfig.assetMeta.run.tier")== 'exact', 'Expected persisted exact cache hit'
+                    assert grade(c,dict(state='applied',fields=page.evaluate(read)))==''
+                    page.wait_for_function("!qaScene.cameras.main.fadeEffect.isRunning")
             elif c['kind']=='create':assert box.input_value()==prompt and not page.locator('canvas').count()
             assert not errors and not calls,(errors,calls)
             issue=grade(c,result)
