@@ -1,4 +1,4 @@
-import {regionalCityLabels} from './regionalCities.js';
+import {availableWorlds} from './creatorIntent.js';
 import { actorSheetId } from './actorLibrary.js';
 import { readCastInstruction } from './castIntent.js';
 import { findEnemy, enemyTerms } from './enemyCatalog.js';
@@ -45,14 +45,15 @@ function artOrSpeed(config, instruction) {
   if (Object.hasOwn(speeds,config.gameType)) {
     const brief=interpretArt(subject,config.gameType);
     if (brief.environment && !brief.missing.length) {
-      return {world:subject, explicitCast:Object.values(enemyTerms).some(term=>subject.search(term)>=0) || /\b(?:drones?|tanks?|monsters?|monstres?)\b/.test(subject)};
+      const plan=compileDirector(subject,config.gameType);
+      if(plan.unsupported.length)return {error:plan.unsupported.join(', ')+'.'};
+      return {world:subject, changes:{...plan.changes,...(brief.atmosphere==='night'?{quickLighting:'night'}:{})}, explicitCast:Object.values(enemyTerms).some(term=>subject.search(term)>=0) || /\b(?:drones?|tanks?|monsters?|monstres?)\b/.test(subject)};
     }
     if (world && /\b(?:world|monde|biome|into)\b/.test(text)) return {error:'Available worlds include forest, space, glacier, volcanic and African city. Use a matching cast from the library.'};
   }
   return null;
 }
 
-const availableWorlds={ruins:'Verdant ruins',dungeon:'Dungeon',neoncity:'Neon city',frostwood:'Snowy forest',forest:'Forest',ice:'Glacier',space:'Space',lava:'Volcanic world',...regionalCityLabels,rooftop:'Cyberpunk rooftop'};
 const restartFields=new Set(['levelCount','bossEnabled','quickBoss','runnerFormat','heartPickups','shieldPickups','weaponBoost','scoreBonus','worldWidth','difficulty','shooterManualAim']);
 const modeFields={
   platformer:{speed:'actionWalkSpeed',jump:'actionJumpHeight',gravity:'actionGravity',enemies:'actionEnemyCount'},
@@ -179,11 +180,13 @@ function parsePart(config, phrase) {
   return first || note(phrase);
 }
 
-export function previewQuickEdit(config, instruction) {
-  // A full supported art description can include conjunctions in its cast.
+function editParts(config,instruction){
   const whole=artOrSpeed(config,instruction);
   const rename=/^(?:rename|renomme)\b/i.test(instruction.trim());
-  const parts=(whole?.world && !/[,;]/.test(instruction) || rename) ? [instruction] : instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
+  return whole?.world || rename ? [instruction] : instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
+}
+export function previewQuickEdit(config, instruction) {
+  const parts=editParts(config,instruction);
   if (!parts.length) return note(instruction);
   const changes={};
   let world, explicitCast, enemy, player;
@@ -244,4 +247,23 @@ export function previewQuickEdit(config, instruction) {
     if(!profile?.verified) return {error:'This boss needs a compatible world and game mode.'};
   }
   return {changes,world,explicitCast,enemy,player,restart:!!world || Object.keys(changes).some(k=>restartFields.has(k))};
+}
+
+
+// Keep verified gameplay settings as data. Only the unresolved visual clauses
+// need the artwork planner; the caller commits everything after the assets load.
+export function planOpenEdit(config,instruction,local){
+  const mayNeedArt=result=>result.unrecognized || /missing compatible|the library|available worlds|library world|compatible world/i.test(result.error || '');
+  if(!local.error || local.proposal || !mayNeedArt(local))return local;
+  const settings=[],art=[];
+  for(const part of editParts(config,instruction)){
+    const step=previewQuickEdit(config,part);
+    if(step.error && !mayNeedArt(step))return step;
+    if(!step.error && !step.world && !step.player && !step.enemy)settings.push(part);
+    else art.push(part);
+  }
+  if(!art.length)return local;
+  const known=settings.length?previewQuickEdit(config,settings.join(' and ')):{changes:{}};
+  if(known.error)return known;
+  return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes:known.changes,restart:true};
 }

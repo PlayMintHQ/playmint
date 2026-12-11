@@ -1,3 +1,4 @@
+import {planOpenEdit} from './game/advanced/quickEdits.js';
 import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
@@ -1383,9 +1384,8 @@ function App() {
           let request=await resolveQuickEdit(base,raw,{signal:controller.signal,
             onInterpret:()=>report('Interpreting your words on this device',24)});
           if (!current()) return {applied:false,summary:'Edit cancelled.'};
-          const artCandidate=request.unrecognized || /missing compatible|the library|available worlds|library world|compatible world/i.test(request.error || '');
-          if(request.error && !request.proposal && artCandidate && base.visualProfile==='advanced' && base.preloadedImages && base.assetMeta?.advancedWorld && brokerEnabled){
-            request={artEdit:raw,restart:true,changes:{},world:base.sourcePrompt+'\nEdit: '+raw};
+          if(request.error && base.visualProfile==='advanced' && base.preloadedImages && base.assetMeta?.advancedWorld && brokerEnabled){
+            request=planOpenEdit(base,raw,request);
           }
           if (request.error) return {applied:false,summary:request.error,suggestions:request.suggestions,proposal:request.proposal};
           const changes={...request.changes};
