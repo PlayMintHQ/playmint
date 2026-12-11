@@ -6,9 +6,10 @@ import {slotContract,acceptsLibraryArt} from '../src/game/advanced/artContract.j
 import {candidateSlots} from '../src/game/advanced/generatedArt.js';
 import {interpretArt} from '../src/game/advanced/brief.js';
 import {optimizeArt} from '../server/artQuality.js';
-import {providerRoutes,providerSettings,providerBackend} from '../server/artProviders.js';
+import {providerRoutes,providerSettings,betaCallSettings,providerBackend} from '../server/artProviders.js';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
 import handler from '../api/art.js';
+import {createArtBroker} from '../server/artBroker.js';
 import {prepareCloudflareRequest,cloudflareWireRequest,executeCloudflareRequest} from '../server/cloudflareAi.js';
 
 const mode='platformer',prompt='A glass observatory beneath a bioluminescent sea';
@@ -87,6 +88,15 @@ assert.deepEqual([...deniedReview.holds.values()],[1,3]); // Completed plan and 
 const f=fixture(),plan=await f.broker(p,guest),reply=await f.broker(render(p,plan),guest);
 assert.equal(reply.source,'generated');assert.equal(reply.asset.width,768);
 assert.deepEqual(f.log,['gemma:plan','flux:image','gemini:review']);
+const betaOptions={secret:'test-only-signing-key',settings:f.settings,storage:f.storage,providers:f.providers};
+const betaBroker=createArtBroker({...betaOptions,callSettings:betaCallSettings(f.settings)});
+const beforeReuse=f.log.length;
+assert.equal((await betaBroker(render(p,plan),guest)).source,'generated-cache');
+assert.equal(f.log.length,beforeReuse);
+assert.deepEqual(betaCallSettings({flux:{},gemma:{},pixellab:{}}),{});
+assert.throws(()=>providerRoutes(betaCallSettings({flux:{},gemma:{}}),null),/authorized/);
+assert.deepEqual(providerRoutes(betaCallSettings(f.settings),null)[0].steps,['gemini']);
+assert.deepEqual(providerRoutes(betaCallSettings(f.settings),{slot:'player',mode:'runner',body:'biped'},slotContract('player','runner')).map(route=>route.steps),[['gemini','gemini']]);
 await assert.rejects(f.broker(render(p,plan),'other'),/ticket/);
 await assert.rejects(f.broker({...render(p,plan),run:randomUUID()},guest),/ticket/);
 const again=await f.broker(render(p,plan),guest);

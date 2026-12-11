@@ -50,7 +50,7 @@ export function fixture({approved=true,reject=false,repeated=false,planOverride,
     },settle:async(id,actual)=>holds.set(id,actual)
   };
   const broker=createArtBroker({secret:'test-only-signing-key',settings,storage,providers});
-  return {broker,rows,log,holds,settings};
+  return {broker,rows,log,holds,settings,storage,providers};
 }
 if(process.argv.includes('--stdio')){
   const {broker}=fixture();

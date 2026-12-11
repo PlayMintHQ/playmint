@@ -1,6 +1,6 @@
 import process from 'node:process';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
-import {providerBackend,providerSettings,providerRoutes} from '../server/artProviders.js';
+import {providerBackend,providerSettings,providerRoutes,betaCallSettings} from '../server/artProviders.js';
 import {createArtBroker,guestKey} from '../server/artBroker.js';
 
 export default async function handler(req,res) {
@@ -18,7 +18,7 @@ export default async function handler(req,res) {
       if(process.env.PM_ART_BROKER_ENABLED!=='1')return res.status(200).json({state:'prepared'});
       if(!paid || !limits.every(n=>Number.isSafeInteger(n) && n>0) || Number(wallet.approved_micro)<=Number(wallet.held_micro))
         return res.status(200).json({state:'awaiting-budget'});
-      providerRoutes(policy,{subject:'background',style:'pixel art',mode:'platformer',slot:'background_far'},{});
+      providerRoutes(betaCallSettings(policy),{subject:'background',style:'pixel art',mode:'platformer',slot:'background_far'},{});
       return res.status(200).json({state:'configured'});
     }catch(error){
       return res.status(503).json({state:error.message.includes('provider')?'provider-unavailable':'ledger-unavailable'});
@@ -32,7 +32,7 @@ export default async function handler(req,res) {
   try{
     if(JSON.stringify(req.body || {}).length>16000)return res.status(413).json({error:'Artwork request too large.'});
     const storage=betaStorage(process.env),settings=providerSettings(process.env),secret=storage.ticketSecret;
-    const broker=createArtBroker({secret,settings,storage,providers:providerBackend(process.env,settings)});
+    const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage,providers:providerBackend(process.env,settings)});
     const ip=req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'guest';
     return res.status(200).json(await broker(req.body,guestKey(secret,String(ip).split(',')[0])));
   }catch(error){

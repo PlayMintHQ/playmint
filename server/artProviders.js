@@ -19,6 +19,10 @@ export function providerSettings(env) {
   return Object.fromEntries(supported.filter(name=>keys[name] && policy[name]?.enabled===true &&
     !/^(1|true)$/i.test(env['PLAYMINT_'+({flux:'CLOUDFLARE',gemma:'CLOUDFLARE',gemini:'GEMINI',pixellab:'PIXELLAB'})[name]+'_DISABLED']||'')).map(name=>[name,policy[name]]));
 }
+// New beta requests may spend only with Gemini. Historical reuse keeps its own terms.
+export function betaCallSettings(settings) {
+  return settings.gemini ? {gemini: settings.gemini} : {};
+}
 function rights(cfg){return typeof cfg?.reuseTerms==='string' && cfg.reuseTerms.trim().length>=4 && cfg.reuseTerms.length<=160;}
 export function providerRoutes(settings,job,spec) {
   const vision=['gemini','gemma'].filter(name=>settings[name]);
