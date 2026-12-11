@@ -55,6 +55,17 @@ async function qualify(){
     // The operator explicitly qualified this entire world for public preview.
     assert.equal(plan.reuse.length,0);
     await storage.put(publishedPlanKey(mode,prompt,artFamily),old);
+    const replayRun=randomUUID(),visitor=guestKey(storage.ticketSecret,'fresh-preview-visitor-'+replayRun);
+    const reader=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage,providers:{}});
+    const replay=await reader({action:'plan',run:replayRun,cacheOnly:true,...context},visitor);
+    assert.deepEqual(replay.calls,[]);
+    for(const entry of replay.assets){
+      const response=await reader({action:'render',run:replayRun,ticket:entry.ticket},visitor);
+      assert.equal(response.source,'generated-cache');
+      assert.deepEqual(response.calls,[]);
+      assert.equal(response.asset.hash,assets[entry.slot].hash);
+    }
+    console.log('WORLD REPLAY',replay.assets.length,'fresh guest, exact cache, zero provider calls');
     await writeFile(root+'/world.json',JSON.stringify({mode,artFamily,prompt,world:plan.world,style:plan.style,reuse:plan.reuse,assets}));
   }
 }

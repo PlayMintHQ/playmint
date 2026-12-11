@@ -195,7 +195,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       function drawingPrompt(failedChecks=[],feedback='') {
         const repair=failedChecks.length?' The previous drawing was rejected for '+failedChecks.join(', ')+'. Correct those features in the new drawing. Reviewer observation: '+JSON.stringify(feedback)+'.':'';
         const motion=failedChecks.includes('motion') && spec.frames ?
-          ' Make a hand-keyed animation contact sheet. Use exactly the requested grid. Hold the camera, scale, baseline, costume and direction constant. Show distinct silhouettes, not palette or lighting changes. For walking alternate near and far limb contacts and passing poses; for attack show anticipation, extension and recoil; for hurt show a clear flinch. For a many-legged monster alternate opposing leg groups. Show the limbs and the entire silhouette in every cell.':'';
+          ' Make a hand-keyed animation contact sheet. Use exactly the requested grid. Hold the camera, scale, baseline, costume and direction constant. Show distinct silhouettes, not palette or lighting changes. For walking alternate near and far limb contacts and passing poses; for attack show anticipation, extension and recoil; for hurt show a clear flinch. For a many-legged monster alternate opposing leg groups. For a biped pose 1 puts the left leg far forward; pose 2 lifts the bent right knee; pose 3 plants the right foot in front with the left well behind; pose 4 lifts the bent left knee. Show each limb and the entire silhouette in every cell.':'';
         return instruction+repair+motion;
       }
       async function produce(record,prompt=drawingPrompt()) {

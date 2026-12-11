@@ -89,14 +89,14 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
         const drawing=operation==='image',model=drawing?drawingModel:PRICED_TEXT_MODEL;
         const output=drawing?geminiImageProfile(undefined,drawingModel).maxOutputTokens:1024;
         // Count the exact text and image using the Developer API's token-count
-        // method. Keep the full thinking allowance and price schema overhead
-        // separately. An unavailable count retains the full context reservation.
+        // method. Price schema overhead and a safety margin for the disabled
+        // thinking setting. An unavailable count retains the full reservation.
         const count=await ai().models.countTokens({model,contents:contents(prompt,image)}).catch(()=>null);
         const n=count?.totalTokens;
         if(!Number.isSafeInteger(n) || n<1)return geminiBudgetProfile(model,output).ceiling;
         const overhead=Buffer.byteLength(JSON.stringify(schema || {}))+4096;
         const bound=Math.max(16384,2*n+overhead);
-        return geminiBudgetProfile(model,output,bound).ceiling;
+        return geminiBudgetProfile(model,output,bound,{thinkingDisabled:true}).ceiling;
       }
     }:{}),
     async json(provider,prompt,image,responseJsonSchema){
@@ -110,7 +110,7 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
       const aspect=aspectRatio(spec);
       const profile=geminiImageProfile(spec,drawingModel);
       const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
-        await gemini(drawingModel,[{text:prompt}],{responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
+        await gemini(drawingModel,[{text:prompt}],{...(meteredLite?{thinkingConfig:{thinkingBudget:0}}:{}),responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
       const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
       if(!data)throw noOutput();
       return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:drawingModel};

@@ -3,12 +3,15 @@ export { PRICED_TEXT_MODEL };
 const MAX_THOUGHT_TOKENS = 65536;
 const count = (n) => Number.isSafeInteger(n) && n >= 0 ? n : null;
 
-export function geminiBudgetProfile(model,outputTokenCap,inputUpperBound) {
+export function geminiBudgetProfile(model,outputTokenCap,inputUpperBound,{thinkingDisabled=false}={}) {
   const rate = PRICE.get(model);
   if (!rate) return null;
   const maxOutputTokens=Math.min(rate.outputLimit,outputTokenCap ?? rate.outputLimit);
   const inputLimit=Number.isSafeInteger(inputUpperBound) && inputUpperBound>0 ? Math.min(inputUpperBound,rate.inputLimit) : rate.inputLimit;
-  const upper = rate.input * inputLimit + rate.output * maxOutputTokens + rate.thoughts * MAX_THOUGHT_TOKENS;
+  // The SDK defines thinkingBudget:0 as disabled. Allow 8,192 extra
+  // thinking tokens even on an explicitly disabled request.
+  const thoughtAllowance=thinkingDisabled?8192:MAX_THOUGHT_TOKENS;
+  const upper = rate.input * inputLimit + rate.output * maxOutputTokens + rate.thoughts * thoughtAllowance;
   return { ceiling: Math.ceil(upper * 1.10), maxOutputTokens };
 }
 

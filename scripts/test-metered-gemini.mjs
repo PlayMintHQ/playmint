@@ -25,12 +25,14 @@ try{
   assert.equal(draw.model,GEMINI_SLOT_MODEL);
   assert.deepEqual(requests[0].body.contents,requests[1].body.contents);
   assert.equal(requests[1].body.generationConfig.maxOutputTokens,1664);
-  assert.ok(draw.cost<cost && cost<=308483);
+  assert.equal(requests[1].body.generationConfig.thinkingConfig.thinkingBudget,0);
+  assert.ok(draw.cost<cost && cost===geminiBudgetProfile(GEMINI_SLOT_MODEL,1664,16384,{thinkingDisabled:true}).ceiling);
   const schema={type:'OBJECT',properties:{usable:{type:'BOOLEAN'}}};
   const review=await providers.measuredCeiling('review','Inspect',png,schema);
   const checked=await providers.json('gemini','Inspect',png,schema);
   assert.equal(requests[3].body.generationConfig.maxOutputTokens,1024);
   assert.deepEqual(requests[2].body.contents,requests[3].body.contents);
+  assert.equal(requests[3].body.generationConfig.thinkingConfig.thinkingBudget,0);
   assert.ok(checked.cost<review && review<cost);
   total=null;
   assert.equal(await providers.measuredCeiling('image',subject),geminiBudgetProfile(GEMINI_SLOT_MODEL,1664).ceiling);
