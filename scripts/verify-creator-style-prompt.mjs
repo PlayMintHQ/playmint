@@ -16,7 +16,7 @@ async function run(){
   assert.ok(callSettings.gemini?.reuseTerms);
   const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage,providers:providerBackend(env,callSettings)});
   const mode='platformer',artFamily='illustrated',edit='Remplace uniquement le cristal à ramasser par une lanterne ronde en ambre avec une poignée en bronze.';
-  const id='5f60874e-6569-4024-b6dc-ac1afaf50ccf';
+  const id='bc246535-bd1f-4745-a662-daebfb192263';
   const guest=guestKey(storage.ticketSecret,'preview-three-style-qualification');
   const body={action:'plan',run:id,mode,artFamily,prompt:paintedStarts[mode].fr+'\nEdit: '+edit,
     slots:Object.fromEntries(Object.entries(paintedSlots(mode,artFamily)).map(([role,record])=>[role,record.id])),

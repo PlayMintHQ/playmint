@@ -13,6 +13,7 @@ const hashObject=v=>digest(JSON.stringify(v));
 const sig=(secret,data)=>createHmac('sha256',secret).update(data).digest('hex');
 export const guestKey=(secret,ip)=>sig(secret,'guest:'+ip);
 const checked=(value,message)=>{if(!value)throw fail(message,422);};
+const failedReviewChecks=verdict=>['subject','style','view','usable','motion'].filter(k=>verdict?.[k]!==true);
 function validateContext(input) {
   checked(modes.includes(input.mode) && string(input.prompt,2400),'Invalid game description.');
   checked(input.artFamily===undefined || Object.hasOwn(artFamilies,input.artFamily),'Unknown art family.');
@@ -130,7 +131,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         ticket:sign({run,guest,job,exp:now()+60*60*1000})}))};
     }
     if(input.action!=='render')throw fail('Unknown artwork operation.');
-    const job=verify(input.ticket,run,guest),spec=slotContract(job.slot,job.mode);
+    const job=verify(input.ticket,run,guest),spec=slotContract(job.slot,job.mode,job.artFamily);
     const key=hashObject(normalizedSpec(job));
     async function cachedResult(){
       const asset=await storage.get(key);
@@ -157,6 +158,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       const instruction=['Create production-ready game art in this visual style: '+familyStyle+' For a '+job.mode+' game. World: '+job.world+'. Style: '+job.style+'.',
         'Component: '+job.slot+'. Subject: '+job.subject+'. Camera: '+spec.view+'.',
         skeleton?'One centered biped, full body facing right, ready to run.':spec.layout,
+        job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
         target.cutout?'Use transparent background or flat solid pure magenta (#ff00ff), no magenta on the subject.':'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
       async function produce(record) {
@@ -194,8 +196,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         verdict=reviewed.value;
         calls.push(...reviewed.calls);
         provenance=[...draft.calls,...reviewed.calls];
-        if(!['subject','style','view','usable','motion'].every(k=>verdict?.[k]===true))
-          await storage.put(draftKey,{rejected:true});
+        if(failedReviewChecks(verdict).length)
+          await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict)});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);
@@ -204,7 +206,8 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         verdict=result.value;
         calls=provenance=result.calls;
       }
-      checked(['subject','style','view','usable','motion'].every(k=>verdict?.[k]===true),'Artwork did not pass the visual review.');
+      const failed=failedReviewChecks(verdict);
+      checked(!failed.length,'Artwork did not pass the visual review ('+failed.join(', ')+').');
       const asset={...optimized,...(job.artFamily?{artFamily:job.artFamily}:{}),id:'generated-'+key,origin:'generated',
         role:job.slot,subject:job.subject,style:job.style,world:job.world,view:spec.view,
         mode:job.mode,body:job.body,revision:ART_REVISION,qa:verdict,rights:route.steps.slice(0,-1).map(provider=>({provider,terms:settings[provider].reuseTerms})),

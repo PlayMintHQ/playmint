@@ -1,19 +1,21 @@
 export const ART_REVISION = 1;
 export const modes = ['platformer', 'runner', 'shooter'];
-export const actorSlots = ['player', 'enemy', 'boss'];
-const cutouts = ['player','enemy','boss','obstacle','cover','platform','projectile','collectible','mote','exit_exit','background_near','background_mid'];
+export const actorSlots = ['player', 'enemy', 'heavy', 'boss'];
+const cutouts = [...actorSlots,'obstacle','cover','platform','projectile','collectible','mote','exit_exit','background_near','background_mid'];
 const actorFrames = {
   cols:4, rows:4, frameWidth:96, frameHeight:96, runFrameCount:4, idleFrameIndex:4, jumpFrameIndex:7,
   clips:{run:[0,1,2,3],walk:[0,1,2,3],idle:[4,5],jump:[6,7],attack:[8,9,10,11],hurt:[12,13,14,15]}
 };
-export function slotContract(slot,mode) {
+const paintedIconSizes={collectible:[128,128],projectile:[96,96],mote:[48,48]};
+export function slotContract(slot,mode,artFamily) {
   const view=mode==='shooter'?'top':'side';
   const sizes={background_far:view==='top'?[768,768]:[768,432],background_mid:[768,288],background_near:[768,288],
     floor:[256,80],platform:[256,64],cover:[96,96],obstacle:[96,96],projectile:[32,32],collectible:[32,32],mote:[16,16],
     exit_exit:[96,128],surround:[512,512],rim:[128,32],scenery_pine_tree:[96,144]};
   const actor=actorSlots.includes(slot);
   const boss=slot==='boss';
-  const size=boss?[576,480]:actor?[384,384]:sizes[slot];
+  const paintedIcon=['illustrated','cinematic'].includes(artFamily) && paintedIconSizes[slot];
+  const size=boss?[576,480]:actor?[384,384]:paintedIcon || sizes[slot];
   if(!size || !modes.includes(mode))throw Error('Unsupported render slot.');
   const placement=({
     background_far:view==='top'?'Seamless, flat, walkable overhead ground only.':'Distant sky, atmosphere and landmarks. Other layers supply the playable foreground. Leave out characters, rewards, platforms, ledges and ground contact edges.',

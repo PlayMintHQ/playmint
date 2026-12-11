@@ -13,7 +13,7 @@ export async function testImage(spec,repeat=false){
     const i=4*(y*width+x),cx=x%frames.frameWidth,cy=y%frames.frameHeight;
     const frame=repeat?0:Math.floor(x/frames.frameWidth)+Math.floor(y/frames.frameHeight)*frames.cols;
     if(spec.cutout && (cx<frames.frameWidth*.18 || cx>frames.frameWidth*.82 || cy<frames.frameHeight*.12 || cy>frames.frameHeight*.9))continue;
-    pixels[i]=40+((cx>>3)+frame*11)%140;pixels[i+1]=80+((cy>>3)*5)%152;pixels[i+2]=120+((cx+cy)>>3)%120;pixels[i+3]=255;
+    pixels[i]=40+((cx>>2)*13+frame*11)%140;pixels[i+1]=80+((cy>>2)*11)%152;pixels[i+2]=120+((cx+cy)>>2)%120;pixels[i+3]=255;
   }
   return (await sharp(pixels,{raw:{width,height,channels:4}}).png().toBuffer()).toString('base64');
 }
