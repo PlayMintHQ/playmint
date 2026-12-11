@@ -112,8 +112,8 @@ function drawBonus(ctx,rows,color) {
   }
 }
 
-// Functional signs sit on the reviewed world object. They are engine UI, not
-// replacement artwork; missing or unverified Gemini art still blocks play.
+// Functional pickups are transparent engine symbols, without a case or disk.
+// The reviewed world collectible remains the sizing reference and score object.
 function geminiPickupTexture(scene,skin,type){
   const cfg=scene.gameConfig,meta=cfg.assetMeta?.slots?.collectible;
   if(!Object.hasOwn(icons,type) || !approvedGeminiArt(meta,'collectible',cfg.gameType,cfg.artFamily || 'pixel') ||
@@ -121,25 +121,20 @@ function geminiPickupTexture(scene,skin,type){
   const frame=scene.textures.get('dyn_collectible').get(0),source=frame?.source?.image;
   if(!source || !(frame.cutWidth>0 && frame.cutHeight>0))throw Error('The Gemini collectible texture is unavailable.');
   if(!pickupSources.has(source))pickupSources.set(source,++pickupSourceSerial);
-  const key=`pickup-sign-v1-${cfg.gameType}-${cfg.artFamily || 'pixel'}-${skin}-${type}-${meta.hash}-${pickupSources.get(source)}`;
+  const key=`pickup-symbol-v2-${cfg.gameType}-${cfg.artFamily || 'pixel'}-${skin}-${type}-${meta.hash}-${pickupSources.get(source)}`;
   if(scene.textures.exists(key))return key;
   const bounds=visibleBounds(frame),w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
   if(!(w>0 && h>0))throw Error('The Gemini collectible silhouette is unavailable.');
   const texture=scene.textures.createCanvas(key,frame.realWidth || frame.cutWidth,frame.realHeight || frame.cutHeight);
   try{
     const ctx=texture.context;
-    ctx.drawImage(source,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,frame.x || 0,frame.y || 0,frame.cutWidth,frame.cutHeight);
     const palette=skins[skin] || skins.neutral;
     const color=type==='heart'?'#ff688e':type==='shield'?palette.ward:type==='gem'?palette.gem:
       '#'+combatItems[type].color.toString(16).padStart(6,'0');
     const blade=['melee','ember','arc'].includes(type),modifier=['ember','arc'].includes(type);
     const size=Math.min(w,h)*.90,cx=(bounds.left+bounds.right)/2,cy=(bounds.top+bounds.bottom)/2;
-    // Clip signs to the source rectangle so the visible pickup bounds stay put.
+    // Keep symbols inside the existing pickup's footprint; everything else stays transparent.
     ctx.save();ctx.beginPath();ctx.rect(bounds.left,bounds.top,w,h);ctx.clip();
-    const disk=(x,y,r)=>{
-      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='rgba(8,15,25,.92)';ctx.fill();
-      ctx.strokeStyle='#e7f2f6';ctx.lineWidth=Math.max(1,size*.035);ctx.stroke();
-    };
     const glyph=(rows,x,y,extent,bonus=false)=>{
       const cols=Math.max(...rows.map(row=>row.length)),unit=extent/Math.max(cols,rows.length);
       const left=x-cols*unit/2,top=y-rows.length*unit/2;
@@ -152,7 +147,6 @@ function geminiPickupTexture(scene,skin,type){
       }));
     };
     const mainX=cx-(modifier?size*.15:0);
-    disk(mainX,cy,size*.49);
     if(type==='energy'){
       // An energy cell may heal, shield or award score; do not label it a heart.
       ctx.fillStyle=color;ctx.fillRect(mainX-size*.12,cy-size*.34,size*.24,size*.06);
@@ -165,7 +159,7 @@ function geminiPickupTexture(scene,skin,type){
     }
     if(modifier){
       const mx=cx+size*.34,my=cy+size*.20;
-      disk(mx,my,size*.25);glyph(icons[type],mx,my,size*.40);
+      glyph(icons[type],mx,my,size*.40);
     }
     ctx.restore();
     // Fit and collision geometry use the original Gemini silhouette, never UI.
