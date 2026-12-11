@@ -46,3 +46,13 @@ Après le pilote réussi, le portefeuille de préproduction autorise 1,400000 US
 - Lecture finale du registre staging : deux entrées de catalogue, aucun verrou de génération actif.
 
 Cette qualification porte sur un fond statique contrôlé. Elle ne constitue pas une validation générale des nouveaux personnages animés, de tous les univers ou de la publication de la bêta.
+
+## Composition jouable après le retour mobile
+
+Le premier lecteur chargeait la forêt standard de la bibliothèque Advanced, puis substituait son seul fond lointain. Le panorama Gemini contenait déjà des arbres, des falaises et des plateformes peintes. Les arbres plats et les plateformes vertes du premier plan masquaient le décor et les couleurs du chevalier et des araignées provenaient de la forêt d’origine.
+
+La démo, la création invitée et Quick Edit utilisent désormais la même composition « Amethyst forest ». Le ciel, les pics et la canopée proviennent du panorama validé. La préparation du décor écarte les fausses plateformes peintes, reprend les strates rocheuses pour les plateformes physiques et ajoute une bande de végétation basse en parallaxe. Le chevalier et les araignées utilisent leurs poses animées existantes avec une lumière de lune commune. Le sas de sortie prend la forme d’une arche de cristal. Le cadrage du panorama donne la priorité à la lune sur écran étroit. [Comparaison des captures Phaser au départ du même niveau](../../public/comparisons/gemini-preview/avant-apres.jpg)
+
+Dans Chromium tactile (390 × 800 et 844 × 390), les contrôles vérifient les textures liées aux corps physiques, le saut, le projectile, la mêlée et la reprise de partie. Le parcours invité accepte le nom français du monde. Depuis une forêt ordinaire, Quick Edit applique une demande combinée de forêt d’améthyste et de plateformes de glace. Les parcours s’exécutent sans requête au courtier. [Test reproductible](../../scripts/test-amethyst-scene.py)
+
+Les 1 305 cas du corpus de cohérence ont retrouvé les décisions attendues. Les suites de gameplay, de bibliothèque et de génération simulée passent. Pour les générations futures, le contrat transmis au dessin et à la revue des fonds latéraux réserve les personnages et les surfaces jouables à leurs propres couches. La validation visuelle en jeu décrite ici concerne la forêt d’améthyste. La correction réemploie le PNG du pilote et a coûté 0 USD en nouveaux appels IA.
