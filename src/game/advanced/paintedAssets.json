@@ -1,0 +1,696 @@
+{
+  "quest-illustrated": {
+    "background_far": {
+      "id": "quest-illustrated-background_far",
+      "hash": "0caeb638ecac854df42b031cf577e4a4c2ab445d4634f96928b0f52487d2602e",
+      "width": 1024,
+      "height": 572
+    },
+    "projectile": {
+      "id": "quest-illustrated-projectile",
+      "hash": "0a76a65af765b8c38553d827a97a67ee4776a10b9f15ba64b0b75aab5499a1f9",
+      "width": 64,
+      "height": 14
+    },
+    "player": {
+      "id": "quest-illustrated-player",
+      "hash": "d9b5eea863611545d4d9e0c7c7fd2100b8bc1373955a7b81ea2d137249b38635",
+      "width": 952,
+      "height": 144,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 119,
+        "frameHeight": 144,
+        "runFrameCount": 4,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 2,
+        "clips": {
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "attack": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idle": [
+            0
+          ]
+        }
+      }
+    },
+    "enemy": {
+      "id": "quest-illustrated-enemy",
+      "hash": "16853c436c318c3b5b14878fffdeed9e509e0c14f0a0aaf971c3e67be8bff03c",
+      "width": 1096,
+      "height": 144,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 137,
+        "frameHeight": 144,
+        "runFrameCount": 4,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 2,
+        "clips": {
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "attack": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idle": [
+            0
+          ]
+        }
+      }
+    },
+    "floor": {
+      "id": "quest-illustrated-floor",
+      "hash": "d07d1d19aafb48b1b37fad3f494dd0eb108742ee3c692241b0e7133b015a5028",
+      "width": 512,
+      "height": 128
+    },
+    "obstacle": {
+      "id": "quest-illustrated-obstacle",
+      "hash": "f1760cd4da298ebe79b620cf5b9890f0ae68ee602d72ab2c291ffc8f2b0e1ee6",
+      "width": 141,
+      "height": 384
+    },
+    "collectible": {
+      "id": "quest-illustrated-collectible",
+      "hash": "988fc216d3f8201c109d252e00497c771d5464e88574169c2a373041b1df9345",
+      "width": 49,
+      "height": 108
+    },
+    "platform": {
+      "id": "quest-illustrated-platform",
+      "hash": "d07d1d19aafb48b1b37fad3f494dd0eb108742ee3c692241b0e7133b015a5028",
+      "width": 512,
+      "height": 128
+    },
+    "exit_exit": {
+      "id": "quest-illustrated-exit_exit",
+      "hash": "e4cea594253170fbc182a6352422885166d31ef45a279fa6c95303b9c42f7be2",
+      "width": 282,
+      "height": 421
+    },
+    "boss": {
+      "id": "quest-illustrated-boss",
+      "hash": "a8c6733d4e461f1112d459fb03640321eb2000d2ea3d0db427bbe7507d61f7f4",
+      "width": 768,
+      "height": 90,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 96,
+        "frameHeight": 90,
+        "runFrameCount": 4,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 2,
+        "clips": {
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "attack": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idle": [
+            0
+          ]
+        }
+      }
+    }
+  },
+  "quest-cinematic": {
+    "background_far": {
+      "id": "quest-cinematic-background_far",
+      "hash": "0e6ab8073f3c4942b14d0461d545eef313113da805f277f88022d14af675db16",
+      "width": 1024,
+      "height": 572
+    },
+    "projectile": {
+      "id": "quest-cinematic-projectile",
+      "hash": "f876f3c9035849f6cf8d18dd5fe84db3f3faba0cf59e66f75d0614411202560a",
+      "width": 64,
+      "height": 14
+    },
+    "player": {
+      "id": "quest-cinematic-player",
+      "hash": "6e5b1a2a193b42665d8feb015d36588e1cbecde6152b24b7b9932d7d7c96fc0c",
+      "width": 688,
+      "height": 144,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 86,
+        "frameHeight": 144,
+        "runFrameCount": 4,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 2,
+        "clips": {
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "attack": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idle": [
+            0
+          ]
+        }
+      }
+    },
+    "enemy": {
+      "id": "quest-cinematic-enemy",
+      "hash": "f390d823fd0d1c25fc6be712048911101a3e801f8d90c73455d729a02f880e9f",
+      "width": 656,
+      "height": 144,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 82,
+        "frameHeight": 144,
+        "runFrameCount": 4,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 2,
+        "clips": {
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "attack": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idle": [
+            0
+          ]
+        }
+      }
+    },
+    "floor": {
+      "id": "quest-cinematic-floor",
+      "hash": "67a2d82433b00ca4b4169eba0f898b0d336a05e5e06ba111b589fd8d37d0ae92",
+      "width": 512,
+      "height": 128
+    },
+    "obstacle": {
+      "id": "quest-cinematic-obstacle",
+      "hash": "d72a58c24ae2eb85f23525549b9714f8fddd563de0c33c8b16985f6183983952",
+      "width": 141,
+      "height": 384
+    },
+    "collectible": {
+      "id": "quest-cinematic-collectible",
+      "hash": "ff57cf74751c25c002850ba1f1f14c1f288349b88b75878df52fa7dff1bc3dce",
+      "width": 44,
+      "height": 99
+    },
+    "platform": {
+      "id": "quest-cinematic-platform",
+      "hash": "67a2d82433b00ca4b4169eba0f898b0d336a05e5e06ba111b589fd8d37d0ae92",
+      "width": 512,
+      "height": 128
+    },
+    "exit_exit": {
+      "id": "quest-cinematic-exit_exit",
+      "hash": "9676560ae55ea1debb789e04c4a68e098bdfa140ba52dee5d7b07665ac755515",
+      "width": 350,
+      "height": 523
+    },
+    "boss": {
+      "id": "quest-cinematic-boss",
+      "hash": "acf93aac28b4b19f1c0365cb45f90c148c7b30b902f7b939769286087ba9e097",
+      "width": 768,
+      "height": 90,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 96,
+        "frameHeight": 90,
+        "runFrameCount": 4,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 2,
+        "clips": {
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "attack": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idle": [
+            0
+          ]
+        }
+      }
+    }
+  },
+  "runner-illustrated": {
+    "background_far": {
+      "id": "runner-illustrated-background_far",
+      "hash": "9a3f5270ede7802db7a64f7b489ef4f1ac8957f109f4b1cea1b54cf5bd41fdca",
+      "width": 1024,
+      "height": 572
+    },
+    "projectile": {
+      "id": "runner-illustrated-projectile",
+      "hash": "0a76a65af765b8c38553d827a97a67ee4776a10b9f15ba64b0b75aab5499a1f9",
+      "width": 64,
+      "height": 14
+    },
+    "player": {
+      "id": "runner-illustrated-player",
+      "hash": "58512d8c98cdbe9de05c7e1409c819172927d8e7f652d75f15b2098b972545d7",
+      "width": 1216,
+      "height": 96,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 152,
+        "frameHeight": 96,
+        "runFrameCount": 4,
+        "idleFrameIndex": 4,
+        "jumpFrameIndex": 5,
+        "clips": {
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "idle": [
+            4
+          ],
+          "jump": [
+            5,
+            6
+          ],
+          "hurt": [
+            7
+          ]
+        }
+      }
+    },
+    "obstacle": {
+      "id": "runner-illustrated-obstacle",
+      "hash": "f0a545d20c1209545f9484a5f03c359ec4aaa862b0aa2275e662baa1c574fee6",
+      "width": 131,
+      "height": 384
+    },
+    "floor": {
+      "id": "runner-illustrated-floor",
+      "hash": "62491c2f229c2ee47c39d1dea3ecd1c3f3f975d716cd3e26dc50ddb36d1231a8",
+      "width": 512,
+      "height": 128
+    },
+    "collectible": {
+      "id": "runner-illustrated-collectible",
+      "hash": "988fc216d3f8201c109d252e00497c771d5464e88574169c2a373041b1df9345",
+      "width": 49,
+      "height": 108
+    }
+  },
+  "runner-cinematic": {
+    "background_far": {
+      "id": "runner-cinematic-background_far",
+      "hash": "201d2f453378708f0e88e09311c24417cda1a4f29d7ffd0a35f791d177a9ca85",
+      "width": 1024,
+      "height": 572
+    },
+    "projectile": {
+      "id": "runner-cinematic-projectile",
+      "hash": "f876f3c9035849f6cf8d18dd5fe84db3f3faba0cf59e66f75d0614411202560a",
+      "width": 64,
+      "height": 14
+    },
+    "player": {
+      "id": "runner-cinematic-player",
+      "hash": "afa8bbdcf14c4919dce9fb6195a924cd5bfbac3abbe5c9b5ae24c253627d1d44",
+      "width": 1216,
+      "height": 96,
+      "frames": {
+        "cols": 8,
+        "rows": 1,
+        "frameWidth": 152,
+        "frameHeight": 96,
+        "runFrameCount": 4,
+        "idleFrameIndex": 4,
+        "jumpFrameIndex": 5,
+        "clips": {
+          "run": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "walk": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "idle": [
+            4
+          ],
+          "jump": [
+            5,
+            6
+          ],
+          "hurt": [
+            7
+          ]
+        }
+      }
+    },
+    "obstacle": {
+      "id": "runner-cinematic-obstacle",
+      "hash": "7e89181c86e2cba4635f2119deb69b33a0d22f423fbfdd7c483ed81ee4cd0e37",
+      "width": 131,
+      "height": 384
+    },
+    "floor": {
+      "id": "runner-cinematic-floor",
+      "hash": "6a887da62fe859e0d2e63cbedddc1a44221236863b2c69869ffeb210169d330b",
+      "width": 512,
+      "height": 128
+    },
+    "collectible": {
+      "id": "runner-cinematic-collectible",
+      "hash": "ff57cf74751c25c002850ba1f1f14c1f288349b88b75878df52fa7dff1bc3dce",
+      "width": 44,
+      "height": 99
+    }
+  },
+  "arena-illustrated": {
+    "background_far": {
+      "id": "arena-illustrated-background_far",
+      "hash": "22f3410402d7018c0c29ece124be8c173ee08f8f14ef66b2674f372140f5b503",
+      "width": 1024,
+      "height": 572
+    },
+    "projectile": {
+      "id": "arena-illustrated-projectile",
+      "hash": "0a76a65af765b8c38553d827a97a67ee4776a10b9f15ba64b0b75aab5499a1f9",
+      "width": 64,
+      "height": 14
+    },
+    "player": {
+      "id": "arena-illustrated-player",
+      "hash": "c4b4366c91501db91ae34c8ef302207f641b3c7caffa3119c19f2563e4f166c7",
+      "width": 236,
+      "height": 144,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 118,
+        "frameHeight": 144,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "enemy": {
+      "id": "arena-illustrated-enemy",
+      "hash": "eb96e143eb6e3a4e5f6fde54ca0d9c2fea385a4a46c1f9e2121042ae91b0ef77",
+      "width": 288,
+      "height": 135,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 144,
+        "frameHeight": 135,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "heavy": {
+      "id": "arena-illustrated-heavy",
+      "hash": "822413001cf8cf71b1f75488ca4e1c8ec2b8509c6c08015333cb7ae80a4a1063",
+      "width": 288,
+      "height": 108,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 144,
+        "frameHeight": 108,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "boss": {
+      "id": "arena-illustrated-boss",
+      "hash": "9bdac27d042a9fc9038acbb28c868151b7eb268e22ce5a0bbab7951908ca8424",
+      "width": 288,
+      "height": 132,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 144,
+        "frameHeight": 132,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "cover": {
+      "id": "arena-illustrated-cover",
+      "hash": "e042ef898c2871bb91ec98db8e311b0b8e49a2ab7965c203908b49bed2f9edfa",
+      "width": 256,
+      "height": 128
+    },
+    "collectible": {
+      "id": "arena-illustrated-collectible",
+      "hash": "988fc216d3f8201c109d252e00497c771d5464e88574169c2a373041b1df9345",
+      "width": 49,
+      "height": 108
+    }
+  },
+  "arena-cinematic": {
+    "background_far": {
+      "id": "arena-cinematic-background_far",
+      "hash": "e974b32450d3aa3897d009d9725c1f095b9dd748987735fd52af951b3db9308b",
+      "width": 1024,
+      "height": 572
+    },
+    "projectile": {
+      "id": "arena-cinematic-projectile",
+      "hash": "f876f3c9035849f6cf8d18dd5fe84db3f3faba0cf59e66f75d0614411202560a",
+      "width": 64,
+      "height": 14
+    },
+    "player": {
+      "id": "arena-cinematic-player",
+      "hash": "664566f486cbb593d1d769dce3e4e2a6cb158aa0d7e4be8d0ff6a9e56a111463",
+      "width": 288,
+      "height": 119,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 144,
+        "frameHeight": 119,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "enemy": {
+      "id": "arena-cinematic-enemy",
+      "hash": "6312c44443194ad011948ddc7af95f3ea361a2cc7d53686ca766e42d08f2acf9",
+      "width": 180,
+      "height": 144,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 90,
+        "frameHeight": 144,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "heavy": {
+      "id": "arena-cinematic-heavy",
+      "hash": "613be8887a4b617d52276bc821b5edbbfc0f3501ba3e14f021ba781470f58ff4",
+      "width": 288,
+      "height": 97,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 144,
+        "frameHeight": 97,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "boss": {
+      "id": "arena-cinematic-boss",
+      "hash": "798eab89e8f29af6747f05571294e9dccdc0a5283f75771a5fafb745034f9ebd",
+      "width": 242,
+      "height": 144,
+      "frames": {
+        "cols": 2,
+        "rows": 1,
+        "frameWidth": 121,
+        "frameHeight": 144,
+        "runFrameCount": 1,
+        "idleFrameIndex": 0,
+        "jumpFrameIndex": 0,
+        "clips": {
+          "idle": [
+            0
+          ],
+          "attack": [
+            1
+          ]
+        }
+      }
+    },
+    "cover": {
+      "id": "arena-cinematic-cover",
+      "hash": "d70fb967126d89f3c80cb2c8882633b373674bd243c36cc9c3899af763a89d67",
+      "width": 256,
+      "height": 128
+    },
+    "collectible": {
+      "id": "arena-cinematic-collectible",
+      "hash": "ff57cf74751c25c002850ba1f1f14c1f288349b88b75878df52fa7dff1bc3dce",
+      "width": 44,
+      "height": 99
+    }
+  }
+}
