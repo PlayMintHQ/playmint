@@ -1,4 +1,5 @@
 // Supply an installed PGlite module path as argv[2] to run against disposable PostgreSQL.
+// Optional argv[3]: prepared 5-to-10 USD SQL migration, tested only in this local DB.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
@@ -12,7 +13,8 @@ try{
   const hold=async(id,cost,opts={})=>(await db.query('select public.pm_art_hold($1,$2,$3,$4,$5,$6,$7) ok',
     [id,opts.run || run,opts.guest || 'guest',cost,'simulated',opts.runLimit || 50,opts.dayLimit || 65])).rows[0].ok;
   assert.equal(await hold('a',30),false);
-  await assert.rejects(db.exec('update public.pm_art_wallet set approved_micro=5000001'));
+  await db.exec('update public.pm_art_wallet set approved_micro=10000000');
+  await assert.rejects(db.exec('update public.pm_art_wallet set approved_micro=10000001'));
   await db.exec('update public.pm_art_wallet set approved_micro=80');
   assert.equal(await hold('a',30),true);assert.equal(await hold('a',30),false);
   assert.equal(await hold('b',30),false);
@@ -22,6 +24,29 @@ try{
   const contenders=await Promise.all(['x','y'].map(id=>hold(id,30,{run:randomUUID(),guest:id})));
   assert.equal(contenders.filter(Boolean).length,1);
   assert.equal((await db.query('select held_micro from public.pm_art_wallet')).rows[0].held_micro,69);
+  if(process.argv[3]){
+    const migration=await readFile(process.argv[3],'utf8');
+    await db.exec('update public.pm_art_wallet set approved_micro=5000000; alter table public.pm_art_wallet drop constraint pm_art_wallet_approved_micro_check; alter table public.pm_art_wallet add constraint pm_art_wallet_approved_micro_check check(approved_micro between 0 and 5000000);');
+    const before=(await db.query('select held_micro from public.pm_art_wallet')).rows[0].held_micro;
+    const attemptsBefore=(await db.query('select * from public.pm_art_attempt order by id')).rows;
+    await db.exec(migration);
+    const migrated=(await db.query('select approved_micro,held_micro from public.pm_art_wallet')).rows;
+    assert.deepEqual(migrated,[{approved_micro:10000000,held_micro:before}]);
+    await db.exec(migration);
+    assert.deepEqual((await db.query('select approved_micro,held_micro from public.pm_art_wallet')).rows,migrated);
+    assert.deepEqual((await db.query('select * from public.pm_art_attempt order by id')).rows,attemptsBefore);
+    await assert.rejects(db.exec('update public.pm_art_wallet set approved_micro=10000001'));
+    await db.exec('update public.pm_art_wallet set approved_micro=4000000');
+    await assert.rejects(db.exec(migration),/Expected the authorized 5 USD wallet/);
+    await db.exec('rollback');
+    assert.deepEqual((await db.query('select approved_micro,held_micro from public.pm_art_wallet')).rows,[{approved_micro:4000000,held_micro:before}]);
+    await db.exec('update public.pm_art_wallet set approved_micro=10000000; alter table public.pm_art_wallet drop constraint pm_art_wallet_approved_micro_check; alter table public.pm_art_wallet add constraint pm_art_wallet_approved_micro_check check(approved_micro between 0 and 11000000);');
+    await assert.rejects(db.exec(migration),/Unexpected wallet ceiling constraint/);
+    await db.exec('rollback');
+    await db.exec('alter table public.pm_art_wallet drop constraint pm_art_wallet_approved_micro_check; alter table public.pm_art_wallet add constraint pm_art_wallet_approved_micro_check check(approved_micro between 0 and 10000000);');
+    assert.deepEqual((await db.query('select approved_micro,held_micro from public.pm_art_wallet')).rows,migrated);
+    console.log('PASS local wallet migration: exact 5-to-10 USD authorization, preserved engagements and attempts, safe repeat, refused unexpected approval/constraint.');
+  }
   await db.query("insert into public.pm_art_catalog values('test',$1,now())",[JSON.stringify({id:'generated-test',origin:'generated',subject:'opal diver',world:'underwater',style:'teal glass',mode:'runner',role:'enemy',body:'other',rights:[],data:'private bytes'})]);
   const found=(await db.query("select * from public.pm_art_candidates('underwater observatory','runner')")).rows;
   assert.equal(found[0].asset.subject,'opal diver');assert.equal(found[0].asset.data,undefined);

@@ -12,8 +12,8 @@ const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex
 const env=process.env;
 async function qualify(){
   const [cap,sourceKey,mode,artFamily,prompt]=process.argv.slice(2);
-  const approvedMicro=new Map([['--approved-3-usd',3000000],['--approved-5-usd',5000000]]).get(cap);
-  assert.ok(approvedMicro,'An explicit approved staging budget of 3 or 5 USD is required.');
+  const approvedMicro=new Map([['--approved-3-usd',3000000],['--approved-5-usd',5000000],['--approved-10-usd',10000000]]).get(cap);
+  assert.ok(approvedMicro,'An explicit approved staging budget of 3, 5 or 10 USD is required.');
   assert.match(sourceKey,/^[a-f0-9]{64}$/);
   assert.ok(betaBranch(env) && env.PM_ART_BROKER_ENABLED==='1' && env.PM_ART_PAID_APPROVED==='1');
   assert.equal(env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');

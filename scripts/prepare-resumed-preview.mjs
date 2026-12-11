@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {access,mkdir,readFile,readdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {betaBranch} from '../server/artLedger.js';
+import {betaBranch,betaStorage} from '../server/artLedger.js';
 
 const env=process.env;
 assert.ok(betaBranch(env),'This preparation is restricted to the real integration/playmint-unified-engine Vercel preview.');
@@ -14,11 +14,16 @@ assert.match(sha,/^[a-f0-9]{40}$/,'A deployed commit SHA is required.');
 const root=fileURLToPath(new URL('../',import.meta.url));
 await access(new URL('../dist/index.html',import.meta.url));
 
-// The explicit authorization must match the current 5 USD staging wallet.
+// Select only an explicitly supported staging wallet; qualification checks the
+// same amount again. Cached packaging cannot grant or increase a paid budget.
 // --without-boss forces cacheOnly and providers:{} inside that command, so no
 // provider can generate or review an image if an existing component is missing.
+assert.equal(env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
+const approvedMicro=Number((await betaStorage(env).readWallet()).approved_micro);
+const cap=new Map([[5000000,'--approved-5-usd'],[10000000,'--approved-10-usd']]).get(approvedMicro);
+assert.ok(cap,'Cached preview packaging requires an approved staging wallet of exactly 5 or 10 USD.');
 execFileSync(process.execPath,[
-  'scripts/qualify-guest-world.mjs','--approved-5-usd',
+  'scripts/qualify-guest-world.mjs',cap,
   '09107acea9f3e5f7aba6483c2cc05c77a01a565414752cdf9b198ccc64ea50a1',
   'platformer','cinematic','Samurai in modern city with monsters','--without-boss'
 ],{cwd:root,env,stdio:'inherit'});

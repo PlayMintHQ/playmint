@@ -2,7 +2,7 @@
 begin;
 create table if not exists public.pm_art_wallet (
   singleton boolean primary key default true check(singleton),
-  approved_micro bigint not null default 0 check(approved_micro between 0 and 5000000),
+  approved_micro bigint not null default 0 check(approved_micro between 0 and 10000000),
   held_micro bigint not null default 0 check(held_micro>=0)
 );
 insert into public.pm_art_wallet(singleton) values(true) on conflict do nothing;
