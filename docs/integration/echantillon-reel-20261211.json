@@ -594,5 +594,1042 @@
         "shield": false
       }
     }
+  },
+  "followups": [
+    {
+      "name": "runner-after-fix",
+      "deployment": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+      "commit": "e6e88c219bcd028ac5e884fa4dd5a715de571f5d",
+      "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+      "mode": "runner",
+      "style": "illustrated",
+      "viewport": {
+        "width": 390,
+        "height": 800
+      },
+      "generateClicks": 1,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T15:03:28.575Z",
+          "action": "gameplay",
+          "run": "ebeaaf6e-0442-48b9-a91d-f51c8d024500",
+          "mode": "runner",
+          "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:03:29.384Z",
+          "pending": false,
+          "calls": [],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "finiteRunner",
+                "value": "true",
+                "evidence": "runner terminable en deux niveaux"
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "terminable en deux niveaux"
+              },
+              {
+                "kind": "playerSpeed",
+                "value": "300",
+                "evidence": "vitesse du joueur de 300"
+              },
+              {
+                "kind": "obstacleDelay",
+                "value": "1400",
+                "evidence": "délai des obstacles de 1400"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T15:03:29.582Z",
+          "action": "plan",
+          "run": "1f88b11b-32f8-4bfe-944f-af5d5faf2644",
+          "mode": "runner",
+          "artFamily": "illustrated",
+          "prompt": "Une athlète en veste jaune court dans une serre tropicale abandonnée. Elle évite des caisses et des racines. Je veux un runner terminable en deux niveaux, avec une vitesse du joueur de 300 et un délai des obstacles de 1400.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "floor",
+            "obstacle",
+            "collectible",
+            "exit_exit"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:03:33.790Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "plan",
+              "estimateMicrousd": 1120,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "assetPlan": {
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "assets": [
+              {
+                "slot": "background_far"
+              },
+              {
+                "slot": "projectile"
+              },
+              {
+                "slot": "player"
+              },
+              {
+                "slot": "enemy"
+              },
+              {
+                "slot": "floor"
+              },
+              {
+                "slot": "obstacle"
+              },
+              {
+                "slot": "collectible"
+              },
+              {
+                "slot": "exit_exit"
+              }
+            ],
+            "reuse": []
+          }
+        },
+        {
+          "sequence": 3,
+          "at": "2026-12-11T15:03:33.787Z",
+          "action": "render",
+          "run": "1f88b11b-32f8-4bfe-944f-af5d5faf2644",
+          "slot": "background_far",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:03:51.047Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 87579,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 414,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 768,
+            "height": 432,
+            "hash": "0331d6749b23d21dbdc495388cf74bcab46615ff415738e4aaf473d4595bf7f0",
+            "artFamily": "illustrated",
+            "origin": "generated",
+            "role": "background_far",
+            "subject": "Dense overgrown greenhouse interior with massive rusted iron ribbing of the dome, shards of broken glass, and sun-dappled tropical foliage.",
+            "style": "Hand-painted illustration with ink contours and matte gouache finish. Sunlight filters through broken glass panes, creating high-contrast, emerald and warm-ochre grouped shadows. The silhouette direction is crisp, prioritizing readability against the dense, chaotic greenery of the background.",
+            "world": "An abandoned, glass-domed tropical greenhouse overtaken by unruly ferns, hanging vines, and scattered industrial cargo crates.",
+            "view": "side",
+            "mode": "runner",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 4,
+          "at": "2026-12-11T15:03:51.111Z",
+          "action": "render",
+          "run": "1f88b11b-32f8-4bfe-944f-af5d5faf2644",
+          "slot": "projectile",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T15:04:04.747Z",
+          "pending": false,
+          "calls": [],
+          "error": "Artwork did not pass the visual review (style)."
+        }
+      ],
+      "pageErrors": [],
+      "outcome": "blocked",
+      "startedAt": "2026-12-11T15:03:28.469Z",
+      "finishedAt": "2026-12-11T15:04:05.128Z",
+      "promptRetained": true,
+      "ledger": [
+        {
+          "run_id": "1f88b11b-32f8-4bfe-944f-af5d5faf2644",
+          "attempts": 5,
+          "charged_micro": "151005",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 15:03:30.49+00",
+          "last_started": "2026-12-11 15:04:02.237748+00"
+        }
+      ],
+      "estimatedMicrousd": 151005,
+      "unsettledMicrousd": 0
+    },
+    {
+      "name": "shooter-after-fix",
+      "deployment": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+      "commit": "e6e88c219bcd028ac5e884fa4dd5a715de571f5d",
+      "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+      "mode": "shooter",
+      "style": "pixel",
+      "viewport": {
+        "width": 390,
+        "height": 800
+      },
+      "generateClicks": 1,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T15:07:31.202Z",
+          "action": "gameplay",
+          "run": "e8981fe8-edae-452a-b796-88570b236694",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:07:32.056Z",
+          "pending": false,
+          "calls": [],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "playerHearts",
+                "value": "4",
+                "evidence": "Le joueur possède quatre points de vie."
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "Deux niveaux"
+              },
+              {
+                "kind": "boss",
+                "value": "false",
+                "evidence": "sans boss."
+              },
+              {
+                "kind": "waveCount",
+                "value": "3",
+                "evidence": "Nombre de vagues : trois."
+              },
+              {
+                "kind": "enemiesPerWave",
+                "value": "4",
+                "evidence": "Quatre ennemis par vague."
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T15:07:32.128Z",
+          "action": "plan",
+          "run": "c7c97776-35b8-4667-a7ef-cd3488339951",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "heavy",
+            "cover",
+            "collectible"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:07:36.635Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "plan",
+              "estimateMicrousd": 1057,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "assetPlan": {
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "assets": [
+              {
+                "slot": "background_far"
+              },
+              {
+                "slot": "projectile"
+              },
+              {
+                "slot": "player"
+              },
+              {
+                "slot": "enemy"
+              },
+              {
+                "slot": "heavy"
+              },
+              {
+                "slot": "cover"
+              },
+              {
+                "slot": "collectible"
+              }
+            ],
+            "reuse": []
+          }
+        },
+        {
+          "sequence": 3,
+          "at": "2026-12-11T15:07:36.634Z",
+          "action": "render",
+          "run": "c7c97776-35b8-4667-a7ef-cd3488339951",
+          "slot": "background_far",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:07:49.286Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 87283,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 412,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 768,
+            "height": 768,
+            "hash": "b2b8a488e94b5101475f7f2c8bb5605e8c6409cac3988d14ea493e29903d830d",
+            "origin": "generated",
+            "role": "background_far",
+            "subject": "A cold, grid-based factory floor with glowing neon blue warning strips, metallic textures, and distant blurry silhouettes of assembly machinery.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "view": "top",
+            "mode": "shooter",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 4,
+          "at": "2026-12-11T15:07:49.331Z",
+          "action": "render",
+          "run": "c7c97776-35b8-4667-a7ef-cd3488339951",
+          "slot": "projectile",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": "playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "contentType": "application/json",
+            "secFetchSite": "same-origin"
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T15:08:00.365Z",
+          "pending": false,
+          "calls": [],
+          "error": "Artwork did not pass the visual review (style, usable)."
+        }
+      ],
+      "pageErrors": [],
+      "outcome": "blocked",
+      "startedAt": "2026-12-11T15:07:31.092Z",
+      "finishedAt": "2026-12-11T15:08:01.603Z",
+      "promptRetained": true,
+      "ledger": [
+        {
+          "run_id": "c7c97776-35b8-4667-a7ef-cd3488339951",
+          "attempts": 5,
+          "charged_micro": "149877",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 15:07:33.167151+00",
+          "last_started": "2026-12-11 15:07:58.029171+00"
+        }
+      ],
+      "estimatedMicrousd": 149877,
+      "unsettledMicrousd": 0
+    },
+    {
+      "name": "shooter-targeted-retry",
+      "deployment": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+      "commit": "e6e88c219bcd028ac5e884fa4dd5a715de571f5d",
+      "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+      "mode": "shooter",
+      "style": "pixel",
+      "viewport": {
+        "width": 390,
+        "height": 800
+      },
+      "generateClicks": 1,
+      "requests": [
+        {
+          "sequence": 1,
+          "at": "2026-12-11T15:11:18.067Z",
+          "action": "gameplay",
+          "run": "44d879d8-d38f-45cc-8e19-8265a9c49d94",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:11:19.228Z",
+          "pending": false,
+          "calls": [],
+          "interpretation": {
+            "requests": [
+              {
+                "kind": "playerHearts",
+                "value": "4",
+                "evidence": "Le joueur possède quatre points de vie."
+              },
+              {
+                "kind": "levels",
+                "value": "2",
+                "evidence": "Deux niveaux"
+              },
+              {
+                "kind": "boss",
+                "value": "false",
+                "evidence": "sans boss."
+              },
+              {
+                "kind": "waveCount",
+                "value": "3",
+                "evidence": "Nombre de vagues : trois."
+              },
+              {
+                "kind": "enemiesPerWave",
+                "value": "4",
+                "evidence": "Quatre ennemis par vague."
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 2,
+          "at": "2026-12-11T15:11:19.301Z",
+          "action": "plan",
+          "run": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "mode": "shooter",
+          "prompt": "Un drone de sécurité bleu affronte des robots rouges dans une arène industrielle vue du dessus. Le joueur possède quatre points de vie. Deux niveaux, sans boss. Nombre de vagues : trois. Quatre ennemis par vague.",
+          "slots": [
+            "background_far",
+            "projectile",
+            "player",
+            "enemy",
+            "heavy",
+            "cover",
+            "collectible"
+          ],
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:11:19.640Z",
+          "pending": false,
+          "calls": [],
+          "assetPlan": {
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "assets": [
+              {
+                "slot": "background_far"
+              },
+              {
+                "slot": "projectile"
+              },
+              {
+                "slot": "player"
+              },
+              {
+                "slot": "enemy"
+              },
+              {
+                "slot": "heavy"
+              },
+              {
+                "slot": "cover"
+              },
+              {
+                "slot": "collectible"
+              }
+            ],
+            "reuse": []
+          }
+        },
+        {
+          "sequence": 3,
+          "at": "2026-12-11T15:11:19.643Z",
+          "action": "render",
+          "run": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "slot": "background_far",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:11:21.380Z",
+          "pending": false,
+          "calls": [],
+          "source": "generated-cache",
+          "asset": {
+            "qa": {
+              "view": true,
+              "style": true,
+              "motion": true,
+              "usable": true,
+              "subject": true,
+              "feedback": ""
+            },
+            "body": "other",
+            "hash": "b2b8a488e94b5101475f7f2c8bb5605e8c6409cac3988d14ea493e29903d830d",
+            "mode": "shooter",
+            "role": "background_far",
+            "view": "top",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "width": 768,
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "height": 768,
+            "origin": "generated",
+            "rights": [
+              {
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content",
+                "provider": "gemini"
+              }
+            ],
+            "subject": "A cold, grid-based factory floor with glowing neon blue warning strips, metallic textures, and distant blurry silhouettes of assembly machinery.",
+            "revision": 1,
+            "provenance": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "provider": "gemini",
+                "operation": "image"
+              },
+              {
+                "model": "gemini-3.1-flash-lite",
+                "provider": "gemini",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 4,
+          "at": "2026-12-11T15:11:21.435Z",
+          "action": "render",
+          "run": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "slot": "projectile",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:11:33.536Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 65448,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 409,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 32,
+            "height": 32,
+            "hash": "97eba4d96572c46136aac9df49053033204ff7654e8c98ac0ffd1c1bce0449d8",
+            "origin": "generated",
+            "role": "projectile",
+            "subject": "A bright, high-velocity plasma pulse bolt, glowing with intense cyan energy trails.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "view": "top",
+            "mode": "shooter",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 5,
+          "at": "2026-12-11T15:11:33.540Z",
+          "action": "render",
+          "run": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "slot": "player",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:11:47.379Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 89667,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 403,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 384,
+            "height": 384,
+            "hash": "4073749f06542775f73797ab008190c19e633d22676272a190b2505fc461ef01",
+            "frames": {
+              "cols": 4,
+              "rows": 4,
+              "frameWidth": 96,
+              "frameHeight": 96,
+              "runFrameCount": 4,
+              "idleFrameIndex": 4,
+              "jumpFrameIndex": 7,
+              "clips": {
+                "run": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "walk": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "idle": [
+                  4,
+                  5
+                ],
+                "jump": [
+                  6,
+                  7
+                ],
+                "attack": [
+                  8,
+                  9,
+                  10,
+                  11
+                ],
+                "hurt": [
+                  12,
+                  13,
+                  14,
+                  15
+                ]
+              }
+            },
+            "origin": "generated",
+            "role": "player",
+            "subject": "A sleek, rounded security drone with a central glowing blue optic, featuring smooth metallic blue hull plating and hovering propulsion.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "view": "top",
+            "mode": "shooter",
+            "body": "other",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "facingVerified": true,
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 6,
+          "at": "2026-12-11T15:11:47.387Z",
+          "action": "render",
+          "run": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "slot": "enemy",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 200,
+          "completedAt": "2026-12-11T15:12:01.593Z",
+          "pending": false,
+          "calls": [
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-image",
+              "operation": "image",
+              "estimateMicrousd": 89333,
+              "ceilingMicrousd": 423527
+            },
+            {
+              "provider": "gemini",
+              "model": "gemini-3.1-flash-lite",
+              "operation": "review",
+              "estimateMicrousd": 422,
+              "ceilingMicrousd": 410010
+            }
+          ],
+          "source": "generated",
+          "asset": {
+            "width": 384,
+            "height": 384,
+            "hash": "e4983e6fb67882b689c9ae64c21a8537bd2905b793c5cd2bbf0b54848eb84020",
+            "frames": {
+              "cols": 4,
+              "rows": 4,
+              "frameWidth": 96,
+              "frameHeight": 96,
+              "runFrameCount": 4,
+              "idleFrameIndex": 4,
+              "jumpFrameIndex": 7,
+              "clips": {
+                "run": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "walk": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "idle": [
+                  4,
+                  5
+                ],
+                "jump": [
+                  6,
+                  7
+                ],
+                "attack": [
+                  8,
+                  9,
+                  10,
+                  11
+                ],
+                "hurt": [
+                  12,
+                  13,
+                  14,
+                  15
+                ]
+              }
+            },
+            "origin": "generated",
+            "role": "enemy",
+            "subject": "A blocky, aggressive combat robot with rusted red chassis, jagged mechanical limbs, and a single flickering red warning-light eye.",
+            "style": "High-contrast industrial palette with deep slate, hazard yellow, and vibrant cybernetic blue and red accents. Hard-edged pixel art with top-down perspective, consistent 16-bit lighting with harsh overhead spotlights creating stark shadows, and clear, distinct silhouettes for immediate gameplay readability.",
+            "world": "A sterile, top-down industrial arena featuring rusted metal floor panels, neon-lit service gantries, and heavy machinery components.",
+            "view": "top",
+            "mode": "shooter",
+            "body": "biped",
+            "revision": 1,
+            "qa": {
+              "subject": true,
+              "style": true,
+              "view": true,
+              "usable": true,
+              "motion": true,
+              "feedback": ""
+            },
+            "rights": [
+              {
+                "provider": "gemini",
+                "terms": "https://ai.google.dev/gemini-api/terms#generated-content"
+              }
+            ],
+            "facingVerified": true,
+            "provenance": [
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-image",
+                "operation": "image"
+              },
+              {
+                "provider": "gemini",
+                "model": "gemini-3.1-flash-lite",
+                "operation": "review"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 7,
+          "at": "2026-12-11T15:12:01.610Z",
+          "action": "render",
+          "run": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "slot": "heavy",
+          "cacheOnly": false,
+          "referenceAttached": false,
+          "requestHeaders": {
+            "origin": "https://playmint-k2bmuvc75-floriandjondo-7216s-projects.vercel.app",
+            "host": null,
+            "authority": null,
+            "contentType": "application/json",
+            "secFetchSite": null
+          },
+          "httpStatus": 422,
+          "completedAt": "2026-12-11T15:12:15.000Z",
+          "pending": false,
+          "calls": [],
+          "error": "Artwork did not pass the visual review (motion)."
+        }
+      ],
+      "pageErrors": [],
+      "outcome": "blocked",
+      "startedAt": "2026-12-11T15:11:17.893Z",
+      "finishedAt": "2026-12-11T15:12:15.640Z",
+      "promptRetained": true,
+      "ledger": [
+        {
+          "run_id": "d33b5d72-82fa-4f70-ab3e-c42fa4f42461",
+          "attempts": 8,
+          "charged_micro": "337267",
+          "unsettled_micro": "0",
+          "started": "2026-12-11 15:11:23.030208+00",
+          "last_started": "2026-12-11 15:12:11.987784+00"
+        }
+      ],
+      "estimatedMicrousd": 337267,
+      "unsettledMicrousd": 0
+    }
+  ],
+  "checkpointAfterSixAttempts": {
+    "estimatedTestMicrousd": 795696,
+    "availableMicrousd": 1250410,
+    "newUnsettledMicrousd": 0,
+    "newPlayableScenes": 0
   }
 }

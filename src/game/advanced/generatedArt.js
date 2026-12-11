@@ -1,6 +1,6 @@
 import {paintedFamily} from './artFamilyStyles.js';
 import {ART_REVISION} from './artContract.js';
-import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY} from './geminiArt.js';
+import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY,isLegacyRunnerRoleSet,hasLegacyShooterHeavy} from './geminiArt.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 
 export const openArtKey=(mode,prompt,family,bossEnabled,referenceIdentity)=>JSON.stringify(['generative-art',ART_REVISION,mode,referenceIdentity?'private-reference':prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[]),...(referenceIdentity?['references',referenceIdentity]:[])]);
@@ -17,7 +17,8 @@ export async function currentGeneratedEntry(entry,brief){
   if(entry?.assetMeta?.generatorRevision!==ART_REVISION || (!brief.referenceIdentity && entry.sourcePrompt!==brief.prompt) || entry.config?.gameType!==brief.mode)return false;
   if((entry.config.referenceIdentity || null)!==(brief.referenceIdentity || null))return false;
   const slots=entry.assetMeta.slots || {},required=entry.assetMeta.assetPlan?.required;
-  const roles=requiredGeminiRoles(brief.mode,brief.bossEnabled);
+  const keepHeavy=brief.mode==='shooter' && (brief.keepLegacyHeavy || Array.isArray(required) && required.includes('heavy'));
+  const roles=brief.mode==='runner' && isLegacyRunnerRoleSet(required)?required:requiredGeminiRoles(brief.mode,brief.bossEnabled,keepHeavy);
   if(!Array.isArray(required) || required.length!==roles.length ||
     Object.keys(slots).length!==required.length || Object.keys(entry.images || {}).length!==required.length || !roles.every(k=>required.includes(k)))return false;
   for(const slot of required){
@@ -52,7 +53,7 @@ async function post(body,token){
 }
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post,cacheOnly=false,referenceToken,referenceCalls=[]}={}){
   const family=brief.artFamily || 'pixel';
-  const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled).map(role=>[role,null]));
+  const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled,brief.keepLegacyHeavy || hasLegacyShooterHeavy(config,existing)).map(role=>[role,null]));
   const run=crypto.randomUUID(),calls=[...referenceCalls],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
   let artworkStep='';
   try{

@@ -64,7 +64,7 @@ try{
     for(const absent of ['playerHearts','boss','multiplayer','inventory','modeMix'])assert.equal(kinds[absent],undefined);
     assert.match(prompt,/endless runner cannot also have a finite level count/);
     assert.match(schema.properties.unsupported.description,/engineGameplayCapabilities/);
-    assert.equal(schema.properties.assets.minItems,8);assert.equal(schema.properties.assets.maxItems,8);
+    assert.equal(schema.properties.assets.minItems,6);assert.equal(schema.properties.assets.maxItems,6);
     assert.equal(schema.properties.reuse.maxItems,0);
     assert.equal(schema.properties.assets.items.properties.addresses.minItems,1);
     assert.equal(schema.properties.assets.items.properties.addresses.maxItems,1);
@@ -72,7 +72,7 @@ try{
     return originalPlan(provider,prompt,image,schema);
   };
   const artworkPlan=await art.broker(artInput,'runner-guest');
-  assert.equal(artworkPlan.assets.length,8);assert.equal(art.log.length,1);
+  assert.equal(artworkPlan.assets.length,6);assert.equal(art.log.length,1);
   assert.deepEqual(artworkPlan.calls.map(c=>c.operation),['plan']);
   assert.equal([...art.holds.values()][0],1,'The known plan response still settles usage');
   assert.equal(gameplayCapabilities('shooter').some(c=>c.kind==='finiteRunner'),false);
@@ -82,21 +82,21 @@ try{
   assert.equal(artPlanSchema(partial,{geminiOnly:true}).properties.assets.items.properties.addresses.minItems,undefined);
   const legacy=artPlanSchema(artInput);
   assert.equal(legacy.properties.assets.minItems,undefined);
-  assert.equal(legacy.properties.reuse.maxItems,8);
+  assert.equal(legacy.properties.reuse.maxItems,6);
   assert.equal(legacy.properties.assets.items.properties.addresses.minItems,undefined);
 
   const shooterRoles=requiredGeminiRoles('shooter',false);
   const shooterInput={...artInput,run:randomUUID(),mode:'shooter',bossEnabled:false,
     slots:Object.fromEntries(shooterRoles.map(slot=>[slot,null]))};
   for(const [alter,expected] of [
-    [plan=>({...plan,assets:plan.assets.filter(a=>a.slot!=='cover')}),{missingSlots:['cover'],unresolvedBriefCount:0,plannedComponentCount:6}],
-    [plan=>({...plan,assets:plan.assets.map(a=>({...a,addresses:[]}))}),{missingSlots:[],unresolvedBriefCount:1,plannedComponentCount:7}]
+    [plan=>({...plan,assets:plan.assets.filter(a=>a.slot!=='cover')}),{missingSlots:['cover'],unresolvedBriefCount:0,plannedComponentCount:5}],
+    [plan=>({...plan,assets:plan.assets.map(a=>({...a,addresses:[]}))}),{missingSlots:[],unresolvedBriefCount:1,plannedComponentCount:6}]
   ]){
     const incomplete=fixture({providerNames:['gemini'],geminiOnly:true,planOverride:(_,plan)=>alter(plan)});
     const base=incomplete.providers.json;
     incomplete.providers.json=async(provider,prompt,image,schema)=>{
-      assert.equal(schema.properties.assets.minItems,7);
-      assert.equal(schema.properties.assets.maxItems,7);
+      assert.equal(schema.properties.assets.minItems,6);
+      assert.equal(schema.properties.assets.maxItems,6);
       assert.deepEqual(schema.properties.assets.items.properties.slot.enum,shooterRoles);
       return base(provider,prompt,image,schema);
     };

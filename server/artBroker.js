@@ -3,7 +3,7 @@ import {artFamilies,paintedFamily} from '../src/game/advanced/artFamilyStyles.js
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
 import {slotContract,modes,normalizedSpec,ART_REVISION} from '../src/game/advanced/artContract.js';
-import {requiredGeminiRoles,surpriseBrief,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection} from '../src/game/advanced/geminiArt.js';
+import {requiredGeminiRoles,surpriseBrief,GEMINI_ART_POLICY,approvedGeminiArt,pixelDirection,legacyRunnerGeminiRoles,intermediateRunnerGeminiRoles,sameGeminiRoleSet} from '../src/game/advanced/geminiArt.js';
 import {digest,optimizeArt} from './artQuality.js';
 import {providerRoutes} from './artProviders.js';
 import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
@@ -22,12 +22,12 @@ export const guestKey=(secret,ip)=>sig(secret,'guest:'+ip);
 const checked=(value,message)=>{if(!value)throw fail(message,422);};
 const failedReviewChecks=verdict=>['subject','style','view','usable','motion'].filter(k=>verdict?.[k]!==true);
 const publicAsset=asset=>{const {privateReferenceOwner,...result}=asset;void privateReferenceOwner;return result;};
-function validateContext(input) {
+function validateContext(input,geminiOnly=false) {
   checked(modes.includes(input.mode) && string(input.prompt,2400),'Invalid game description.');
   checked(input.artFamily===undefined || Object.hasOwn(artFamilies,input.artFamily),'Unknown art family.');
   const {slots,missing}=input;
   checked(slots && typeof slots==='object' && !Array.isArray(slots) && Object.keys(slots).length<=20 &&
-    (paintedFamily(input.artFamily)&&input.mode==='runner'?['player','background_far','obstacle']:['player','enemy','background_far']).every(s=>Object.hasOwn(slots,s)),'Invalid component list.');
+    (input.mode==='runner' && (geminiOnly || paintedFamily(input.artFamily))?['player','background_far','obstacle']:['player','enemy','background_far']).every(s=>Object.hasOwn(slots,s)),'Invalid component list.');
   for(const [slot,id] of Object.entries(slots)){
     slotContract(slot,input.mode);
     checked(id===null || string(id,120),'Invalid component identity.');
@@ -86,6 +86,20 @@ function checkPlan(plan,context,index,choices) {
     else native.push({slot,id});
   }
   return {world:plan.world,style:plan.style,reuse:native,assets};
+}
+
+function migrateLegacyUnusedPlan(plan,context,legacyRoleSets,omitted){
+  checked(['runner','shooter'].includes(context.mode) && !context.referenceIdentity && !plan?.referenceIdentity &&
+    string(plan?.world,160) && string(plan?.style,360) && Array.isArray(plan?.reuse) && !plan.reuse.length &&
+    (!plan.unsupported || Array.isArray(plan.unsupported) && !plan.unsupported.length) &&
+    Array.isArray(plan?.assets) && legacyRoleSets.some(roles=>sameGeminiRoleSet(plan.assets.map(job=>job?.slot),roles)) &&
+    plan.assets.every(job=>job.mode===context.mode && job.artFamily===context.artFamily &&
+      !job.referenceIdentity && !job.privateReferenceOwner && string(job.world,160) && string(job.style,360) &&
+      string(job.subject,500) && ['biped','other'].includes(job.body)),
+  'Unverified historical '+(context.mode==='runner'?'Runner':'Shooter')+' plan.');
+  // Keep the remaining job objects byte-for-byte so their asset hashes and
+  // approved images remain reusable. The old plan remains available as well.
+  return {...plan,assets:plan.assets.filter(job=>!omitted.includes(job.slot))};
 }
 
 export function createArtBroker({secret,settings,callSettings=settings,storage,providers,referenceService,geminiOnly=true,now=Date.now}){
@@ -154,7 +168,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       return {interpretation,calls};
     }
     if(input.action==='plan'){
-      validateContext(input);
+      validateContext(input,geminiOnly);
       checked(!input.referenceToken || !!referenceService,'Reference processing is unavailable. Your files and prompt are kept.');
       const reference=input.referenceToken?await referenceService.resolve(input.referenceToken,guest,input.mode):null;
       if(reference?.brief.uncertainties.length)throw fail('Clarify the reference before creating: '+reference.brief.uncertainties.join(' '),422);
@@ -162,7 +176,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         ...(reference?{referenceIdentity:reference.id,referenceBrief:reference.brief}:{}),
         ...(paintedFamily(input.artFamily)?{artFamily:input.artFamily}:{}),...(input.bossEnabled===false && input.mode!=='runner'?{bossEnabled:false}:{})};
       if(geminiOnly){
-        const roles=requiredGeminiRoles(context.mode,context.bossEnabled);
+        const roles=requiredGeminiRoles(context.mode,context.bossEnabled,context.mode==='shooter' && Object.hasOwn(context.slots,'heavy'));
         checked(Object.keys(context.slots).length===roles.length && roles.every(slot=>Object.hasOwn(context.slots,slot)),'This game needs a complete Gemini art plan.');
         for(const [role,id] of Object.entries(context.slots)){
           if(id===null)continue;
@@ -183,6 +197,30 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       if(!plan && publicKey)plan=await storage.get(publicKey);
       if(!plan && !reference && geminiOnly && context.missing.length===1 && context.missing[0].role==='art-direction' && Object.values(context.slots).every(v=>v===null))
         plan=await storage.get(publishedPlanKey(context.mode,context.prompt,context.artFamily,context.bossEnabled));
+      const historicalRoles=context.mode==='runner'?[intermediateRunnerGeminiRoles,legacyRunnerGeminiRoles]:
+        context.mode==='shooter' && !Object.hasOwn(context.slots,'heavy')?[requiredGeminiRoles('shooter',context.bossEnabled,true)]:[];
+      if(geminiOnly && !reference && historicalRoles.length && Object.values(context.slots).every(id=>id===null)){
+        const omitted=context.mode==='runner'?['projectile','enemy']:['heavy'];
+        let migrated=false;
+        if(plan?.assets?.some(job=>omitted.includes(job?.slot))){
+          plan=migrateLegacyUnusedPlan(plan,context,historicalRoles,omitted);migrated=true;
+        }
+        if(!plan){
+          // JSON property order is part of each historical key. Keep the
+          // original slot order for both Runner revisions and legacy Shooter.
+          for(const oldRoles of historicalRoles){
+            const legacyContext={...context,slots:Object.fromEntries(oldRoles.map(slot=>[slot,null]))};
+            const legacyKey=hashObject(['plan',ART_REVISION,GEMINI_ART_POLICY,guest,legacyContext]);
+            let legacy=await storage.get(legacyKey);
+            if(!legacy && sharedDefault)legacy=await storage.get(hashObject(['default-plan',ART_REVISION,GEMINI_ART_POLICY,legacyContext]));
+            if(legacy){plan=migrateLegacyUnusedPlan(legacy,context,historicalRoles,omitted);migrated=true;break;}
+          }
+        }
+        if(migrated && !readOnly){
+          await storage.put(key,plan);
+          if(publicKey)await storage.put(publicKey,plan);
+        }
+      }
       if(!plan && readOnly)throw cacheMiss();
       if(!plan){
         const index=geminiOnly?[]:(await storage.search(context.prompt,context.mode)).filter(job=>Object.hasOwn(context.slots,job.slot) &&

@@ -42,6 +42,27 @@ Le test de la vraie classe `ShooterMode`, avec rendu simulé, reproduisait la va
 
 `npm run build`, ses suites préalables et `npm run test:generative` ont réussi sans appel fournisseur. Ces validations ne remplacent pas la reprise réelle du Runner et du Shooter sur la prévisualisation corrigée ; les résultats de cette reprise seront ajoutés ici après observation.
 
+## Reprises après le premier correctif
+
+La version `e6e88c219bcd028ac5e884fa4dd5a715de571f5d` a été déployée en préproduction. Les mêmes prompts Runner et Shooter ont cette fois obtenu un plan complet : huit composants Runner et sept Shooter. Leurs générations ont ensuite été arrêtées par la revue visuelle des projectiles, respectivement pour le style et pour style/lisibilité. Coûts estimés de ces deux reprises : **0,151005 USD** et **0,149877 USD**.
+
+Une unique reprise ciblée supplémentaire du Shooter a confirmé la conservation de ce qui était payé : interprétation et plan en cache, même PNG de fond et même SHA-256, sans nouvel appel pour ces éléments. Le projectile redessiné a passé la revue, puis le joueur et l'ennemi ont été générés et approuvés. L'adversaire lourd `heavy` a ensuite été refusé pour son animation. Coût estimé de cette reprise : **0,337267 USD**, comprenant l'image refusée.
+
+Après ces six tentatives, les trois scénarios n'avaient encore produit aucune nouvelle scène jouable. Le total de l'échantillon atteignait **0,795696 USD**, avec **1,250410 USD** encore disponibles et aucune nouvelle réservation non rapprochée. Les interprétations de ces reprises provenaient du cache exact : elles ne sont pas comptées comme trois nouvelles analyses Gemini.
+
+## Correction des composants sans usage
+
+La revue des consommateurs du moteur a expliqué une partie des blocages :
+
+- Un Runner ne tire pas. Il affiche `obstacle`, et non un deuxième sprite `enemy`. Le projectile et cet ennemi distinct étaient pourtant exigés et facturables. Une nouvelle création Runner demande désormais six composants : fond, joueur, sol, obstacle, collectible et sortie. La sortie reste nécessaire pour la course finie demandée.
+- Le Shooter neuf ne porte pas le marqueur de l'ancienne démo rooftop. Son adversaire `heavy` n'était donc pas affiché. Une nouvelle création sans boss demande désormais six composants : fond, projectile, joueur, ennemi, couverture et collectible.
+- Les anciens jeux et retouches qui possèdent effectivement un `heavy` le conservent. Son empreinte n'est jamais ignorée à la restauration. Les anciennes variantes Runner à huit ou sept images restent lisibles avec les contrôles de qualité et d'intégrité correspondants.
+- Les anciens plans payés entièrement neufs, sans référence privée, sont retrouvés par leur contexte exact et filtrés sans changer les objets encore utiles. Leurs images et brouillons restent donc réutilisables. Les lectures cache-only ne provoquent aucune écriture ni réservation. Les anciens plans de retouche partielle et ceux de références privées ne sont pas recherchés par une règle moins précise.
+
+Cette correction retire des actifs qui n'étaient pas utilisés ; elle ne dispense aucun élément utilisé de sa revue visuelle. Les tests de migration couvrent les invités, les plans partagés par défaut, les plans publiés, les empreintes des anciens jeux et les refus de mauvais mode/style/invité/références.
+
+Une inspection humaine des sprites Shooter approuvés relève par ailleurs des silhouettes de profil/trois-quarts, malgré le champ automatique `view: true` pour une vue du dessus. Le contrat d'animation partage encore des consignes latérales avec les autres modes. La conformité visuelle de l'arène reste à qualifier ; un verdict automatique positif ne suffit pas à la déclarer acquise. Cette observation est conservée séparément de la correction des rôles inutilisés.
+
 ## Conséquence pour la bêta
 
 La première série ne valide pas la création libre de bout en bout. Elle établit que les consignes testées arrivent bien à l'interpréteur réel, puis révèle des arrêts dans la chaîne artistique. La première scène jouable, les contrôles, la progression, la sauvegarde et le partage doivent être distingués de cette seule compréhension. Une démonstration déjà en cache ne doit pas être comptée comme une nouvelle génération réussie.

@@ -1,6 +1,7 @@
 import {offlineArtPreview} from './environment.js';
 import {artFamilies} from './artFamilyStyles.js';
 import {modes} from './artContract.js';
+import {approvedGeminiArt,isLegacyRunnerRoleSet,requiredGeminiRoles,sameGeminiRoleSet} from './geminiArt.js';
 
 export function qualifiedSelection(){
   if(!offlineArtPreview || typeof window==='undefined')return null;
@@ -25,9 +26,23 @@ export async function replayRequest(brief,family,restoreSaved=false){
     if(restoreSaved)return;
     throw Error('This link does not match the saved playtest.');
   }
+  let roles=Object.keys(saved.assets || {});
+  if(selection.mode==='runner' && roles.some(role=>['projectile','enemy'].includes(role))){
+    if(!isLegacyRunnerRoleSet(roles) || !roles.every(role=>approvedGeminiArt(saved.assets[role],role,'runner',family)))
+      throw Error('Unverified historical Runner playtest.');
+    roles=roles.filter(role=>!['projectile','enemy'].includes(role));
+  }
+  if(selection.mode==='shooter' && roles.includes('heavy') &&
+    (!sameGeminiRoleSet(roles,requiredGeminiRoles('shooter',selection.bossEnabled,true)) ||
+      !roles.every(role=>approvedGeminiArt(saved.assets[role],role,'shooter',family))))
+    throw Error('Unverified historical Shooter playtest.');
+  let activeRoles=roles;
   return async body=>{
-    if(body.action==='plan')return {world:saved.world,style:saved.style,reuse:saved.reuse,calls:[],
-      assets:Object.keys(saved.assets).map(slot=>({slot,ticket:slot}))};
+    if(body.action==='plan'){
+      activeRoles=selection.mode==='shooter' && !Object.hasOwn(body.slots || {},'heavy')?roles.filter(role=>role!=='heavy'):roles;
+      return {world:saved.world,style:saved.style,reuse:saved.reuse,calls:[],assets:activeRoles.map(slot=>({slot,ticket:slot}))};
+    }
+    if(!activeRoles.includes(body.ticket))throw Error('Unverified playtest asset.');
     const asset=saved.assets[body.ticket];
     if(!asset || !/^[a-f0-9]{64}$/.test(asset.hash) || asset.mode!==selection.mode ||
       !asset.qa?.view || !asset.qa?.subject || !asset.qa?.style || !asset.qa?.usable || !asset.qa?.motion)throw Error('Unverified playtest asset.');

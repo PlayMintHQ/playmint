@@ -3,6 +3,7 @@ import {resolveQuickEdit} from './game/advanced/editInterpreter.js';
 import {prepareActorEdits,enemyEditNotice} from './game/advanced/actorEdits.js';
 import { needsRooftopArt } from './game/advanced/rooftop.js';
 import {offlineArtPreview} from './game/advanced/environment.js';
+import {matchesSavedGeminiArt} from './game/advanced/geminiArt.js';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import GameComponent from './GameComponent';
 import GameSelectorModal from './components/GameSelectorModal';
@@ -134,10 +135,8 @@ async function restoreGeminiWorld(config, cancelToken) {
   const hasBoss = snapshot?.player?.hash ? Boolean(snapshot.boss) : config.bossEnabled;
   const replay = await generateOrRestoreAssets({config:{...config, bossEnabled:hasBoss, progression:{...config.progression,bossEnabled:hasBoss}},
     userPrompt:config.sourcePrompt, restoreSaved:true, cancelToken});
-  for (const [slot, meta] of Object.entries(snapshot || {})) {
-    if (meta.hash && meta.hash !== replay.assetMeta.slots[slot]?.hash)
-      throw Error('The saved artwork does not match this game. Your saved game is kept.');
-  }
+  if (!matchesSavedGeminiArt(snapshot, replay.assetMeta.slots, config.gameType))
+    throw Error('The saved artwork does not match this game. Your saved game is kept.');
   return replay;
 }
 
