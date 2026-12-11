@@ -1,6 +1,6 @@
 # Création Gemini en préproduction
 
-Depuis la révision `f84cd27`, l’accueil, Quick Start et les modifications visuelles de Quick Edit passent par Gemini dans les trois modes jouables et les trois styles. Si la description est vide, Gemini choisit l’univers et les personnages pour le mode retenu. Le jeu conserve les règles et les commandes de PlayMint.
+Generate et les modifications visuelles de Quick Edit utilisent Gemini dans les trois modes jouables et les trois styles. Quick Start ouvre une partie dont le cache Gemini correspond à la description, au mode, au style et à l’option de boss. Le serveur traite ce parcours en lecture seule. Si la description est vide, Gemini choisit l’univers et les personnages pour le mode retenu. Le jeu conserve les règles et les commandes de PlayMint.
 
 Le créateur consulte le cache exact. Il vérifie le fournisseur de dessin et de revue, les droits de réutilisation, le mode, le rôle, le style, les contrôles visuels et l’empreinte du PNG. La recherche d’un monde similaire et la sélection dans les catalogues historiques sont désactivées. Un refus de budget conserve le prompt.
 
@@ -12,6 +12,7 @@ Le créateur consulte le cache exact. Il vérifie le fournisseur de dessin et de
 | Exemples proposés, Gemini simulé | 27 | 3 descriptions proposées dans l’interface, croisées avec les mêmes modes et styles. |
 | Champ vide, Gemini simulé | 9 | Gemini reçoit la consigne de choisir le contenu artistique. Chaque combinaison conserve sa propre identité de cache. |
 | Relecture exacte des plans, sans appel IA | 162 | Les 162 relectures retrouvent le plan. Le double de test échoue si le serveur consulte le catalogue. |
+| Premier clic sur Quick Start, cache vide | 6 | Action Quest, description du samouraï ou champ vide, dans chacun des trois styles. Le formulaire conserve les choix et indique que le jeu est absent du cache. Aucun appel de génération ni réservation. |
 | Rendu mobile avec Gemini simulé | 18 créations et 18 relectures | Pour chacun des 9 couples mode/style, essai avec champ vide puis avec une description libre. Les 18 relectures utilisent le cache sans appel au fournisseur. Les neuf démarrages sans description permettent aussi de déplacer le personnage ou de faire défiler la piste du Runner. |
 | Quick Edit, Gemini simulé | 3 styles | Le remplacement du héros et le réglage de six cœurs se font ensemble. Le décor conserve son identité. |
 | Intégrité et échec contrôlé | Validation locale et navigateur | Les contrôles rejettent notamment une image corrompue, un composant supplémentaire et les entrées de provenance mixte. L’écran de création conserve la description en cas de refus de budget. |
@@ -20,9 +21,11 @@ Les tests simulés exercent le logiciel avec des images de test. L’appréciati
 
 ## Essai réel du samouraï
 
-Prompt « Samurai in modern city with monsters », mode Action Quest, style Cinematic. Le cache de préproduction contient six composants acceptés par la revue Gemini sur les dix prévus. Il s’agit du décor lointain, du personnage, du projectile, du sol, de l’obstacle et du collectible. Restent l’ennemi, la plateforme, la sortie et le boss. Des tentatives d’animation ennemie et de plateforme ont échoué à la revue. Le jeu complet reste à qualifier.
+Le prompt « Samurai in modern city with monsters » est jouable en Action Quest cinématique avec l’option **Final boss → Disabled**. Les trois niveaux utilisent neuf visuels Gemini validés, dont le samouraï, l’ennemi animé, le projectile, le collectible, le terrain et la sortie. Une recomposition locale de la planche du boss a été écartée. La version avec boss conserve son propre cache et attend une attaque validée.
 
-Au relevé du 11 décembre 2026, le plafond partagé est de 3 USD, dépenses antérieures incluses. Le registre indique 2,691517 USD engagés, dont 1,299285 USD comptabilisés après réponse et 1,392232 USD répartis entre trois réservations en attente, et 0,308483 USD disponibles. Le dessin suivant exige une réservation de 0,423527 USD. Ces réservations protègent le plafond applicatif. La facturation définitive relève du relevé de Google.
+Sur le build de préproduction servi localement en Chromium mobile (390 × 800), un invité avec un stockage vide a lancé Quick Start. Le serveur de test utilisait le même code de lecture du cache et une copie des neuf images et reçus de préproduction. Le test a vérifié le déplacement, le saut, la frappe, le tir et la présence d’un ennemi. Au deuxième lancement, le navigateur a retrouvé les neuf empreintes sans requête au service graphique. La vérification Vercel sur la préproduction a également relu les neuf composants depuis une nouvelle session invitée, sans appel au fournisseur.
+
+Au 11 décembre 2026, PlayMint comptabilise 1,538946 USD après réponse. Quatre réservations non rapprochées représentent 1,411944 USD. Le disponible est de 0,049110 USD sur les 3 USD autorisés, dépenses antérieures incluses. Le registre de préproduction fournit ces montants. La facturation finale relève du relevé de Google.
 
 ## Campagne antérieure avec les bibliothèques
 
