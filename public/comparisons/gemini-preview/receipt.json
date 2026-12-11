@@ -1,0 +1,63 @@
+{
+  "run": "3b3af713-f4e4-4506-88ac-b1cc1c88c566",
+  "deployment": "https://playmint-7owvam7bj-floriandjondo-7216s-projects.vercel.app",
+  "startedAt": 1796971321.735925,
+  "calls": [
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "operation": "plan",
+      "estimateMicrousd": 935,
+      "ceilingMicrousd": 410010
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "operation": "image",
+      "estimateMicrousd": 90792,
+      "ceilingMicrousd": 558695
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "operation": "review",
+      "estimateMicrousd": 359,
+      "ceilingMicrousd": 410010
+    }
+  ],
+  "original": "Forest with spiders",
+  "edit": "Replace only the distant background with a pixel-art panorama of violet amethyst spires and a large turquoise moon. Keep the hero, enemies, terrain and all other layers.",
+  "mode": "platformer",
+  "source": "generated",
+  "width": 768,
+  "height": 432,
+  "sha256": "35b4598e6338c47d48f3d5f45724ca9e54ae7783024f063edb1f85c1ade487f2",
+  "review": {
+    "subject": true,
+    "style": true,
+    "view": true,
+    "usable": true,
+    "motion": true
+  },
+  "providers": [
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "operation": "image"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "operation": "review"
+    }
+  ],
+  "assetId": "generated-fc91ff495544ea6d07a665a87c52e6d8c8c7d352393d658e9e5e987373f00edc",
+  "repeat": {
+    "source": "generated-cache",
+    "calls": 0,
+    "sameHash": true
+  },
+  "estimatedMicrousd": 92086,
+  "finishedAt": 1796971366.878008,
+  "success": true
+}

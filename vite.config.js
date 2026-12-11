@@ -4,6 +4,7 @@ import { isArtPreview } from './server/artPreview.js'
 import react from '@vitejs/plugin-react'
 import process from 'node:process'
 import { Buffer } from 'node:buffer'
+import { fileURLToPath } from 'node:url'
 
 // Dev-only Blob endpoints (2026-11-07). Plain `npm run dev` has no /api, so the
 // asset cache's uploads silently no-op locally. With PM_DEV_API=1 the two Blob
@@ -71,8 +72,14 @@ export default defineConfig(({ mode }) => {
   const broker = artPreview && (process.env.VERCEL ? process.env.VERCEL_GIT_COMMIT_REF === 'integration/playmint-unified-engine' : true) && process.env.PM_ART_BROKER_ENABLED === '1'
   const localGemma = artPreview && !process.env.VERCEL && process.env.PM_LOCAL_GEMMA === '1'
   return {
+    // Include the fixed, zero-inference art proof only in the isolated preview build.
+    ...(artPreview ? {build:{rolldownOptions:{input:{
+      main:fileURLToPath(new URL('./index.html',import.meta.url)),
+      geminiPreview:fileURLToPath(new URL('./comparisons/gemini-preview/play.html',import.meta.url))
+    }}}} : {}),
     envPrefix: artPreview ? 'PLAYMINT_NO_PUBLIC_SERVICES_' : 'VITE_',
     define: { 'import.meta.env.PLAYMINT_GENERATIVE_BETA': JSON.stringify(broker), 'import.meta.env.PLAYMINT_ART_PREVIEW': JSON.stringify(artPreview), 'import.meta.env.PLAYMINT_LOCAL_GEMMA': JSON.stringify(localGemma) },
     plugins: artPreview ? [react(), ...(localGemma ? [localArtBrief()] : [])] : [react(), devBlobApi(env)],
   }
 })
+

@@ -1,16 +1,30 @@
 {
   "rewrites": [
-    { "source": "/g/:id", "destination": "/api/game-preview?id=:id" },
-    { "source": "/g/:id/", "destination": "/api/game-preview?id=:id" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/g/:id",
+      "destination": "/api/game-preview?id=:id"
+    },
+    {
+      "source": "/g/:id/",
+      "destination": "/api/game-preview?id=:id"
+    },
+    {
+      "source": "/((?!api/|comparisons/gemini-preview/).*)",
+      "destination": "/index.html"
+    }
   ],
   "functions": {
-    "api/art.js": { "maxDuration": 300 },
+    "api/art.js": {
+      "maxDuration": 300
+    },
     "api/game-preview.js": {
       "includeFiles": "dist/index.html"
     }
   },
   "crons": [
-    { "path": "/api/keepalive", "schedule": "0 7 * * *" }
+    {
+      "path": "/api/keepalive",
+      "schedule": "0 7 * * *"
+    }
   ]
 }
