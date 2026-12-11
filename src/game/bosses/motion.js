@@ -1,5 +1,5 @@
 import {GEMINI_ART_POLICY} from '../advanced/geminiArt.js';
-import {simplifiedBoss} from '../advanced/bossRecoveryContract.js';
+import {simplifiedBoss,eliteBoss} from '../advanced/bossRecoveryContract.js';
 import { offlineArtPreview } from '../advanced/environment.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import { bossLoaderPath } from './loaderPath.js';
@@ -56,7 +56,7 @@ export function preloadBossMotion(scene) {
 }
 
 export function bossMotionTexture(scene) {
-  if (!offlineArtPreview || simplifiedBoss(scene.gameConfig.assetMeta?.slots?.boss)) return null;
+  if (!offlineArtPreview || simplifiedBoss(scene.gameConfig.assetMeta?.slots?.boss) || eliteBoss(scene.gameConfig.assetMeta?.slots?.boss)) return null;
   if(scene.gameConfig.assetMeta?.slots?.boss?.origin==='generated' && scene.textures.exists('dyn_boss') && scene.textures.get('dyn_boss').has(29))return 'dyn_boss';
   const authored=scene.gameConfig.assetMeta?.slots?.boss;
   if(authored?.artFamily && authored.frames?.clips && scene.textures.exists('dyn_boss'))return 'dyn_boss';

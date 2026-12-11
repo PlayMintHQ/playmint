@@ -1,5 +1,5 @@
 import {approvedGeminiArt,GEMINI_ART_POLICY} from '../advanced/geminiArt.js';
-import {simplifiedBoss} from '../advanced/bossRecoveryContract.js';
+import {simplifiedBoss,eliteBoss} from '../advanced/bossRecoveryContract.js';
 const readArtDirection = config => config.assetMeta?.design?.styleGuide ? {palette:config.assetMeta.design.styleGuide.colorPalette} : null;
 import { bossProfile as campaignTuning, createRunProgress, healthPreset } from '../progression.js';
 
@@ -101,7 +101,7 @@ function generatedBoss(config) {
   const w=boss.frames.frameWidth,h=boss.frames.frameHeight;
   const attacks=action==='projectile'?['charged-bolt']:action==='charge'?['charge','armored-strike']:['armored-strike'];
   const name=boss.encounter?.name || boss.subject || boss.world;
-  return {gameType:mode,generated:true,simplified:simplifiedBoss(boss),verified:{id:boss.id,name,source:'gemini'},requested:{origin:'generated'},
+  return {gameType:mode,generated:true,simplified:simplifiedBoss(boss)||eliteBoss(boss),elite:eliteBoss(boss),verified:{id:boss.id,name,source:eliteBoss(boss)?'derived-gemini-enemy':'gemini'},requested:{origin:'generated'},
     attacks,category:'generated',movement:action==='projectile'?'ranged-pursuit':'melee-pursuit',
     collision:{width:Math.round(w*.46),height:Math.round(h*.72)},
     animation:{anchor:[Math.round(w*.28),side?-Math.round(h*.45):0]},
@@ -193,6 +193,7 @@ export function bossDescription(profile) {
 }
 
 export function bossNotice(profile, active) {
+  if(profile?.elite)return 'Elite enemy used as fallback boss — improve it with Quick Edit';
   if(profile?.generated)return profile.simplified?'Boss simplified for playability (still sprite) — improve it with Quick Edit':null;
   if (active) return 'Local boss artwork';
   return profile?.requested?.origin === 'explicit' && profile.requested.label

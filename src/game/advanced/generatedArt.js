@@ -5,6 +5,7 @@ import {loadImage} from '../assetPipeline/postprocess.js';
 import {requestVisualComponent} from './visualRetry.js';
 import {artworkCacheSession} from './cacheSession.js';
 import {ARENA_THREE_QUARTER,isThreeQuarter} from './arenaPerspective.js';
+import {eliteBoss} from './bossRecoveryContract.js';
 
 export const openArtKey=(mode,prompt,family,bossEnabled,referenceIdentity,arenaPerspective)=>JSON.stringify(['generative-art',ART_REVISION,mode,referenceIdentity?'private-reference':prompt.trim().normalize('NFC'),...(paintedFamily(family)?[family]:[]),...(bossEnabled===false?['boss-off']:[]),...(referenceIdentity?['references',referenceIdentity]:[]),...(mode==='shooter' && arenaPerspective===ARENA_THREE_QUARTER?[ARENA_THREE_QUARTER]:[])]);
 const check=token=>{if(token?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};
@@ -94,6 +95,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       const image=await loadImage(url);
       if(image.naturalWidth!==meta.width || image.naturalHeight!==meta.height)throw Error('Invalid image dimensions.');
       slots[job.slot]={...meta,source};images[job.slot]=image;calls.push(...usage);
+      if(eliteBoss(meta))onProgress?.('[ART] Using an elite enemy as the boss; you can improve it later.',95);
     }
     check(cancelToken);
     if(!Object.keys(ids).every(k=>slots[k] && images[k]))throw Error('Incomplete artwork.');
@@ -109,7 +111,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     return {config:{...config,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickExit:undefined,quickBoss:undefined,advancedLibraryRevision:2,artFamily:family,sourcePrompt:brief.prompt,dynamicAssetUrls:true,
       themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},
       preloadedImages:images,assetMeta:{...(existing?.meta || {}),advancedWorld:{revision:2,brief:finalBrief,sources},generatorRevision:ART_REVISION,
-        ...(slots.boss?.origin==='generated'?{bossDesign:{name:slots.boss.encounter?.name || slots.boss.subject}}:{}),
+        ...((slots.boss?.origin==='generated' || eliteBoss(slots.boss))?{bossDesign:{name:slots.boss.encounter?.name || slots.boss.subject}}:{}),
         view:brief.view==='top'?'topdown':'side',artFamily:family,tags:[finalBrief.environment],visualProfile:'advanced',slots,
         artEdits:edits.map(job=>job.slot),assetPlan:{route:'hybrid-generation',required,resolved:required.length,generatedSlots,missing:[],imageCalls},
         cost:{calls,imageCalls,visionCalls:calls.filter(c=>c.operation==='review').length,

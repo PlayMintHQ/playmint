@@ -11,3 +11,18 @@ export function simplifiedBoss(meta){
     !meta.frames.clips && ['strike','charge','projectile'].includes(meta.encounter?.action) &&
     typeof meta.encounter.name==='string' && !!meta.encounter.name.trim();
 }
+
+export const ELITE_BOSS='elite-enemy-v1';
+// Explicit named/required encounters and private reference jobs are not substituted.
+export function allowsEliteBoss(prompt){
+  return typeof prompt==='string' && !/\b(?:boss(?:es)?|final|finale|guardian|gardien|champion|defeat|vaincre|affronter|fight|combat(?:tre)?)\b/i.test(prompt);
+}
+export function eliteBoss(meta){
+  return meta?.role==='boss' && meta.origin==='derived' && meta.bossPresentation===ELITE_BOSS &&
+    meta.sourceReceipt?.role==='enemy' && meta.sourceReceipt?.origin==='generated' &&
+    meta.hash===meta.sourceReceipt.hash && meta.width===meta.sourceReceipt.width && meta.height===meta.sourceReceipt.height &&
+    meta.mode===meta.sourceReceipt.mode && (meta.artFamily || 'pixel')===(meta.sourceReceipt.artFamily || 'pixel') &&
+    meta.arenaPerspective===meta.sourceReceipt.arenaPerspective && meta.view===meta.sourceReceipt.view &&
+    !!meta.frames && JSON.stringify(meta.frames)===JSON.stringify(meta.sourceReceipt.frames) &&
+    meta.encounter?.name==='Elite enemy' && meta.encounter?.action==='projectile';
+}

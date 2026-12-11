@@ -12,7 +12,7 @@ import {providerRoutes} from './artProviders.js';
 import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
 import {compatibleGeminiCandidates} from './geminiReuse.js';
 import {SAFE_BOSS_SHEET,staticBossSpec,STATIC_BOSS_REVIEW,staticBossEncounter,assertStaticBossMargin} from './bossRecovery.js';
-import {STATIC_BOSS,bossUpgradeRequest} from '../src/game/advanced/bossRecoveryContract.js';
+import {STATIC_BOSS,ELITE_BOSS,bossUpgradeRequest,allowsEliteBoss,eliteBoss} from '../src/game/advanced/bossRecoveryContract.js';
 import {BG_CLAUSE} from '../src/game/assetPipeline/slotSpecs.js';
 import {imagesForReferenceJob} from './promptReferences.js';
 import {directorPrompt,DIRECTOR_SCHEMA,normalize,gameplayCapabilities,localRequests} from '../src/game/gameDirector.js';
@@ -139,6 +139,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       // A confirmed refusal or fully recorded response has known completed usage,
       // even when the subsequent plan/quality validation rejects its content.
       // An interrupted or otherwise ambiguous provider response keeps its reservation.
+      if(error.completedProviderResponse && steps.length===1 && calls.length===0)record(0,error.completedProviderResponse);
       if(error.unbilledRefusal || calls.length===steps.length)await settlement();
       if(error.status===422 && calls.length===steps.length)error.artCalls=calls;
       throw error;
@@ -274,11 +275,13 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       }
       if(geminiOnly)checked(!plan.reuse?.length && plan.assets.every(a=>Object.hasOwn(context.slots,a.slot) && a.mode===context.mode && a.artFamily===context.artFamily && a.arenaPerspective===context.arenaPerspective),'Unverified cached art plan.');
       if(context.bossUpgradeFrom)checked(plan.assets.length===1 && plan.assets[0].slot==='boss' && plan.assets[0].bossUpgradeFrom===context.bossUpgradeFrom,'Unverified boss-only edit.');
+      const enemyJob=plan.assets.find(a=>a.slot==='enemy');
+      const eliteSource=geminiOnly && !reference && !context.bossUpgradeFrom && context.missing.every(m=>m.role==='art-direction') && allowsEliteBoss(context.prompt) && enemyJob && !enemyJob.referenceIdentity && !enemyJob.reuseFromScopedCache?hashObject(normalizedSpec(enemyJob)):null;
       return {world:plan.world,style:plan.style,reuse:plan.reuse,calls,assets:plan.assets.map(job=>({slot:job.slot,
-        ticket:sign({run,guest,job,...(job.reuseFromScopedCache?{cacheScope}:{}),...(readOnly?{readOnly:true}:{}),...(geminiOnly?{policy:GEMINI_ART_POLICY}:{}),exp:now()+60*60*1000})}))};
+        ticket:sign({run,guest,job,...(job.slot==='boss' && eliteSource?{eliteSource}:{}),...(job.reuseFromScopedCache?{cacheScope}:{}),...(readOnly?{readOnly:true}:{}),...(geminiOnly?{policy:GEMINI_ART_POLICY}:{}),exp:now()+60*60*1000})}))};
     }
     if(input.action!=='render')throw fail('Unknown artwork operation.');
-    const {job,readOnly,cacheScope:ticketScope}=verify(input.ticket,run,guest),spec=slotContract(job.slot,job.mode,job.artFamily,job.arenaPerspective);
+    const {job,readOnly,cacheScope:ticketScope,eliteSource}=verify(input.ticket,run,guest),spec=slotContract(job.slot,job.mode,job.artFamily,job.arenaPerspective);
     if(job.reuseFromScopedCache && (!cacheScope || ticketScope!==cacheScope))throw fail('This cached component belongs to another creator.',403);
     const key=hashObject(normalizedSpec(job));
     async function cachedResult(){
@@ -290,14 +293,48 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       return {asset:publicAsset(asset),source:'generated-cache',calls:[]};
     }
     const hit=await cachedResult();if(hit)return hit;
+    // Generic encounters may explicitly reuse the game's own approved enemy,
+    // never a rejected boss, unrelated catalogue image or private reference.
+    const eliteKey=eliteSource && hashObject(['elite-enemy-v1',key,eliteSource]);
+    async function eliteResult(make=false,receipts=[]){
+      if(!eliteKey || job.slot!=='boss' || job.referenceIdentity || job.bossUpgradeFrom)return null;
+      const enemy=await storage.get(eliteSource);
+      if(!verified(enemy,'enemy',job.mode,job.artFamily) || enemy.id!=='generated-'+eliteSource || enemy.privateReferenceOwner || enemy.arenaPerspective!==job.arenaPerspective || !enemy.frames)return null;
+      let asset=await storage.get(eliteKey);
+      if(!asset && make){
+        const {data,cacheScope:sourceScope,privateReferenceOwner,...sourceReceipt}=enemy;
+        void sourceScope;void privateReferenceOwner;
+        // The pixels and original review are for an enemy. This is a derived
+        // encounter with engine-driven combat, NOT a new AI-reviewed boss sheet.
+        asset={...sourceReceipt,data,id:'generated-'+eliteKey,origin:'derived',role:'boss',
+          subject:'Elite version of '+enemy.subject,world:job.world,style:job.style,
+          bossPresentation:ELITE_BOSS,sourceReceipt,encounter:{name:'Elite enemy',action:'projectile'}};
+        await storage.put(eliteKey,asset);
+      }
+      if(!eliteBoss(asset) || asset.id!=='generated-'+eliteKey || asset.hash!==enemy.hash || asset.hash!==digest(Buffer.from(asset.data,'base64')) || !verified(asset,'boss',job.mode,job.artFamily))return null;
+      return {asset:publicAsset(asset),source:make?'derived-enemy':'generated-cache',calls:receipts};
+    }
+    const eliteHit=await eliteResult();if(eliteHit)return eliteHit;
     if(readOnly || job.reuseFromScopedCache)throw cacheMiss();
     const worker=randomUUID();
     if(!await storage.claim(key,worker))return {pending:true};
     try{
       const completed=await cachedResult();if(completed)return completed;
+      const recovered=await eliteResult();if(recovered)return recovered;
+      // A known previously rejected generic boss should not consume yet more
+      // credits before a playable fallback has been offered.
+      if(eliteKey){
+        const prior=await storage.get(hashObject(['pending-image',key,settings.gemini.reuseTerms]));
+        if(prior?.rejected){const fallback=await eliteResult(true);if(fallback)return fallback;}
+      }
       let denied;
       for(const route of providerRoutes(callSettings,job,spec)){
-        try{return await render(route);}catch(error){if(!error.capacity)throw error;denied=error;}
+        try{return await render(route);}catch(error){
+          if(eliteKey && (error.providerNoImage || error.code==='art_boss_recovery' || error.code==='art_boss_static_rejected')){
+            const fallback=await eliteResult(true,error.artCalls || []);if(fallback)return fallback;
+          }
+          if(!error.capacity)throw error;denied=error;
+        }
       }
       throw denied;
     }finally{await storage.release(key,worker).catch(()=>{});}
@@ -387,7 +424,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           simplifiedEncounter=staticBossEncounter(verdict);
           if(!simplifiedEncounter){
             await storage.put(fallbackKey,{rejected:true,feedback:String(verdict?.feedback || '').slice(0,320)});
-            throw fail('Even the simplified boss did not pass visual review. Approved artwork is kept.',422);
+            throw Object.assign(fail('Even the simplified boss did not pass visual review. Approved artwork is kept.',422),{code:'art_boss_static_rejected',artCalls:calls});
           }
           const {width,height}=optimized;
           optimized={...optimized,frames:{cols:1,rows:1,frameWidth:width,frameHeight:height}};
@@ -432,9 +469,12 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           let imageRun;
           try{imageRun=await reserved(run,guest,imageKey,[steps[0]],record=>produce(record,prompt));}
           catch(error){
-            if(!recoverableBoss || error.status!==422 || !error.artCalls?.length)throw error;
+            if(error.status!==422 || !error.artCalls?.length || (error.completedProviderResponse && !error.providerNoImage))throw error;
+            if(!recoverableBoss && !error.providerNoImage)throw error;
             await storage.put(draftKey,{rejected:true,generationAttempt,failedChecks:['usable'],feedback:String(error.message).slice(0,320)});
-            throw bossRecoveryError(error.artCalls);
+            if(recoverableBoss)throw bossRecoveryError(error.artCalls);
+            if(geminiOnly && !job.referenceIdentity)throw Object.assign(fail('Gemini returned no image for '+job.slot+'. Approved artwork is kept.',422),{code:'art_visual_retryable',artCalls:error.artCalls});
+            throw error;
           }
           draft={image:imageRun.value,calls:imageRun.calls,generationAttempt};
           await storage.put(draftKey,draft);

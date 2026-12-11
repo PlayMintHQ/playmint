@@ -121,7 +121,14 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
       const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
         await gemini(drawingModel,contents(prompt,undefined,references)[0].parts,{...(meteredLite?{thinkingConfig:{thinkingBudget:0}}:{}),responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
       const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
-      if(!data)throw noOutput();
+      if(!data){
+        const reason=String(response.candidates?.[0]?.finishReason || '');
+        const blocked=!!response.promptFeedback?.blockReason || /SAFETY|PROHIBITED|BLOCKLIST|RECITATION|SPII|IMAGE_SAFETY|IMAGE_PROHIBITED/i.test(reason);
+        const error=noOutput();
+        // This is a completed provider response, not an ambiguous network error.
+        if(provider==='gemini')Object.assign(error,{completedProviderResponse:{cost,model:drawingModel},providerNoImage:!blocked});
+        throw error;
+      }
       return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:drawingModel};
     },
     async animate(first,subject){

@@ -26,7 +26,7 @@ export default class ArenaBoss {
       const { x, y } = location;
       const rooftop = usesRooftopArt(scene.gameConfig) && profile.requested?.origin === 'inferred';
       const key = animated || (rooftop ? 'dyn_boss' : profile.asset.key);
-      const boss = mode.enemies.create(x,y,key,animated ? 0 : rooftop ? 4 : undefined);
+      const boss = mode.enemies.create(x,y,key,animated || profile?.simplified ? 0 : rooftop ? 4 : undefined);
       if(profile.generated)boss.setScale(116/boss.width);
       else if (rooftop || animated==='district-city') boss.setScale(138/boss.width);
       const diameter = profile.collision.width / boss.scaleX;

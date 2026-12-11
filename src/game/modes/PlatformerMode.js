@@ -384,7 +384,7 @@ export default class PlatformerMode extends BaseMode {
     const enemyKey=scene.gameConfig.dynamicAssetUrls && scene.textures.exists('dyn_enemy')
       ? 'dyn_enemy' : scene.activeTheme?.enemyTexture || 'dude';
     const key=animated || (contextual ? profile.asset.key : enemyKey);
-    const fighter=this.enemies.create(this.winZone.x,scene.floor.body.top-100,key,animated?0:undefined);
+    const fighter=this.enemies.create(this.winZone.x,scene.floor.body.top-100,key,animated || profile?.simplified?0:undefined);
     if (contextual) {
       if(profile.generated)fighter.setScale(116/fighter.height);
       fighter.body.setSize(profile.collision.width,profile.collision.height,true);

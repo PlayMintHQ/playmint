@@ -1,5 +1,5 @@
 import {ART_REVISION} from './artContract.js';
-import {simplifiedBoss} from './bossRecoveryContract.js';
+import {simplifiedBoss,eliteBoss} from './bossRecoveryContract.js';
 
 export const GEMINI_ART_POLICY='gemini-exact-v1';
 export const geminiRoles={
@@ -24,6 +24,7 @@ export const pixelDirection='Detailed hand-pixelled environments with crisp pixe
 export const surpriseBrief=mode=>'Invent an original setting, cast and atmosphere for a '+({platformer:'side-view Action Quest',runner:'side-view Runner',shooter:'top-down Shooter Arena'}[mode])+'. Choose the art direction within the selected style.';
 
 export function approvedGeminiArt(meta,role,mode,family='pixel'){
+  if(role==='boss' && eliteBoss(meta))return /^generated-[a-f0-9]{64}$/.test(meta.id) && meta.revision===ART_REVISION && meta.mode===mode && (meta.artFamily || 'pixel')===family && approvedGeminiArt(meta.sourceReceipt,'enemy',mode,family);
   return (!meta?.bossPresentation || simplifiedBoss(meta)) && meta?.origin==='generated' && /^generated-[a-f0-9]{64}$/.test(meta.id) && /^[a-f0-9]{64}$/.test(meta.hash) &&
     meta.revision===ART_REVISION && meta.role===role && meta.mode===mode && (meta.artFamily || 'pixel')===family &&
     meta.view===(mode==='shooter'?'top':'side') &&

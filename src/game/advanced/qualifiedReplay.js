@@ -45,7 +45,7 @@ export async function replayRequest(brief,family,restoreSaved=false){
     if(!activeRoles.includes(body.ticket))throw Error('Unverified playtest asset.');
     const asset=saved.assets[body.ticket];
     if(!asset || !/^[a-f0-9]{64}$/.test(asset.hash) || asset.mode!==selection.mode ||
-      !asset.qa?.view || !asset.qa?.subject || !asset.qa?.style || !asset.qa?.usable || !asset.qa?.motion)throw Error('Unverified playtest asset.');
+      !approvedGeminiArt(asset,body.ticket,selection.mode,family))throw Error('Unverified playtest asset.');
     const file=await fetch('/qualified-world/'+asset.hash+'.png');
     if(!file.ok)throw Error('The saved artwork is unavailable.');
     const blob=await file.blob();

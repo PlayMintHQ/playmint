@@ -16,7 +16,7 @@ export async function compatibleGeminiCandidates(storage,context,scope,verified)
     const ids=[...new Set(rows.map(r=>r?.id).filter(id=>/^generated-[a-f0-9]{64}$/.test(id)))].slice(0,12);
     const assets=await Promise.all(ids.map(id=>storage.get(id.slice(10)).catch(()=>null)));
     return assets.flatMap((asset,i)=>{
-      if(!asset || asset.cacheScope!==scope || asset.privateReferenceOwner ||
+      if(!asset || asset.origin!=='generated' || asset.cacheScope!==scope || asset.privateReferenceOwner ||
         context.slots[asset.role]!==null || asset.id!==ids[i] ||
         asset.arenaPerspective!==context.arenaPerspective ||
         !verified(asset,asset.role,context.mode,context.artFamily))return [];
