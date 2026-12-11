@@ -32,6 +32,7 @@ export const stripForShare = (liveParams, { forRow = false } = {}) => {
   const {
     preloadedImages: _pi,
     assetMeta,
+    betaCover: _cover,
     autoSaveExempt: _exempt,
     saveRunId: _run,
     savedGameId: _saved,
@@ -56,6 +57,7 @@ export const stripForShare = (liveParams, { forRow = false } = {}) => {
     const lite = {};
     for (const [slot, m] of Object.entries(slots)) {
       const entry = {};
+      if (liveParams.artPolicy==='gemini-exact-v1' && m?.hash) entry.hash = m.hash;
       if (m?.frames) entry.frames = m.frames;
       if (m?.facingVerified != null) entry.facingVerified = m.facingVerified;
       if (m?.dropped) entry.dropped = true;

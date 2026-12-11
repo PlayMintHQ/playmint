@@ -1,3 +1,4 @@
+import {healthPreset} from '../progression.js';
 import {paintedFamily} from './artFamilyStyles.js';
 import {exitDesignFor,exitDesigns} from './exitDesigns.js';
 import {availableWorlds} from './creatorIntent.js';
@@ -283,12 +284,26 @@ export function planOpenEdit(config,instruction,local){
   return {artEdit:art.join(' and '),world:config.sourcePrompt+'\nEdit: '+instruction,changes,restart:true};
 }
 
+function easierSettings(config) {
+  const difficulty=Math.max(1,Math.min(3,(config.difficulty || 5)-2));
+  if (config.gameType==='runner') return {difficulty,obstacleDelay:Math.min(3000,Math.round((config.obstacleDelay || 1200)*1.25))};
+  return {difficulty,playerHearts:Math.max(config.playerHearts || 0,healthPreset(difficulty).hearts)};
+}
+
 // Gameplay settings stay local. The staging visual editor has no catalog lookup.
 export function geminiQuickEdit(config,instruction){
-  const parts=/^(?:rename|renomme)\b/i.test(instruction.trim())?[instruction]:instruction.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
+  const text=normal(instruction);
+  if (/\b(?:camera|zoom|agrandi[rs]?|rapetiss\w*|resize|enlarge)\b/.test(text) ||
+      /\b(?:player|hero|character|personnage|joueur|heros)\b.{0,30}\b(?:bigger|smaller|taller|larger|grand|petit)\b/.test(text))
+    return {error:'Quick Edit cannot change character size or camera framing. Your game is kept.'};
+  const keepArt=/\s*(?:,?\s*(?:mais|et|but|and)\s+|,\s*)(?:conserve|garde|keep) (?:les personnages et le decor|le decor et les personnages|the characters and (?:the )?(?:background|scenery))$/;
+  const settingsOnly=keepArt.test(text);
+  const edit=settingsOnly?text.replace(keepArt,''):instruction;
+  const parts=/^(?:rename|renomme)\b/i.test(edit.trim())?[edit]:edit.split(/\s*(?:[,;\n]+|\b(?:and then|and|et puis|puis|et|also)\b)\s*/i).filter(Boolean);
   const changes={},art=[];
   for(const part of parts){
-    const step=parsePart({...config,...changes},part,true);
+    const simpler=/^(?:rends? (?:le|ce) jeu plus facile|make (?:it|the game) easier)$/i.test(normal(part));
+    const step=simpler ? {changes:easierSettings(config)} : parsePart({...config,...changes},part,true);
     if(step.error && !step.unrecognized)return step;
     if(!step.changes || step.changes.quickBoss){art.push(part);continue;}
     for(const [key,value] of Object.entries(step.changes)){
@@ -296,6 +311,7 @@ export function geminiQuickEdit(config,instruction){
       changes[key]=value;
     }
   }
+  if(art.length && settingsOnly)return {error:'This edit cannot keep the artwork and apply every change. Your game is kept.'};
   if(art.length)return {changes,artEdit:art.join(' and '),world:(config.sourcePrompt || '')+'\nEdit: '+instruction,restart:true};
   return {changes,restart:Object.keys(changes).some(k=>restartFields.has(k))};
 }

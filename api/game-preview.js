@@ -1,4 +1,4 @@
-import { blockArtPreview } from '../server/artPreview.js';
+import { betaAccounts, blockArtPreview } from '../server/artPreview.js';
 // Social Crawler & Meta Tag Preview Endpoint for Public Games (October 2026 Milestone §2C).
 // Serves server-populated Open Graph & Twitter meta tags for /g/:id so shared links on
 // Discord, Twitter, WhatsApp, iMessage, and Facebook render rich rich preview cards.
@@ -42,7 +42,8 @@ const publicBaseUrl = () => {
 };
 
 export default async function handler(req, res) {
-  if (blockArtPreview(req,res)) return;
+  const accounts = betaAccounts(process.env);
+  if (!accounts && blockArtPreview(req,res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).send('Method not allowed');
     return;
@@ -87,8 +88,8 @@ export default async function handler(req, res) {
     return;
   }
 
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const supabaseUrl = accounts?.url || (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+  const supabaseKey = accounts?.key || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
   let game = null;
   if (supabaseUrl && supabaseKey) {
@@ -97,7 +98,7 @@ export default async function handler(req, res) {
       const r = await fetch(url, {
         headers: {
           apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`
+          ...(!accounts ? {Authorization: `Bearer ${supabaseKey}`} : {})
         }
       });
       if (r.ok) {
@@ -110,7 +111,7 @@ export default async function handler(req, res) {
               const profRes = await fetch(profUrl, {
                 headers: {
                   apikey: supabaseKey,
-                  Authorization: `Bearer ${supabaseKey}`
+                  ...(!accounts ? {Authorization: `Bearer ${supabaseKey}`} : {})
                 }
               });
               if (profRes.ok) {

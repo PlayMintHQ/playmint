@@ -10,7 +10,7 @@ export function hybridCacheKey(brief){
   if(brief.scenery?.length || brief.exit)key.push({scenery:brief.scenery || [],exit:brief.exit || null});
   return JSON.stringify(key);
 }
-export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit,quickStart=false}){
+export async function generateHybridCreator(config,input,{onProgress,cancelToken,restoreExact,save,cacheOnly=false,artEdit,quickStart=false,restoreSaved=false}){
   const mode=config.gameType,family=config.artFamily || 'pixel';
   const prompt=input?.trim() || surpriseBrief(mode);
   const bossOff=mode!=='runner' && (config.bossEnabled===false || config.progression?.bossEnabled===false);
@@ -26,8 +26,8 @@ export async function generateHybridCreator(config,input,{onProgress,cancelToken
   if(cached)return cached;
   if(!brokerEnabled)throw missingError(brief,'The artwork service is unavailable in this preview.');
   const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages};
-  const request=artEdit?undefined:await replayRequest(brief,family);
-  const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request,cacheOnly:cacheOnly || quickStart});
+  const request=artEdit?undefined:await replayRequest(brief,family,restoreSaved);
+  const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request,cacheOnly:cacheOnly || quickStart || restoreSaved});
   check();
   assertOpenCreationResult(game.config,{gameType:mode,family,prompt});
   await save(key,game);

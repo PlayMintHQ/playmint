@@ -1,3 +1,4 @@
+import {countBetaAction} from '../game/metrics.js';
 // Native mobile sharing where supported with a copy-link fallback (October 2026 Milestone §2C).
 
 /**
@@ -40,6 +41,7 @@ export async function shareLink({ title = 'PlayMint game', text = 'Play this gam
         text,
         url
       });
+      countBetaAction('shared');
       return { ok: true, method: 'share' };
     } catch (err) {
       // If user aborted/cancelled the native share sheet, don't fail, treat as neutral
@@ -50,7 +52,9 @@ export async function shareLink({ title = 'PlayMint game', text = 'Play this gam
     }
   }
 
-  return copyToClipboard(url);
+  const result=await copyToClipboard(url);
+  if(result.ok) countBetaAction('shared');
+  return result;
 }
 
 /**
@@ -61,7 +65,9 @@ export async function shareLink({ title = 'PlayMint game', text = 'Play this gam
  */
 export async function copyLink(url) {
   if (!url) return { ok: false, method: 'clipboard', error: 'No URL provided' };
-  return copyToClipboard(url);
+  const result=await copyToClipboard(url);
+  if(result.ok) countBetaAction('shared');
+  return result;
 }
 
 // Social-preview URL for a saved game (2026-11-05). WhatsApp, Discord and

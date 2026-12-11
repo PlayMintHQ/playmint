@@ -181,13 +181,11 @@ function GameCard({ game, onRename, onDelete, onVisibility, isCommunity = false 
   };
   const publishAndShare = async () => {
     const action = sharePrompt;
-    const published = setGameVisibility(game.id, true, { artId: game.art_id || null });
-    const shared = deliver(action, urlFor('public'));
-    const res = await published;
+    const res = await setGameVisibility(game.id, true, { artId: game.art_id || null });
     if (!res.ok) { setShareError(res.error || 'Could not make the game public.'); return; }
     if (onVisibility) onVisibility(game.id, 'public');
     setSharePrompt(null);
-    await shared;
+    await deliver(action, urlFor(res.visibility));
   };
   const handleShare = () => startShare('share');
   const handleCopy = () => startShare('copy');

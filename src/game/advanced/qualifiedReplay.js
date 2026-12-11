@@ -12,13 +12,19 @@ export function qualifiedSelection(){
 }
 
 // Only an explicit link to the protected build can replay its reviewed snapshot.
-export async function replayRequest(brief,family){
-  const selection=qualifiedSelection();
+export async function replayRequest(brief,family,restoreSaved=false){
+  const selection=restoreSaved?{...brief,artFamily:family}:qualifiedSelection();
   if(!selection || selection.prompt!==brief.prompt || selection.mode!==brief.mode || selection.artFamily!==family || selection.bossEnabled!==brief.bossEnabled)return;
   const response=await fetch('/qualified-world/world.json');
-  if(!response.ok || !response.headers.get('content-type')?.includes('json'))throw Error('This saved playtest is unavailable.');
+  if(!response.ok || !response.headers.get('content-type')?.includes('json')){
+    if(restoreSaved)return;
+    throw Error('This saved playtest is unavailable.');
+  }
   const saved=await response.json();
-  if(saved.prompt!==selection.prompt || saved.mode!==selection.mode || saved.artFamily!==family || saved.bossEnabled!==selection.bossEnabled)throw Error('This link does not match the saved playtest.');
+  if(saved.prompt!==selection.prompt || saved.mode!==selection.mode || saved.artFamily!==family || saved.bossEnabled!==selection.bossEnabled){
+    if(restoreSaved)return;
+    throw Error('This link does not match the saved playtest.');
+  }
   return async body=>{
     if(body.action==='plan')return {world:saved.world,style:saved.style,reuse:saved.reuse,calls:[],
       assets:Object.keys(saved.assets).map(slot=>({slot,ticket:slot}))};

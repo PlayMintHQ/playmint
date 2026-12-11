@@ -220,7 +220,7 @@ function AuthDialogBody({ dialog }) {
       // Full-page redirect (no popup — popups are unreliable on iOS Safari).
       // Ask App to flush the freshest config into the hash, then remember where
       // we are so authBoot brings the user back to this exact game.
-      window.dispatchEvent(new CustomEvent('pm-flush-share-hash'));
+      window.dispatchEvent(new CustomEvent('pm-flush-share-hash',{detail:{save:dialog.reason==='save'}}));
       rememberReturnPath();
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: 'google',

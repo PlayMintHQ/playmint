@@ -99,7 +99,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
   }catch(error){
     check(cancelToken);
     if(error.code==='art_cache_miss')throw Object.assign(Error('No completed Gemini game is cached for this description, mode and style. No AI call was made. Generate can create missing artwork when budget is available.'),{artMissing:true,code:error.code});
-    if(error.code==='art_reservation_denied')throw Object.assign(Error(artworkStep+error.message+' Your prompt is kept.'),{artMissing:true,code:error.code});
+    if(error.code==='art_reservation_denied')throw Object.assign(Error(artworkStep+error.message+' Your prompt is kept. You can reopen a completed game without AI spending.'),{artMissing:true,code:error.code});
     throw missingError(brief,error.message);
   }
 }

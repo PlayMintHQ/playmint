@@ -22,6 +22,7 @@ import { getSupabase, isAuthConfigured } from '../../auth/supabaseClient';
 import { stripForShare } from '../shareLink.js';
 import { ensureUploaded, ensureArtStored } from '../assetCache/index.js';
 import * as server from '../assetCache/serverBackend.js';
+import { captureGameFrame } from '../frameCapture.js';
 import { composeThumbnail } from './thumbnail.js';
 
 // games.mode CHECK (games.sql:40) allows exactly these. gameType values that
@@ -89,6 +90,21 @@ const client = async () => {
   return getSupabase();
 };
 
+// Keep a small actual play frame with a beta row, within the existing config limit.
+const betaCover = value => typeof value==='string' && value.length<=12000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null;
+async function frameCover(blob) {
+  if (!blob) return null;
+  let image;
+  try {
+    image=await createImageBitmap(blob);
+    const canvas=document.createElement('canvas');
+    canvas.width=160; canvas.height=90;
+    canvas.getContext('2d').drawImage(image,0,0,160,90);
+    return betaCover(canvas.toDataURL('image/jpeg',0.66));
+  } catch { return null; }
+  finally { image?.close(); }
+}
+
 const COLUMNS = 'id,owner_id,title,mode,prompt,config,art_id,thumbnail_path,visibility,published_at,allow_remix,remix_parent_id,created_at,updated_at';
 
 /**
@@ -110,6 +126,12 @@ export const saveGame = async ({ liveParams, preloadedImages, frameBlob = null }
   const mode = normalizeMode(liveParams.gameType);
   const artId = liveParams.gameId || null;
   const config = stripForShare(liveParams, { forRow: true });
+  const betaWorld = liveParams.artPolicy==='gemini-exact-v1';
+  if (betaWorld) {
+    const frame = frameBlob || await captureGameFrame();
+    const cover = await frameCover(frame) || betaCover(liveParams.betaCover);
+    if (cover) config.betaCover=cover;
+  }
   const assetMeta = buildSaveMeta(liveParams.assetMeta);
   const values = {
     title: titleFor(liveParams),
@@ -132,7 +154,7 @@ export const saveGame = async ({ liveParams, preloadedImages, frameBlob = null }
     // The art upload is fire-and-forget inside the asset cache, so a user can
     // press Save (or auto-save fire) before the Blobs are up. A HEAD probe plus
     // an on-demand upload closes that race, so Play can never 404 the art.
-    if (artId) await ensureUploaded(artId);
+    if (artId && !betaWorld) await ensureUploaded(artId);
 
     // Card art. A real captured frame of the running game WINS over anything
     // composed: the client's verdict on the composed version (its own assets on a
@@ -151,6 +173,7 @@ export const saveGame = async ({ liveParams, preloadedImages, frameBlob = null }
     // id is known: art ids are shared between games, and a card stored under the
     // art id was overwritten by every other game using the same art set.
     const uploadCard = async (rowId) => {
+      if (betaWorld) return null;
       try {
         const blob = await compose();
         if (!blob) { warnOnce('no card art was produced from the game\'s own images'); return null; }
@@ -345,7 +368,7 @@ export const listMyGames = async () => {
       const url = g.thumbnail_path ? server.publicUrl(g.thumbnail_path) : Promise.resolve('');
       const [state, thumb] = await Promise.all([probe, url]);
       g.art_missing = state === 'missing';
-      if (g.thumbnail_path) g.thumbnail_url = thumb || null;
+      g.thumbnail_url = thumb || betaCover(g.config?.betaCover);
     }));
     return { ok: true, games, configured: true };
   } catch (err) {
@@ -398,7 +421,7 @@ export const listPublicGames = async ({ limit = 60 } = {}) => {
       const url = g.thumbnail_path ? server.publicUrl(g.thumbnail_path) : Promise.resolve('');
       const [state, thumb] = await Promise.all([probe, url]);
       artState.set(g.id, state);
-      if (g.thumbnail_path) g.thumbnail_url = thumb || null;
+      g.thumbnail_url = thumb || betaCover(g.config?.betaCover);
     }));
     const listed = games.filter((g) => artState.get(g.id) !== 'missing');
     if (listed.length < games.length) {
@@ -546,7 +569,7 @@ export const getPublicGame = async (id) => {
       ok: true,
       game: {
         ...data,
-        thumbnail_url: thumbnailUrl,
+        thumbnail_url: thumbnailUrl || betaCover(data.config?.betaCover),
         creator_name: creatorName,
         parent_game: parentGame,
       }

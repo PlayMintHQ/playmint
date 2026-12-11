@@ -27,6 +27,20 @@
  * persistRun by design and cannot serve this purpose).
  */
 
+// Closed beta counters stay in this browser. No prompt, user or game id is stored.
+let lastStartedRun;
+export function countBetaAction(action, runId) {
+  try {
+    if (!import.meta.env?.PLAYMINT_UNIFIED_CREATOR) return;
+    if (action==='started' && (!runId || runId===lastStartedRun)) return;
+    if (action==='started') lastStartedRun=runId;
+    const key='PM_BETA_ACTIONS';
+    const counts=JSON.parse(localStorage.getItem(key) || '{}');
+    counts[action]=(Number(counts[action]) || 0)+1;
+    localStorage.setItem(key,JSON.stringify(counts));
+  } catch { /* browser storage is optional */ }
+}
+
 const LOG_KEY = 'PM_TIMING_LOG';
 const MAX_RECORDS = 100;
 // A run ends this long after the last Phaser boot. Longer than the gap between

@@ -1,3 +1,4 @@
+import {countBetaAction} from '../game/metrics.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { getPublicGame, setGameVisibility } from '../game/savedGames';
 import ConfirmDialog from './ConfirmDialog';
@@ -34,6 +35,7 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
   const [sharePrompt, setSharePrompt] = useState(null);
   const [shareError, setShareError] = useState('');
   const autoplayed = useRef(false);
+  const countedOpen = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +53,7 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
       setLoading(false);
       if (res.ok && res.game) {
         setGame(res.game);
+        if (countedOpen.current!==gameId) { countedOpen.current=gameId; countBetaAction('opened'); }
         if (autoplay && !autoplayed.current) {
           autoplayed.current = true;
           onPlay(res.game);
@@ -94,13 +97,11 @@ export function PublicGamePage({ gameId, onPlay, onRemix, autoplay = false }) {
   };
   const publishAndShare = async () => {
     const action = sharePrompt;
-    const published = setGameVisibility(game.id, true, { artId: game.art_id || null });
-    const shared = deliver(action, urlFor('public'));
-    const res = await published;
+    const res = await setGameVisibility(game.id, true, { artId: game.art_id || null });
     if (!res.ok) { setShareError(res.error || 'Could not make the game public.'); return; }
     setGame((g) => (g ? { ...g, visibility: 'public' } : g));
     setSharePrompt(null);
-    await shared;
+    await deliver(action, urlFor(res.visibility));
   };
   const handleShare = () => startShare('share');
   const handleCopy = () => startShare('copy');

@@ -128,6 +128,19 @@ const exitFullscreenNow = () => {
 const fullscreenElement = () =>
   document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
 
+// Opening a game from a link is always a read-only art operation.
+async function restoreGeminiWorld(config, cancelToken) {
+  const snapshot = config.assetMeta?.slots || config.assetMetaLite?.slots;
+  const hasBoss = snapshot?.player?.hash ? Boolean(snapshot.boss) : config.bossEnabled;
+  const replay = await generateOrRestoreAssets({config:{...config, bossEnabled:hasBoss, progression:{...config.progression,bossEnabled:hasBoss}},
+    userPrompt:config.sourcePrompt, restoreSaved:true, cancelToken});
+  for (const [slot, meta] of Object.entries(snapshot || {})) {
+    if (meta.hash && meta.hash !== replay.assetMeta.slots[slot]?.hash)
+      throw Error('The saved artwork does not match this game. Your saved game is kept.');
+  }
+  return replay;
+}
+
 const getInitialState = () => {
   if (typeof window !== 'undefined') {
     const hash = window.location.hash;
@@ -314,7 +327,7 @@ function App() {
     const libraryLink=offlineArtPreview && original.advancedLibraryRevision===2;
     const token={cancelled:false};
     const restore=libraryLink
-      ? generateOrRestoreAssets({config:{...original,visualProfile:'advanced'},userPrompt:original.sourcePrompt,cancelToken:token})
+      ? restoreGeminiWorld(original,token)
       : getGameById(id);
     restore.then((cached) => {
       if (stale) return;
@@ -327,7 +340,7 @@ function App() {
       setLiveParams(prev => ({
         ...prev, // the link's config wins (it may carry post-generation tweaks)
         dynamicAssetUrls: true,
-        gameId: libraryLink ? cached.config.gameId : id,
+        gameId: id,
         ...(cached.config?.artPolicy ? {artPolicy:cached.config.artPolicy,quickPlayer:undefined,quickEnemy:undefined,quickExit:undefined,quickBoss:undefined} : {}),
         preloadedImages: cached.preloadedImages,
         // The cache entry's own metadata is authoritative. The link's slim
@@ -382,10 +395,13 @@ function App() {
   // liveParams), so slider tweaks survive the round trip to Google and back.
   useEffect(() => {
     if (!hasStarted) return undefined;
-    const flush = () => {
+    const flush = (event) => {
       try {
         const live = window.__GAME_LIVE_CONFIG;
-        if (live) window.history.replaceState(null, '', '#config=' + encodeShareConfig(live));
+        if (live) {
+          window.history.replaceState(null, '', '#config=' + encodeShareConfig(live));
+          if (offlineArtPreview && event.detail?.save && live.gameId) sessionStorage.setItem('PM_BETA_RETURN_SAVE',live.gameId);
+        }
       } catch { /* non-fatal */ }
     };
     window.addEventListener('pm-flush-share-hash', flush);
@@ -783,6 +799,16 @@ function App() {
     setLiveParams(config);
     setHasStarted(true);
     setGameKey(k => k + 1);
+    if (offlineArtPreview && config.advancedLibraryRevision===2) {
+      restoreGeminiWorld(config).then(art=>{
+        setLiveParams(prev=>prev.saveRunId===runId?{...prev,dynamicAssetUrls:true,preloadedImages:art.preloadedImages,assetMeta:art.assetMeta}:prev);
+      }).catch(error=>{
+        if(liveParamsRef.current?.saveRunId!==runId)return;
+        setHasStarted(false);
+        setActiveError(error.message);
+      });
+      return;
+    }
     if (!artId) return;
 
     const snapshot = publicGame.asset_meta?.slots || null;
@@ -1029,6 +1055,16 @@ function App() {
   useEffect(() => {
     if (authStatus !== 'authed' || !hasStarted) return;
     const current = liveParamsRef.current;
+    if (offlineArtPreview) {
+      // Manual save after password login already has a callback. Only OAuth
+      // loses that callback across the redirect and needs to resume it here.
+      try {
+        if (!current?.preloadedImages || !current.gameId || sessionStorage.getItem('PM_BETA_RETURN_SAVE')!==current.gameId) return;
+        sessionStorage.removeItem('PM_BETA_RETURN_SAVE');
+      } catch { return; }
+      void runSave();
+      return;
+    }
     if (!current || current.autoSaveExempt) return;
     // Only games the user generated in this session (see withNewGame). The
     // default "PlayMint Core" preset behind the home screen, preset switches and
@@ -1105,7 +1141,7 @@ function App() {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [liveParams.gameId, liveParams.savedGameId, liveParams.autoSaveExempt, liveParams.saveRunId, liveParams.createdInSession, authStatus, hasStarted]);
+  }, [liveParams.gameId, liveParams.savedGameId, liveParams.autoSaveExempt, liveParams.saveRunId, liveParams.createdInSession, authStatus, hasStarted, !!liveParams.preloadedImages]);
 
   // ── Player-animation repair (added 2026-09-29) ────────────────────────────
   // A game whose sprite sheet failed every rescue rung boots with a STATIC
@@ -1321,7 +1357,7 @@ function App() {
       frameRef.current = { runId, gameId: liveParamsRef.current?.gameId || null, blob };
       // A row saved before this point has no frame of its own.
       const params = liveParamsRef.current;
-      if (params?.saveRunId === runId && params?.savedGameId && savedRunsRef.current.has(runId)) {
+      if (params?.artPolicy!=='gemini-exact-v1' && params?.saveRunId === runId && params?.savedGameId && savedRunsRef.current.has(runId)) {
         attachThumbnail(params.savedGameId, blob).then((path) => {
           if (!cancelled && path) window.dispatchEvent(new CustomEvent('pm-games-changed'));
         });
@@ -1372,7 +1408,7 @@ function App() {
         token.cancel=()=>{token.cancelled=true;controller.abort();};
         let indicator;
         const current=()=>!token.cancelled && editTokenRef.current===token && liveParamsRef.current.saveRunId===base.saveRunId;
-        let progress={title:'Updating your game',progress:12,logs:['Checking the local library'],interactive:true};
+        let progress={title:'Updating your game',progress:12,logs:['Checking the requested changes'],interactive:true};
         const report=(message,percent)=>{
           if (!current()) return;
           progress={...progress,progress:Math.max(progress.progress,percent || 0),logs:message?[...progress.logs.slice(-3),message]:progress.logs};
