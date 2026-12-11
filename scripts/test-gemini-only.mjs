@@ -119,6 +119,6 @@ for(const mode of ['platformer','shooter']){
 const encounter=slots.boss.encounter;
 assert.equal(encounter.action,'strike');
 assert.equal(encounter.name,'Tide Sentinel');
-assert.deepEqual(slots.boss.frames.clips.prepare,[5]);
-assert.deepEqual(slots.boss.frames.clips.attack,[6]);
-assert.deepEqual(slots.boss.frames.clips.recover,[7]);
+assert.deepEqual(slots.boss.frames.clips.prepare,[4,5]);
+assert.deepEqual(slots.boss.frames.clips.attack,[5,6,7]);
+assert.deepEqual(slots.boss.frames.clips.recover,[7,4]);

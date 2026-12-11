@@ -239,8 +239,10 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           }
         }
         const mapBoss=job.slot==='boss' && !!spec.frames && geminiOnly;
-        if(mapBoss && draft?.failedChecks?.length===1 && draft.failedChecks[0]==='motion' &&
-           !draft.mapped && draft.rejectedImage?.hash===digest(Buffer.from(draft.rejectedImage?.data || '', 'base64')) &&
+        const oldSinglePoses=draft?.mapped && !draft.performanceVersion && /single (states|frames|poses)/i.test(draft.feedback);
+        const needsMotion=draft?.failedChecks?.length && draft.failedChecks.every(k=>k==='motion' || (oldSinglePoses && k==='usable'));
+        if(mapBoss && needsMotion && (!draft.mapped || oldSinglePoses) &&
+           draft.rejectedImage?.hash===digest(Buffer.from(draft.rejectedImage?.data || '', 'base64')) &&
            draft.calls?.some(c=>c.operation==='image' && c.provider==='gemini')){
           draft={image:draft.rejectedImage,calls:draft.calls};
         }
@@ -259,7 +261,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           if(!draft.performance){
             const cue='Act as a game animator. Inspect this actual '+spec.frames.cols+' by '+spec.frames.rows+
               ' sheet; number cells from zero in row-major order. Design a short encounter for this boss: '+JSON.stringify(job)+
-              '. Choose the visually supported combat action, preserving any explicit requested attack. Choose original frames in playback order for idle, a cyclic advancing walk, preparation, impact/attack and recovery. Each phase must read clearly when the boss approaches and aims at the player. A charge needs a visible change of pose and a lunge; running alone is insufficient. Report usable:false if any essential phase is missing. Do not invent poses.';
+              '. Choose the visually supported combat action, preserving any explicit requested attack. Choreograph continuous clips using the original frame indices. Walking and the attack each need at least THREE distinct poses. Preparation and recovery each need at least TWO distinct poses. Only idle may be a single held pose. Transitions may start at the preceding phase’s end pose. Use poses anywhere on the sheet including cross-row transitions. Design a complete wind-up, release and recovery with a clear change in limb or weapon positions. Each phase must read clearly when the boss approaches and aims at the player. A charge needs a visible change of pose and a lunge; running alone is insufficient. Report usable:false if any essential phase is missing. Do not invent poses.';
             const cost=step(review,'review');
             if(providers.measuredCeiling)cost.ceiling=await providers.measuredCeiling('review',cue,optimized.data,schema);
             const mapped=await reserved(run,guest,hashObject(['boss-performance',key,optimized.hash]),[cost],
@@ -267,7 +269,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
             calls.push(...mapped.calls);
             try{performance=checkedPerformance(mapped.value,optimized.frames);}
             catch(error){
-              await storage.put(draftKey,{rejected:true,mapped:true,failedChecks:['motion'],feedback:error.message,rejectedImage:optimized,calls:draft.calls});
+              await storage.put(draftKey,{rejected:true,mapped:true,performanceVersion:2,failedChecks:['motion'],feedback:error.message,rejectedImage:optimized,calls:draft.calls});
               throw error;
             }
             draft={...draft,performance,calls:[...draft.calls,...mapped.calls]};
@@ -278,6 +280,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           criteria=['Independently review the actual frames PlayMint will display for this boss: '+JSON.stringify(job)+'.',
             'Required style: '+familyStyle+'. Attack type: '+performance.action+'.',
             'Rows top to bottom: idle, advancing walk cycle, telegraphed preparation, attack impact, recovery. Read each row left to right, ignoring empty trailing space.',
+            'The row lengths are '+JSON.stringify(Object.fromEntries(Object.entries(performance.clips).map(([k,v])=>[k,v.length])))+'. The still idle pose may be held. Movement, preparation, impact and recovery must be genuine sequences.',
             'Reject incorrect subject/style/projection, clipped or illegible actors, an unchanged walking silhouette, or an attack whose anticipation, impact and recovery cannot be told apart. Movement of the entire sprite alone is insufficient. Give a specific reason for any rejection.'].join(' ');
         }
         if(providers.measuredCeiling)steps[1].ceiling=await providers.measuredCeiling('review',criteria,proof,ART_REVIEW_SCHEMA);
@@ -288,7 +291,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
         provenance=[...draft.calls,...reviewed.calls];
         if(failedReviewChecks(verdict).length)
           await storage.put(draftKey,{rejected:true,failedChecks:failedReviewChecks(verdict),
-            calls:draft.calls,mapped:!!performance,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
+            calls:draft.calls,mapped:!!performance,performanceVersion:performance?2:undefined,repaired:draft.repaired===true,feedback:String(verdict?.feedback || '').slice(0,320),rejectedImage:optimized});
       }else{
         const result=await reserved(run,guest,key,steps,async record=>{
           optimized=await produce(record);

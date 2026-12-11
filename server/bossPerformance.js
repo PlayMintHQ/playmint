@@ -10,7 +10,7 @@ export function performanceSchema(frames) {
     name:{type:'string',description:'Concise in-world name, up to 48 characters.'},
     action:{type:'string',enum:['strike','charge','projectile']},
     usable:{type:'boolean',description:'False if these poses cannot convey movement and a readable attack.'},
-    ...Object.fromEntries(bossPhases.map(key=>[key,clip]))
+    ...Object.fromEntries(bossPhases.map(key=>[key,{...clip,minItems:key==='idle'?1:key==='attack'||key==='walk'?3:2}]))
   };
   return {type:'object',properties,required:Object.keys(properties),additionalProperties:false};
 }
@@ -27,7 +27,8 @@ export function checkedPerformance(value,frames){
       !sequence.every(i=>Number.isInteger(i) && i>=0 && i<count))throw invalid();
     clips[name]=sequence;
   }
-  if(new Set(clips.walk).size<2 || !clips.attack.some(i=>!clips.prepare.includes(i)) ||
+  if(new Set(clips.walk).size<3 || new Set(clips.prepare).size<2 || new Set(clips.attack).size<3 ||
+    new Set(clips.recover).size<2 || !clips.attack.some(i=>!clips.prepare.includes(i)) ||
     !clips.recover.some(i=>!clips.attack.includes(i)))throw invalid();
   return {name:value.name.trim(),action:value.action,clips};
 }
