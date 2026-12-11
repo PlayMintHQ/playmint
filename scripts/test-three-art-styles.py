@@ -49,9 +49,10 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
                 print(mode,family,text,page.locator('body').inner_text(),actions[begin:][:1],logs[-25:],errors,flush=True);raise
             result=page.evaluate("""()=>{const c=s.gameConfig,m=c.assetMeta;return {mode:c.gameType,family:c.artFamily,metadata:m.artFamily,
               prompt:c.sourcePrompt,player:s.player.texture.key,route:m.run.tier,ids:Object.fromEntries(Object.entries(m.slots).map(([k,v])=>[k,v.id])),
-              cost:m.cost.estUsd}}""")
+              ground:s.arenaGroundSource,cost:m.cost.estUsd}}""")
             assert (result['mode'],result['family'],result['metadata'],result['player'])==(mode,family,family,'dyn_player'),result
             assert not text or result['prompt']==text,result
+            if mode=='shooter':assert result['ground']=='plate',result
             return result,actions[begin:]
         for family in styles:
             for mode in modes:

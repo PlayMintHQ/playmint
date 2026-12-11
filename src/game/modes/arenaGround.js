@@ -49,12 +49,15 @@ function putCanvasTexture(scene, key, rgba, w, h) {
 export function buildArenaGround(scene, width, height) {
   const cfg = scene.gameConfig || {};
   const slots = cfg.assetMeta?.slots || {};
+  const plate=slots.background_far;
+  const reviewedGround=plate?.origin==='generated' && plate.role==='background_far' && plate.mode==='shooter' &&
+    plate.view==='top' && plate.qa?.view===true && plate.qa?.usable===true;
   const hasPlate = scene.textures.exists('dyn_bg_far');
   const hasFloorTile = scene.textures.exists('dyn_floor');
   const source = chooseGroundSource({
     dynamic: !!cfg.dynamicAssetUrls,
     hasPlate,
-    role: slots.background_far?.role,
+    role: reviewedGround?'ground':plate?.role,
     hasFloorTile,
     killSwitch: groundKillSwitch()
   });
@@ -65,13 +68,14 @@ export function buildArenaGround(scene, width, height) {
   let calmSigma = null;
 
   try {
-    const plate=slots.background_far;
     const libraryPlate = cfg.assetMeta?.advancedWorld && (plate?.origin==='playmint' && plate.perspective==='top'
       || ['space-arena','forest-arena','ice-arena','lava-arena','sahel-arena'].includes(plate?.id));
-    if(source==='plate' && slots.background_far?.sourcePack && slots.background_far?.id.endsWith('-arena_floor')){
+    const paintedTile=plate?.sourcePack==='arena' && ['cinematic','illustrated'].includes(plate.artFamily);
+    if(source==='plate' && plate?.sourcePack && (paintedTile || plate.id.endsWith('-arena_floor'))){
       const texture=scene.textures.get('dyn_bg_far').getSourceImage();
       palette=paletteOfCenter(texture) || DEFAULT_PALETTE;
       image=scene.add.tileSprite(0,0,width,height,'dyn_bg_far').setOrigin(0).setDepth(-1);
+      if(paintedTile)image.setTileScale(320/texture.width);
     } else if (source === 'plate' && (usesRooftopArt(cfg) || libraryPlate)) {
       // The offline plates contain only walkable material and flush markings.
       // Sample 64px for the cover palette and reuse the GPU texture at every stage.
