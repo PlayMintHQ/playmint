@@ -58,6 +58,15 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
             assert not text or result['prompt']==text,result
             if mode=='shooter':assert result['ground']=='plate',result
             return result,actions[begin:]
+        def check_motion(mode):
+            if mode=='runner':
+                before=page.evaluate('s.floor.tilePositionX')
+                page.wait_for_function('previous=>Math.abs(s.floor.tilePositionX-previous)>3',arg=before,timeout=5000)
+                return
+            x=page.evaluate('s.player.x')
+            page.keyboard.down('ArrowRight')
+            try:page.wait_for_function('previous=>s.player.x>previous+3',arg=x,timeout=5000)
+            finally:page.keyboard.up('ArrowRight')
         for family in styles:
             for mode in modes:
                 out,act=create(mode,family,'')
@@ -65,6 +74,7 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
                 assert all(v.startswith('generated-') for v in out['ids'].values()),out
                 warm,hits=create(mode,family,'','Quick Start')
                 assert not hits and warm['ids']==out['ids'] and warm['cost']==0
+                check_motion(mode)
                 if opts.captures:page.screenshot(path=str(opts.captures/f'{mode}-{family}.jpg'))
                 print('EMPTY GEMINI SIMULATION + EXACT REPLAY',mode,family,flush=True)
         for family in styles:

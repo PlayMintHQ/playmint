@@ -1,6 +1,32 @@
-# Essai du créateur PlayMint en préproduction
+# Création Gemini en préproduction
 
-Le parcours invité `/create` propose Pixel Art · Advanced, Illustrated et Cinematic pour Runner, Action Quest et Shooter Arena. Le joueur peut choisir un mode, laisser Auto le choisir et laisser la description vide. Une demande visuelle libre conserve sa formulation, son mode et sa direction artistique depuis l’accueil ou Quick Edit. La sélection des ressources compatibles précède les appels payants. La préproduction autorise Gemini comme seul fournisseur pour les nouveaux appels.
+Depuis la révision `f84cd27`, l’accueil, Quick Start et les modifications visuelles de Quick Edit passent par Gemini dans les trois modes jouables et les trois styles. Si la description est vide, Gemini choisit l’univers et les personnages pour le mode retenu. Le jeu conserve les règles et les commandes de PlayMint.
+
+Le créateur consulte le cache exact. Il vérifie le fournisseur de dessin et de revue, les droits de réutilisation, le mode, le rôle, le style, les contrôles visuels et l’empreinte du PNG. La recherche d’un monde similaire et la sélection dans les catalogues historiques sont désactivées. Un refus de budget conserve le prompt.
+
+## Vérification de la politique Gemini
+
+| Essai | Cas | Résultat et portée |
+| --- | ---: | --- |
+| Prompts libres, Gemini simulé | 126 | 14 descriptions en français et en anglais, croisées avec les 3 modes et 3 styles. Chaque plan couvre les composants du mode. |
+| Exemples proposés, Gemini simulé | 27 | 3 descriptions proposées dans l’interface, croisées avec les mêmes modes et styles. |
+| Champ vide, Gemini simulé | 9 | Gemini reçoit la consigne de choisir le contenu artistique. Chaque combinaison conserve sa propre identité de cache. |
+| Relecture exacte des plans, sans appel IA | 162 | Les 162 relectures retrouvent le plan. Le double de test échoue si le serveur consulte le catalogue. |
+| Rendu mobile avec Gemini simulé | 18 créations et 18 relectures | Pour chacun des 9 couples mode/style, essai avec champ vide puis avec une description libre. Les 18 relectures utilisent le cache sans appel au fournisseur. Les neuf démarrages sans description permettent aussi de déplacer le personnage ou de faire défiler la piste du Runner. |
+| Quick Edit, Gemini simulé | 3 styles | Le remplacement du héros et le réglage de six cœurs se font ensemble. Le décor conserve son identité. |
+| Intégrité et échec contrôlé | Validation locale et navigateur | Les contrôles rejettent notamment une image corrompue, un composant supplémentaire et les entrées de provenance mixte. L’écran de création conserve la description en cas de refus de budget. |
+
+Les tests simulés exercent le logiciel avec des images de test. L’appréciation de la qualité artistique d’un jeu complet exige un essai réel.
+
+## Essai réel du samouraï
+
+Prompt « Samurai in modern city with monsters », mode Action Quest, style Cinematic. Le cache de préproduction contient six composants acceptés par la revue Gemini sur les dix prévus. Il s’agit du décor lointain, du personnage, du projectile, du sol, de l’obstacle et du collectible. Restent l’ennemi, la plateforme, la sortie et le boss. Des tentatives d’animation ennemie et de plateforme ont échoué à la revue. Le jeu complet reste à qualifier.
+
+Au relevé du 11 décembre 2026, le plafond partagé est de 3 USD, dépenses antérieures incluses. Le registre indique 2,691517 USD engagés, dont 1,299285 USD comptabilisés après réponse et 1,392232 USD répartis entre trois réservations en attente, et 0,308483 USD disponibles. Le dessin suivant exige une réservation de 0,423527 USD. Ces réservations protègent le plafond applicatif. La facturation définitive relève du relevé de Google.
+
+## Campagne antérieure avec les bibliothèques
+
+Les captures et résultats ci-dessous documentent la version antérieure à la politique Gemini exclusive.
 
 ![Les neuf démarrages du créateur sur un écran mobile](trois-styles.webp)
 

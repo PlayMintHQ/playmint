@@ -16,8 +16,10 @@ export default async function handler(req,res) {
       const paid=process.env.PM_ART_PAID_APPROVED==='1' && !/^(1|true)$/i.test(process.env.PLAYMINT_PAID_AI_DISABLED || '');
       const limits=[process.env.PM_ART_RUN_LIMIT_MICROUSD,process.env.PM_ART_GUEST_DAY_LIMIT_MICROUSD].map(Number);
       if(process.env.PM_ART_BROKER_ENABLED!=='1')return res.status(200).json({state:'prepared'});
-      if(!paid || !limits.every(n=>Number.isSafeInteger(n) && n>0) || Number(wallet.approved_micro)<=Number(wallet.held_micro))
-        return res.status(200).json({state:'awaiting-budget'});
+      const available=Number(wallet.approved_micro)-Number(wallet.held_micro);
+      const planCeiling=providerBackend(process.env,policy).ceiling('gemini','plan');
+      if(!paid || !limits.every(n=>Number.isSafeInteger(n) && n>=planCeiling) || available<planCeiling)
+        return res.status(200).json({state:'awaiting-budget',exactCache:true});
       providerRoutes(betaCallSettings(policy),{subject:'background',style:'pixel art',mode:'platformer',slot:'background_far'},{});
       return res.status(200).json({state:'configured'});
     }catch(error){

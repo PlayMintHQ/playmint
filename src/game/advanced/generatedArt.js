@@ -9,7 +9,7 @@ export function missingError(brief,message){
   const requested=brief.missing.find(m=>!m.technical && m.subject!=='unspecified')?.subject || brief.prompt;
   const subject=String(requested || '').trim();
   const label=subject.length>72?subject.slice(0,69).trimEnd()+'…':subject;
-  return Object.assign(Error((label?'Missing compatible art: “'+label+'”. ':'Missing compatible art. ')+message),{artMissing:true});
+  return Object.assign(Error((label?'Gemini artwork for “'+label+'” is paused. ':'Gemini artwork is paused. ')+message),{artMissing:true});
 }
 export async function currentGeneratedEntry(entry,brief){
   const family=brief.artFamily || 'pixel';

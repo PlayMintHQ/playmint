@@ -2,6 +2,8 @@
 
 La qualification initiale ci-dessous correspond à la consolidation jusqu’au commit `2b80384`. Le parcours génératif ajouté ensuite, sa configuration de préproduction et ses tests sont documentés dans le [rapport de génération de la bêta](generation-beta.md).
 
+La préproduction utilise désormais Gemini et son cache exact pour les trois styles. Les essais et les limites du jeu cinématique sont consignés dans le [rapport des trois styles](trois-styles.md).
+
 ## Généalogie vérifiée sur GitHub
 
 La base de la branche unifiée est `preview/advanced-world-art` au commit `c83678c`. Les compteurs ci-dessous correspondent aux références récupérées ensemble. Chaque branche contient le commit de `main` observé pendant l’audit. Les compteurs mesurent l’historique Git, pas les fonctionnalités.
