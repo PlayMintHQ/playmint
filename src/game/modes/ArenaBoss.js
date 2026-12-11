@@ -1,7 +1,7 @@
 import { fitGeminiActor } from '../visualQuality/actorReadability.js';
 import { BossMotion,bossMotionTexture } from '../bosses/motion.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
-import { installHostileProjectile } from '../visualQuality/projectileArt.js';
+import { fitGeminiShot, installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
 import ContextBossCombat, { compatibleBossTexture } from '../bosses/Combat';
@@ -66,6 +66,7 @@ export default class ArenaBoss {
     }
     boss.setDepth(3).setCollideWorldBounds(true);
     boss.health = this.tuning.health;
+    fitGeminiActor(boss);
     this.fighter = boss;
     this.nextAttack = scene.time.now + 1200;
     this.side = 1;
@@ -228,6 +229,7 @@ export default class ArenaBoss {
       projectile.setTexture(BOLT_TEXTURE).setDepth(6);
       projectile.fireAt(fighter.x + dx * 36, fighter.y + dy * 36, fighter.x + dx * 100, fighter.y + dy * 100,
         Phaser.Math.Clamp(mode.moveSpeed * 1.08, 180, 300));
+      fitGeminiShot(projectile, 'boss');
     }
     mode.scene.audio?.play('questShot');
   }

@@ -79,7 +79,8 @@ export function runnerMinObstacleInterval(physics = {}) {
  * `targetSize` (64 static / 54 generated) by `obstacleScaleMax`, so 1.2x of the
  * larger of those is the worst case the player ever has to clear.
  */
-export const RUNNER_TALLEST_OBSTACLE_PX = 64 * 1.2;
+export const RUNNER_OBSTACLE_BASE_PX = 64;
+export const RUNNER_TALLEST_OBSTACLE_PX = RUNNER_OBSTACLE_BASE_PX * 1.2;
 
 // How far above the tallest obstacle the jump apex has to reach. Matching it
 // exactly is not enough: an apex level with the obstacle top gives a ZERO-length

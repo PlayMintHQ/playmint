@@ -1,14 +1,14 @@
 import { GEMINI_ART_POLICY } from '../advanced/geminiArt.js';
 import { visibleBounds } from '../modes/platformerPlacement.js';
 
-const roleSizes = { player: 1, enemy: 0.78, heavy: 0.92, boss: 1.32 };
+import { actorProportions, heroHeight } from './worldScale.js';
 const litSheets = new WeakMap();
 
 // Adjust display exposure once for the whole performance. Keeping one curve across
 // poses avoids flicker. Only the renderer receives this canvas; receipts and cached
 // Gemini images keep their original bytes.
 export function lightActorSheet(config, role, image) {
-  if (config.artPolicy !== GEMINI_ART_POLICY || !Object.hasOwn(roleSizes, role)) return image;
+  if (config.artPolicy !== GEMINI_ART_POLICY || !Object.hasOwn(actorProportions, role)) return image;
   if (litSheets.has(image)) return litSheets.get(image);
 
   const canvas = document.createElement('canvas');
@@ -51,16 +51,13 @@ export function fitGeminiActor(actor) {
   const scene = actor?.scene;
   if (scene?.gameConfig.artPolicy !== GEMINI_ART_POLICY || !actor.body || !actor.active) return;
   const role = actor.texture.key.slice(4);
-  if (!Object.hasOwn(roleSizes, role) || actor.texture.key !== 'dyn_' + role) return;
+  if (!Object.hasOwn(actorProportions, role) || actor.texture.key !== 'dyn_' + role) return;
   const bounds = visibleBounds(actor.texture.get(0));
   const w = Math.max(1, bounds.right - bounds.left);
   const h = Math.max(1, bounds.bottom - bounds.top);
   const arena = scene.gameConfig.gameType === 'shooter';
-  const { width, height } = scene.scale;
-  const zoom = scene.cameras.main.zoom || 1;
-  const wanted = arena ? Math.min(98, width * 0.22, height * 0.18)
-    : Math.min(148, width * 0.37, height * 0.24);
-  const scale = wanted * roleSizes[role] / (zoom * Math.max(h, w / (arena ? 1 : 1.2)));
+  const target = heroHeight(scene.gameConfig.gameType) * actorProportions[role];
+  const scale = target / Math.max(h, w / (arena ? 1 : 1.2));
   if (!Number.isFinite(scale) || scale <= 0 || Math.abs(scale - actor.scaleY) < 0.001) return;
 
   const body = actor.body, old = actor.scaleY;

@@ -1108,8 +1108,6 @@ export default class GameManagerScene extends Phaser.Scene {
       if (this.gameModeManager && this.gameModeManager.handleResize) {
         this.gameModeManager.handleResize({ width, height });
       }
-      fitGeminiActor(this.player);
-      this.gameModeManager?.activeMode?.enemies?.getChildren().forEach(fitGeminiActor);
 
     }, 150);
   }

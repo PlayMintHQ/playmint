@@ -1,5 +1,8 @@
+import { GEMINI_ART_POLICY } from '../advanced/geminiArt.js';
+import { fitQuestLandings, heroHeight } from '../visualQuality/worldScale.js';
+import { fitGeminiShot } from '../visualQuality/projectileArt.js';
 import { fitGeminiActor } from '../visualQuality/actorReadability.js';
-import {fitAdvancedPickup,pickupSizes} from '../loot/pickupSize.js';
+import {fitAdvancedPickup,pickupSize} from '../loot/pickupSize.js';
 import QuestEnemyCombat from './QuestEnemyCombat.js';
 import {BossMotion,bossMotionTexture} from '../bosses/motion.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
@@ -251,7 +254,7 @@ export default class PlatformerMode extends BaseMode {
     // grid (ACTION_PLATFORM_TILE_W) with every edge-to-edge gap inside the
     // default jump reach (336px at walk 420 / jump 600 / gravity 1500) and every
     // step well under the 120px apex, so the preset is finishable too.
-    const layout = this.scene.gameConfig.layoutArray || (isSmallWorld ? [
+    const sourceLayout = this.scene.gameConfig.layoutArray || (isSmallWorld ? [
       { x: 180, y: floorY - 20, scaleX: 2.5, hasEnemy: false },
       { x: 480, y: floorY - 40, scaleX: 2.5, hasEnemy: true },
       { x: 780, y: floorY - 20, scaleX: 2.5, hasEnemy: false },
@@ -293,16 +296,27 @@ export default class PlatformerMode extends BaseMode {
     const frameHeight = frame ? frame.height : PLATFORM_H;
 
     const cfg=this.scene.gameConfig;
+    const geminiSurface = useDynPlatform && cfg.artPolicy === GEMINI_ART_POLICY;
+    if (geminiSurface && !textureObj.has('landing')) {
+      const b = visibleBounds(frame);
+      textureObj.add('landing', frame.sourceIndex, frame.cutX + b.left, frame.cutY + b.top,
+        b.right - b.left, b.bottom - b.top);
+    }
+    const layout = cfg.artPolicy === GEMINI_ART_POLICY ? fitQuestLandings(sourceLayout, this.worldWidth) : sourceLayout;
     const rewardPlan=planQuestRewards(layout,cfg,TILE_W);
     layout.forEach((p, index) => {
       const platWidth = p.scaleX * TILE_W;
 
-      // Visual: tileSprite (repeats the texture instead of stretching)
-      const block = this.scene.add.tileSprite(p.x, p.y, platWidth, PLATFORM_H, themePlatformTexture);
-      
-      // Dynamic tile scaling:
-      block.tileScaleX = TILE_W / frameWidth;
-      block.tileScaleY = PLATFORM_H / frameHeight;
+      // The generated frame contains one whole slab, including its two ends.
+      // Both renderers use the same world dimensions for the slab and collider.
+      let block;
+      if (geminiSurface) {
+        block = this.scene.add.image(p.x, p.y, themePlatformTexture, 'landing').setDisplaySize(platWidth, PLATFORM_H);
+      } else {
+        block = this.scene.add.tileSprite(p.x, p.y, platWidth, PLATFORM_H, themePlatformTexture);
+        block.tileScaleX = TILE_W / frameWidth;
+        block.tileScaleY = PLATFORM_H / frameHeight;
+      }
 
       // Physics: add static body matching the tileSprite dimensions
       this.scene.physics.add.existing(block, true);
@@ -582,7 +596,6 @@ export default class PlatformerMode extends BaseMode {
         if (enemy.body.velocity.x > 0 && eX > p.rightEdge - 10) {
           enemy.setVelocityX(-50);
         } else if (enemy.body.velocity.x < 0 && eX < p.leftEdge + 10) {
-          fitGeminiActor(enemy);
           enemy.setVelocityX(50);
         }
       }
@@ -677,7 +690,7 @@ export default class PlatformerMode extends BaseMode {
     const bodies=[this.scene.floor.body,...this.platforms.getChildren().map(block=>block.body)];
     const {center,bottom}=enemy.body;
     const advanced=this.scene.gameConfig.visualProfile==='advanced';
-    const radius=advanced?pickupSizes.side.drop/2:24;
+    const radius=advanced?pickupSize(this.scene.gameConfig,'drop')/2:24;
     const foot=advanced?{left:-radius,right:radius,top:-2*radius}:{left:-18,right:18,top:-36};
     const occupied=[...this.collectibles.getChildren(),...this.scene.loot.group.getChildren()].filter(p=>p.active);
     let best=null, nearest=Infinity;
@@ -717,7 +730,11 @@ export default class PlatformerMode extends BaseMode {
       projectile.setScale(useDynamic ? 44 / projectile.frame.width : 1);
 
       // Fire from the body center — player.y is the feet on the dynamic path (origin 0.5,1)
-      projectile.fire(this.scene.player.x + offsetX, this.scene.player.body.center.y, isFacingLeft);
+      const body = this.scene.player.body;
+      const gemini = this.scene.gameConfig.artPolicy === GEMINI_ART_POLICY;
+      const muzzleY = gemini ? body.bottom - heroHeight('platformer') * 0.5 : body.center.y;
+      projectile.fire(this.scene.player.x + offsetX, muzzleY, isFacingLeft);
+      fitGeminiShot(projectile, 'player');
       this.scene.audio?.play('questShot');
     }
   }
@@ -904,6 +921,7 @@ export default class PlatformerMode extends BaseMode {
         enemy.body.setOffset(6, 6);
       }
       
+      fitGeminiActor(enemy);
       enemy.setVelocityX(50);
       applyEnemyEdit(this.scene,enemy);
       enemy.setBounceX(1);

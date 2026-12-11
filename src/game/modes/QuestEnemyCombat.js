@@ -1,3 +1,4 @@
+import { fitGeminiShot } from '../visualQuality/projectileArt.js';
 import Projectile from '../objects/Projectile';
 import {segmentClear} from './arenaNav';
 
@@ -178,6 +179,7 @@ export default class QuestEnemyCombat {
     shot.setTexture(texture).setDepth(enemy.depth+1);
     shot.fireAt(from.x+Math.cos(angle)*offset,from.y+Math.sin(angle)*offset,aim.x,aim.y,250);
     shot.body.setSize(11,7,true);
+    fitGeminiShot(shot, 'enemy');
     shot.body.updateFromGameObject();
     for(const prev of [shot.body.prev,shot.body.prevFrame,shot.body.autoFrame])prev.copy(shot.body.position);
   }

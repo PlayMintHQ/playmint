@@ -1,4 +1,4 @@
-import { installHostileProjectile } from '../visualQuality/projectileArt.js';
+import { fitGeminiShot, installHostileProjectile } from '../visualQuality/projectileArt.js';
 import Phaser from 'phaser';
 import Projectile from '../objects/Projectile';
 import { segmentClear } from '../modes/arenaNav';
@@ -217,6 +217,7 @@ export default class ContextBossCombat {
         shot.setTexture(this.shotTexture).setDepth(TELEGRAPH_DEPTH);
         shot.fireAt(x, y, x + dx, y + dy, speed);
         shot.body.setSize(this.tuning.projectile.width, this.tuning.projectile.height, true);
+        fitGeminiShot(shot, 'boss');
         shot.lifespan = this.lane ? 1500 : 1850;
       }
       scene.fx?.burst(from.x, from.y, { color: this.tuning.color, count: 8, speed: 100 });

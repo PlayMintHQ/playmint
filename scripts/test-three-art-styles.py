@@ -53,11 +53,13 @@ with subprocess.Popen(['node','scripts/art-provider-double.mjs','--stdio','--gem
                 print(mode,family,text,page.locator('body').inner_text(),actions[begin:][:1],logs[-25:],errors,flush=True);raise
             result=page.evaluate("""()=>{const c=s.gameConfig,m=c.assetMeta;return {mode:c.gameType,family:c.artFamily,metadata:m.artFamily,
               prompt:c.sourcePrompt,player:s.player.texture.key,route:m.run.tier,ids:Object.fromEntries(Object.entries(m.slots).map(([k,v])=>[k,v.id])),
-              footprint:s.player.body.width,frameOnScreen:s.player.displayHeight*s.cameras.main.zoom,
+              footprint:s.player.body.width,frameInWorld:s.player.displayHeight,
               ground:s.arenaGroundSource,cost:m.cost.estUsd}}""")
             assert (result['mode'],result['family'],result['metadata'],result['player'])==(mode,family,family,'dyn_player'),result
-            assert result['frameOnScreen'] >= (80 if mode=='shooter' else 135),result
-            assert 0 < result['footprint'] < result['frameOnScreen'],result
+            # The fixture occupies about 80% of its cell. Character size follows
+            # the world grid regardless of how far out the arena camera zooms.
+            assert 75 <= result['frameInWorld'] <= 110,result
+            assert 0 < result['footprint'] < result['frameInWorld'],result
             assert not text or result['prompt']==text,result
             if mode=='shooter':assert result['ground']=='plate',result
             return result,actions[begin:]

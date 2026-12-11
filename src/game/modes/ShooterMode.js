@@ -1,5 +1,6 @@
+import { fitGeminiShot } from '../visualQuality/projectileArt.js';
 import { fitGeminiActor } from '../visualQuality/actorReadability.js';
-import {fitAdvancedPickup,pickupSizes} from '../loot/pickupSize.js';
+import {fitAdvancedPickup,pickupSize} from '../loot/pickupSize.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import { usesRooftopArt } from '../advanced/rooftop.js';
 import ArenaEnemyCombat from './ArenaEnemyCombat';
@@ -868,6 +869,7 @@ export default class ShooterMode extends BaseMode {
       projectile.volley=volley;
       projectile.hitTargets=weapon==='pierce' ? new Set() : null;
       projectile.fireAt(player.x,player.y,player.x+Math.cos(aim+offset)*100,player.y+Math.sin(aim+offset)*100,this.projectileSpeed);
+      fitGeminiShot(projectile, 'player');
       // Sync a reused body to its muzzle before its first collision step.
       projectile.body.updateFromGameObject();
       for (const key of ['prev','prevFrame','autoFrame']) projectile.body[key].copy(projectile.body.position);
@@ -929,9 +931,9 @@ export default class ShooterMode extends BaseMode {
   lootLanding(enemy, separateFrom=null, kind='drop') {
     const { x, y } = enemy.body.center;
     const advanced=this.scene.gameConfig.visualProfile==='advanced';
-    const radius=advanced?pickupSizes.arena[kind]/2:20;
+    const radius=advanced?pickupSize(this.scene.gameConfig,kind)/2:20;
     const margin=radius+2;
-    const spacing=(pickupSizes.arena.drop+pickupSizes.arena.coin)/2+4;
+    const spacing=(pickupSize(this.scene.gameConfig,'drop')+pickupSize(this.scene.gameConfig,'coin'))/2+4;
     const safe = (px,py) => px>=margin && py>=margin && px<=this.worldWidth-margin && py<=this.worldHeight-margin &&
       (!separateFrom || Math.hypot(px-separateFrom.x,py-separateFrom.y)>=spacing) &&
       !(this.arena && surfaceAt(this.arena,px,py,-radius)) &&

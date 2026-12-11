@@ -1,3 +1,6 @@
+import { GEMINI_ART_POLICY } from '../advanced/geminiArt.js';
+import { visibleBounds } from './platformerPlacement.js';
+import { heroHeight } from '../visualQuality/worldScale.js';
 import {fitAdvancedPickup} from '../loot/pickupSize.js';
 import {applyEnemyEdit} from '../advanced/actorEdits.js';
 import {applyActorMotion} from '../actorMotion.js';
@@ -9,7 +12,7 @@ import { normalizeRunnerPacing } from '../../game/promptUtils';
 import {
   RUNNER_GRAVITY,
   RUNNER_JUMP_FORCE,
-  RUNNER_OBSTACLE_DELAY_MS,
+  RUNNER_OBSTACLE_DELAY_MS, RUNNER_OBSTACLE_BASE_PX,
   RUNNER_SPEED,
   runnerAirtimeMs,
   runnerMinObstacleInterval,
@@ -270,7 +273,7 @@ export default class RunnerMode extends BaseMode {
     const frameWidth = frame ? frame.width : 64;
     const frameHeight = frame ? frame.height : 64;
 
-    const targetSize = this.scene.gameConfig.dynamicAssetUrls ? 54 : 64;
+    const targetSize = this.scene.gameConfig.dynamicAssetUrls ? 54 : RUNNER_OBSTACLE_BASE_PX;
     const normalizedScaleX = (targetSize / frameWidth) * scale;
     const normalizedScaleY = (targetSize / frameHeight) * scale;
 
@@ -283,6 +286,16 @@ export default class RunnerMode extends BaseMode {
     if (this.scene.gameConfig.dynamicAssetUrls) {
       obstacle.body.setSize(obstacle.width, obstacle.height);
       obstacle.body.setOffset(0, 0);
+    }
+
+    if (this.scene.gameConfig.artPolicy === GEMINI_ART_POLICY) {
+      const b = visibleBounds(obstacle.frame);
+      const w = Math.max(1, b.right - b.left), h = Math.max(1, b.bottom - b.top);
+      const size = heroHeight('runner') * 0.72 * scale;
+      obstacle.setScale(size / Math.max(w, h)).setDisplayOrigin((b.left + b.right) / 2, b.bottom);
+      obstacle.y = this.scene.LOGICAL_FLOOR_Y;
+      obstacle.body.setSize(w, h, false).setOffset(b.left, b.top);
+      obstacle.body.updateFromGameObject();
     }
 
     const theme = this.scene.activeTheme || {};

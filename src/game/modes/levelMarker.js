@@ -1,3 +1,5 @@
+import { visibleBounds } from './platformerPlacement.js';
+import { heroHeight } from '../visualQuality/worldScale.js';
 const styles = {
   japan: { stone: 0x7d302e, edge: 0xf1a982, light: 0xffdfad, crown: [[-60,-78],[-66,-99],[-46,-95],[0,-91],[46,-95],[66,-99],[60,-78]] },
   fantasy: { stone: 0x46355f, edge: 0xc79ff3, light: 0xf9d991, crown: [[-52, -76], [-33, -99], [0, -112], [33, -99], [52, -76]] },
@@ -37,8 +39,10 @@ const points = (pairs) => pairs.map(([x, y]) => ({ x, y }));
 export function createLevelMarker(scene, x, floorY, kind) {
   if(scene.gameConfig.artPolicy==='gemini-exact-v1'){
     const art=scene.add.image(0,0,'exit_exit').setOrigin(.5,1);
-    art.setScale(Math.min(112/art.width,105/art.height));
-    const label=scene.add.text(0,-art.displayHeight-8,kind==='boss'?'BOSS ARENA':kind==='finish'?'FINISH':'EXIT',
+    const b = visibleBounds(art.frame), hero = heroHeight(scene.gameConfig.gameType);
+    const h = Math.max(1, b.bottom - b.top), w = Math.max(1, b.right - b.left);
+    art.setScale(Math.min(hero * 1.65 / w, hero * 1.45 / h)).setDisplayOrigin((b.left + b.right) / 2, b.bottom);
+    const label=scene.add.text(0,-h*art.scaleY-8,kind==='boss'?'BOSS ARENA':kind==='finish'?'FINISH':'EXIT',
       {fontFamily:'sans-serif',fontSize:'11px',color:'#fff8ed',stroke:'#201b31',strokeThickness:3}).setOrigin(.5);
     return scene.add.container(x,floorY,[art,label]).setDepth(-.25).setName(kind+'-gemini-marker');
   }

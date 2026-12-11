@@ -1,3 +1,4 @@
+import { fitGeminiShot } from '../visualQuality/projectileArt.js';
 // Top-down encounter timing, locked aim and pooled shots from PlayMint's
 // intelligent-enemies branch (c13231a), bound to the current library sprites.
 import Projectile from '../objects/Projectile';
@@ -108,6 +109,7 @@ export default class ArenaEnemyCombat {
     shot.fireAt(from.x+Math.cos(angle)*offset,from.y+Math.sin(angle)*offset,
       aim.x,aim.y,this.tuning.speed);
     shot.body.setSize(12,8,true);
+    fitGeminiShot(shot, 'enemy');
     shot.body.updateFromGameObject();
     shot.body.prev.copy(shot.body.position);
     shot.body.prevFrame.copy(shot.body.position);
