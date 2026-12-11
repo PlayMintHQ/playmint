@@ -47,6 +47,10 @@ function aspectRatio(spec){
   if(spec.width===spec.height)return '1:1';
   return spec.width>spec.height?'16:9':'3:4';
 }
+function geminiImageProfile(spec){
+  const small=spec && ['collectible','projectile','mote'].includes(spec.slot) && Math.max(spec.width,spec.height)<=128;
+  return {...geminiBudgetProfile(imageModel,small?2048:undefined),imageSize:small?'0.5K':'1K'};
+}
 export function providerBackend(env,settings) {
   const cf=async request=>{
     const response=await executeCloudflareRequest(request,{env});
@@ -69,7 +73,7 @@ export function providerBackend(env,settings) {
     ceiling(provider,operation,spec){
       if(provider==='pixellab')return settings.pixellab.maxAnimationMicrousd;
       if(provider==='gemma')return textCeiling;
-      if(provider==='gemini')return geminiBudgetProfile(operation==='image'?imageModel:PRICED_TEXT_MODEL).ceiling;
+      if(provider==='gemini')return operation==='image'?geminiImageProfile(spec).ceiling:geminiBudgetProfile(PRICED_TEXT_MODEL).ceiling;
       return prepareCloudflareRequest({action:'image',prompt:'quote',aspectRatio:aspectRatio(spec),imageSize:'1K'}).ceiling;
     },
     async json(provider,prompt,image,responseJsonSchema){
@@ -81,8 +85,9 @@ export function providerBackend(env,settings) {
     },
     async image(provider,prompt,spec){
       const aspect=aspectRatio(spec);
+      const profile=geminiImageProfile(spec);
       const {response,cost}=provider==='flux'?await cf(prepareCloudflareRequest({action:'image',prompt,aspectRatio:aspect,imageSize:'1K'})):
-        await gemini(imageModel,[{text:prompt}],{responseModalities:['IMAGE'],maxOutputTokens:geminiBudgetProfile(imageModel).maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:'1K'}},true);
+        await gemini(imageModel,[{text:prompt}],{responseModalities:['IMAGE'],maxOutputTokens:profile.maxOutputTokens,imageConfig:{aspectRatio:aspect,imageSize:profile.imageSize}},true);
       const data=response.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;
       if(!data)throw noOutput();
       return {value:data,cost,model:provider==='flux'?CF_IMAGE_MODEL:imageModel};

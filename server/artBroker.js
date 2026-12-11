@@ -6,6 +6,7 @@ import {libraryChoices} from '../src/game/advanced/artCatalog.js';
 import {digest,optimizeArt} from './artQuality.js';
 import {providerRoutes} from './artProviders.js';
 import {artPlanSchema,ART_REVIEW_SCHEMA} from './artSchemas.js';
+import {BG_CLAUSE} from '../src/game/assetPipeline/slotSpecs.js';
 
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 const string=(v,n)=>typeof v==='string' && v.trim().length>0 && v.length<=n;
@@ -155,18 +156,19 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
       const target=skeleton?{width:128,height:128,cutout:true}:spec;
       const steps=[step(generator,'image',target),...(skeleton?[step('pixellab','animation')]:[]),step(review,'review')];
       const familyStyle=paintedFamily(job.artFamily)?artFamilies[job.artFamily].description:'pixel art';
+      const chroma=/purple|violet|amethyst|magenta|pink|rose|pourpre|améthyste/iu.test(job.subject)?'green':'magenta';
       const instruction=['Create production-ready game art in this visual style: '+familyStyle+' For a '+job.mode+' game. World: '+job.world+'. Style: '+job.style+'.',
         'Component: '+job.slot+'. Subject: '+job.subject+'. Camera: '+spec.view+'.',
         skeleton?'One centered biped, full body facing right, ready to run.':spec.layout,
         job.slot==='collectible'?'Show one entire item as a readable game pickup, occupying about 78% of the image, with clear outer contours and free space on every side.':'',
-        target.cutout?'Use transparent background or flat solid pure magenta (#ff00ff), no magenta on the subject.':'Fill the full canvas.',
+        target.cutout?BG_CLAUSE(chroma):'Fill the full canvas.',
         'No lettering, UI, border, watermark or labels.'].join(' ');
       async function produce(record) {
         let image=record(0,await providers.image(generator,instruction,target)),layout=spec;
         if(skeleton){
           const animation=await providers.animate(image,job.subject);image=record(1,animation);layout=animation.spec;
         }
-        return optimizeArt(image,{...layout,artFamily:job.artFamily});
+        return optimizeArt(image,{...layout,chroma,artFamily:job.artFamily});
       }
       async function inspect(record,optimized) {
         const reviewPrompt=['Inspect the actual final game texture for this design: '+JSON.stringify(job)+'.',

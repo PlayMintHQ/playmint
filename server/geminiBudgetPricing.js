@@ -3,11 +3,12 @@ export { PRICED_TEXT_MODEL };
 const MAX_THOUGHT_TOKENS = 65536;
 const count = (n) => Number.isSafeInteger(n) && n >= 0 ? n : null;
 
-export function geminiBudgetProfile(model) {
+export function geminiBudgetProfile(model,outputTokenCap) {
   const rate = PRICE.get(model);
   if (!rate) return null;
-  const upper = rate.input * rate.inputLimit + rate.output * rate.outputLimit + rate.thoughts * MAX_THOUGHT_TOKENS;
-  return { ceiling: Math.ceil(upper * 1.10), maxOutputTokens: rate.outputLimit };
+  const maxOutputTokens=Math.min(rate.outputLimit,outputTokenCap ?? rate.outputLimit);
+  const upper = rate.input * rate.inputLimit + rate.output * maxOutputTokens + rate.thoughts * MAX_THOUGHT_TOKENS;
+  return { ceiling: Math.ceil(upper * 1.10), maxOutputTokens };
 }
 
 export function geminiBudgetSettlement(result, model, isImage) {

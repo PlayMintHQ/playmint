@@ -20,7 +20,7 @@ try{
     assert.ok(config.maxOutputTokens<=rate.outputLimit,
       'The API output-token bound must fit the priced reservation');
     assert.deepEqual(config.responseModalities,['IMAGE']);
-    assert.equal(config.imageConfig.imageSize,'1K');
+    assert.equal(config.imageConfig.imageSize,requests.length===2?'0.5K':'1K');
     requests.push(body);
     return Response.json({
       modelVersion:model,
@@ -30,14 +30,15 @@ try{
     });
   };
   const providers=providerBackend({GEMINI_API_KEY:'test-only'}, {});
-  for(const spec of [{width:768,height:432},{width:576,height:480,frames:{cols:6}}]){
+  for(const spec of [{width:768,height:432},{width:576,height:480,frames:{cols:6}},{slot:'collectible',width:128,height:128}]){
     const result=await providers.image('gemini','Render one bounded test texture.',spec);
     assert.equal(result.value,png);
     assert.equal(result.model,model);
     assert.ok(Number.isSafeInteger(result.cost) && result.cost>0);
     assert.ok(result.cost<=providers.ceiling('gemini','image',spec),'Usage at the sent cap exceeds its reservation');
   }
-  assert.equal(requests.length,2,'Unexpected retry or extra request');
+  assert.equal(requests.length,3,'Unexpected retry or extra request');
+  assert.equal(requests[2].generationConfig.maxOutputTokens,2048);
   assert.equal(requests[0].generationConfig.imageConfig.aspectRatio,'16:9');
   assert.equal(requests[1].generationConfig.imageConfig.aspectRatio,'5:4');
   console.log('PASS Gemini image request: SDK emits a priced output-token cap; 1K resolution and aspect ratios preserved; boundary usage fits reservation; all HTTP mocked.');

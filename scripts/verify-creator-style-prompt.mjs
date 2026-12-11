@@ -16,7 +16,7 @@ async function run(){
   assert.ok(callSettings.gemini?.reuseTerms);
   const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage,providers:providerBackend(env,callSettings)});
   const mode='platformer',artFamily='illustrated',edit='Remplace uniquement le cristal à ramasser par une lanterne ronde en ambre avec une poignée en bronze.';
-  const id='bc246535-bd1f-4745-a662-daebfb192263';
+  const id='21a37b52-2e5e-46e9-92a9-0c609ed5cc21';
   const guest=guestKey(storage.ticketSecret,'preview-three-style-qualification');
   const body={action:'plan',run:id,mode,artFamily,prompt:paintedStarts[mode].fr+'\nEdit: '+edit,
     slots:Object.fromEntries(Object.entries(paintedSlots(mode,artFamily)).map(([role,record])=>[role,record.id])),
@@ -33,6 +33,7 @@ async function run(){
   const receipt={mode,artFamily,edit,scope:'one new collectible',subject:a.subject,modelCalls:[...plan.calls,...result.calls],
     id:a.id,hash:a.hash,review:a.qa,repeatCalls:0};
   const out='dist/comparisons/gemini-preview';await mkdir(out,{recursive:true});
+  await writeFile(out+'/illustrated-lantern.png',Buffer.from(a.data,'base64'));
   await writeFile(out+'/illustrated-lantern.json',JSON.stringify(receipt,null,2));
   console.log('Verified creator style trial',JSON.stringify(receipt));
 }
