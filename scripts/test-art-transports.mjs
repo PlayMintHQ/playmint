@@ -38,6 +38,8 @@ try{
   assert.equal(responses.length,5);
   globalThis.fetch=async()=>Response.json({error:{code:402,message:'Your prepayment credits are depleted.'}},{status:402});
   await assert.rejects(providers.json('gemini','Plan one scene'),error=>error.status===402 && error.unbilledRefusal===true);
+  globalThis.fetch=async()=>Response.json({error:{code:400,message:"Unsupported image_size '0.5K'. Supported values are: 1K, 2K, 4K, 512."}},{status:400});
+  await assert.rejects(providers.image('gemini','Render texture.',{slot:'collectible',width:128,height:128}),error=>error.unbilledRefusal===true);
   globalThis.fetch=async()=>Response.json({error:{code:500,message:'Internal server error.'}},{status:500});
   await assert.rejects(providers.json('gemini','Plan one scene'),error=>!error.unbilledRefusal);
   console.log('PASS simulated HTTP: Gemini SDK image/vision, PixelLab skeleton, animation submission, polling and rejection of ten identical frames.');

@@ -49,7 +49,7 @@ function aspectRatio(spec){
 }
 function geminiImageProfile(spec){
   const small=spec && ['collectible','projectile','mote'].includes(spec.slot) && Math.max(spec.width,spec.height)<=128;
-  return {...geminiBudgetProfile(imageModel,small?2048:undefined),imageSize:small?'0.5K':'1K'};
+  return {...geminiBudgetProfile(imageModel,small?2048:undefined),imageSize:small?'512':'1K'};
 }
 export function providerBackend(env,settings) {
   const cf=async request=>{
@@ -62,6 +62,9 @@ export function providerBackend(env,settings) {
     try{
       response=await ai().models.generateContent({model,contents:[{parts}],config});
     }catch(error){
+      if(image && error.status===400 && /Unsupported image_size ['"][^'"]+['"]\. Supported values are:/i.test(error.message)){
+        throw Object.assign(Error('Gemini rejected the image size before generation.'),{status:422,unbilledRefusal:true});
+      }
       if(error.status===402 && /prepayment credits are depleted/i.test(error.message)){
         throw Object.assign(Error('New artwork is temporarily unavailable because the preview’s Gemini credits are depleted. Your description is kept.'),{status:402,unbilledRefusal:true});
       }

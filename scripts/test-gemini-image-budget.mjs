@@ -20,7 +20,7 @@ try{
     assert.ok(config.maxOutputTokens<=rate.outputLimit,
       'The API output-token bound must fit the priced reservation');
     assert.deepEqual(config.responseModalities,['IMAGE']);
-    assert.equal(config.imageConfig.imageSize,requests.length===2?'0.5K':'1K');
+    assert.equal(config.imageConfig.imageSize,requests.length===2?'512':'1K');
     requests.push(body);
     return Response.json({
       modelVersion:model,
