@@ -24,8 +24,9 @@
   },
   "amethyst-exit": {
     "file": "amethyst-exit.webp",
-    "hash": "d4aa7593cc44afd9adfd4c3e75753abbf74b8c041c48bb890ed405439d0909f1",
+    "hash": "1ca49b9b145be87dc3331bd5281c55e4cd4f7f9d1693fbb321ce97f1a349634d",
     "height": 112,
+    "slot": "exit",
     "view": "side",
     "width": 116
   },
@@ -227,6 +228,14 @@
     "hash": "cacc4323f4e3dbf64274fa60ddefea4e6cf18338a2b74ba826d28190de04b5e0",
     "height": 28,
     "width": 28
+  },
+  "glacial-arch": {
+    "file": "glacial-arch.webp",
+    "hash": "686196d2b8b36b39d44fcebf1de0b5a0b8064a8af00866729881100962407b9e",
+    "height": 112,
+    "slot": "exit",
+    "view": "side",
+    "width": 112
   },
   "ice-arena": {
     "file": "ice-arena.webp",
@@ -1695,5 +1704,21 @@
     "hash": "ce589c038ce9a45a5b506534f17133b840de673f3dcfa98faced0784f604a84d",
     "height": 192,
     "width": 288
+  },
+  "volcanic-arch": {
+    "file": "volcanic-arch.webp",
+    "hash": "a253b54cd38f21c293477ab50b389299a860541521a28c3ceeb76b231972e779",
+    "height": 112,
+    "slot": "exit",
+    "view": "side",
+    "width": 112
+  },
+  "woodland-arch": {
+    "file": "woodland-arch.webp",
+    "hash": "ef090f81c7ca1e7b27949efa31dc3c3b65bfd8aa7ffc31c6e8fe164ef1bf4c38",
+    "height": 112,
+    "slot": "exit",
+    "view": "side",
+    "width": 112
   }
 }

@@ -3,7 +3,7 @@
 import {brokerEnabled} from '../advanced/environment.js';
 import {candidateSlots,composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {resolveArtBrief} from '../advanced/semantics.js';
-import {resolveArtSlots,buildAdvancedLibrary,currentLibraryEntry} from '../advanced/library.js';
+import {resolveArtSlots,buildAdvancedLibrary,currentLibraryEntry,readLibrarySlots} from '../advanced/library.js';
 import {worldTheme} from './unifiedSourceLibrary.js';
 import {assertOpenCreationResult} from './openPromptPolicy.js';
 
@@ -41,12 +41,17 @@ export async function generateHybridCreator(config,prompt,{onProgress,cancelToke
   }
   if(!game){
     key=openArtKey(config.gameType,prompt);
-    if(artEdit)key+=JSON.stringify([config.quickPlayer,config.quickEnemy,...Object.entries(config.assetMeta.slots).map(([k,m])=>[k,m.hash])]);
+    if(artEdit)key+=JSON.stringify([config.quickPlayer,config.quickEnemy,...(config.quickExit?[config.quickExit]:[]),...Object.entries(config.assetMeta.slots).map(([k,m])=>[k,m.hash])]);
     game=await restoreExact(key,brief,null,currentGeneratedEntry);
     if(game){check();return game;}
     if(!brokerEnabled || cacheOnly)throw missingError(brief,cacheOnly?'Cache only is enabled. Your description is kept.':
       'New AI artwork is off in this preview. You can edit your description.');
     const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages,meta:config.assetMeta};
+    if(existing && config.quickExit && brief.mode==='platformer'){
+      const active=await readLibrarySlots({exit_exit:config.quickExit},brief.view,cancelToken);
+      existing.images={...existing.images,...active.images};
+      existing.slots={...existing.slots,...active.slots};
+    }
     game=await composeGenerated(config,brief,{onProgress,cancelToken,existing});
   }
   check();

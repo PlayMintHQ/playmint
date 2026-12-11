@@ -6,6 +6,8 @@ from random import Random
 
 from amethyst_encounter import FRAMES, lunar_arch, spider_sheet
 
+from quest_arches import arch
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -175,11 +177,13 @@ if __name__=='__main__':
     assets={'amethyst-sky':panorama(),'amethyst-near':understory(),'amethyst-floor':surface(80),
             'amethyst-ledge':surface(31),'amethyst-exit':lunar_arch(),'amethyst-obstacle':crystal(),
             'knight-amethyst-side':relight('knight-side'),'spider-amethyst-side':spider_sheet()}
+    assets.update({name+'-arch':arch(name) for name in ('woodland','glacial','volcanic')})
     for name,im in assets.items():
         path=ART/(name+'.webp');im.save(path,lossless=True,method=6)
         row=dict(file=path.name,width=im.width,height=im.height,view='side',hash=sha256(path.read_bytes()).hexdigest())
         if name in ('amethyst-sky','amethyst-floor','amethyst-ledge'):
             row['derivedFrom']=SOURCE_HASH
+        if name=='amethyst-exit' or name.endswith('-arch'):row['slot']='exit'
         if name=='amethyst-sky':row['cropAnchorX']=.22
         if name=='knight-amethyst-side':
             row.update(frames=records['knight-side']['frames'],derivedFrom=records['knight-side']['hash'],license='CC0-1.0')

@@ -1,4 +1,4 @@
-import {exitDesigns} from '../advanced/exitDesigns.js';
+import {exitDesigns,worldExits} from '../advanced/exitDesigns.js';
 import {sourceSettings,sourceComponent} from './unifiedSourceLibrary.js';
 
 // Compose the preserved Advanced cast with registered native environment and
@@ -38,6 +38,7 @@ export function planLibraryFirst(brief,advanced){
       slots.obstacle=slots.cover;
     }
   }
+  if(brief.mode==='platformer' && worldExits[world])slots.exit_exit??=worldExits[world];
   if(brief.terrainOverride && side){
     const {slot,world:material}=brief.terrainOverride;
     slots[slot]=sourceSettings[material]?sourceComponent(material,slot,'side'):material+'-'+(slot==='platform'?'ledge':'floor');

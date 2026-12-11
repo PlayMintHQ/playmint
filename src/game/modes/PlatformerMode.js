@@ -819,9 +819,11 @@ export default class PlatformerMode extends BaseMode {
           enemy.setFrame(0);
           const bounds=visibleBounds(enemy.frame);
           const w=Math.min(bounds.right-bounds.left,enemy.width*.52);
-          const h=bounds.bottom-bounds.top;
+          // A spider's dorsal crystals and raised front legs do not collide with ceilings.
+          const spider=this.scene.gameConfig.assetMeta?.advancedWorld?.brief.enemy==='spider';
+          const h=spider?Math.min(enemy.height*.52,bounds.bottom-bounds.top):bounds.bottom-bounds.top;
           enemy.body.setSize(w,h,false);
-          enemy.body.setOffset((bounds.left+bounds.right-w)/2,bounds.top);
+          enemy.body.setOffset((bounds.left+bounds.right-w)/2,bounds.bottom-h);
         }
       } else if (enemyTexture === 'fox') {
         enemy.setScale(1.5);

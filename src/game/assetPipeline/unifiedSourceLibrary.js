@@ -68,7 +68,7 @@ export function sourceRequest(text){
   const settings=[];
   const scenery=[];
   let exit=null,exitConflict=false;
-  let remainder=withoutTerrain.replace(/\b(?:pine trees?|pins|sapins)\b/g,()=>{if(!scenery.includes('pine tree'))scenery.push('pine tree');return ' ';});
+  let remainder=withoutTerrain.replace(/[’]/g,"'").replace(/\b(?:pine trees?|pins|sapins)\b/g,()=>{if(!scenery.includes('pine tree'))scenery.push('pine tree');return ' ';});
   for(const [id,design] of Object.entries(exitDesigns)){
     const pattern=new RegExp('\\b(?:'+design.terms.join('|')+')\\b','g');
     remainder=remainder.replace(pattern,()=>{if(exit && exit!==id)exitConflict=true;exit=id;return ' ';});

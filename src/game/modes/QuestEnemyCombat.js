@@ -70,17 +70,20 @@ export default class QuestEnemyCombat {
     const b=enemy.body, from=b.center, to=scene.player.body.center;
     const dx=to.x-from.x,dy=to.y-from.y;
     if(!this.enabled()){
-      state.phase='seek';state.drop=null;state.ready=now+650;
+      state.phase='seek';state.drop=null;state.ready=now+650;enemy.setAngle(0);
       this.patrol(enemy);return;
     }
 
     if(state.phase==='prepare'){
-      this.motion(enemy,'prepare','idle');
+      const authored=scene.playActorMotion(enemy,'prepare');
+      if(!authored)this.motion(enemy,'idle');
       const progress=1-(state.until-now)/state.windup;
+      if(!authored)enemy.setAngle(-state.dir*8*Math.min(1,Math.max(0,progress)));
       const mouth=from.x+state.dir*b.halfWidth;
       const color=state.attack==='ranged'?0x9de8ef:0xffcc98;
       this.markers.lineStyle(2,color,.9).strokeCircle(mouth,from.y,3+Math.max(0,progress)*5);
       if(now<state.until)return;
+      enemy.setAngle(0);
       state.phase='strike';
       state.until=now+(state.attack==='ranged'?385:205);
       if(state.attack==='ranged')this.throw(enemy,state);
@@ -108,22 +111,31 @@ export default class QuestEnemyCombat {
 
     // Commit past the ledge before turning. Recomputing the nearest edge while
     // falling sends an opponent back into the side of its own platform.
-    if(state.drop && b.top>=state.drop.bottom+1)state.drop=null;
+    if(state.drop && (b.top>state.drop.bottom || b.blocked.down && b.bottom>state.drop.top+6))state.drop=null;
     const clear=this.clearLine(from,to);
     if(!state.drop && dy>40 && !clear && b.blocked.down){
       const ledge=this.solids.find(s=>Math.abs(s.top-b.bottom)<6 && b.right>s.left && b.left<s.right);
       if(ledge){
         const viaLeft=Math.abs(from.x-ledge.left)+Math.abs(to.x-ledge.left);
         const viaRight=Math.abs(from.x-ledge.right)+Math.abs(to.x-ledge.right);
-        state.drop={dir:viaLeft<=viaRight?-1:1,bottom:ledge.bottom};
+        state.drop={dir:viaLeft<=viaRight?-1:1,top:ledge.top,bottom:ledge.bottom};
       }
     }
     if(state.drop){this.move(enemy,state.drop.dir*120);return;}
 
+    if(dy < -38 && !clear && b.blocked.down){
+      // A hero on an overhead shelf can be hit from the flank, never through the shelf.
+      const shelf=this.solids.find(s=>s.top<from.y && s.bottom>to.y &&
+        !segmentClear(from.x,from.y,to.x,to.y,[s],2));
+      if(shelf && Math.abs(dx)<310){
+        const left=from.x<shelf.center.x || from.x===shelf.center.x && dx>0;
+        this.move(enemy,(left?-1:1)*105);return;
+      }
+    }
     const dir=dx<0?-1:1;
     const visible=scene.cameras.main.worldView.contains(from.x,from.y);
     const melee=Math.abs(dx)<69 && Math.abs(dy)<37;
-    const ranged=Math.abs(dx)<215 && Math.hypot(dx,dy)>88;
+    const ranged=Math.abs(dx)<(dy < -38?320:215) && Math.hypot(dx,dy)>88;
     if(visible && b.blocked.down && clear && (melee || ranged) && now>=state.ready && now>=this.nextAttack){
       state.phase='prepare';
       state.attack=melee?'melee':'ranged';state.dir=dir;

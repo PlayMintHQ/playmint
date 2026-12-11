@@ -116,7 +116,10 @@ def lunar_arch():
         for x in range(15,53,5):
             d.line(pts([(x,108),(x+5,106),(x+8,104)]),fill='#6d728b',width=2)
     # Crescent cut directly out of the keystone; no icon panel across the opening.
-    d.ellipse((47,8,66,28),fill='#a4f5ef')
-    d.ellipse((53,6,68,22),fill=(0,0,0,0))
+    d.polygon([(39,24),(47,14),(56,10),(68,14),(77,24),(67,21),(56,18),(45,23)],fill='#453252')
+    d.line([(40,24),(51,16),(62,14),(73,19)],fill='#9276a7',width=2)
+    moon=[(59,7),(53,8),(48,12),(46,17),(47,22),(51,26),(58,27),(65,23),
+          (59,23),(54,21),(52,17),(53,13),(56,10)]
+    d.polygon(moon,fill='#b5f7ea',outline='#3a435f')
     d.line((32,108,84,108),fill='#59869a',width=1)
     return im

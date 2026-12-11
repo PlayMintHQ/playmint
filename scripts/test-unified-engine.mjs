@@ -25,6 +25,23 @@ for(const name of ['Spaceship','Inside a starship','À bord d’un vaisseau spat
 }
 assert.equal(resolveArtSlots(aboard).exit_exit,'airlock');
 assert.equal(resolveArtSlots(parse('Inside a spaceship with a stone gate')).exit_exit,'stone-gate');
+// Each design must bind to the exit only, even when its material belongs to another world.
+const designs={'woodland arch':'woodland-arch','ice arch':'glacial-arch','volcanic arch':'volcanic-arch',
+  'stone gate':'stone-gate','space airlock':'airlock','amethyst arch':'amethyst-exit'};
+for(const environment of ['Forest','Glacier','Volcanic world','Amethyst forest','Spaceship','Ruins']){
+  const base=parse(environment);
+  for(const [design,id] of Object.entries(designs)){
+    const mixed=parse(environment+' with a '+design);
+    assert.deepEqual(mixed.missing,[],mixed.prompt);
+    assert.equal(mixed.environment,base.environment);
+    assert.equal(resolveArtSlots(mixed).exit_exit,id);
+    const edit=previewQuickEdit({visualProfile:'advanced',gameType:'platformer',assetMeta:{advancedWorld:{brief:base}}},'Change the exit door to a '+design);
+    assert.deepEqual(edit.changes,{quickExit:id});
+    assert.equal(edit.restart,false);
+  }
+}
+assert.equal(resolveArtSlots(parse('Forêt avec une arche d’améthyste')).exit_exit,'amethyst-exit');
+assert.ok(previewQuickEdit({visualProfile:'advanced',gameType:'platformer'},'Change the exit to a stone gate covered in jellyfish').unrecognized);
 for(const request of ['Play as a space ship','A spaceship hero','Space ship enemies','Pilot a spaceship',
   'Inside a starship made of glass','A pirate ship in space','Spaceship and forest']){
   assert.ok(parse(request).missing.length,request);
