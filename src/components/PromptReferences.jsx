@@ -53,7 +53,7 @@ export default function PromptReferences({ controller, disabled = false, context
         <button type="button" className="pm-reference-remove" aria-label={`Retirer ${item.file.name}`} disabled={inactive} onClick={() => remove(item.id)}>×</button>
       </li>)}
     </ul>}
-    {items.length > 0 && !busy && <p className="pm-reference-note">{context !== 'create' ? 'Ces références accompagneront votre modification.' : 'Ces références s’utilisent avec Generate. Quick Start ouvre uniquement une partie déjà créée.'}</p>}
+    {items.length > 0 && !busy && <p className="pm-reference-note">{context !== 'create' ? 'Ces références accompagneront votre modification.' : 'Generate et Quick Start utiliseront les références sélectionnées.'}</p>}
     {busy && <p className="pm-reference-note" role="status">Analyse des références… Votre demande est conservée.</p>}
     {error && <p className="pm-reference-error" role="alert">{error}</p>}
   </div>;
