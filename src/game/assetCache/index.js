@@ -805,7 +805,7 @@ export async function generateOrRestoreAssets({ config, userPrompt = '', promptK
     config={...config,visualProfile:'advanced'};
     const {generateHybridCreator}=await import('../assetPipeline/hybridCreator.js');
     return generateHybridCreator(config,userPrompt,{
-      onProgress,cancelToken,cacheOnly,artEdit,quickStart,restoreSaved,referenceToken,referenceCalls:analysisCalls,
+      onProgress,cancelToken,cacheOnly:cacheOnly && !import.meta.env?.PLAYMINT_GENERATIVE_BETA,artEdit,quickStart,restoreSaved,referenceToken,referenceCalls:analysisCalls,
       restoreExact:async(key,brief,theme,validate)=>{
         const entry=await backend.findByPromptKey(key);
         if (entry?.schemaVersion === SCHEMA_VERSION && await validate(entry,brief)) {

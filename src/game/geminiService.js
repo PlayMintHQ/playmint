@@ -42,12 +42,12 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     const localPlan = applyCampaignOptions(compileDirector(options.director === false ? '' : promptText,gameType),options);
     if(localPlan.unsupported.length)assertDirector(applyDirector({gameType},localPlan),localPlan);
 
-    // One structured text call, never in Cache only / Quick Start.
+    // One structured text call, omitted for explicit, previously qualified replays.
     let interpretation = null;
     let interpretationUnavailable = false;
     let directorCalls = [];
     let cacheOnly = false; try { cacheOnly = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch { /* Storage can be unavailable in private sessions. */ }
-    const interpretGameplay=options.director!==false && !cacheOnly && promptText?.trim();
+    const interpretGameplay=options.director!==false && (brokerEnabled || !cacheOnly) && promptText?.trim();
     if (interpretGameplay && offlineArtPreview && brokerEnabled) {
       onProgress('[DIRECTOR] Understanding requested gameplay...',25);
       const result=await requestGameplayIntent(promptText,gameType,{signal:options.signal,cancelToken:options.cancelToken});

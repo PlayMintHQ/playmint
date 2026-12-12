@@ -37,10 +37,13 @@ try{
   globalThis.fetch=async()=>{throw new Error('Offline');};
   await assert.rejects(generateGameConfig(prompt,()=>{},{mode:'action_quest'}),error=>error.directorBlocked===true);
 
-  globalThis.fetch=async()=>assert.fail('Cached play and Quick Start must never request gameplay interpretation');
   cacheOnly=true;
+  let reused=0;
+  globalThis.fetch=async()=>{reused++;return Response.json({interpretation:{requests:[]},calls:[]});};
   const cached=await generateGameConfig('forest, five hearts',()=>{},{mode:'action_quest'});
+  assert.equal(reused,1,'An old cache-only preference must not block Gemini');
   assert.equal(cached.config.playerHearts,5);assert.deepEqual(cached.directorCalls,[]);
+  globalThis.fetch=async()=>assert.fail('A qualified replay must not request gameplay interpretation');
   cacheOnly=false;
   const quick=await generateGameConfig('forest',()=>{},{mode:'action_quest',director:false});
   assert.deepEqual(quick.directorCalls,[]);

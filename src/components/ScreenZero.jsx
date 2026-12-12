@@ -390,12 +390,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
   };
 
   const handleQuickStart = (event) => {
-    if (promptReferences.items.length) {
-      showToast('Utilisez Generate pour créer un jeu avec vos références.');
-      return;
-    }
     gameAudio.prepare(event?.nativeEvent);
-    if (offlineArtPreview && visualProfile==='advanced') processPrompt(prompt,{quickStart:true}).catch(console.error);
+    if (offlineArtPreview && visualProfile==='advanced') processPrompt(prompt,{quickStart:replayMatches}).catch(console.error);
     else generateRandom();
   };
 
@@ -1475,7 +1471,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                         ))}
                       </div>
                       {import.meta.env.PLAYMINT_PREMIUM_DIRECTIONS && <p><a href="/comparisons/gemini-preview/premium.html">Compare the two Gemini Premium art styles</a></p>}
-                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Playing, Quick Start on a completed match, and supported text-only gameplay adjustments use no AI credit. Generate may use the shared beta budget to interpret your prompt and create missing artwork. Attached references also require analysis. If the limit is reached, your prompt is kept.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
+                      {offlineArtPreview && visualProfile==='advanced' ? <p>A description is optional. Choose a mode or let Auto pick one. {import.meta.env.PLAYMINT_GENERATIVE_BETA ? 'Generate and Quick Start reuse compatible Gemini artwork. New prompts, missing artwork and new references can make billable Gemini calls. Replaying a completed game and supported gameplay adjustments are free of AI charges.' : 'This preview reuses available art. New AI spending is off.'}</p> : <p>Advanced test: upgraded scenery and enemies. Premium is coming soon.</p>}
                     </fieldset>
                   )}
                   <button
@@ -1489,8 +1485,8 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                     type="button"
                     onClick={handleQuickStart}
                     className="pm-btn pm-btn-outline"
-                    disabled={isGenerating || promptReferences.busy || promptReferences.items.length > 0 || (!offlineArtPreview && visualProfile === 'advanced')}
-                    title={offlineArtPreview && visualProfile==='advanced' ? 'Open an exact cached game for this description, mode and style' : undefined}
+                    disabled={isGenerating || promptReferences.busy || (!offlineArtPreview && visualProfile === 'advanced')}
+                    title={offlineArtPreview && visualProfile==='advanced' ? 'Reuse compatible Gemini artwork or generate missing artwork' : undefined}
                   >
                     Quick Start
                   </button>
@@ -1504,7 +1500,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                       {selectedMode!=='standard'&&<label style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>Final boss <select value={bossChoice} disabled={isGenerating || promptReferences.busy} onChange={e=>setBossChoice(e.target.value)}><option value="">Auto / prompt</option><option value="yes">Enabled</option><option value="no">Disabled</option></select></label>}
                       <small>Combat defaults to 3 levels with a final boss. Runner is endless unless a finite campaign is requested. Explicit settings must agree with the prompt.</small>
                     </div>
-                    <label className="pm-baseline-cache-option"><input type="checkbox" checked={cacheOnly} disabled={isGenerating || promptReferences.busy} onChange={toggleCacheOnly} /> Cache only — reuse artwork without new AI image generation</label>
+                    {!import.meta.env.PLAYMINT_GENERATIVE_BETA && <label className="pm-baseline-cache-option"><input type="checkbox" checked={cacheOnly} disabled={isGenerating || promptReferences.busy} onChange={toggleCacheOnly} /> Cache only — reuse artwork without new AI image generation</label>}
                     {(forceFresh || demoMode) && <button className="pm-btn pm-btn-muted" type="button" onClick={() => {
                       try { localStorage.removeItem('PM_FORCE_FRESH'); localStorage.removeItem('PM_DEMO_MODE'); localStorage.removeItem('PM_QUALITY_MODE'); } catch { /* storage unavailable */ }
                       setForceFresh(false); setDemoMode(false);

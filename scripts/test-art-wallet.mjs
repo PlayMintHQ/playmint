@@ -55,6 +55,17 @@ try{
   assert.equal(await claim(run),true);assert.equal(await claim(randomUUID()),false);
   await db.query("select public.pm_art_release('asset',$1)",[randomUUID()]);assert.equal(await claim(randomUUID()),false);
   await db.query("select public.pm_art_release('asset',$1)",[run]);assert.equal(await claim(randomUUID()),true);
+  const previous=(await db.query('select held_micro from public.pm_art_wallet')).rows[0].held_micro;
+  await db.exec(await readFile(new URL('../supabase/manual/gemini_uncapped_preproduction.sql',import.meta.url),'utf8'));
+  const track=async(id,route)=>(await db.query('select public.pm_art_hold($1,$2,$3,12000000,$4,0,0) ok',[id,run,'guest',route])).rows[0].ok;
+  for(const [i,route] of ['gemini','gemini+gemini','gemini:reference-analysis'].entries()){
+    assert.equal(await track('unlimited'+i,route),true);
+    assert.equal(await track('unlimited'+i,route),false);
+    assert.equal((await db.query('select public.pm_art_settle($1,17) ok',['unlimited'+i])).rows[0].ok,true);
+  }
+  assert.equal(await track('wrong-provider','gemini+flux'),false);
+  assert.equal((await db.query('select held_micro from public.pm_art_wallet')).rows[0].held_micro,previous+51);
+  console.log('PASS uncapped Gemini staging: guest exceeds all three ceilings, reuse does not duplicate reservations, historical totals persist.');
   await db.exec('set role anon');
   await assert.rejects(db.query('select * from public.pm_art_catalog'));
   await assert.rejects(hold('intruder',1));

@@ -28,7 +28,7 @@ export function betaStorage(env) {
   }
   const rpc=(name,body)=>rest('rpc/'+name,{method:'POST',body:JSON.stringify(body)});
   async function readWallet(){
-    const [row]=await rest('pm_art_wallet?singleton=eq.true&select=approved_micro,held_micro');
+    const [row]=await rest('pm_art_wallet?singleton=eq.true&select=approved_micro,held_micro,gemini_uncapped');
     if(!row)throw disabled('The isolated artwork ledger is unavailable.');
     return row;
   }
@@ -48,9 +48,10 @@ export function betaStorage(env) {
     },
     reserve:async ({id,run,guest,ceiling,route})=>{
       const limit=name=>{const value=Number(env[name]);return Number.isSafeInteger(value)&&value>0?Math.min(value,5_000_000):0;};
-      if(env.PM_ART_PAID_APPROVED!=='1' || /^(1|true)$/i.test(env.PLAYMINT_PAID_AI_DISABLED || ''))throw disabled();
+      if((env.PM_ART_PAID_APPROVED!=='1' || /^(1|true)$/i.test(env.PLAYMINT_PAID_AI_DISABLED || '')) && !(await readWallet()).gemini_uncapped)throw disabled();
       if(!await rpc('pm_art_hold',{k:id,run,visitor:guest,amount:ceiling,route,run_limit:limit('PM_ART_RUN_LIMIT_MICROUSD'),day_limit:limit('PM_ART_GUEST_DAY_LIMIT_MICROUSD')})){
         const wallet=await readWallet();
+        if(wallet.gemini_uncapped)throw Object.assign(Error('This Gemini operation has already been submitted or its route is invalid. Reopen the creation to resume.'),{status:409});
         const available=Math.max(0,Number(wallet.approved_micro)-Number(wallet.held_micro));
         const usd=micro=>'$'+(micro/1_000_000).toFixed(6);
         const message=available<ceiling

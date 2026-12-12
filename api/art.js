@@ -20,10 +20,10 @@ export default async function handler(req,res) {
       if(process.env.PM_ART_BROKER_ENABLED!=='1')return res.status(200).json({state:'prepared'});
       const available=Number(wallet.approved_micro)-Number(wallet.held_micro);
       const planCeiling=providerBackend(process.env,policy).ceiling('gemini','plan');
-      if(!paid || !limits.every(n=>Number.isSafeInteger(n) && n>=planCeiling) || available<planCeiling)
+      if(!wallet.gemini_uncapped && (!paid || !limits.every(n=>Number.isSafeInteger(n) && n>=planCeiling) || available<planCeiling))
         return res.status(200).json({state:'awaiting-budget',exactCache:true});
       providerRoutes(betaCallSettings(policy),{subject:'background',style:'pixel art',mode:'platformer',slot:'background_far'},{});
-      return res.status(200).json({state:'configured'});
+      return res.status(200).json({state:'configured',provider:'gemini',exactCache:true,budgetMode:wallet.gemini_uncapped?'uncapped':'capped'});
     }catch(error){
       return res.status(503).json({state:error.message.includes('provider')?'provider-unavailable':'ledger-unavailable'});
     }

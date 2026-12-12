@@ -31,7 +31,7 @@ const previousFetch=globalThis.fetch;
 try{
   for(const key of [stagingToken,'sb_secret_'+ 'x'.repeat(40)]){
     globalThis.fetch=async (url,options)=>{
-      assert.equal(url,stagedEnv.PM_ART_STAGING_DB_URL+'/rest/v1/pm_art_wallet?singleton=eq.true&select=approved_micro,held_micro');
+      assert.equal(url,stagedEnv.PM_ART_STAGING_DB_URL+'/rest/v1/pm_art_wallet?singleton=eq.true&select=approved_micro,held_micro,gemini_uncapped');
       assert.equal(options.headers.apikey,key);
       assert.equal(options.headers.Authorization,key===stagingToken?'Bearer '+key:undefined);
       return Response.json([{approved_micro:1400000,held_micro:0}]);

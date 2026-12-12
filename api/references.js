@@ -21,7 +21,7 @@ export default async function handler(req,res){
     const user=await referenceUser(req,process.env);
     const entitlement=referenceEntitlement(user);
     if(req.method==='GET')return res.status(200).json({state:entitlement.eligible?'ready':'locked',...entitlement,limits:REFERENCE_LIMITS,
-      message:entitlement.eligible?'Les références utilisent le budget IA de préproduction, dans les limites autorisées.':
+      message:entitlement.eligible?'Analyser de nouvelles références peut entraîner des frais Gemini en préproduction.':
         'Les images et documents de référence sont inclus dès Founder, dans les limites de l’offre. Connecte-toi avec un compte éligible.'});
     if(!entitlement.eligible)return res.status(user?403:401).json({error:user?'Un compte Founder, Creator ou Premium actif est nécessaire.':'Connecte-toi pour joindre des références.'});
     const storage=betaStorage(process.env),settings=providerSettings(process.env);
