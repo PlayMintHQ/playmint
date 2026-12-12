@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "qualify:guest-world-ui": "node scripts/qualify-arena-creation.mjs --live-staging",
     "qualify:gemini-staging": "node scripts/prepare-direct-playtests.mjs && node scripts/qualify-cyborg-recovery.mjs && node scripts/qualify-guest-world.mjs --verified-cache 09107acea9f3e5f7aba6483c2cc05c77a01a565414752cdf9b198ccc64ea50a1 platformer cinematic 'Samurai in modern city with monsters' --without-boss && node scripts/qualify-uncapped-gemini.mjs --live-staging",
     "test:gameplay": "node scripts/test-game-director.mjs && node scripts/test-visual-profiles.mjs && node scripts/test-contextual-audio.mjs && node scripts/test-motion-contract.mjs && node scripts/test-level-finish.mjs && node scripts/test-campaign-restore.mjs && node scripts/test-shooter-waves.mjs && node scripts/test-actor-motion.mjs && node scripts/test-boss-motion.mjs",
     "prebuild": "npm run test:gameplay && npm run test:prompt && npm run test:references",
