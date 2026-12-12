@@ -36,7 +36,7 @@ export default async function handler(req,res) {
   try{
     if(JSON.stringify(req.body || {}).length>16000)return res.status(413).json({error:'Artwork request too large.'});
     const storage=betaStorage(process.env),settings=providerSettings(process.env),secret=storage.ticketSecret;
-    const providers=providerBackend(process.env,settings);
+    const providers=providerBackend(process.env,settings,{meteredText:true});
     let referenceService,owner;
     const user=req.headers.authorization?await referenceUser(req,process.env):null;
     if(user)owner=referenceOwner(secret,user.id);

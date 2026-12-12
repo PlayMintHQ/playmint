@@ -264,8 +264,11 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           'world and style must be nonempty plain strings, never objects. Limit world to 160 characters, style to 360, each asset subject to 500 and each reused id to 120. Keep the direction concise.',
           JSON.stringify({...context,engineGameplayCapabilities:gameplayCapabilities(context.mode),catalog,reviewedAssets:index.map(({rights,...job})=>{void rights;return job;})})
         ].join('\n');
-        const result=await reserved(run,guest,key,[step(provider,'plan')],async record=>
-          checkPlan(record(0,await providers.json(provider,instruction,undefined,artPlanSchema(context,{geminiOnly,reviewedIds:geminiOnly?index.map(a=>a.id):[]}),reference?.images || [])),context,index,catalog,scoped));
+        const planSchema=artPlanSchema(context,{geminiOnly,reviewedIds:geminiOnly?index.map(a=>a.id):[]});
+        const planPrice=step(provider,'plan');
+        if(provider==='gemini' && providers.measuredCeiling && !reference)planPrice.ceiling=await providers.measuredCeiling('plan',instruction,undefined,planSchema);
+        const result=await reserved(run,guest,key,[planPrice],async record=>
+          checkPlan(record(0,await providers.json(provider,instruction,undefined,planSchema,reference?.images || [])),context,index,catalog,scoped));
         plan=result.value;calls=result.calls;
         if(context.arenaPerspective)plan={...plan,assets:plan.assets.map(job=>({...job,arenaPerspective:context.arenaPerspective}))};
         if(reference)plan={...plan,assets:plan.assets.map(job=>({...job,referenceIdentity:reference.id}))};

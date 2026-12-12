@@ -54,7 +54,7 @@ function geminiImageProfile(spec,model=imageModel){
   // reserve the same bound, retaining the full input/thinking allowances.
   return {...geminiBudgetProfile(model,model===GEMINI_SLOT_MODEL?1664:2048),imageSize:small && model===imageModel?'512':'1K'};
 }
-export function providerBackend(env,settings,{meteredLite=false}={}) {
+export function providerBackend(env,settings,{meteredLite=false,meteredText=false}={}) {
   const drawingModel=meteredLite?GEMINI_SLOT_MODEL:imageModel;
   const contents=(prompt,image,references=[])=>[{parts:[{text:prompt},...(image?[{inlineData:{mimeType:'image/png',data:image}}]:[]),
     ...references.flatMap(ref=>[{text:'Creative reference role: '+ref.role},{inlineData:{mimeType:ref.mimeType,data:ref.data}}])]}];
@@ -86,19 +86,26 @@ export function providerBackend(env,settings,{meteredLite=false}={}) {
         operation==='gameplay'?geminiBudgetProfile(PRICED_TEXT_MODEL,4096,32768,{thinkingDisabled:true}).ceiling:geminiBudgetProfile(PRICED_TEXT_MODEL).ceiling;
       return prepareCloudflareRequest({action:'image',prompt:'quote',aspectRatio:aspectRatio(spec),imageSize:'1K'}).ceiling;
     },
-    ...(meteredLite?{
+    ...((meteredLite || meteredText)?{
       async measuredCeiling(operation,prompt,image,schema){
         const drawing=operation==='image',model=drawing?drawingModel:PRICED_TEXT_MODEL;
-        const output=drawing?geminiImageProfile(undefined,drawingModel).maxOutputTokens:1024;
+        // The normal image model keeps its original, conservative reservation.
+        // Only text/vision requests use the token-count preflight in the live beta.
+        if(drawing && !meteredLite)return geminiImageProfile(undefined,drawingModel).ceiling;
+        const output=drawing?geminiImageProfile(undefined,drawingModel).maxOutputTokens:meteredLite?1024:4096;
         // Count the exact text and image using the Developer API's token-count
         // method. Price schema overhead and a safety margin for the disabled
         // thinking setting. An unavailable count retains the full reservation.
         const count=await ai().models.countTokens({model,contents:contents(prompt,image)}).catch(()=>null);
         const n=count?.totalTokens;
-        if(!Number.isSafeInteger(n) || n<1)return geminiBudgetProfile(model,output).ceiling;
+        if(!Number.isSafeInteger(n) || n<1)return geminiBudgetProfile(model,meteredLite?output:undefined).ceiling;
         const overhead=Buffer.byteLength(JSON.stringify(schema || {}))+4096;
         const bound=Math.max(16384,2*n+overhead);
-        return geminiBudgetProfile(model,output,bound,{thinkingDisabled:true}).ceiling;
+        // The normal beta retains the full 65,536-thinking-token allowance,
+        // the actual 4,096 output-token cap and a doubled measured input + schema overhead.
+        // CountTokens is not a guaranteed bound: keep the safety multiplier and
+        // fall back to the full original quote if measurement is unavailable.
+        return geminiBudgetProfile(model,output,bound,{thinkingDisabled:meteredLite}).ceiling;
       }
     }:{}),
     async referenceAnalysis(prompt,referenceParts,responseJsonSchema){
