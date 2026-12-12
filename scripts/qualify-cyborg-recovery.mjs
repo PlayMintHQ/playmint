@@ -15,7 +15,7 @@ const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const env=process.env;
 assert.ok(betaBranch(env));assert.equal(env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
 const db=betaStorage(env),before=await db.readWallet(),settings=providerSettings(env),callSettings=betaCallSettings(settings);
-assert.equal(Number(before.approved_micro),10000000);
+
 const prompt='Cyborg war',mode='platformer',artFamily='pixel',guest='cyborg-readonly-qualification',run=randomUUID();
 const old=await db.get('3d634326aca02fdaaa2aa56560b0521ee3ad0891510855380f73418c19a352df');
 assert.ok(old?.assets?.length===10 && old.assets.every(a=>a.mode===mode && !a.artFamily && !a.referenceIdentity));

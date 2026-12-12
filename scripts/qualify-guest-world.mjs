@@ -13,12 +13,13 @@ const env=process.env;
 async function qualify(){
   const [cap,sourceKey,mode,artFamily,prompt]=process.argv.slice(2);
   const approvedMicro=new Map([['--approved-3-usd',3000000],['--approved-5-usd',5000000],['--approved-10-usd',10000000]]).get(cap);
-  assert.ok(approvedMicro,'An explicit approved staging budget of 3, 5 or 10 USD is required.');
+  const replayOnly=cap==='--verified-cache';
+  assert.ok(replayOnly || approvedMicro,'An explicit approved staging budget of 3, 5 or 10 USD is required.');
   assert.match(sourceKey,/^[a-f0-9]{64}$/);
   assert.ok(betaBranch(env) && env.PM_ART_BROKER_ENABLED==='1' && env.PM_ART_PAID_APPROVED==='1');
   assert.equal(env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
   const storage=betaStorage(env);
-  assert.equal(Number((await storage.readWallet()).approved_micro),approvedMicro);
+  if(!replayOnly)assert.equal(Number((await storage.readWallet()).approved_micro),approvedMicro);
   const saved=await storage.get(sourceKey);
   const bossOff=process.argv.includes('--without-boss');
   if(bossOff)assert.ok(['platformer','shooter'].includes(mode) && saved.assets.some(a=>a.slot==='boss'));
@@ -40,7 +41,7 @@ async function qualify(){
       return quote(operation,...args);
     };
   }
-  const cacheOnly=bossOff || process.argv.includes('--cache-only');
+  const cacheOnly=replayOnly || bossOff || process.argv.includes('--cache-only');
   const broker=createArtBroker({secret:storage.ticketSecret,settings,callSettings,storage:source,providers:cacheOnly?{}:upstream});
   const plan=await broker({action:'plan',run,...context,...(cacheOnly?{cacheOnly:true}:{})},guest);
   assert.equal(plan.calls.length,0);
