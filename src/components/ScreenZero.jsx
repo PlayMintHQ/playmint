@@ -378,6 +378,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     };
   };
 
+  const replayMatches=!!replay && prompt.trim()===replay.prompt && selectedMode===gameModeKeys[replay.mode] && family===replay.artFamily && (bossChoice==='no')===(replay.bossEnabled===false) && !promptReferences.items.length;
   const handleGenerate = (e) => {
     e?.preventDefault();
     if (isGenerating || promptReferences.busy) return;
@@ -385,7 +386,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     // processPrompt handles its own failures; this catch is a backstop so an
     // unexpected throw can never strand the button in its disabled state.
     if (!offlineArtPreview && visualProfile === 'advanced' && !prompt.trim()) { showToast('Enter a description to test Advanced.'); return; }
-    processPrompt(prompt).catch(console.error);
+    processPrompt(prompt,{quickStart:replayMatches}).catch(console.error);
   };
 
   const handleQuickStart = (event) => {
@@ -1482,7 +1483,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                     className="pm-btn pm-btn-primary"
                     disabled={isGenerating || promptReferences.busy}
                   >
-                    {promptReferences.busy ? 'Analyse des références…' : 'Generate'}
+                    {promptReferences.busy ? 'Analyse des références…' : replayMatches ? 'Play cached game' : 'Generate'}
                   </button>
                   <button
                     type="button"

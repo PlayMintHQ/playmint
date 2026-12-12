@@ -1,5 +1,6 @@
 import {brokerEnabled} from '../advanced/environment.js';
-import {replayRequest} from '../advanced/qualifiedReplay.js';
+import {replayRequest,qualifiedSelection} from '../advanced/qualifiedReplay.js';
+import {findQualifiedWorld} from '../advanced/qualifiedWorlds.js';
 import {composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {assertOpenCreationResult} from './openPromptPolicy.js';
 import {geminiRoles,surpriseBrief,hasLegacyShooterHeavy} from '../advanced/geminiArt.js';
@@ -15,7 +16,9 @@ export async function generateHybridCreator(config,input,{onProgress,cancelToken
   const mode=config.gameType,family=config.artFamily || 'pixel';
   const prompt=input?.trim() || surpriseBrief(mode);
   const bossOff=mode!=='runner' && (config.bossEnabled===false || config.progression?.bossEnabled===false);
-  const threeQuarter=mode==='shooter' && ((!restoreSaved && !artEdit && !quickStart) || isThreeQuarter(config.assetMeta?.slots?.player));
+  const selected=qualifiedSelection();
+  const snapshot=(restoreSaved || (selected?.mode===mode && selected.prompt===prompt && selected.artFamily===family))?findQualifiedWorld({mode,prompt,artFamily:family,...(bossOff?{bossEnabled:false}:{})}):null;
+  const threeQuarter=mode==='shooter' && (snapshot?.arenaPerspective===ARENA_THREE_QUARTER || (!restoreSaved && !artEdit && !quickStart) || isThreeQuarter(config.assetMeta?.slots?.player));
   const brief={mode,prompt,artFamily:family,...(threeQuarter?{arenaPerspective:ARENA_THREE_QUARTER}:{}),...(hasLegacyShooterHeavy(config)?{keepLegacyHeavy:true}:{}),...(config.referenceIdentity?{referenceIdentity:config.referenceIdentity}:{}),...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
     terrain:geminiRoles[mode].filter(role=>['floor','platform','cover'].includes(role)),scenery:[],
     missing:[{role:artEdit?'edit':'art-direction',subject:artEdit || prompt}]};
