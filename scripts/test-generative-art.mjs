@@ -41,7 +41,7 @@ try{
   const sampler=fixture({providerNames:['gemini']});
   const ledger=betaStorage({...stagedEnv,SUPABASE_SERVICE_ROLE_KEY:stagingToken,PM_ART_PAID_APPROVED:'1',PM_ART_RUN_LIMIT_MICROUSD:'1400000',PM_ART_GUEST_DAY_LIMIT_MICROUSD:'1400000'});
   const localReserve=sampler.storage.reserve;
-  sampler.storage.reserve=async op=>op.route==='gemini' && op.ceiling===558695?ledger.reserve(op):localReserve(op);
+  sampler.storage.reserve=async op=>op.route==='gemini:image' && op.ceiling===558695?ledger.reserve(op):localReserve(op);
   sampler.providers.ceiling=(_provider,operation)=>operation==='image'?558695:410010;
   const brief={mode:'platformer',artFamily:'cinematic',prompt:'Samurai in modern city with monsters',missing:[{role:'art-direction',subject:'Samurai in modern city with monsters'}]};
   for(const held of [921662,0]){

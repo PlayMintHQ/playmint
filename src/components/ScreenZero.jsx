@@ -1,3 +1,4 @@
+import {qualifiedWorlds} from '../game/advanced/qualifiedWorlds.js';
 import {artFamilies,paintedFamily} from '../game/advanced/artFamilyStyles.js';
 import {surpriseBrief} from '../game/advanced/geminiArt.js';
 import {describedMode,gameModeKeys} from '../game/advanced/creatorIntent.js';
@@ -340,6 +341,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
     setTimeout(() => setToastMessage(''), 3000);
   };
 
+  const example=visibleArtIssue && qualifiedWorlds.find(w=>gameModeKeys[w.mode]===selectedMode && w.artFamily===family);
   const showCreationError = error => {
     if(error.artMissing && offlineArtPreview && visualProfile==='advanced'){
       setToastMessage('');
@@ -732,7 +734,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
           prompt: text,
         });
         text = prepared.prompt;
-        referenceOptions = { referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity,
+        referenceOptions = { analysisRun:prepared.analysisRun, referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity,
           referenceHasImages: prepared.referenceHasImages, referenceOriginalPrompt: input.trim(), referenceCalls: prepared.referenceCalls };
       } catch (error) {
         if (error.name !== 'AbortError') showToast(error.message);
@@ -760,7 +762,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         const result = await generateGameConfig(text, (logText, progressVal) => {
           setTerminalLogs(prev => [...prev, logText]);
           setProgress(p => Math.max(p, Math.min(progressVal, 70)));
-        }, { mode, ...campaignOptions,...(quickStart?{director:false}:{}), ...referenceOptions });
+        }, { mode, artFamily:family, ...campaignOptions,...(quickStart?{director:false}:{}), ...referenceOptions });
         overlayConfig = { ...(offlineArtPreview && visualProfile === 'advanced' ? {...result.config,visualProfile,artFamily:family} : result.config), ...referenceOptions, directorCalls:result.directorCalls || [] };
         metrics.mark('config');
         metrics.annotate({ gameType: result.config.gameType });
@@ -832,7 +834,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
         console.log(`[ScreenZero Progress Callback] Log: "${logText}", Progress: ${progressVal}%`);
         setTerminalLogs(prev => [...prev, logText]);
         setProgress(Math.min(progressVal, 70));
-      }, { mode, ...campaignOptions,...(quickStart?{director:false}:{}), ...referenceOptions });
+      }, { mode, artFamily:family, ...campaignOptions,...(quickStart?{director:false}:{}), ...referenceOptions });
       const requestedProfile = remixBase && !familySelector ? null : visualProfile;
       generatedConfig = requestedProfile ? { ...result.config, visualProfile: requestedProfile,...(familySelector?{artFamily:family}:{}) } : result.config;
       generatedConfig = { ...generatedConfig, ...referenceOptions, directorCalls:result.directorCalls || [] };
@@ -1395,7 +1397,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                     placeholder={remixBase ? "What should change? e.g. 'add dragon enemies'" : "Describe your game (optional)"}
                   />
                   <PromptReferences controller={promptReferences} disabled={isGenerating || promptReferences.busy} context="create" />
-                  {visibleArtIssue && <p ref={issueRef} id={issueId} role="alert" className="pm-art-issue">{visibleArtIssue}</p>}
+                  {visibleArtIssue && <p ref={issueRef} id={issueId} role="alert" className="pm-art-issue">{visibleArtIssue}{example && <> <a href={'/create?'+new URLSearchParams({replay:'qualified',mode:example.mode,style:family,prompt:example.prompt,...(example.bossEnabled===false?{boss:'off'}:{})})} target="_blank" rel="noreferrer">Play a finished example in this style</a></>}</p>}
                 {/* Game Mode Bubbles Selector */}
                 <div className="pm-screenzero-modes">
                   <div className="modes-header">

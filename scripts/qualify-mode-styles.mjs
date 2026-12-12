@@ -11,7 +11,8 @@ import {approvedGeminiArt,surpriseBrief} from '../src/game/advanced/geminiArt.js
 import {fixture} from './art-provider-double.mjs';
 import {launchStagingBrowser} from './staging-browser.mjs';
 
-const staging=process.argv[2]==='--live-staging';
+const cacheOnly=process.argv[2]==='--staging-cache';
+const staging=cacheOnly || process.argv[2]==='--live-staging';
 assert.ok(staging || process.argv[2]==='--simulate');
 if(staging){
   assert.ok(betaBranch(process.env));
@@ -25,7 +26,7 @@ const prompts={runner:'A courier races across the copper rooftops of a seaside o
 const work=await mkdtemp(join(tmpdir(),'playmint-mode-styles-'));
 let browser,server,providerPaused=false;
 const failures=[];
-async function exercise(page,mode){
+async function exercise(page,mode,desktop){
   if(mode==='shooter'){
     await page.evaluate(()=>{
       const m=window.qaScene.gameModeManager.activeMode;
@@ -36,7 +37,8 @@ async function exercise(page,mode){
     });
     await page.waitForTimeout(600);
     assert.equal(await page.evaluate(()=>window.qaShots),0);
-    await page.getByRole('button',{name:'Fire',exact:true}).tap();
+    if(desktop){await page.keyboard.down('f');await page.waitForTimeout(100);await page.keyboard.up('f');}
+    else await page.getByRole('button',{name:'Fire',exact:true}).tap();
     await page.waitForFunction(()=>window.qaShots>0,null,{timeout:3000});
     return;
   }
@@ -51,11 +53,12 @@ async function exercise(page,mode){
   }
   await page.waitForFunction(()=>{const b=window.qaScene.player.body;return b.touching.down || b.blocked.down;},null,{timeout:5000});
   const y=await page.evaluate(()=>window.qaScene.player.y);
-  await page.getByRole('button',{name:'Jump',exact:true}).tap();
+  if(desktop)await page.keyboard.press('Space');
+  else await page.getByRole('button',{name:'Jump',exact:true}).tap();
   await page.waitForFunction(start=>window.qaScene.player.y<start-3,y,{timeout:3000});
 }
-async function check(mode,family,kind,text,selection){
-  const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+async function check(mode,family,kind,text,selection,desktop=false){
+  const ctx=await browser.newContext({viewport:desktop?{width:1280,height:800}:{width:390,height:844},hasTouch:!desktop,isMobile:!desktop,serviceWorkers:'block'});
   const origin='http://127.0.0.1:4426',operations=[],legacy=[],errors=[];
   try{
     const lab=kind==='simulated'?fixture({geminiOnly:true,providerNames:['gemini']}):null;
@@ -92,11 +95,12 @@ async function check(mode,family,kind,text,selection){
     page.on('pageerror',e=>errors.push(e.message));
     const query=selection?new URLSearchParams({replay:'qualified',mode,style:family,prompt:text,...(selection.bossEnabled===false?{boss:'off'}:{})}):'';
     await page.goto(origin+'/create?'+query);
+    const press=button=>desktop?button.click():button.tap();
     const modeButton=page.locator('.mode-bubble.playable').filter({hasText:modes[mode]});
-    if(await modeButton.getAttribute('aria-pressed')!=='true')await modeButton.tap();
-    await page.locator('.pm-visual-profile').filter({hasText:families[family]}).tap();
+    if(await modeButton.getAttribute('aria-pressed')!=='true')await press(modeButton);
+    await press(page.locator('.pm-visual-profile').filter({hasText:families[family]}));
     await page.getByRole('textbox',{name:'Describe your game'}).fill(text);
-    await page.getByRole('button',{name:selection?'Play cached game':'Generate',exact:true}).tap();
+    await press(page.getByRole('button',{name:selection?'Play cached game':'Generate',exact:true}));
     const result=await page.waitForFunction(()=>{
       const s=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
       if(s?.player?.body && s.gameConfig.artPolicy==='gemini-exact-v1' && !window.__GAME_IS_TRANSITIONING){window.qaScene=s;return 'ready';}
@@ -117,9 +121,9 @@ async function check(mode,family,kind,text,selection){
       assert.ok(Object.values(config.slots).every(s=>s.source==='generated-cache' || s.source==='cache'));
     }
     else assert.ok(operations.some(o=>o.action==='plan') && operations.some(o=>o.action==='render'));
-    await exercise(page,mode);
+    await exercise(page,mode,desktop);
     assert.deepEqual(errors,[]);assert.deepEqual(legacy,[]);
-    console.log('MATRIX PASS',mode,family,kind,text?'prompt':'empty',Object.keys(config.slots).length,'assets',operations.flatMap(o=>o.calls).length,'provider operations');
+    console.log('MATRIX PASS',mode,family,kind,text?'prompt':'empty',Object.keys(config.slots).length,'assets',operations.flatMap(o=>o.calls).length,'provider operations',desktop?'desktop':'mobile');
   }catch(e){
     failures.push([mode,family,kind,text?'prompt':'empty']);
     console.error('MATRIX FAIL',...failures.at(-1),String(e.message).slice(0,350),JSON.stringify(operations.slice(-2)));
@@ -138,9 +142,10 @@ try{
       await check(world.mode,world.artFamily,'cache',world.prompt,world);
     }
   }
+  if(cacheOnly)for(const mode of Object.keys(modes))await check(mode,'pixel','cache','',null,true);
   for(const family of Object.keys(families))for(const mode of Object.keys(modes)){
     if(!staging)for(const text of [prompts[mode],''])await check(mode,family,'simulated',text);
-    else if(!providerPaused)await check(mode,family,'live',prompts[mode]);
+    else if(!cacheOnly && !providerPaused)await check(mode,family,'live',prompts[mode]);
   }
   assert.deepEqual(failures,[]);
   console.log('MATRIX END',providerPaused?'cold generation awaiting provider credit':'requested checks complete');

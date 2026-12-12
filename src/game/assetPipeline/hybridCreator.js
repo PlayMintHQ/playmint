@@ -1,6 +1,7 @@
 import {brokerEnabled} from '../advanced/environment.js';
 import {replayRequest,qualifiedSelection} from '../advanced/qualifiedReplay.js';
-import {findQualifiedWorld} from '../advanced/qualifiedWorlds.js';
+import {expectFirstFrame} from '../advanced/creationUsage.js';
+import {findQualifiedWorld,qualifiedWorlds} from '../advanced/qualifiedWorlds.js';
 import {composeGenerated,currentGeneratedEntry,missingError,openArtKey} from '../advanced/generatedArt.js';
 import {assertOpenCreationResult} from './openPromptPolicy.js';
 import {geminiRoles,surpriseBrief,hasLegacyShooterHeavy} from '../advanced/geminiArt.js';
@@ -28,11 +29,19 @@ export async function generateHybridCreator(config,input,{onProgress,cancelToken
   if(artEdit)key+=JSON.stringify(Object.entries(config.assetMeta.slots).map(([role,meta])=>[role,meta.hash]));
   const cached=await restoreExact(key,brief,null,currentGeneratedEntry);
   check();
-  if(cached)return cached;
+  if(cached){expectFirstFrame(config.creationAttempt,'replayed');return cached;}
   if(brief.referenceIdentity && !referenceToken)throw missingError(brief,'The original references are private and are not included in this game. Reattach them to generate new artwork; existing artwork can still be played.');
   if(!brokerEnabled)throw missingError(brief,'The artwork service is unavailable in this preview.');
   const existing=artEdit && {slots:config.assetMeta.slots,images:config.preloadedImages};
-  const request=artEdit || brief.referenceIdentity?undefined:await replayRequest(brief,family,restoreSaved);
+  let request=artEdit || brief.referenceIdentity?undefined:await replayRequest(brief,family,restoreSaved);
+  // The protected build packages only these reviewed Gemini snapshots. Blank
+  // descriptions may use them, but explicit briefs and references stay exact.
+  if(!request && !artEdit && !restoreSaved && !brief.referenceIdentity && !config.shooterEnemyVariant &&
+     prompt===surpriseBrief(mode)){
+    const demo=qualifiedWorlds.find(w=>w.mode===mode && w.artFamily===family && w.bossEnabled===brief.bossEnabled &&
+      w.arenaPerspective===brief.arenaPerspective);
+    if(demo)request=await replayRequest({...brief,prompt:demo.prompt},family,true);
+  }
   const game=await composeGenerated(config,brief,{onProgress,cancelToken,existing,request,referenceToken,referenceCalls,cacheOnly:cacheOnly || quickStart || restoreSaved});
   check();
   assertOpenCreationResult(game.config,{gameType:mode,family,prompt});

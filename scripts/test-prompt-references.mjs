@@ -377,7 +377,7 @@ test('Full HTTP path uses verified Founder identity, private encrypted storage a
     }
     assert.ok(url.pathname.startsWith('/rest/v1/rpc/'));
     const name=url.pathname.split('/').pop();rpcCalls.push({name,body});
-    assert.ok(['pm_art_claim','pm_art_hold','pm_art_settle','pm_art_release'].includes(name));
+    assert.ok(['pm_art_claim','pm_reference_hold','pm_art_settle','pm_art_settle_receipts','pm_art_release'].includes(name));
     return Response.json(true);
   },async()=>{
     const status=await invokeApi('GET');assert.equal(status.body.state,'ready');assert.equal(status.body.plan,'founder');
@@ -388,8 +388,8 @@ test('Full HTTP path uses verified Founder identity, private encrypted storage a
     const second=await invokeApi('POST',{...input,run:randomUUID()});assert.equal(second.status,200);
     assert.equal(second.body.referenceIdentity,first.body.referenceIdentity);assert.deepEqual(second.body.calls,[]);
     assert.equal(providerRequests.length,1);assert.equal(records.size,1);
-    assert.equal(rpcCalls.filter(x=>x.name==='pm_art_hold').length,1);
-    assert.equal(rpcCalls.find(x=>x.name==='pm_art_hold').body.visitor,referenceOwner(secret,userId));
+    assert.equal(rpcCalls.filter(x=>x.name==='pm_reference_hold').length,1);
+    assert.equal(rpcCalls.find(x=>x.name==='pm_reference_hold').body.visitor,referenceOwner(secret,userId));
     const sent=providerRequests[0].contents[0].parts.filter(p=>p.inlineData);
     assert.equal(sent.length,2);assert.equal(sent[1].inlineData.data,pdf.toString('base64'));
     const record=[...records.values()][0];assert.equal(record.kind,'private-reference-v1');assert.ok(record.sealed?.tag);

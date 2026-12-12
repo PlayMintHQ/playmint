@@ -462,7 +462,7 @@ const CreatorPanel = ({
     try {
       const prepared = await promptReferences.prepare({ mode: liveParams.gameType, prompt: promptText.trim() });
       const result = await onPromptGenerate(prepared.editPrompt || prepared.prompt, {
-        referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity, referenceCalls: prepared.referenceCalls,
+        analysisRun:prepared.analysisRun, referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity, referenceCalls: prepared.referenceCalls,
         referenceHasImages: prepared.referenceHasImages, referenceOriginalPrompt: promptText.trim(),
       });
       if (result?.applied !== false) { setPromptText(''); promptReferences.clear(); }

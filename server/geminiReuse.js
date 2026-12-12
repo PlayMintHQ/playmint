@@ -12,7 +12,7 @@ export function artworkCacheScope(secret,account,browser){
 export async function compatibleGeminiCandidates(storage,context,scope,verified){
   if(!scope || context.referenceIdentity || typeof storage.search!=='function')return [];
   try{
-    const rows=await storage.search(context.prompt,context.mode);
+    const rows=storage.searchScoped?await storage.searchScoped(context.prompt,context.mode,context.artFamily || 'pixel',scope,context.arenaPerspective):await storage.search(context.prompt,context.mode);
     const ids=[...new Set(rows.map(r=>r?.id).filter(id=>/^generated-[a-f0-9]{64}$/.test(id)))].slice(0,12);
     const assets=await Promise.all(ids.map(id=>storage.get(id.slice(10)).catch(()=>null)));
     return assets.flatMap((asset,i)=>{

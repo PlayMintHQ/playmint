@@ -89,5 +89,5 @@ export async function analysePromptReferences(items, { mode, prompt, signal, run
   if (typeof body.referenceToken !== 'string' || !body.referenceToken || !/^[a-f0-9]{64}$/.test(body.referenceIdentity || '') || typeof body.prompt !== 'string' || !body.prompt.trim()) {
     throw new Error('L’analyse des références est incomplète. Aucun jeu n’a été lancé.');
   }
-  return { ...body, referenceHasImages: body.hasImages === true, referenceCalls: Array.isArray(body.calls) ? body.calls : [] };
+  return { ...body, analysisRun:run, referenceHasImages: body.hasImages === true, referenceCalls: Array.isArray(body.calls) ? body.calls : [] };
 }

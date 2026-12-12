@@ -14,8 +14,8 @@
 // Only the PUBLIC anon/publishable key belongs here. The service-role key must
 // never be VITE_-prefixed and never reach the client bundle.
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || '';
 
 export const isAuthConfigured = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 

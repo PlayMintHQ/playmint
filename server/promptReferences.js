@@ -189,8 +189,9 @@ export function createReferenceService({storage,providers,secret=storage.ticketS
             }
             const measured=Number.isSafeInteger(result.cost) && result.cost>=0 && result.cost<=ceiling;
             const charged=measured?result.cost:ceiling;
-            await storage.settle(reservation,charged);
+
             calls=[{provider:'gemini',model:result.model,operation:'reference-analysis',estimateMicrousd:measured?result.cost:null,ceilingMicrousd:ceiling}];
+            await storage.settle(reservation,charged,calls,'ok');
             const brief=checkedBrief(result.value);
             // Originals and extracted text never enter the public catalog/search metadata.
             saved={mode:input.mode,sourcePrompt:input.prompt,brief,images:files.filter(f=>f.mimeType==='image/png').map(({role,mimeType,data})=>({role,mimeType,data}))};

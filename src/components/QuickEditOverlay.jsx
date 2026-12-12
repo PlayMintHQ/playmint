@@ -44,7 +44,7 @@ const QuickEditOverlay = ({ isOpen, onClose, onSubmit, loading, mode }) => {
     try {
       const prepared = await promptReferences.prepare({ mode, prompt: value });
       const result = await onSubmit(prepared.editPrompt || prepared.prompt, {
-        referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity,
+        analysisRun:prepared.analysisRun, referenceToken: prepared.referenceToken, referenceIdentity: prepared.referenceIdentity,
         referenceHasImages: prepared.referenceHasImages, referenceOriginalPrompt: value,
         referenceCalls: prepared.referenceCalls,
       });

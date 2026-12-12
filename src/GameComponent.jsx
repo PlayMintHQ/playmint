@@ -1,3 +1,4 @@
+import {creationOutcome} from './game/advanced/creationUsage.js';
 import {countBetaAction} from './game/metrics.js';
 import React, { useEffect, useRef } from 'react';
 import startGame from './game';
@@ -31,6 +32,7 @@ const GameComponent = ({ isFullscreen, onBootError }) => {
       if (!scene?.player?.body || game.renderer.contextLost) return;
       game.events.off('postrender', onFrame);
       if (scene.gameConfig.artPolicy==='gemini-exact-v1') countBetaAction('started',scene.gameConfig.saveRunId);
+      void creationOutcome(scene.gameConfig.creationAttempt,'played');
       window.dispatchEvent(new CustomEvent('playmint-first-frame', {
         detail: { runId: scene.gameConfig.saveRunId }
       }));

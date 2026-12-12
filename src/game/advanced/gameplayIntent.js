@@ -1,6 +1,7 @@
+import {artHeaders} from './creationUsage.js';
 // The unified beta uses the same server-side budget broker for gameplay intent
 // and artwork. Guests may interpret a prompt without creating an account.
-export async function requestGameplayIntent(prompt,mode,{fetchImpl=globalThis.fetch,run=globalThis.crypto.randomUUID(),signal,cancelToken,timeoutMs=45000}={}){
+export async function requestGameplayIntent(prompt,mode,{fetchImpl=globalThis.fetch,run=globalThis.crypto.randomUUID(),artFamily,signal,cancelToken,timeoutMs=45000}={}){
   const controller=new AbortController();
   const abort=()=>controller.abort();
   signal?.addEventListener('abort',abort,{once:true});
@@ -11,8 +12,8 @@ export async function requestGameplayIntent(prompt,mode,{fetchImpl=globalThis.fe
   try{
     if(controller.signal.aborted)throw new Error('cancelled');
     response=await fetchImpl('/api/art',{
-      method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'gameplay',run,mode,prompt}),signal:controller.signal
+      method:'POST',credentials:'same-origin',headers:await artHeaders(),
+      body:JSON.stringify({action:'gameplay',run,mode,prompt,artFamily}),signal:controller.signal
     });
     const result=await response.json();
     if(!response.ok)throw Object.assign(new Error(result.error || 'Le service d’analyse du gameplay est indisponible.'),{code:result.code});

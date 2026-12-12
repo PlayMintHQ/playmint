@@ -34,6 +34,8 @@ export function betaStorage(env) {
   }
   return {
     ticketSecret:key,
+    creationEvent:(k,who,event,details)=>rpc('pm_creation_event',{k,who,event,details}),
+    searchScoped:async(words,game_mode,family,scope_key,camera)=>(await rpc('pm_art_scoped_candidates',{words,game_mode,family,scope_key,camera:camera || null})).map(row=>row.asset),
     readWallet,
     search:async(words,game_mode)=>(await rpc('pm_art_candidates',{words,game_mode})).map(row=>row.asset),
     claim:(k,worker)=>rpc('pm_art_claim',{k,worker}),
@@ -49,7 +51,7 @@ export function betaStorage(env) {
     reserve:async ({id,run,guest,ceiling,route})=>{
       const limit=name=>{const value=Number(env[name]);return Number.isSafeInteger(value)&&value>0?Math.min(value,5_000_000):0;};
       if((env.PM_ART_PAID_APPROVED!=='1' || /^(1|true)$/i.test(env.PLAYMINT_PAID_AI_DISABLED || '')) && !(await readWallet()).gemini_uncapped)throw disabled();
-      if(!await rpc('pm_art_hold',{k:id,run,visitor:guest,amount:ceiling,route,run_limit:limit('PM_ART_RUN_LIMIT_MICROUSD'),day_limit:limit('PM_ART_GUEST_DAY_LIMIT_MICROUSD')})){
+      if(!await rpc(route==='gemini:reference-analysis'?'pm_reference_hold':'pm_art_hold',{k:id,run,visitor:guest,amount:ceiling,route,run_limit:limit('PM_ART_RUN_LIMIT_MICROUSD'),day_limit:limit('PM_ART_GUEST_DAY_LIMIT_MICROUSD')})){
         const wallet=await readWallet();
         if(wallet.gemini_uncapped)throw Object.assign(Error('This Gemini operation has already been submitted or its route is invalid. Reopen the creation to resume.'),{status:409,code:'art_request_claimed'});
         const available=Math.max(0,Number(wallet.approved_micro)-Number(wallet.held_micro));
@@ -60,7 +62,7 @@ export function betaStorage(env) {
         throw Object.assign(disabled(message),{code:'art_reservation_denied',capacity:true});
       }
     },
-    settle:(id,actual)=>rpc('pm_art_settle',{k:id,actual})
+    settle:(id,actual,receipts,outcome)=>receipts ? rpc('pm_art_settle_receipts',{k:id,amount:actual,receipts_in:receipts,outcome}) : rpc('pm_art_settle',{k:id,actual})
   };
 }
 

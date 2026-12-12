@@ -1,3 +1,4 @@
+import {accountArt} from '../server/creationAccounting.js';
 import process from 'node:process';
 import {betaBranch,betaStorage} from '../server/artLedger.js';
 import {providerBackend,providerSettings,providerRoutes,betaCallSettings} from '../server/artProviders.js';
@@ -48,12 +49,17 @@ export default async function handler(req,res) {
       await referenceService.resolve(req.body.referenceToken,owner,req.body.mode);
     }
     const cacheScope=artworkCacheScope(secret,owner,req.headers['x-pm-art-cache']);
-    const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage,providers,referenceService,cacheScope});
+
     const ip=req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'guest';
-    return res.status(200).json(await broker(req.body,owner || guestKey(secret,String(ip).split(',')[0])));
+    const guest=owner || guestKey(secret,String(ip).split(',')[0]);
+    const value=await accountArt({body:req.body,guest,user,storage,execute:metered=>{
+      const broker=createArtBroker({secret,settings,callSettings:betaCallSettings(settings),storage:metered,providers,referenceService,cacheScope});
+      return broker(req.body,guest);
+    }});
+    return res.status(200).json(value);
   }catch(error){
-    const status=[400,401,402,403,409,413,422,503,504].includes(error.status)?error.status:502;
-    const showReason=error.referenceError || (status===402 && error.unbilledRefusal) || [403,409,422].includes(status);
+    const status=[400,401,402,403,409,413,422,429,503,504].includes(error.status)?error.status:502;
+    const showReason=error.referenceError || (status===402 && error.unbilledRefusal) || [403,409,422,429].includes(status);
     return res.status(status).json({error:showReason?error.message:'Artwork generation could not complete. Your description is kept.',
       ...(['art_request_claimed','art_reservation_denied','art_cache_miss','art_plan_unsupported','art_plan_incomplete','art_visual_retryable','art_boss_recovery'].includes(error.code)?{code:error.code}:{}),
       ...(['art_visual_retryable','art_boss_recovery'].includes(error.code) && Array.isArray(error.artCalls)?{calls:error.artCalls}:{}),

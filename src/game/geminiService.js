@@ -4,6 +4,8 @@ import { isGeminiConfigured, generateJson } from './assetPipeline/providers/gemi
 import { compileDirector, directorPrompt, DIRECTOR_SCHEMA, applyDirector, assertDirector, applyCampaignOptions } from './gameDirector.js';
 import { ACTION_WALK_SPEED_DEFAULT } from '../gameConfig.js';
 import { offlineArtPreview,brokerEnabled } from './advanced/environment.js';
+import {surpriseBrief} from './advanced/geminiArt.js';
+import {creationOutcome} from './advanced/creationUsage.js';
 import { requestGameplayIntent } from './advanced/gameplayIntent.js';
 
 /**
@@ -24,6 +26,7 @@ import { requestGameplayIntent } from './advanced/gameplayIntent.js';
  * @returns {Object} Game configuration object
  */
 export async function generateGameConfig(promptText, onProgress = () => {}, options = {}) {
+  let creationAttempt;
   try {
     onProgress('[SYSTEM] Initializing local game generation...', 10);
 
@@ -43,14 +46,15 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     if(localPlan.unsupported.length)assertDirector(applyDirector({gameType},localPlan),localPlan);
 
     // One structured text call, omitted for explicit, previously qualified replays.
+    creationAttempt=offlineArtPreview && brokerEnabled && options.director!==false ? (options.analysisRun || crypto.randomUUID()) : undefined;
     let interpretation = null;
     let interpretationUnavailable = false;
     let directorCalls = [];
     let cacheOnly = false; try { cacheOnly = localStorage.getItem('PM_FORCE_CACHE') === '1'; } catch { /* Storage can be unavailable in private sessions. */ }
-    const interpretGameplay=options.director!==false && (brokerEnabled || !cacheOnly) && promptText?.trim();
+    const interpretGameplay=promptText!==surpriseBrief(gameType) && options.director!==false && (brokerEnabled || !cacheOnly) && promptText?.trim();
     if (interpretGameplay && offlineArtPreview && brokerEnabled) {
       onProgress('[DIRECTOR] Understanding requested gameplay...',25);
-      const result=await requestGameplayIntent(promptText,gameType,{signal:options.signal,cancelToken:options.cancelToken});
+      const result=await requestGameplayIntent(promptText,gameType,{run:creationAttempt,artFamily:options.artFamily,signal:options.signal,cancelToken:options.cancelToken});
       interpretation=result.interpretation;directorCalls=result.calls;
     } else if (interpretGameplay && isGeminiConfigured()) {
       onProgress('[DIRECTOR] Understanding requested gameplay...', 25);
@@ -249,7 +253,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
       assetDesignDirections,
       // The originating prompt rides the config from here on: the asset cache
       // keys on it, and share links carry it (it was previously transient).
-      sourcePrompt: promptText || ''
+      creationAttempt,sourcePrompt: promptText || ''
     };
     // Plain boolean flag: truthy routes every Phaser consumer to dyn_* textures
     // (raw Pollinations fallback URLs are gone — Gemini is the only generator).
@@ -271,6 +275,7 @@ export async function generateGameConfig(promptText, onProgress = () => {}, opti
     };
 
   } catch (error) {
+    if(creationAttempt && typeof window!=='undefined' && !error.directorBlocked)void creationOutcome(creationAttempt,'failed');
     console.error('[Local Generation Error]:', error);
     throw error;
   }

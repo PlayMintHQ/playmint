@@ -3,7 +3,7 @@ import {ART_REVISION} from './artContract.js';
 import {approvedGeminiArt,requiredGeminiRoles,GEMINI_ART_POLICY,isLegacyRunnerRoleSet,hasLegacyShooterHeavy} from './geminiArt.js';
 import {loadImage} from '../assetPipeline/postprocess.js';
 import {requestVisualComponent} from './visualRetry.js';
-import {artworkCacheSession} from './cacheSession.js';
+import {artHeaders,expectFirstFrame,creationOutcome} from './creationUsage.js';
 import {ARENA_THREE_QUARTER,isThreeQuarter} from './arenaPerspective.js';
 import {eliteBoss} from './bossRecoveryContract.js';
 
@@ -42,14 +42,8 @@ async function post(body,token){
   const poll=setInterval(()=>{if(token?.cancelled)controller.abort();},200);
   const timeout=setTimeout(()=>controller.abort(),300000);
   try{
-    const headers={'Content-Type':'application/json','x-pm-art-cache':artworkCacheSession()};
-    {
-      const {getSupabase}=await import('../../auth/supabaseClient.js');
-      const client=await getSupabase();
-      const {data}=client?await client.auth.getSession():{};
-      if(body.referenceToken && !data?.session?.access_token)throw Error('Reconnecte-toi pour utiliser ces références. Ton prompt est conservé.');
-      if(data?.session?.access_token)headers.Authorization='Bearer '+data.session.access_token;
-    }
+    const headers=await artHeaders();
+    if(body.referenceToken && !headers.Authorization)throw Error('Reconnecte-toi pour utiliser les références.');
     const initialBody=JSON.stringify(body);
     const options={method:'POST',headers,body:initialBody,signal:controller.signal};
     // Keep the run and signed ticket identical if the request or its response is lost.
@@ -89,8 +83,8 @@ async function post(body,token){
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post,cacheOnly=false,referenceToken,referenceCalls=[]}={}){
   const family=brief.artFamily || 'pixel';
   const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled,brief.includeHeavy || hasLegacyShooterHeavy(config,existing)).map(role=>[role,null]));
-  const run=crypto.randomUUID(),calls=[...referenceCalls],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
-  let artworkStep='';
+  const run=(referenceToken && config.analysisRun) || (!existing && config.creationAttempt) || crypto.randomUUID(),calls=[...referenceCalls],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
+  let artworkStep='',tracked=false;
   try{
     for(const slot of Object.keys(ids)){
       const meta=existing?.slots[slot],image=existing?.images?.[slot];
@@ -101,6 +95,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     check(cancelToken);
     onProgress?.('[ART] Interpreting the missing artwork in the context of this game.',77);
     const plan=await request({action:'plan',run,...(referenceToken?{referenceToken}:{}),...(cacheOnly?{cacheOnly:true}:{}),...(brief.bossEnabled===false?{bossEnabled:false}:{}),mode:brief.mode,...(brief.arenaPerspective?{arenaPerspective:brief.arenaPerspective}:{}),...(paintedFamily(family)?{artFamily:family}:{}),prompt:brief.prompt,slots:ids,missing:brief.missing},cancelToken);
+    tracked=plan.trackFirstFrame===true;
     calls.push(...plan.calls);
     if(plan.reuse?.length)throw Error('This plan contains unverified artwork.');
     for(const [index,job] of plan.assets.entries()){
@@ -139,7 +134,8 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     const generatedSlots=Object.keys(slots).filter(s=>slots[s].source==='generated');
     const required=Object.keys(slots);
     const imageCalls=calls.filter(c=>['image','animation'].includes(c.operation)).length;
-    return {config:{...config,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickExit:undefined,quickBoss:undefined,advancedLibraryRevision:2,artFamily:family,sourcePrompt:brief.prompt,dynamicAssetUrls:true,
+    if(tracked)expectFirstFrame(run);
+    return {config:{...config,analysisRun:undefined,creationAttempt:tracked?run:undefined,artPolicy:GEMINI_ART_POLICY,quickPlayer:undefined,quickEnemy:undefined,quickExit:undefined,quickBoss:undefined,advancedLibraryRevision:2,artFamily:family,sourcePrompt:brief.prompt,dynamicAssetUrls:true,
       themeKey:theme,secondaryThemeKey:theme,quickStartWorld:null},
       preloadedImages:images,assetMeta:{...(existing?.meta || {}),advancedWorld:{revision:2,brief:finalBrief,sources},generatorRevision:ART_REVISION,
         ...((slots.boss?.origin==='generated' || eliteBoss(slots.boss))?{bossDesign:{name:slots.boss.encounter?.name || slots.boss.subject}}:{}),
@@ -149,6 +145,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
           estUsd:calls.reduce((n,c)=>n+(c.estimateMicrousd??c.ceilingMicrousd),0)/1e6,
           includesReservation:calls.some(c=>c.estimateMicrousd===null)}}};
   }catch(error){
+    if(tracked)void creationOutcome(run,'failed');
     check(cancelToken);
     if(error.code==='art_cache_miss')throw Object.assign(Error('No completed Gemini game is cached for this description, mode and style. No AI call was made. Turn off Cache only to generate missing artwork with Gemini.'),{artMissing:true,code:error.code});
     if(error.code==='art_reservation_denied')throw Object.assign(Error(artworkStep+error.message+' Your prompt is kept. You can reopen a completed game without AI spending.'),{artMissing:true,code:error.code});
