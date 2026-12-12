@@ -389,6 +389,7 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           job.slot==='player'?'Assess the identity using the visible standing and moving poses, including the defining features named in the subject. Reject subject or usable when the figure could pass for a generic dark silhouette and those features are indistinct at play size.':'',
           'Return strict JSON {subject:boolean,style:boolean,view:boolean,usable:boolean,motion:boolean,feedback:string}. Briefly identify the specific visible defect when rejecting.',
           'Reject substitutes, materially inconsistent palette or lighting, blurry or clipped unreadable art, wrong projection, leftover matte, UI or watermark. Preserve defining requested features and never approve an unusable image.',
+          job.mode==='runner' && job.slot==='player' && job.body==='biped'?'Inspect the four run frames in order. A repeated extended leg with only moving arms is a motion failure. Require left and right foot contacts, a passing bent knee, stable scale and grounded contact height. Reject visible cell lines.':'',
           'For sheets also verify the same character throughout, right-facing orientation and genuinely different correct poses. For static art set motion true.'].join(' ');
       async function inspect(record,optimized) {
         const proof=smallPixelProof(job,spec)?await pixelReviewProof(optimized):optimized.data;

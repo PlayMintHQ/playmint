@@ -41,6 +41,8 @@ export default class RunnerMode extends BaseMode {
     this.baseSpeed = this.scene.gameConfig.runSpeed || theme.moveSpeed || 350;
     this.runSpeed = this.baseSpeed;
     this.obstacles = null;
+    this.ledges = null;
+    this.encounters = 0;
     this.obstacleTimer = null;
     this.coins = null;
     // Airborne/grounded edge detection, for landing feedback. `lastVy` is the
@@ -63,6 +65,10 @@ export default class RunnerMode extends BaseMode {
     this.scene.playPlayerAnim('run');
 
     this.obstacles = this.scene.physics.add.group();
+    if (this.scene.gameConfig.artPolicy === GEMINI_ART_POLICY) {
+      this.ledges = this.scene.physics.add.group();
+      this.scene.physics.add.collider(this.scene.player, this.ledges);
+    }
 
     // Paced by a timer. Obstacles are NOT spawned while the screen transition
     // is running (fading from ScreenZero) to ensure the player isn't hit while
@@ -264,6 +270,16 @@ export default class RunnerMode extends BaseMode {
     const spawnX = this.nextSpawnX();
     this._spawnedAny = true;
 
+    this.encounters++;
+    if (this.ledges && this.encounters % 8 === 0) {
+      const spacing=Math.min(80,this.runSpeed*0.16);
+      for(const i of [-1,0,1])this.spawnCoin(spawnX+i*spacing,this.scene.LOGICAL_FLOOR_Y-this.scene.player.body.height*.55);
+      return;
+    }
+    if (this.ledges && this.encounters % 3 === 2) {
+      this.spawnTerraces(spawnX);
+      return;
+    }
     const useDynObstacle = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_obstacle');
     const obstacleTexture = useDynObstacle ? 'dyn_obstacle' : (this.scene.activeTheme?.obstacleTexture || 'crate');
 
@@ -291,7 +307,10 @@ export default class RunnerMode extends BaseMode {
     if (this.scene.gameConfig.artPolicy === GEMINI_ART_POLICY) {
       const b = visibleBounds(obstacle.frame);
       const w = Math.max(1, b.right - b.left), h = Math.max(1, b.bottom - b.top);
-      const size = heroHeight('runner') * 0.72 * scale;
+      const speedY=this.scene.gameConfig.jumpForce || RUNNER_JUMP_FORCE;
+      const gravity=Math.max(1,this.scene.player.body.gravity.y+this.scene.physics.world.gravity.y);
+      const apex=speedY*speedY/(2*gravity);
+      const size=Math.min(heroHeight('runner') * 0.72 * scale,apex*0.6,this.runSpeed*speedY/gravity*0.7);
       obstacle.setScale(size / Math.max(w, h)).setDisplayOrigin((b.left + b.right) / 2, b.bottom);
       obstacle.y = this.scene.LOGICAL_FLOOR_Y;
       obstacle.body.setSize(w, h, false).setOffset(b.left, b.top);
@@ -306,26 +325,58 @@ export default class RunnerMode extends BaseMode {
     this.spawnCoinArc(spawnX);
   }
 
+  // Use the world's floor artwork on one-way ledges. The lower route stays open.
+  spawnTerraces(x) {
+    const scene = this.scene, floor = scene.LOGICAL_FLOOR_Y;
+    const jump = scene.gameConfig.jumpForce || RUNNER_JUMP_FORCE;
+    const gravity = scene.player.body.gravity.y + scene.physics.world.gravity.y;
+    const apex = jump * jump / (2 * Math.max(1, gravity));
+    const travel = 2 * jump * this.runSpeed / Math.max(1, gravity);
+    const rise = Math.min(64, apex * 0.38);
+    const width = Math.min(152, Math.max(48, travel * 0.29));
+    const count = this.encounters % 6 === 5 ? 2 : 1;
+    for (let i=0; i<count; i++) {
+      const px=x+i*(width+Math.min(16,travel*0.04)), y=floor-rise*(1+i);
+      const ledge=this.ledges.create(px,y,'dyn_floor',0).setOrigin(0.5,0);
+      ledge.setDisplaySize(width,Math.min(26,rise*0.6));
+      ledge.body.setAllowGravity(false);
+      ledge.setImmovable(true).setFrictionX(0).setVelocityX(-this.runSpeed);
+      ledge.body.checkCollision.left=false;
+      ledge.body.checkCollision.right=false;
+      ledge.body.checkCollision.down=false;
+      this.spawnCoin(px,y-scene.player.body.height*0.65);
+    }
+  }
+
   // A 3-coin arc traced over the obstacle so collecting rewards the jump the
   // obstacle forces anyway. Piggybacks on the obstacle spawn — no second timer,
   // so pause handling (which reaches into obstacleTimer by name) needs no changes
   // and physics.pause() freezes coins like everything else.
   spawnCoinArc(obstacleX) {
     if (!this.coins || Math.random() > 0.7) return; // ~70% of obstacles carry coins
+    if(!this.ledges){
+      for(const [dx,dy] of [[-70,-110],[0,-150],[70,-110]])this.spawnCoin(obstacleX+dx,this.scene.LOGICAL_FLOOR_Y+dy);
+      return;
+    }
+    const g=this.scene.player.body.gravity.y+this.scene.physics.world.gravity.y;
+    const v=this.scene.gameConfig.jumpForce || RUNNER_JUMP_FORCE;
+    const height=Math.min(150,0.82*v*v/(2*Math.max(1,g))+this.scene.player.body.height*0.5);
+    const half=Math.min(86,this.runSpeed*v/Math.max(1,g)*0.46);
+    for(const t of [-1,0,1])this.spawnCoin(obstacleX+t*half,this.scene.LOGICAL_FLOOR_Y-height*(1-0.24*t*t));
+  }
+
+  spawnCoin(x,y) {
     const useDyn = this.scene.gameConfig.dynamicAssetUrls && this.scene.textures.exists('dyn_collectible');
     const textureKey = useDyn ? 'dyn_collectible' : 'coin';
     const frame = this.scene.textures.get(textureKey)?.get(0);
     // Max-dimension normalization: generated art is cropped to content and can be
     // any aspect; the static coin.svg is square. Target ~28px either way.
     const coinScale = 28 / Math.max(frame?.width || 28, frame?.height || 28);
-    const floorY = this.scene.LOGICAL_FLOOR_Y;
-    [[-70, -110], [0, -150], [70, -110]].forEach(([dx, dy]) => {
-      const coin = this.coins.create(obstacleX + dx, floorY + dy, textureKey);
-      coin.setScale(coinScale);
-      fitAdvancedPickup(coin,'coin');
-      coin.body.setAllowGravity(false);
-      coin.body.setVelocityX(-this.runSpeed);
-    });
+    const coin = this.coins.create(x,y,textureKey);
+    coin.setScale(coinScale);
+    fitAdvancedPickup(coin,'coin');
+    coin.body.setAllowGravity(false);
+    coin.body.setVelocityX(-this.runSpeed);
   }
 
   update(time, delta) {
@@ -341,7 +392,11 @@ export default class RunnerMode extends BaseMode {
         this.scene.fx?.landing(player.x, player.body.bottom);
         this.scene.fx?.pulse(player, 1.16, 0.84, 90);
       }
-      this.scene.playPlayerAnim('run');
+      if(this.ledges && this.scene.gameConfig.assetMeta?.slots?.player?.frames?.clips?.run?.length){
+        if(!this.wasGrounded)this.strideClock=0;
+        this.strideClock=(this.strideClock || 0)+delta*Phaser.Math.Clamp(this.runSpeed/RUN_CADENCE_REF,0.65,1.8);
+        applyActorMotion(player,this.scene.gameConfig.assetMeta.slots.player.frames,'run',this.strideClock);
+      }else this.scene.playPlayerAnim('run');
       // Cadence follows the ABSOLUTE scroll speed. The cycle is authored at one
       // frame rate for RUN_CADENCE_REF px/s; scaling against the configured
       // speed made a 780 run look like a 480 one (world faster, legs not).
@@ -349,7 +404,12 @@ export default class RunnerMode extends BaseMode {
         player.anims.timeScale = Phaser.Math.Clamp(this.runSpeed / RUN_CADENCE_REF, 0.4, 2.6);
       }
     } else {
-      this.scene.playPlayerAnim('jump');
+      const jump=this.scene.gameConfig.assetMeta?.slots?.player?.frames?.clips?.jump;
+      if(this.ledges && jump?.length===2){
+        player.anims.stop();
+        player.setFrame(jump[player.body.velocity.y < -100 ? 0 : 1]);
+        player._pmMotionState=null;
+      }else this.scene.playPlayerAnim('jump');
     }
     this.wasGrounded = grounded;
     this.lastVy = player.body.velocity.y;
@@ -371,6 +431,11 @@ export default class RunnerMode extends BaseMode {
       });
     } else {
       this.scene.floor.tilePositionX += (this.runSpeed * (delta / 1000)) / this.scene.floor.tileScaleX;
+    }
+
+    for(const ledge of this.ledges?.getChildren().slice() || []) {
+      if(ledge.getBounds().right < 0)ledge.destroy();
+      else ledge.setVelocityX(-this.runSpeed);
     }
 
     // Cleanup off-screen obstacles
@@ -491,6 +556,7 @@ export default class RunnerMode extends BaseMode {
     if (this.obstacles && this.obstacles.scene) {
       try { this.obstacles.clear(true, true); } catch { /* scene already torn down */ }
     }
+    if (this.ledges?.scene)this.ledges.clear(true,true);
     if (this.coins && this.coins.scene) {
       try { this.coins.clear(true, true); } catch { /* scene already torn down */ }
     }

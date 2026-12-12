@@ -43,7 +43,7 @@ export function slotContract(slot,mode,artFamily,arenaPerspective) {
     cover:'Isolated solid cover seen from directly above.',surround:'Non-walkable surrounding scenery viewed from above.',
     exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'
   })[slot] || 'One centered isolated game object.';
-  const layout=boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. Row 1 four different stride poses; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement;
+  const layout=boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. No cell borders or guide lines. Row 1 one complete running cycle: left foot contact, passing with bent right knee, right foot contact, passing with bent left knee. Keep hips centered and stance feet on one common baseline; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement;
   return {slot,view,width:size[0],height:size[1],cutout:cutouts.includes(slot)||slot.startsWith('scenery_'),
     layout:mode==='shooter' && arenaPerspective===ARENA_THREE_QUARTER?arenaSlotLayout(slot,layout):layout,
     ...(boss?{frames:{cols:6,rows:5,frameWidth:96,frameHeight:96,runFrameCount:8}}:actor?{frames}:{})};

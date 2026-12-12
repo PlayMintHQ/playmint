@@ -2,6 +2,7 @@ import { GEMINI_ART_POLICY } from '../advanced/geminiArt.js';
 import { visibleBounds } from '../modes/platformerPlacement.js';
 
 import { actorProportions, heroHeight } from './worldScale.js';
+import { cleanSpriteGrid, alignStrideFeet, recoverPassingPose } from './spriteGrid.js';
 const litSheets = new WeakMap();
 
 // Adjust display exposure once for the whole performance. Keeping one curve across
@@ -17,6 +18,12 @@ export function lightActorSheet(config, role, image) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(image, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const frames=config.assetMeta?.slots?.[role]?.frames;
+  const grid=cleanSpriteGrid(pixels,frames);
+  const runner=config.gameType==='runner' && role==='player';
+  const passing=runner && config.assetMeta?.slots?.player?.body==='biped' && recoverPassingPose(pixels,frames);
+  const aligned=runner && alignStrideFeet(pixels,frames);
+  const cleaned=grid || passing || aligned;
   const rgba = pixels.data;
   const histogram = new Uint32Array(256);
   let count = 0;
@@ -29,8 +36,10 @@ export function lightActorSheet(config, role, image) {
   let sum = 0;
   const highlight = histogram.findIndex(n => (sum += n) >= count * 0.75);
   if (!count || highlight >= 116) {
-    litSheets.set(image, image);
-    return image;
+    if(cleaned)ctx.putImageData(pixels,0,0);
+    const texture=cleaned?canvas:image;
+    litSheets.set(image,texture);
+    return texture;
   }
   const gamma = Math.max(0.44, Math.log(116 / 255) / Math.log(Math.max(1, highlight) / 255));
   const curve = Uint8ClampedArray.from({ length: 256 }, (_, n) => 255 * (n / 255) ** gamma);
