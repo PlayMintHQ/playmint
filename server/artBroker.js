@@ -437,10 +437,20 @@ export function createArtBroker({secret,settings,callSettings=settings,storage,p
           if(!still?.image){
             const price=step(generator,'image',fallback);price.retry=true;price.slot=job.slot;
             if(providers.measuredCeiling)price.ceiling=await providers.measuredCeiling('image',staticPrompt);
-            const drawn=await reserved(run,guest,fallbackKey,[price],async record=>{
-              const raw=record(0,await providers.image(generator,staticPrompt,fallback,[]));
-              return assertStaticBossMargin(await optimizeArt(raw,{...fallback,chroma,artFamily:job.artFamily}));
-            });
+            let drawn;
+            try{
+              drawn=await reserved(run,guest,fallbackKey,[price],async record=>{
+                const raw=record(0,await providers.image(generator,staticPrompt,fallback,[]));
+                return assertStaticBossMargin(await optimizeArt(raw,{...fallback,chroma,artFamily:job.artFamily}));
+              });
+            }catch(error){
+              const invalidDrawing=error.status===422 && error.artCalls?.length &&
+                (!error.completedProviderResponse || error.providerNoImage);
+              if(!invalidDrawing)throw error;
+              await storage.put(fallbackKey,{rejected:true,feedback:String(error.message).slice(0,320)});
+              throw Object.assign(fail('Gemini could not produce a usable simplified boss. Approved artwork is kept.',422),
+                {code:'art_boss_static_rejected',artCalls:error.artCalls});
+            }
             still={image:drawn.value,calls:drawn.calls};await storage.put(fallbackKey,still);calls.push(...drawn.calls);
           }
           optimized=still.image;

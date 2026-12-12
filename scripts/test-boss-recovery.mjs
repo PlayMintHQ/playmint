@@ -91,6 +91,18 @@ for(const options of [{rejectStill:true},{invalidMotion:true},{badImage:true}]){
   }
   assert.equal(lab.stats.bossSheets,2);assert.equal(lab.stats.still,1);
 }
+// A paid no-image response must also exhaust the still fallback on subsequent user attempts.
+const noStill=labFor(),draw=noStill.providers.image;
+noStill.providers.image=async(provider,cue,spec,...rest)=>{
+  if(spec.slot==='boss' && !spec.frames)throw Object.assign(Error('Missing image'),{
+    status:422,providerNoImage:true,completedProviderResponse:{cost:2,model:'fixture-image'}});
+  return draw(provider,cue,spec,...rest);
+};
+for(const first of [true,false]){
+  const request=full('platformer'),plan=await noStill.broker(request,guest),holds=noStill.holds.size;
+  await assert.rejects(recover(noStill,render(request,plan,'boss')),e=>e.code==='art_boss_static_rejected');
+  if(!first)assert.equal(noStill.holds.size,holds);
+}
 const limited=labFor({cap:10}),p=full('platformer'),plan=await limited.broker(p,guest);
 await assert.rejects(recover(limited,render(p,plan,'boss')),/budget/);
 assert.equal(limited.stats.bossSheets,1);assert.equal(limited.stats.still,0);
