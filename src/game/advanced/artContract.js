@@ -41,7 +41,7 @@ export function slotContract(slot,mode,artFamily,arenaPerspective) {
     background_near:'Sparse silhouettes along the bottom edge, with broad transparent gaps. Keep the action and distant landmarks legible.',
     floor:'Seamless ground, walkable horizontal upper edge.',platform:'A single side-view game platform. Show a straight horizontal walkable top and a shallow structural underside. Make a very wide and low slab, centered and fully isolated. Keep ladders, scenery and people out of its collision surface.',
     cover:'Isolated solid cover seen from directly above.',surround:'Non-walkable surrounding scenery viewed from above.',
-    exit_exit:'Legible freestanding level exit.',rim:'Repeatable edge strip.'
+    exit_exit:'One freestanding gateway seen from the side-scrolling playfield. Make the opening recognizable through its silhouette and framing, with the entire structure and base visible. All surfaces are unlettered. Omit signs, arrows, captions and interface graphics.',rim:'Repeatable edge strip.'
   })[slot] || 'One centered isolated game object.';
   const layout=boss?'Six columns by five rows. Thirty equal frames, same right-facing boss. In reading order: 6 idle, 8 walking, 6 windup, 4 attacking, 6 recovery frames.':actor?'Exactly 4 columns by 4 rows, equal cells; same character facing right. No cell borders or guide lines. Row 1 one complete running cycle: left foot contact, passing with bent right knee, right foot contact, passing with bent left knee. Keep hips centered and stance feet on one common baseline; row 2 idle, idle, takeoff, jump; row 3 four attack poses; row 4 four hurt poses.':placement;
   return {slot,view,width:size[0],height:size[1],cutout:cutouts.includes(slot)||slot.startsWith('scenery_'),

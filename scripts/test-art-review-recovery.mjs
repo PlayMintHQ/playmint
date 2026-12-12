@@ -54,10 +54,10 @@ v=good;
 const repaired=await hard.broker(hb,guest);
 assert.equal(hard.log.filter(x=>x==='gemini:image').length,2);
 assert.equal(repaired.asset.qa.usable,true);
-const state={total:0,componentRetried:false};let calls=0,repairs=0;
+const state={componentRetried:false};let calls=0,repairs=0;
 const fails=async()=>{calls++;throw Object.assign(Error('rejected'),{code:'art_visual_retryable'});};
 for(let i=0;i<3;i++){state.componentRetried=false;await assert.rejects(requestVisualComponent(fails,{},null,state,()=>repairs++));}
-assert.equal(calls,5);assert.equal(repairs,2);
+assert.equal(calls,6);assert.equal(repairs,3);
 await assert.rejects(requestVisualComponent(fails,{},null,{total:0},()=>assert.fail('cache-only repair'),true));
 await assert.rejects(requestVisualComponent(async()=>{throw Object.assign(Error('budget'),{code:'art_reservation_denied'});},{},null,{total:0},()=>assert.fail('budget retry')));
-console.log('PASS role-aware visual review: honest QA, native pixel proof, paid legacy image re-review, same-run targeted retry, cache, two-retry cap and no budget/cache-only retry.');
+console.log('PASS role-aware visual review: honest QA, native pixel proof, paid legacy image re-review, same-run targeted retry, cache, one correction per component and no budget/cache-only retry.');

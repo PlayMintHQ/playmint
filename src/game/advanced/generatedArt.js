@@ -91,7 +91,6 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
   const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled,brief.includeHeavy || hasLegacyShooterHeavy(config,existing)).map(role=>[role,null]));
   const run=crypto.randomUUID(),calls=[...referenceCalls],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
   let artworkStep='';
-  const visualRetries={total:0,componentRetried:false};
   try{
     for(const slot of Object.keys(ids)){
       const meta=existing?.slots[slot],image=existing?.images?.[slot];
@@ -107,12 +106,13 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
     for(const [index,job] of plan.assets.entries()){
       check(cancelToken);
       artworkStep='Your plan is ready. Artwork step '+(index+1)+' of '+plan.assets.length+' is paused. ';
-      onProgress?.('[ART] Resolving and reviewing '+job.slot+'.',78+Math.round(index/plan.assets.length*17));
+      const componentName=job.slot==='exit_exit'?'the gateway':job.slot;
+      onProgress?.('[ART] Resolving and reviewing '+componentName+'.',78+Math.round(index/plan.assets.length*17));
       const body={action:'render',run,ticket:job.ticket,...(referenceToken?{referenceToken}: {})},deadline=Date.now()+360000;
-      visualRetries.componentRetried=false;visualRetries.bossRetries=0;
+      const visualRetries={componentRetried:false,bossRetries:0};
       const resolve=()=>requestVisualComponent(request,body,cancelToken,visualRetries,error=>{
         if(Array.isArray(error.calls))calls.push(...error.calls);
-        onProgress?.(error.code==='art_boss_recovery'?'[ART] Recovering the boss only; keeping the approved world.':'[ART] Correcting '+job.slot+' only; keeping the approved artwork.',78+Math.round(index/plan.assets.length*17));
+        onProgress?.(error.code==='art_boss_recovery'?'[ART] Recovering the boss only; keeping the approved world.':'[ART] Correcting '+componentName+' only; keeping the approved artwork.',78+Math.round(index/plan.assets.length*17));
       },cacheOnly);
       let result=await resolve();
       while(result.pending && Date.now()<deadline){

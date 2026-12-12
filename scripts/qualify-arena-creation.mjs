@@ -5,14 +5,31 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {preview} from 'vite';
 import art from '../api/art.js';
-import {betaBranch} from '../server/artLedger.js';
+import {betaBranch,betaStorage} from '../server/artLedger.js';
+import {createArtBroker,guestKey,publishedPlanKey} from '../server/artBroker.js';
+import {providerSettings} from '../server/artProviders.js';
 import {launchStagingBrowser} from './staging-browser.mjs';
 
-const [flag,prompt,scenario]=process.argv.slice(2);
+const [flag,prompt,scenario,sourceKey]=process.argv.slice(2);
 assert.equal(flag,'--live-staging');
 assert.ok(prompt?.trim() && betaBranch(process.env));
 assert.equal(process.env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
-const quest=scenario==='quest-network';
+const network=scenario==='quest-network',resume=scenario==='quest-resume',quest=network || resume;
+const testGuest='playmint-staging-guest-arena-test';
+async function resumePlan(body){
+  assert.match(sourceKey,/^[a-f0-9]{64}$/);
+  assert.equal(body.mode,'platformer');assert.equal(body.prompt,prompt);assert.equal(body.artFamily,'cinematic');
+  const storage=betaStorage(process.env),saved=await storage.get(sourceKey);
+  assert.ok(saved?.assets.every(a=>a.artFamily==='cinematic' && a.mode===body.mode && !a.referenceIdentity && !a.reuseFromScopedCache));
+  // Make the specified plan visible only to this test request. Render requests
+  // use the ordinary guest API and the original component cache keys.
+  const lookup=publishedPlanKey(body.mode,prompt,body.artFamily,body.bossEnabled);
+  const reader={...storage,get:id=>id===lookup?Promise.resolve(saved):storage.get(id)};
+  const broker=createArtBroker({secret:storage.ticketSecret,settings:providerSettings(process.env),storage:reader,providers:{}});
+  const result=await broker(body,guestKey(storage.ticketSecret,testGuest));
+  assert.equal(result.world,saved.world);assert.deepEqual(result.calls,[]);
+  return result;
+}
 const host=process.env.VERCEL_URL;
 assert.ok(host);
 const work=await mkdtemp(join(tmpdir(),'playmint-guest-arena-'));
@@ -31,24 +48,25 @@ try{
     if(url.pathname!=='/api/art')return url.pathname.startsWith('/api/')?route.abort():route.continue();
     const body=req.postDataJSON();
     assert.ok(['gameplay','plan','render'].includes(body.action));
-    if(quest && body.action==='plan' && !droppedPlan){
+    if(network && body.action==='plan' && !droppedPlan){
       droppedPlan=body.run;return route.abort('connectionreset');
     }
-    if(quest && body.action==='plan')assert.equal(body.run,droppedPlan);
+    if(network && body.action==='plan')assert.equal(body.run,droppedPlan);
     let status=500,data;
     // The test browser is an ordinary guest. Only this in-process staging API adapter
     // has credentials, and it accepts the same JSON requests as the deployed API.
-    await art({method:'POST',headers:{host,origin:'https://'+host,'content-type':'application/json','x-pm-art-cache':req.headers()['x-pm-art-cache']},
-      socket:{remoteAddress:'playmint-staging-guest-arena-test'},body},{
+    if(resume && body.action==='plan'){data=await resumePlan(body);status=200;}
+    else await art({method:'POST',headers:{host,origin:'https://'+host,'content-type':'application/json','x-pm-art-cache':req.headers()['x-pm-art-cache']},
+      socket:{remoteAddress:testGuest},body},{
       setHeader(){},status(code){status=code;return this;},json(value){data=value;}
     });
     const calls=(data.calls || []).map(call=>call.operation);
     operations.push(...calls);
     console.log('ARENA GUEST',body.action,status,data.asset?.role || '',data.source || '',calls.join(','),data.error || '');
-    if(quest && body.action==='render' && status===200 && data.asset && !droppedRender){
+    if(network && body.action==='render' && status===200 && data.asset && !droppedRender){
       droppedRender=body.ticket;return route.abort('connectionreset');
     }
-    if(quest && body.ticket && body.ticket===droppedRender){
+    if(network && body.ticket && body.ticket===droppedRender){
       assert.deepEqual(calls,[]);assert.equal(data.source,'generated-cache');recovered=true;
     }
     return route.fulfill({status,json:data});
@@ -57,6 +75,7 @@ try{
   await page.goto(origin+'/create');
   await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('.mode-bubble.playable img')];return imgs.length===3&&imgs.every(img=>img.complete&&img.naturalWidth>0);});
   await page.locator('.mode-bubble.playable').filter({hasText:quest?'Action Quest':'Shooter Arena'}).tap();
+  if(resume)await page.getByRole('button',{name:/^Cinematic/}).tap();
   await page.getByRole('textbox',{name:'Describe your game'}).fill(prompt);
   await page.getByRole('button',{name:'Generate',exact:true}).tap();
   const outcome=await page.waitForFunction(()=>{
@@ -68,11 +87,13 @@ try{
   if(quest){
     const game=await page.evaluate(()=>{
       const s=window.__PHASER_GAME.scene.getScene('GameManagerScene'),c=s.gameConfig;
-      return {mode:c.gameType,style:c.artFamily,prompt:c.sourcePrompt,slots:Object.keys(c.assetMeta.slots),world:c.assetMeta.advancedWorld.brief.environment};
+      return {mode:c.gameType,style:c.artFamily,prompt:c.sourcePrompt,slots:Object.keys(c.assetMeta.slots),gateway:s.gameModeManager.activeMode.exitMarker?.list?.[0]?.texture?.key,world:c.assetMeta.advancedWorld.brief.environment};
     });
-    assert.equal(game.mode,'platformer');assert.equal(game.style,'pixel');assert.equal(game.prompt,prompt);
-    assert.ok(game.slots.includes('collectible') && game.slots.includes('player') && recovered);
-    console.log('QUEST PLAYABLE',JSON.stringify(game),'three thumbnails decoded; plan connection restored; lost render response recovered with zero additional model calls');
+    assert.equal(game.mode,'platformer');assert.equal(game.style,resume?'cinematic':'pixel');assert.equal(game.prompt,prompt);
+    assert.ok(game.slots.includes('collectible') && game.slots.includes('player'));
+    if(resume){assert.equal(game.gateway,'exit_exit');assert.ok(game.slots.includes('boss'));}
+    if(network)assert.ok(recovered);
+    console.log('QUEST PLAYABLE',JSON.stringify(game),resume?'saved plan resumed, generated gateway active in level one':'three thumbnails decoded; plan connection restored; lost render response recovered with zero additional model calls');
   }else{
   const game=await page.evaluate(()=>{
     const s=window.__PHASER_GAME.scene.getScene('GameManagerScene'),a=s.gameConfig.assetMeta,m=s.gameModeManager.activeMode;
