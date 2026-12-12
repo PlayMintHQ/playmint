@@ -21,10 +21,13 @@ import { remixOverParent, remixPromptFallback } from '../game/remix';
 import PromptReferences from './PromptReferences.jsx';
 import { usePromptReferences } from '../game/usePromptReferences.js';
 
+import runnerThumb from '../assets/mode-thumbnails/runner.webp?inline';
+import questThumb from '../assets/mode-thumbnails/action-quest.webp?inline';
+import arenaThumb from '../assets/mode-thumbnails/shooter-arena.webp?inline';
 const UX_MODE_ART = {
-  standard: ['mode-art-runner.webp', 'Dodge obstacles and keep moving.'],
-  action_quest: ['mode-art-action-quest.webp', 'Explore platforms and fight enemies.'],
-  shooter_arena: ['mode-art-shooter-arena.webp', 'Survive waves in a top-down arena.'],
+  standard: [runnerThumb, 'Dodge obstacles and keep moving.'],
+  action_quest: [questThumb, 'Explore platforms and fight enemies.'],
+  shooter_arena: [arenaThumb, 'Survive waves in a top-down arena.'],
 };
 const UX_SOON_ART = {rpg:'soon-rpg.webp',empire:'soon-empire.webp',fighting:'soon-fighting.webp',racing:'soon-racing.webp',survival:'soon-survival.webp',simulator:'soon-simulator.webp'};
 
@@ -1423,7 +1426,7 @@ const ScreenZero = ({ onGenerate, onClose, isOverlay, isTransitioning, bootError
                           className={`mode-bubble playable ${isActive ? 'active' : ''}`}
                           aria-pressed={isActive}
                         >
-                          <img src={`/assets/beta/${UX_MODE_ART[mode.key][0]}`} alt="" />
+                          <img src={UX_MODE_ART[mode.key][0]} alt="" />
                           {isActive && <span className="pm-baseline-check" aria-hidden="true">✓</span>}
                           <span className="pm-baseline-mode-copy"><strong>{mode.label}</strong><span>{UX_MODE_ART[mode.key][1]}</span></span>
                         </button>

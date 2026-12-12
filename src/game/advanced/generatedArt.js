@@ -50,9 +50,37 @@ async function post(body,token){
       if(body.referenceToken && !data?.session?.access_token)throw Error('Reconnecte-toi pour utiliser ces références. Ton prompt est conservé.');
       if(data?.session?.access_token)headers.Authorization='Bearer '+data.session.access_token;
     }
-    const response=await fetch('/api/art',{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal});
-    const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error || 'Artwork service unavailable.'),{code:result.code,calls:result.calls});
-    return result;
+    const initialBody=JSON.stringify(body);
+    const options={method:'POST',headers,body:initialBody,signal:controller.signal};
+    // Keep the run and signed ticket identical if the request or its response is lost.
+    // The broker uses them to deduplicate paid work and return approved components.
+    for(let attempt=0;;attempt++){
+      let response,result;
+      try{
+        response=await fetch('/api/art',options);
+        result=await response.json();
+      }catch(error){
+        check(token);
+        if(controller.signal.aborted)throw Error('The artwork request timed out. Your prompt is kept. Select Generate to resume.');
+        if(!(error instanceof TypeError))throw error;
+        if(attempt>=2)throw Error('Connection interrupted while loading artwork. Your prompt is kept. When your connection returns, select Generate to resume.');
+        await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
+        check(token);
+        continue;
+      }
+      // A retry can reach the ledger while the original plan is still finishing.
+      // Poll its cache without authorizing another inference.
+      if(body.action==='plan' && attempt>0 && response.status===409 && result.code==='art_request_claimed'){
+        options.body=JSON.stringify({...body,cacheOnly:true});
+      }else if(response.ok){
+        return result;
+      }else if(!(options.body!==initialBody && result.code==='art_cache_miss')){
+        throw Object.assign(Error(result.error || 'Artwork service unavailable.'),{code:result.code,calls:result.calls});
+      }
+      if(attempt>=15)throw Error('The original artwork plan is still unavailable. Your prompt is kept. Select Generate to resume.');
+      await new Promise(resolve=>setTimeout(resolve,2000));
+      check(token);
+    }
   }finally{clearInterval(poll);clearTimeout(timeout);}
 }
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post,cacheOnly=false,referenceToken,referenceCalls=[]}={}){
@@ -91,7 +119,7 @@ export async function composeGenerated(config,brief,{onProgress,cancelToken,exis
       if(result.pending)throw Error('Artwork is still being prepared by another creation.');
       const {asset,source,calls:usage}=result;
       const {data,...meta}=asset,url='data:image/png;base64,'+data;
-      if(!Object.hasOwn(ids,job.slot) || !approvedGeminiArt(meta,job.slot,brief.mode,family) || (brief.arenaPerspective && !isThreeQuarter(meta)) || await blobHash(await (await fetch(url)).blob())!==meta.hash)throw Error('Artwork integrity check failed.');
+      if(!Object.hasOwn(ids,job.slot) || !approvedGeminiArt(meta,job.slot,brief.mode,family) || (brief.arenaPerspective && !isThreeQuarter(meta)) || await blobHash(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]))!==meta.hash)throw Error('Artwork integrity check failed.');
       const image=await loadImage(url);
       if(image.naturalWidth!==meta.width || image.naturalHeight!==meta.height)throw Error('Invalid image dimensions.');
       slots[job.slot]={...meta,source};images[job.slot]=image;calls.push(...usage);
