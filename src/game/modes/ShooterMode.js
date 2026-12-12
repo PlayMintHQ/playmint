@@ -535,7 +535,8 @@ export default class ShooterMode extends BaseMode {
       const y = points ? points[i].y : Phaser.Math.Clamp(centerY + Math.sin(angle) * radius, 20, this.worldHeight - 20);
 
       const rooftop = usesRooftopArt(scene.gameConfig);
-      const heavy = rooftop && scene.gameConfig.assetMeta.slots.heavy && i % 3 === 1;
+      const hasVariant = (rooftop || scene.gameConfig.shooterEnemyVariant) && scene.gameConfig.assetMeta?.slots?.heavy && scene.textures.exists('dyn_heavy');
+      const heavy = hasVariant && (i + (count === 1 ? this.currentWave : 0)) % 3 === 1;
       const key = heavy ? 'dyn_heavy' : enemyTexture;
       const enemy = this.enemies.create(x, y, key);
       enemy.health = 3;

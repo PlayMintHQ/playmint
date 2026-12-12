@@ -186,7 +186,7 @@ try{
   const freshEntry={...shooterEntry,images:Object.fromEntries(shooterRoles.map(role=>[role,shooterImages[role]])),
     assetMeta:{...shooterEntry.assetMeta,slots:Object.fromEntries(shooterRoles.map(role=>[role,shooterSlots[role]])),assetPlan:{required:shooterRoles}}};
   assert.equal(await currentGeneratedEntry(freshEntry,shooterContext),true);
-  assert.equal(await currentGeneratedEntry(freshEntry,{...shooterContext,keepLegacyHeavy:true}),false);
+  assert.equal(await currentGeneratedEntry(freshEntry,{...shooterContext,includeHeavy:true}),false);
   assert.equal(matchesSavedGeminiArt(shooterSlots,freshEntry.assetMeta.slots,'shooter'),false,'Never ignore a saved heavy hash');
   assert.equal(matchesSavedGeminiArt(shooterSlots,shooterSlots,'shooter'),true);
 
@@ -202,7 +202,7 @@ try{
     assert.deepEqual(Object.keys(captured.slots),expectedRoles);
   }
   await generateHybridCreator({...baseConfig,assetMetaLite:{slots:{heavy:shooterSlots.heavy}}},prompt,
-    {restoreExact:async(_key,brief)=>{assert.equal(brief.keepLegacyHeavy,true);return {fromCache:true};}});
+    {restoreExact:async(_key,brief)=>{assert.equal(brief.includeHeavy,true);return {fromCache:true};}});
 
   const savedShooter={prompt,mode:'shooter',artFamily,bossEnabled:false,world:shooterPlan.world,style:shooterPlan.style,reuse:[],assets:shooterSlots};
   globalThis.fetch=async()=>Response.json(savedShooter);

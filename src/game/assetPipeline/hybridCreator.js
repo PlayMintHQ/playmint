@@ -19,7 +19,7 @@ export async function generateHybridCreator(config,input,{onProgress,cancelToken
   const selected=qualifiedSelection();
   const snapshot=(restoreSaved || (selected?.mode===mode && selected.prompt===prompt && selected.artFamily===family))?findQualifiedWorld({mode,prompt,artFamily:family,...(bossOff?{bossEnabled:false}:{})}):null;
   const threeQuarter=mode==='shooter' && (snapshot?.arenaPerspective===ARENA_THREE_QUARTER || (!restoreSaved && !artEdit && !quickStart) || isThreeQuarter(config.assetMeta?.slots?.player));
-  const brief={mode,prompt,artFamily:family,...(threeQuarter?{arenaPerspective:ARENA_THREE_QUARTER}:{}),...(hasLegacyShooterHeavy(config)?{keepLegacyHeavy:true}:{}),...(config.referenceIdentity?{referenceIdentity:config.referenceIdentity}:{}),...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
+  const brief={mode,prompt,artFamily:family,...(threeQuarter?{arenaPerspective:ARENA_THREE_QUARTER}:{}),...(mode==='shooter' && (config.shooterEnemyVariant || hasLegacyShooterHeavy(config))?{includeHeavy:true}:{}),...(config.referenceIdentity?{referenceIdentity:config.referenceIdentity}:{}),...(bossOff?{bossEnabled:false}:{}),view:mode==='shooter'?'top':'side',layers:['background_far'],
     terrain:geminiRoles[mode].filter(role=>['floor','platform','cover'].includes(role)),scenery:[],
     missing:[{role:artEdit?'edit':'art-direction',subject:artEdit || prompt}]};
   const check=()=>{if(cancelToken?.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});};

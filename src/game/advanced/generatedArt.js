@@ -21,7 +21,7 @@ export async function currentGeneratedEntry(entry,brief){
   if(entry?.assetMeta?.generatorRevision!==ART_REVISION || (!brief.referenceIdentity && entry.sourcePrompt!==brief.prompt) || entry.config?.gameType!==brief.mode)return false;
   if((entry.config.referenceIdentity || null)!==(brief.referenceIdentity || null))return false;
   const slots=entry.assetMeta.slots || {},required=entry.assetMeta.assetPlan?.required;
-  const keepHeavy=brief.mode==='shooter' && (brief.keepLegacyHeavy || Array.isArray(required) && required.includes('heavy'));
+  const keepHeavy=brief.mode==='shooter' && (brief.includeHeavy || Array.isArray(required) && required.includes('heavy'));
   const roles=brief.mode==='runner' && isLegacyRunnerRoleSet(required)?required:requiredGeminiRoles(brief.mode,brief.bossEnabled,keepHeavy);
   if(!Array.isArray(required) || required.length!==roles.length ||
     Object.keys(slots).length!==required.length || Object.keys(entry.images || {}).length!==required.length || !roles.every(k=>required.includes(k)))return false;
@@ -57,7 +57,7 @@ async function post(body,token){
 }
 export async function composeGenerated(config,brief,{onProgress,cancelToken,existing,request=post,cacheOnly=false,referenceToken,referenceCalls=[]}={}){
   const family=brief.artFamily || 'pixel';
-  const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled,brief.keepLegacyHeavy || hasLegacyShooterHeavy(config,existing)).map(role=>[role,null]));
+  const ids=Object.fromEntries(requiredGeminiRoles(brief.mode,brief.bossEnabled,brief.includeHeavy || hasLegacyShooterHeavy(config,existing)).map(role=>[role,null]));
   const run=crypto.randomUUID(),calls=[...referenceCalls],images={},slots={},sources={cache:0,library:0,'in-flight':0,generated:0,'generated-cache':0};
   let artworkStep='';
   const visualRetries={total:0,componentRetried:false};

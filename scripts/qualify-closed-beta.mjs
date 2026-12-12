@@ -1,8 +1,8 @@
 // Run only for an explicitly requested qualification on the closed beta branch.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtemp, rm, mkdir, writeFile, readFile, readdir} from 'node:fs/promises';
-import {brotliDecompressSync} from 'node:zlib';
+import {mkdtemp, rm, readFile, writeFile} from 'node:fs/promises';
+import {launchStagingBrowser} from './staging-browser.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID, randomBytes} from 'node:crypto';
@@ -21,7 +21,6 @@ function run(command,args,options={}) {
 run(process.execPath,['scripts/check-playtest-captures.mjs']);
 run(process.execPath,['scripts/qualify-guest-world.mjs','--approved-3-usd','09107acea9f3e5f7aba6483c2cc05c77a01a565414752cdf9b198ccc64ea50a1','platformer','cinematic','Samurai in modern city with monsters','--without-boss']);
 const work=await mkdtemp(join(tmpdir(),'playmint-browser-'));
-const cleanEnv={PATH:process.env.PATH,HOME:work,TMPDIR:work};
 let server,browser,fixtureId,admin;
 let qualified=false;
 try {
@@ -49,23 +48,7 @@ try {
   const cleaned=await signed.from('games').delete().eq('id',row.data.id);
   assert(!cleaned.error,'Could not remove the test row');
   console.log('RC staging Auth and database: ordinary password login, owner-only save/read, private absent in independent session, unlisted record readable by id.');
-  run('npm',['install','--prefix',work,'--no-save','--ignore-scripts','--no-fund','--no-audit','@sparticuz/chromium@131.0.1','playwright-core@1.49.1'],{env:cleanEnv});
-  const {default:binary}=await import(join(work,'node_modules/@sparticuz/chromium/build/index.js'));
-  const {chromium}=await import(join(work,'node_modules/playwright-core/index.mjs'));
-  // Vercel builds run outside Lambda, where the headless package normally
-  // extracts its Linux shared libraries automatically.
-  const libs=join(work,'linux-libs');
-  await mkdir(libs);
-  const tar=join(work,'libraries.tar');
-  await writeFile(tar,brotliDecompressSync(await readFile(join(work,'node_modules/@sparticuz/chromium/bin/al2023.tar.br'))));
-  run('tar',['xf',tar,'-C',libs]);
-  const entries=await readdir(libs,{recursive:true});
-  const directories=entries.filter(n=>n.endsWith('/lib') || n==='lib').map(n=>join(libs,n));
-  const executablePath=await binary.executablePath();
-  const browserEnv={...cleanEnv,LD_LIBRARY_PATH:[...directories,'/tmp',process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),FONTCONFIG_PATH:'/tmp/fonts'};
-  const deps=spawnSync('ldd',[executablePath],{env:browserEnv,encoding:'utf8'}).stdout || '';
-  if(deps.includes('not found'))throw Error('Missing Chromium libraries: '+deps.split('\n').filter(l=>l.includes('not found')).join(' '));
-  browser=await chromium.launch({executablePath,args:[...binary.args.filter(a=>a!=='--single-process'),'--disable-webgl'],headless:true,env:browserEnv});
+  browser=await launchStagingBrowser(work);
   const origin='http://127.0.0.1:4417';
   // Serve the build with the same /g/:id handler used by the Vercel rewrite.
   server=await preview({configFile:false,logLevel:'error',preview:{host:'127.0.0.1',port:4417,strictPort:true},
