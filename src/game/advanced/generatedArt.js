@@ -73,8 +73,11 @@ async function post(body,token){
       if(body.action==='plan' && attempt>0 && response.status===409 && result.code==='art_request_claimed'){
         options.body=JSON.stringify({...body,cacheOnly:true});
       }else if(response.ok){
-        return result;
-      }else if(!(options.body!==initialBody && result.code==='art_cache_miss')){
+        if(options.body===initialBody)return result;
+        // The plan is cached now. Restore normal tickets for its missing artwork.
+        options.body=initialBody;
+        continue;
+      }else if(options.body===initialBody || result.code!=='art_cache_miss'){
         throw Object.assign(Error(result.error || 'Artwork service unavailable.'),{code:result.code,calls:result.calls});
       }
       if(attempt>=15)throw Error('The original artwork plan is still unavailable. Your prompt is kept. Select Generate to resume.');
