@@ -19,8 +19,11 @@ export function qualifiedSelection(){
 export async function replayRequest(brief,family,restoreSaved=false){
   const selection=restoreSaved?{...brief,artFamily:family}:qualifiedSelection();
   if(!selection || selection.prompt!==brief.prompt || selection.mode!==brief.mode || selection.artFamily!==family || selection.bossEnabled!==brief.bossEnabled)return;
-  const world=findQualifiedWorld(selection);
-  if(!world)return;
+  const listed=findQualifiedWorld(selection);
+  // Saved historical snapshots may use the original root. Its manifest still
+  // has to match the requested prompt, mode, family, boss and perspective.
+  if(!listed && !restoreSaved)return;
+  const world=listed || {slug:'',arenaPerspective:brief.arenaPerspective};
   if(world.arenaPerspective!==brief.arenaPerspective)return;
   const root='/qualified-world'+(world.slug?'/'+world.slug:'');
   const response=await fetch(root+'/world.json');
