@@ -96,7 +96,7 @@ async function check(mode,family,kind,text,selection){
     if(await modeButton.getAttribute('aria-pressed')!=='true')await modeButton.tap();
     await page.locator('.pm-visual-profile').filter({hasText:families[family]}).tap();
     await page.getByRole('textbox',{name:'Describe your game'}).fill(text);
-    await page.getByRole('button',{name:'Generate',exact:true}).tap();
+    await page.getByRole('button',{name:selection?'Play cached game':'Generate',exact:true}).tap();
     const result=await page.waitForFunction(()=>{
       const s=window.__PHASER_GAME?.scene.getScene('GameManagerScene');
       if(s?.player?.body && s.gameConfig.artPolicy==='gemini-exact-v1' && !window.__GAME_IS_TRANSITIONING){window.qaScene=s;return 'ready';}
