@@ -10,16 +10,25 @@ import {createArtBroker,guestKey,publishedPlanKey} from '../server/artBroker.js'
 import {providerSettings} from '../server/artProviders.js';
 import {launchStagingBrowser} from './staging-browser.mjs';
 
-const [flag,prompt,scenario,sourceKey]=process.argv.slice(2);
+const [flag,prompt,scenario,sourceKey,directorKey]=process.argv.slice(2);
 assert.equal(flag,'--live-staging');
 assert.ok(prompt?.trim() && betaBranch(process.env));
 assert.equal(process.env.PM_ART_STAGING_DB_URL,'https://fcvohqfyoxdwunqdsthc.supabase.co');
 const network=scenario==='quest-network',resume=scenario==='quest-resume',quest=network || resume;
 const testGuest='playmint-staging-guest-arena-test';
-async function resumePlan(body){
+async function resumeCachedStep(body){
   assert.match(sourceKey,/^[a-f0-9]{64}$/);
-  assert.equal(body.mode,'platformer');assert.equal(body.prompt,prompt);assert.equal(body.artFamily,'cinematic');
+  assert.equal(body.mode,'platformer');assert.equal(body.prompt,prompt);
   const storage=betaStorage(process.env),saved=await storage.get(sourceKey);
+  if(body.action==='gameplay'){
+    assert.match(directorKey,/^[a-f0-9]{64}$/);
+    const interpretation=await storage.get(directorKey);
+    assert.ok(Array.isArray(interpretation?.requests));
+    const broker=createArtBroker({secret:storage.ticketSecret,settings:providerSettings(process.env),
+      storage:{...storage,get:async()=>interpretation},providers:{}});
+    return broker({...body,cacheOnly:true},guestKey(storage.ticketSecret,testGuest));
+  }
+  assert.equal(body.artFamily,'cinematic');
   assert.ok(saved?.assets.every(a=>a.artFamily==='cinematic' && a.mode===body.mode && !a.referenceIdentity && !a.reuseFromScopedCache));
   // Make the specified plan visible only to this test request. Render requests
   // use the ordinary guest API and the original component cache keys.
@@ -39,7 +48,8 @@ try{
   browser=await launchStagingBrowser(work);
   server=await preview({configFile:false,logLevel:'error',preview:{host:'127.0.0.1',port:4418,strictPort:true}});
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  const operations=[];
+  const operations=[],cachedRoles=new Set(),rolesByTicket=new Map();
+  let gatewayBillingPause=false;
   let droppedPlan,droppedRender,recovered=false;
   await ctx.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
@@ -55,12 +65,17 @@ try{
     let status=500,data;
     // The test browser is an ordinary guest. Only this in-process staging API adapter
     // has credentials, and it accepts the same JSON requests as the deployed API.
-    if(resume && body.action==='plan'){data=await resumePlan(body);status=200;}
+    if(resume && body.action!=='render'){
+      data=await resumeCachedStep(body);status=200;
+      for(const entry of data.assets || [])rolesByTicket.set(entry.ticket,entry.slot);
+    }
     else await art({method:'POST',headers:{host,origin:'https://'+host,'content-type':'application/json','x-pm-art-cache':req.headers()['x-pm-art-cache']},
       socket:{remoteAddress:testGuest},body},{
       setHeader(){},status(code){status=code;return this;},json(value){data=value;}
     });
     const calls=(data.calls || []).map(call=>call.operation);
+    if(data.source==='generated-cache' && !calls.length)cachedRoles.add(data.asset.role);
+    if(resume && rolesByTicket.get(body.ticket)==='exit_exit' && status===402 && /Gemini credits are depleted/.test(data.error))gatewayBillingPause=true;
     operations.push(...calls);
     console.log('ARENA GUEST',body.action,status,data.asset?.role || '',data.source || '',calls.join(','),data.error || '');
     if(network && body.action==='render' && status===200 && data.asset && !droppedRender){
@@ -83,6 +98,11 @@ try{
     if(s?.player?.body && s.gameConfig.artPolicy==='gemini-exact-v1' && !window.__GAME_IS_TRANSITIONING)return 'ready';
     return [...document.querySelectorAll('.pm-art-issue,.pm-toast')].filter(e=>e.getClientRects().length).map(e=>e.innerText.trim()).find(Boolean);
   },null,{timeout:18*60000});
+  if(gatewayBillingPause && /Gemini credits are depleted/.test(await outcome.jsonValue())){
+    assert.ok(['background_far','projectile','player','enemy','floor','obstacle','collectible','platform'].every(role=>cachedRoles.has(role)));
+    console.log('QUEST BLOCKED: cached plan and eight original approved components restored. Gemini refused the gateway call with HTTP 402. No playable result verified.');
+    process.exitCode=75;
+  }else{
   assert.equal(await outcome.jsonValue(),'ready');
   if(quest){
     const game=await page.evaluate(()=>{
@@ -118,6 +138,7 @@ try{
   await page.waitForFunction(()=>window.__qaPlayerShots>0,null,{timeout:5000});
   console.log('ARENA FIRE: idle with aim assist, then projectile on touch');
   console.log('ARENA PLAYABLE',JSON.stringify({slots:game.slots,active:game.active,subjects:game.subjects,operations}));
+  }
   }
 }finally{
   await browser?.close();
